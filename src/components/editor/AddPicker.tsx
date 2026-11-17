@@ -5,8 +5,9 @@ import {
   AlignLeft, ArrowLeft, Clock, Heart, Hourglass, Image as ImageIcon, Link2, Loader2, MapPin, MessageCircle, Music, Play, Search, Type, X,
 } from "lucide-react";
 import { BrandTile } from "@/components/BrandIcon";
+import { HandleInput } from "@/components/HandleInput";
 import { embedFor } from "@/lib/embeds";
-import { buildUrl, LINK_PLATFORMS, platformByKey, titleFor, type LinkPlatform } from "@/lib/platforms";
+import { buildUrl, detectPlatform, LINK_PLATFORMS, platformByKey, titleFor, type LinkPlatform } from "@/lib/platforms";
 import type { BlockKind } from "@/lib/types";
 
 const ICON: Partial<Record<BlockKind, React.ComponentType<{ size?: number }>>> = {
@@ -128,14 +129,16 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
         {step ? (
           <form onSubmit={(e) => { e.preventDefault(); submitStep(); }} className="space-y-3 pb-2">
             <div className="flex items-center gap-2">
-              <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-app px-3.5 focus-within:border-ink focus-within:bg-surface">
-                {step.type === "platform" && <BrandTile k={step.p.key} size={26} />}
-                {step.type === "platform" && step.p.prefix && <span className="shrink-0 text-sm text-muted">{step.p.prefix}</span>}
-                <input ref={input} value={value} onChange={(e) => { setValue(e.target.value); setError(""); }} autoComplete="off"
-                  inputMode={step.type === "platform" && step.p.key === "whatsapp" ? "tel" : "url"}
-                  placeholder={step.type === "platform" ? (step.p.prefix ? step.p.placeholder : "Paste a link") : step.kind === "video" ? "youtube.com/watch?v=…" : "open.spotify.com/…"}
-                  className="min-w-0 flex-1 bg-transparent py-3.5 text-[15px] font-medium outline-none" />
-              </div>
+              {step.type === "platform" ? (
+                <HandleInput ref={input} className="flex-1" size="lg" platform={step.p} value={value}
+                  left={<BrandTile k={step.p.key} size={26} />}
+                  onValue={(v) => { setValue(v); setError(""); const hit = detectPlatform(v); if (hit && hit.key !== step.p.key) setStep({ type: "platform", p: hit }); }} />
+              ) : (
+                <label className="flex min-w-0 flex-1 cursor-text items-center rounded-xl border border-line bg-app px-3.5 focus-within:border-ink focus-within:bg-surface">
+                  <input ref={input} value={value} onChange={(e) => { setValue(e.target.value); setError(""); }} autoComplete="off" inputMode="url"
+                    placeholder={step.kind === "video" ? "youtube.com/watch?v=…" : "open.spotify.com/…"} className="min-w-0 flex-1 bg-transparent py-3.5 text-[15px] font-medium outline-none" />
+                </label>
+              )}
               <button disabled={busy || !value.trim()} className="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-3.5 text-sm font-semibold text-white disabled:opacity-50">
                 {busy && <Loader2 size={16} className="animate-spin" />} Add
               </button>

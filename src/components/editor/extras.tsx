@@ -6,7 +6,8 @@ import QRCode from "qrcode";
 import { CopyButton } from "@/components/CopyButton";
 import { BrandTile } from "@/components/BrandIcon";
 import { PlatformSelect } from "@/components/PlatformPicker";
-import { buildUrl, platformByKey } from "@/lib/platforms";
+import { HandleInput } from "@/components/HandleInput";
+import { buildUrl, detectPlatform, platformByKey } from "@/lib/platforms";
 import type { Social } from "@/lib/types";
 import { hostOf } from "@/lib/utils";
 
@@ -43,11 +44,8 @@ export function SocialsEditor({ socials, onChange }: { socials: Social[]; onChan
       )}
       <form onSubmit={add} className="mt-3 flex items-center gap-2">
         <PlatformSelect value={platform} onChange={(k) => { setPlatform(k); setError(""); }} />
-        <div className="flex min-w-0 flex-1 items-center rounded-xl border border-line bg-app px-3 focus-within:border-ink focus-within:bg-surface">
-          {p.prefix && <span className="shrink-0 select-none text-sm text-muted">{p.prefix}</span>}
-          <input value={value} onChange={(e) => { setValue(e.target.value); setError(""); }} placeholder={p.placeholder} aria-label="Social handle"
-            className="min-w-0 flex-1 bg-transparent py-2.5 text-sm font-medium outline-none" />
-        </div>
+        <HandleInput className="flex-1" platform={p} value={value}
+          onValue={(v) => { setValue(v); setError(""); const hit = detectPlatform(v); if (hit && hit.key !== platform) setPlatform(hit.key); }} />
         <button disabled={!value.trim()} className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40"><Plus size={15} /> Add</button>
       </form>
       {error && <p role="alert" className="mt-2 text-xs font-medium text-danger">{error}</p>}

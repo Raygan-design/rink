@@ -57,3 +57,16 @@ export function titleFor(p: LinkPlatform, raw: string): string {
   if (p.key !== "website") return p.label;
   return guessTitle(buildUrl(p, raw)) || "Website";
 }
+
+/** True when someone typed or pasted a whole link rather than just a handle. */
+export function isFullLink(v: string): boolean {
+  const t = v.trim();
+  return /^(https?:)?\/\//i.test(t) || /^[\w-]+(\.[\w-]+)+\//.test(t);
+}
+
+/** Which platform a pasted link belongs to, if we know it. */
+export function detectPlatform(v: string): LinkPlatform | null {
+  if (!isFullLink(v)) return null;
+  const t = v.toLowerCase();
+  return LINK_PLATFORMS.find((x) => x.prefix && t.includes(x.prefix.split("/")[0])) ?? null;
+}

@@ -50,15 +50,15 @@ export function Countdown({ at, label, title, accent, style = "digital" }: {
   }
 
   return (
-    <div className="flex h-full flex-col justify-between gap-3">
+    <div className="@container flex h-full flex-col justify-between gap-3">
       <div>{head}</div>
-      <div className="grid grid-cols-4 gap-1.5" aria-label="Time left" role="timer">
+      <div className="grid grid-cols-2 gap-1.5 @min-[250px]:grid-cols-4" aria-label="Time left" role="timer">
         {units.map(([v, u]) => (
           <div key={u} className="text-center">
             {style === "digital" ? (
-              <div className="rounded-lg bg-black/35 px-1 py-2 font-mono text-[22px] font-bold leading-none tabular-nums" style={{ color: "#fff", textShadow: `0 0 12px ${accent}` }}>{v}</div>
+              <div className="rounded-lg bg-black/35 px-1 py-2 font-mono text-[18px] font-bold leading-none tabular-nums @min-[250px]:text-[22px]" style={{ color: "#fff", textShadow: `0 0 12px ${accent}` }}>{v}</div>
             ) : (
-              <div className="relative rounded-lg bg-white py-2 font-display text-[22px] font-bold leading-none tabular-nums text-[#14130F] shadow-md">
+              <div className="relative rounded-lg bg-white py-2 font-display text-[18px] font-bold leading-none tabular-nums text-[#14130F] @min-[250px]:text-[22px] shadow-md">
                 {v}
                 <i className="absolute inset-x-0 top-1/2 block h-px bg-black/15" />
               </div>

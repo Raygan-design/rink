@@ -461,7 +461,7 @@ function BlockCard(p: CardProps) {
             </a>
           </>
         )}
-        <button type="button" onClick={p.onToggle} className={cx("inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold hover:bg-app hover:text-ink", p.open && "bg-app text-ink")}><Palette size={14} /> Style</button>
+        <button type="button" onClick={p.onToggle} className={cx("inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold hover:bg-app hover:text-ink", p.open && "bg-app text-ink")}><Palette size={14} /> Customise</button>
         <span className="flex-1" />
         <button type="button" aria-label="Move up" disabled={p.first} onClick={() => p.onMove(-1)} className="rounded-lg p-1.5 hover:bg-app disabled:opacity-30">↑</button>
         <button type="button" aria-label="Move down" disabled={p.last} onClick={() => p.onMove(1)} className="rounded-lg p-1.5 hover:bg-app disabled:opacity-30">↓</button>
@@ -599,25 +599,6 @@ function DesignPanel({
         </div>
       </Section>
 
-      <Section title="Style" sub="One tap sets the colours, font and corners. Fine-tune below.">
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-          {VIBES.map((v) => {
-            const on = t.bg === v.theme.bg && t.button === v.theme.button && t.font === v.theme.font;
-            return (
-              <button key={v.key} type="button" onClick={() => onTheme(v.theme)}
-                className={cx("rounded-2xl border bg-surface p-2.5 text-left", on ? "border-accent ring-2 ring-accent" : "border-line hover:border-ink/30")}>
-                <span className="flex h-16 flex-col items-center justify-center gap-1 rounded-xl p-2" style={{ background: v.theme.bg }}>
-                  <i className="block h-3 w-3 rounded-full" style={{ background: v.theme.accent }} />
-                  <i className="block h-2.5 w-full rounded" style={{ background: v.theme.button, borderRadius: Math.min(v.theme.radius, 8) }} />
-                  <i className="block h-2.5 w-full rounded" style={{ background: v.theme.button, borderRadius: Math.min(v.theme.radius, 8) }} />
-                </span>
-                <span className="mt-2 block px-0.5 text-[13px] font-semibold">{v.name}</span>
-              </button>
-            );
-          })}
-        </div>
-      </Section>
-
       <Section title="Background">
         <div className="flex rounded-xl bg-subtle p-1">
           {([["solid", "Colour"], ["gradient", "Gradient"], ["image", "Photo"]] as const).map(([k, n]) => (
@@ -706,6 +687,26 @@ function DesignPanel({
           </label>
         </div>
       </Section>
+
+      <Section title="Start from a look" sub="Replaces your colours, font and corners with a ready-made set.">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          {VIBES.map((v) => {
+            const on = t.bg === v.theme.bg && t.button === v.theme.button && t.font === v.theme.font;
+            return (
+              <button key={v.key} type="button" onClick={() => onTheme(v.theme)}
+                className={cx("rounded-2xl border bg-surface p-2.5 text-left", on ? "border-accent ring-2 ring-accent" : "border-line hover:border-ink/30")}>
+                <span className="flex h-16 flex-col items-center justify-center gap-1 rounded-xl p-2" style={{ background: v.theme.bg }}>
+                  <i className="block h-3 w-3 rounded-full" style={{ background: v.theme.accent }} />
+                  <i className="block h-2.5 w-full rounded" style={{ background: v.theme.button, borderRadius: Math.min(v.theme.radius, 8) }} />
+                  <i className="block h-2.5 w-full rounded" style={{ background: v.theme.button, borderRadius: Math.min(v.theme.radius, 8) }} />
+                </span>
+                <span className="mt-2 block px-0.5 text-[13px] font-semibold">{v.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Section>
+
     </div>
   );
 }
