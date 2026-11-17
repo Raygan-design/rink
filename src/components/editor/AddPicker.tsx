@@ -4,14 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlignLeft, ArrowLeft, Clock, Heart, Hourglass, Image as ImageIcon, Link2, Loader2, MapPin, MessageCircle, Music, Play, Search, Type, X,
 } from "lucide-react";
-import { PlatformBadge } from "@/components/PlatformPicker";
+import { BrandTile } from "@/components/BrandIcon";
 import { embedFor } from "@/lib/embeds";
 import { buildUrl, LINK_PLATFORMS, platformByKey, titleFor, type LinkPlatform } from "@/lib/platforms";
 import type { BlockKind } from "@/lib/types";
-import { cx } from "@/lib/utils";
-
-type Cat = "Suggested" | "Social" | "Media" | "Contact" | "Events" | "Text" | "View all";
-const CATS: Cat[] = ["Suggested", "Social", "Media", "Contact", "Events", "Text", "View all"];
 
 const ICON: Partial<Record<BlockKind, React.ComponentType<{ size?: number }>>> = {
   link: Link2, heading: Type, note: AlignLeft, now: Clock, countdown: Hourglass, whatsapp: MessageCircle,
@@ -22,40 +18,30 @@ interface Option {
   id: string;
   label: string;
   desc: string;
-  cats: Cat[];
   platform?: LinkPlatform; // type a handle
   kind?: BlockKind;        // a block
   needsLink?: boolean;     // video / music: ask for the link first
+  tint?: string;           // card colour for blocks
+  wide?: boolean;
 }
 
-const social = (key: string, desc: string, cats: Cat[]): Option => ({ id: key, label: platformByKey(key).label, desc, cats, platform: platformByKey(key) });
+const plat = (key: string, desc = ""): Option => ({ id: key, label: platformByKey(key).label, desc, platform: platformByKey(key) });
 
-const OPTIONS: Option[] = [
-  social("instagram", "Link to your Instagram", ["Suggested", "Social"]),
-  { id: "video", label: "Video", desc: "YouTube, Vimeo or TikTok, plays on your page", cats: ["Suggested", "Media"], kind: "video", needsLink: true },
-  { id: "whatsapp", label: "WhatsApp chat", desc: "Let people message you", cats: ["Suggested", "Contact"], kind: "whatsapp" },
-  social("tiktok", "Link to your TikTok", ["Suggested", "Social"]),
-  { id: "countdown", label: "Countdown", desc: "Build hype for a launch", cats: ["Suggested", "Events"], kind: "countdown" },
-  { id: "tip", label: "Tip jar", desc: "Get paid with any payment link", cats: ["Suggested", "Contact"], kind: "tip" },
-  { id: "music", label: "Music", desc: "Spotify, Apple Music or SoundCloud, plays on your page", cats: ["Media"], kind: "music", needsLink: true },
-  { id: "photo", label: "Photo", desc: "Show a picture", cats: ["Media"], kind: "photo" },
-  social("youtube", "Link to your channel", ["Social"]),
-  social("x", "Link to your X profile", ["Social"]),
-  social("facebook", "Link to your page", ["Social"]),
-  social("linkedin", "Link to your profile", ["Social"]),
-  social("snapchat", "Link to your Snapchat", ["Social"]),
-  social("threads", "Link to your Threads", ["Social"]),
-  social("pinterest", "Link to your Pinterest", ["Social"]),
-  social("twitch", "Link to your channel", ["Social", "Media"]),
-  social("telegram", "Let people message you", ["Contact", "Social"]),
-  social("github", "Link to your code", ["Social"]),
-  social("spotify", "Link to your Spotify", ["Media"]),
-  social("soundcloud", "Link to your SoundCloud", ["Media"]),
-  { id: "map", label: "Map", desc: "Show where to find you", cats: ["Contact", "Events"], kind: "map" },
-  { id: "now", label: "Now", desc: "What you're up to right now", cats: ["Events", "Text"], kind: "now" },
-  { id: "heading", label: "Heading", desc: "Split your page into sections", cats: ["Text"], kind: "heading" },
-  { id: "note", label: "Note", desc: "A short message to visitors", cats: ["Text"], kind: "note" },
-  social("website", "Any web address", ["Social", "Contact"]),
+/** Platforms: shown as a grid of real logos. */
+const PLATFORMS: Option[] = ["instagram", "tiktok", "youtube", "whatsapp", "x", "facebook", "linkedin", "snapchat", "threads", "telegram", "pinterest", "twitch", "spotify", "apple-music", "soundcloud", "github", "website"].map((k) => plat(k));
+
+/** Things that make a page feel like yours. Each has its own colour. */
+const BLOCKS: Option[] = [
+  { id: "video", label: "Video", desc: "Plays right on your page", kind: "video", needsLink: true, tint: "#FFE0DC", wide: true },
+  { id: "countdown", label: "Countdown", desc: "Build hype for a launch", kind: "countdown", tint: "#FFE3C7", wide: true },
+  { id: "music", label: "Music", desc: "Spotify, Apple, SoundCloud", kind: "music", needsLink: true, tint: "#D9F5E3" },
+  { id: "whatsapp", label: "WhatsApp chat", desc: "Let people message you", kind: "whatsapp", tint: "#DDF7E8" },
+  { id: "tip", label: "Tip jar", desc: "Get paid by link", kind: "tip", tint: "#FFE1EA" },
+  { id: "photo", label: "Photo", desc: "Show a picture", kind: "photo", tint: "#E3E7FF" },
+  { id: "map", label: "Map", desc: "Where to find you", kind: "map", tint: "#FFF1BF" },
+  { id: "now", label: "Now", desc: "What you're up to", kind: "now", tint: "#EADDFB" },
+  { id: "note", label: "Note", desc: "A message to visitors", kind: "note", tint: "#EFEBE0" },
+  { id: "heading", label: "Heading", desc: "Split into sections", kind: "heading", tint: "#EFEBE0" },
 ];
 
 type Step = { type: "platform"; p: LinkPlatform } | { type: "embed"; kind: "video" | "music" };
@@ -69,7 +55,6 @@ const looksLikeLink = (v: string) => /^https?:\/\//i.test(v) || /^[\w-]+(\.[\w-]
 
 export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; onClose: () => void; api: PickerApi; linksOnly?: boolean }) {
   const [query, setQuery] = useState("");
-  const [cat, setCat] = useState<Cat>("Suggested");
   const [step, setStep] = useState<Step | null>(null);
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
@@ -78,7 +63,7 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
 
   useEffect(() => {
     if (!open) return;
-    setQuery(""); setCat("Suggested"); setStep(null); setValue(""); setError(""); setBusy(false);
+    setQuery(""); setStep(null); setValue(""); setError(""); setBusy(false);
     setTimeout(() => input.current?.focus(), 30);
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", esc);
@@ -87,13 +72,10 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
 
   useEffect(() => { if (step) setTimeout(() => input.current?.focus(), 30); }, [step]);
 
-  const list = useMemo(() => {
-    const pool = linksOnly ? OPTIONS.filter((o) => o.platform) : OPTIONS;
-    const q = query.trim().toLowerCase();
-    if (q) return pool.filter((o) => (o.label + " " + o.desc).toLowerCase().includes(q));
-    if (linksOnly) return pool;
-    return cat === "View all" ? pool : pool.filter((o) => o.cats.includes(cat));
-  }, [query, cat, linksOnly]);
+  const q = query.trim().toLowerCase();
+  const match = (o: Option) => !q || (o.label + " " + o.desc).toLowerCase().includes(q);
+  const platforms = useMemo(() => PLATFORMS.filter(match), [q]); // eslint-disable-line react-hooks/exhaustive-deps
+  const blocks = useMemo(() => (linksOnly ? [] : BLOCKS.filter(match)), [q, linksOnly]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!open) return null;
 
@@ -134,11 +116,11 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/45 p-4 pt-[8vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div role="dialog" aria-label="Add to your page" className="flex max-h-[84vh] w-full max-w-[760px] flex-col rounded-[24px] bg-surface p-5 shadow-2xl sm:p-7">
+      <div role="dialog" aria-label="Add to your page" className="flex max-h-[84vh] w-full max-w-[720px] flex-col rounded-[24px] bg-surface p-5 shadow-2xl sm:p-7">
         <div className="mb-4 flex items-center gap-2">
           {step && <button type="button" aria-label="Back" onClick={() => { setStep(null); setError(""); }} className="rounded-lg p-1.5 hover:bg-app"><ArrowLeft size={18} /></button>}
           <h2 className="flex-1 font-display text-xl font-bold">
-            {step ? (step.type === "platform" ? `Add ${step.p.label}` : step.kind === "video" ? "Add a video" : "Add music") : linksOnly ? "Add a link" : "Add to your page"}
+            {step ? (step.type === "platform" ? `Add ${step.p.label}` : step.kind === "video" ? "Add a video" : "Add music") : linksOnly ? "Add a link" : "What are we adding?"}
           </h2>
           <button type="button" aria-label="Close" onClick={onClose} className="rounded-lg p-1.5 hover:bg-app"><X size={20} /></button>
         </div>
@@ -147,7 +129,7 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
           <form onSubmit={(e) => { e.preventDefault(); submitStep(); }} className="space-y-3 pb-2">
             <div className="flex items-center gap-2">
               <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-app px-3.5 focus-within:border-ink focus-within:bg-surface">
-                {step.type === "platform" && <PlatformBadge p={step.p} size={26} />}
+                {step.type === "platform" && <BrandTile k={step.p.key} size={26} />}
                 {step.type === "platform" && step.p.prefix && <span className="shrink-0 text-sm text-muted">{step.p.prefix}</span>}
                 <input ref={input} value={value} onChange={(e) => { setValue(e.target.value); setError(""); }} autoComplete="off"
                   inputMode={step.type === "platform" && step.p.key === "whatsapp" ? "tel" : "url"}
@@ -175,48 +157,62 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
             </form>
             {error && <p role="alert" className="mb-2 text-xs font-medium text-danger">{error}</p>}
 
-            <div className="flex min-h-0 flex-1 flex-col gap-4 sm:flex-row">
-              {!query && !linksOnly && (
-                <nav className="flex shrink-0 gap-1 overflow-x-auto sm:w-40 sm:flex-col">
-                  {CATS.map((c) => (
-                    <button key={c} type="button" onClick={() => setCat(c)}
-                      className={cx("shrink-0 rounded-[10px] px-3.5 py-2.5 text-left text-sm", cat === c ? "bg-app font-semibold" : "font-medium text-muted hover:bg-app")}>{c}</button>
-                  ))}
-                </nav>
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto pb-1">
+              {pastedIsLink && (
+                <button type="button" onClick={submitPasted} disabled={busy}
+                  className="flex w-full items-center gap-3.5 rounded-2xl border-2 border-accent bg-accent-soft p-3 text-left">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent text-white">{busy ? <Loader2 size={18} className="animate-spin" /> : <Link2 size={18} />}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-semibold">{embedKind ? (embedKind === "video" ? "Add this video" : "Add this music") : "Add this link"}</span>
+                    <span className="block truncate text-[13px] text-muted">{pasted}</span>
+                  </span>
+                  <span className="text-xs font-semibold text-accent">Enter ↵</span>
+                </button>
               )}
-              <div className="min-h-0 flex-1 overflow-y-auto">
-                {pastedIsLink && (
-                  <button type="button" onClick={submitPasted} disabled={busy}
-                    className="mb-2 flex w-full items-center gap-3.5 rounded-xl border-2 border-accent bg-accent-soft p-3 text-left">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-white">{busy ? <Loader2 size={18} className="animate-spin" /> : <Link2 size={18} />}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] font-semibold">{embedKind ? (embedKind === "video" ? "Add this video" : "Add this music") : "Add this link"}</span>
-                      <span className="block truncate text-[13px] text-muted">{pasted}</span>
-                    </span>
-                    <span className="text-xs font-semibold text-accent">Enter ↵</span>
-                  </button>
-                )}
-                {list.length === 0 && !pastedIsLink && <p className="px-2 py-8 text-center text-sm text-muted">Nothing matches “{query}”. Paste a link to add it.</p>}
-                <ul>
-                  {list.map((o) => {
-                    const Icon = o.kind ? ICON[o.kind] : null;
-                    return (
+
+              {platforms.length > 0 && (
+                <section>
+                  <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-muted">{linksOnly ? "Where does it go?" : "Link to a platform"}</h3>
+                  <ul className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+                    {platforms.map((o) => (
                       <li key={o.id}>
-                        <button type="button" onClick={() => choose(o)} disabled={busy} className="flex w-full items-center gap-3.5 rounded-xl p-2.5 text-left hover:bg-app">
-                          {o.platform ? <PlatformBadge p={o.platform} size={40} /> : (
-                            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">{Icon && <Icon size={19} />}</span>
-                          )}
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-[15px] font-semibold">{o.label}</span>
-                            <span className="block truncate text-[13px] text-muted">{o.desc}</span>
-                          </span>
-                          <span className="text-lg text-muted">›</span>
+                        <button type="button" onClick={() => choose(o)} disabled={busy}
+                          className="group flex w-full flex-col items-center gap-2 rounded-2xl bg-app px-1 py-3 transition hover:-translate-y-0.5 hover:bg-subtle hover:shadow-md">
+                          <BrandTile k={o.platform!.key} size={44} />
+                          <span className="max-w-full truncate px-1 text-[11px] font-semibold">{o.label}</span>
                         </button>
                       </li>
-                    );
-                  })}
-                </ul>
-              </div>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {blocks.length > 0 && (
+                <section>
+                  <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-muted">Make it yours</h3>
+                  <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    {blocks.map((o) => {
+                      const Icon = ICON[o.kind!];
+                      return (
+                        <li key={o.id} className={o.wide ? "col-span-2" : ""}>
+                          <button type="button" onClick={() => choose(o)} disabled={busy} style={{ background: o.tint }}
+                            className="flex h-full min-h-[88px] w-full flex-col justify-between rounded-2xl p-3.5 text-left transition hover:-translate-y-0.5 hover:shadow-md">
+                            <span className="grid h-8 w-8 place-items-center rounded-full bg-white/80 text-ink">{Icon && <Icon size={16} />}</span>
+                            <span className="mt-3 block">
+                              <span className="block text-[14px] font-bold leading-tight">{o.label}</span>
+                              <span className="mt-0.5 block text-[11.5px] leading-snug text-ink/60">{o.desc}</span>
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              )}
+
+              {platforms.length === 0 && blocks.length === 0 && !pastedIsLink && (
+                <p className="px-2 py-8 text-center text-sm text-muted">Nothing matches “{query}”. Paste a link to add it.</p>
+              )}
             </div>
           </>
         )}

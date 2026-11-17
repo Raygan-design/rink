@@ -9,6 +9,7 @@ import {
   addBlock, addLink, deleteBlock, reorderBlocks, saveDesign, saveProfile, saveSocials, updateBlock, uploadAvatar, uploadBlockImage,
   type BlockPatch,
 } from "@/app/dashboard/editor-actions";
+import { BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
 import { CopyButton } from "@/components/CopyButton";
 import { AddPicker } from "@/components/editor/AddPicker";
 import { ShareModal, SocialsEditor } from "@/components/editor/extras";
@@ -409,7 +410,7 @@ function BlockCard(p: CardProps) {
             <div className="space-y-0.5">
               <div className="flex items-center gap-2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {b.link && <img src={favicon(b.link.destination)} alt="" width={18} height={18} className="h-[18px] w-[18px] shrink-0 rounded" />}
+                {b.link && (brandKeyForUrl(b.link.destination) ? <BrandTile k={brandKeyForUrl(b.link.destination)!} size={22} radius={7} /> : <img src={favicon(b.link.destination)} alt="" width={18} height={18} className="h-[18px] w-[18px] shrink-0 rounded" />)}
                 <input value={b.data.title ?? ""} onChange={(e) => p.onPatch({ title: e.target.value })} placeholder="Title" aria-label="Link title"
                   className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[15px] font-semibold hover:border-line focus:border-ink" />
               </div>

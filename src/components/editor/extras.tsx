@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Download, Loader2, Plus, X } from "lucide-react";
 import QRCode from "qrcode";
 import { CopyButton } from "@/components/CopyButton";
+import { BrandTile } from "@/components/BrandIcon";
 import { PlatformSelect } from "@/components/PlatformPicker";
 import { buildUrl, platformByKey } from "@/lib/platforms";
 import type { Social } from "@/lib/types";
@@ -33,8 +34,7 @@ export function SocialsEditor({ socials, onChange }: { socials: Social[]; onChan
         <ul className="mt-3 flex flex-wrap gap-2">
           {socials.map((x, i) => (
             <li key={i} className="flex items-center gap-2 rounded-full border border-line bg-app py-1 pl-1.5 pr-1">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`https://www.google.com/s2/favicons?domain=${hostOf(x.url)}&sz=64`} alt="" width={18} height={18} className="h-[18px] w-[18px] rounded" />
+              <BrandTile k={x.platform} size={20} />
               <span className="max-w-[160px] truncate text-xs font-medium">{platformByKey(x.platform).label}</span>
               <button type="button" aria-label={`Remove ${x.platform}`} onClick={() => onChange(socials.filter((_, j) => j !== i))} className="rounded-full p-1 text-muted hover:bg-subtle hover:text-ink"><X size={13} /></button>
             </li>

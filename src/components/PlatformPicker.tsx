@@ -3,14 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Globe, Loader2, Plus } from "lucide-react";
 import { buildUrl, LINK_PLATFORMS, platformByKey, titleFor, type LinkPlatform } from "@/lib/platforms";
+import { BrandTile } from "@/components/BrandIcon";
 import { cx } from "@/lib/utils";
 
 export function PlatformBadge({ p, size = 28 }: { p: LinkPlatform; size?: number }) {
-  return (
-    <span className="grid shrink-0 place-items-center rounded-lg font-bold text-white" style={{ background: p.color, width: size, height: size, fontSize: size * 0.38 }}>
-      {p.key === "website" ? <Globe size={size * 0.55} /> : p.abbr}
-    </span>
-  );
+  return <BrandTile k={p.key} size={size} radius={size * 0.3} />;
 }
 
 /** Compact dropdown with every platform. Used on each row in onboarding. */

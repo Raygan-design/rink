@@ -1,8 +1,9 @@
 import type { CSSProperties, ReactNode } from "react";
-import { ArrowUpRight, Clock, Heart, Image as ImageIcon, MapPin, MessageCircle, Music, Play } from "lucide-react";
+import { ArrowUpRight, Clock, Globe, Heart, Image as ImageIcon, MapPin, MessageCircle, Music, Play } from "lucide-react";
 import { FONTS } from "@/lib/font-stacks";
 import type { BlockRow, BlockSize, PageRow } from "@/lib/types";
 import { hostOf, readableOn } from "@/lib/utils";
+import { BRAND, BrandGlyph, BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
 import { embedFor } from "@/lib/embeds";
 
 type Variant = "bento" | "list" | "hero";
@@ -132,7 +133,8 @@ function Tile({ b, variant, page, tag, preview }: { b: BlockRow; variant: Varian
       break;
     default: { // link
       const dest = b.link?.destination ?? b.data.url ?? "";
-      const icon = dest ? (
+      const brand = dest ? brandKeyForUrl(dest) : null;
+      const icon = brand ? <BrandTile k={brand} size={26} radius={8} /> : dest ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={`https://www.google.com/s2/favicons?domain=${hostOf(dest)}&sz=64`} alt="" width={24} height={24} className="h-6 w-6 rounded-md bg-white/60 object-contain" />
       ) : null;
@@ -252,10 +254,7 @@ export function PublicPage({ page, blocks, tag, preview }: Props) {
         {socials.length > 0 && (
           <div className="mb-6 flex flex-wrap gap-2.5">
             {socials.map((x, i) => {
-              const icon = (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={`https://www.google.com/s2/favicons?domain=${hostOf(x.url)}&sz=64`} alt={x.platform} width={20} height={20} className="h-5 w-5 rounded" />
-              );
+              const icon = BRAND[x.platform] ? <BrandGlyph k={x.platform} size={20} color={t.buttonText} /> : <Globe size={20} color={t.buttonText} aria-hidden />;
               const cls = "grid h-10 w-10 place-items-center rounded-full";
               const st = { background: t.button };
               return preview
