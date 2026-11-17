@@ -91,7 +91,7 @@ export async function signInWithGoogle() {
     provider: "google",
     options: { redirectTo: `${BRAND.siteUrl}/auth/callback?next=/dashboard` },
   });
-  if (error || !data.url) redirect("/login");
+  if (error || !data.url) redirect("/login?error=google");
   redirect(data.url);
 }
 
