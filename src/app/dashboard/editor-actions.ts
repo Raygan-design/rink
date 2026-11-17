@@ -56,6 +56,9 @@ export async function saveDesign(input: { layout: Layout; theme: Theme }): Promi
     bgMode: ["solid", "gradient", "image"].includes(t.bgMode ?? "") ? t.bgMode : "solid",
     btnStyle: ["solid", "outline", "soft"].includes(t.btnStyle ?? "") ? t.btnStyle : "solid",
     shadow: ["none", "soft", "hard"].includes(t.shadow ?? "") ? t.shadow : "none",
+    header: ["row", "stacked", "name"].includes(t.header ?? "") ? t.header : "row",
+    avatar: ["circle", "rounded", "none"].includes(t.avatar ?? "") ? t.avatar : "circle",
+    headerAlign: ["left", "centre"].includes(t.headerAlign ?? "") ? t.headerAlign : undefined,
   };
   const { error } = await supabase.from("pages").update({ layout: input.layout, theme }).eq("id", page.id);
   if (error) return fail(error.message);

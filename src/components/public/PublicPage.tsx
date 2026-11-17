@@ -263,6 +263,12 @@ export function PublicPage({ page, blocks, tag, preview, greeting, edit }: Props
   const live = edit ? blocks : blocks.filter((b) => isLive(b)).sort((a, b) => a.position - b.position);
   const textOnBg = t.text || readableOn(t.bg);
   const initial = (page.display_name || page.username || "?").slice(0, 1).toUpperCase();
+  // How the name shows at the top. Unset keeps the original: a row, round picture, left.
+  const headStyle = t.header ?? "row";
+  const avatarShape = t.avatar ?? "circle";
+  const centred = (t.headerAlign ?? (headStyle === "stacked" ? "centre" : "left")) === "centre";
+  const showPicture = headStyle !== "name" && avatarShape !== "none";
+  const pictureCls = avatarShape === "rounded" ? "rounded-2xl" : "rounded-full";
 
   const renderHeading = (b: BlockRow) => (
     <h2 key={b.id} className={["col-span-2 mt-3 rounded-lg text-lg font-bold", edit ? "cursor-pointer outline-offset-4 " + (edit.selected === b.id ? "outline outline-[3px] outline-accent" : "hover:outline hover:outline-2 hover:outline-ink/25") : ""].join(" ")}
@@ -305,15 +311,23 @@ export function PublicPage({ page, blocks, tag, preview, greeting, edit }: Props
       style={{ background, color: textOnBg, fontFamily: FONTS[t.font]?.stack }}
     >
       <div className="mx-auto max-w-[440px]">
-        <header className={["mb-6 flex items-center gap-4 rounded-2xl", edit?.onProfile ? "-m-2 cursor-pointer p-2 hover:outline hover:outline-2 hover:outline-ink/25" : ""].join(" ")} onClick={edit?.onProfile}>
-          {page.avatar_url ? (
+        <header
+          className={[
+            "mb-6 rounded-2xl",
+            headStyle === "row" ? "flex items-center gap-4" : "flex flex-col gap-3",
+            centred ? (headStyle === "row" ? "justify-center text-center" : "items-center text-center") : "",
+            edit?.onProfile ? "-m-2 cursor-pointer p-2 hover:outline hover:outline-2 hover:outline-ink/25" : "",
+          ].join(" ")}
+          onClick={edit?.onProfile}
+        >
+          {showPicture && (page.avatar_url ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={page.avatar_url} alt="" className="h-16 w-16 rounded-full object-cover" />
+            <img src={page.avatar_url} alt="" className={`h-16 w-16 shrink-0 object-cover ${pictureCls}`} />
           ) : (
-            <div className="grid h-16 w-16 shrink-0 place-items-center rounded-full text-2xl font-bold" style={{ background: t.accent, color: readableOn(t.accent) }}>{initial}</div>
-          )}
+            <div className={`grid h-16 w-16 shrink-0 place-items-center text-2xl font-bold ${pictureCls}`} style={{ background: t.accent, color: readableOn(t.accent) }}>{initial}</div>
+          ))}
           <div className="min-w-0">
-            <h1 className="truncate text-[22px] font-bold leading-tight" style={{ letterSpacing: "-0.03em" }}>{page.display_name || `@${page.username}`}</h1>
+            <h1 className={`text-[22px] font-bold leading-tight ${headStyle === "row" ? "truncate" : ""}`} style={{ letterSpacing: "-0.03em" }}>{page.display_name || `@${page.username}`}</h1>
             {page.bio && <p className="mt-1 text-[13px] leading-snug opacity-70">{page.bio}</p>}
           </div>
         </header>

@@ -9,6 +9,10 @@ export type BlockKind =
   | "whatsapp" | "tip" | "map" | "video" | "music" | "photo";
 
 export type BgMode = "solid" | "gradient" | "image";
+/** How the name and picture sit at the top of a page. */
+export type HeaderStyle = "row" | "stacked" | "name";
+export type AvatarShape = "circle" | "rounded" | "none";
+export type HeaderAlign = "left" | "centre";
 export type BtnStyle = "solid" | "outline" | "soft";
 export type ShadowKind = "none" | "soft" | "hard";
 
@@ -26,6 +30,10 @@ export interface Theme {
   bgImage?: string;
   btnStyle?: BtnStyle;
   shadow?: ShadowKind;
+  /** header: how the name shows. Unset means the original row with a round picture, aligned left. */
+  header?: HeaderStyle;
+  avatar?: AvatarShape;
+  headerAlign?: HeaderAlign;
 }
 
 export interface Social { platform: string; url: string }

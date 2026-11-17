@@ -952,6 +952,49 @@ function DesignPanel({
   return (
     <div className="space-y-7">
       <section>
+        <PanelTitle title="Header" sub="how your name shows" />
+        <div className="grid grid-cols-3 gap-2.5">
+          {([["row", "Row"], ["stacked", "Stacked"], ["name", "Name only"]] as const).map(([k, label]) => (
+            <button key={k} type="button" onClick={() => onTheme({ header: k })} className={choice((t.header ?? "row") === k)}>
+              <span className="flex h-[46px] w-full items-center justify-center gap-1.5 rounded-xl bg-app p-2">
+                {k === "row" && (
+                  <>
+                    <i className="block h-4 w-4 shrink-0 rounded-full bg-accent" />
+                    <span className="flex-1 space-y-1"><i className="block h-1.5 w-full rounded bg-ink" /><i className="block h-1 w-2/3 rounded bg-line" /></span>
+                  </>
+                )}
+                {k === "stacked" && <span className="flex flex-col items-center gap-1"><i className="block h-4 w-4 rounded-full bg-accent" /><i className="block h-1.5 w-10 rounded bg-ink" /><i className="block h-1 w-7 rounded bg-line" /></span>}
+                {k === "name" && <span className="flex flex-col items-center gap-1"><i className="block h-1.5 w-12 rounded bg-ink" /><i className="block h-1 w-8 rounded bg-line" /></span>}
+              </span>
+              <span className="text-xs font-semibold">{label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <div>
+            <p className="mb-1.5 text-xs text-muted">Picture</p>
+            <div className="flex gap-2">
+              {([["circle", "Circle"], ["rounded", "Rounded"], ["none", "No picture"]] as const).map(([k, label]) => (
+                <button key={k} type="button" aria-label={label} title={label} onClick={() => onTheme({ avatar: k })}
+                  className={cx("grid h-10 flex-1 place-items-center rounded-xl border bg-surface", (t.avatar ?? "circle") === k ? "border-2 border-ink" : "border-line hover:border-ink/30")}>
+                  {k === "none" ? <span className="text-xs font-medium text-muted">None</span> : <i className={cx("block h-4 w-4 bg-line", k === "circle" ? "rounded-full" : "rounded-md")} />}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="mb-1.5 text-xs text-muted">Align</p>
+            <div className="flex rounded-xl bg-subtle p-1">
+              {([["left", "Left"], ["centre", "Centre"]] as const).map(([k, label]) => (
+                <button key={k} type="button" onClick={() => onTheme({ headerAlign: k })}
+                  className={segBtn((t.headerAlign ?? ((t.header ?? "row") === "stacked" ? "centre" : "left")) === k)}>{label}</button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section>
         <PanelTitle title="Layout" />
         <div className="grid grid-cols-3 gap-2.5">
           {([["list", "List"], ["bento", "Bento"], ["featured", "Featured"]] as const).map(([k, n]) => (
