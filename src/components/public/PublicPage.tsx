@@ -9,7 +9,7 @@ import { SeenMarker } from "@/components/public/SeenMarker";
 import { embedFor } from "@/lib/embeds";
 import { videoThumb } from "@/lib/thumbs";
 
-type Variant = "bento" | "list" | "hero";
+export type Variant = "bento" | "list" | "hero";
 
 interface Props {
   page: Pick<PageRow, "display_name" | "bio" | "avatar_url" | "layout" | "theme" | "username" | "socials"> & { id?: string };
@@ -41,7 +41,7 @@ function hrefFor(b: BlockRow, tag?: string): string | null {
   return b.data.url || null;
 }
 
-const SPAN: Record<BlockSize, string> = {
+export const SPAN: Record<BlockSize, string> = {
   s: "col-span-1 row-span-1",
   w: "col-span-2 row-span-1",
   t: "col-span-1 row-span-2",
@@ -58,7 +58,7 @@ function remaining(iso?: string) {
   return `${String(d).padStart(2, "0")}d  ${String(h).padStart(2, "0")}h  ${String(m).padStart(2, "0")}m`;
 }
 
-function Tile({ b, variant, page, tag, preview }: { b: BlockRow; variant: Variant; page: Props["page"]; tag?: string; preview?: boolean }) {
+export function Tile({ b, variant, page, tag, preview }: { b: BlockRow; variant: Variant; page: Props["page"]; tag?: string; preview?: boolean }) {
   const t = page.theme;
   const embed = (b.kind === "video" || b.kind === "music") && (!b.data.look || b.data.look === "player") ? embedFor(b.data.url) : null;
   if (embed) {
@@ -223,6 +223,12 @@ function Stack({ icon, title, sub, compact }: { icon: ReactNode; title: string; 
   );
 }
 
+export function pageBackground(t: PageRow["theme"]) {
+  return t.bgMode === "gradient" && t.bg2 ? `linear-gradient(160deg, ${t.bg}, ${t.bg2})`
+    : t.bgMode === "image" && t.bgImage ? `${t.bg} url(${t.bgImage}) center / cover`
+    : t.bg;
+}
+
 export function PublicPage({ page, blocks, tag, preview, greeting }: Props) {
   const t = page.theme;
   const live = blocks.filter((b) => isLive(b)).sort((a, b) => a.position - b.position);
@@ -260,10 +266,7 @@ export function PublicPage({ page, blocks, tag, preview, greeting }: Props) {
     );
   }
 
-  const background =
-    t.bgMode === "gradient" && t.bg2 ? `linear-gradient(160deg, ${t.bg}, ${t.bg2})`
-    : t.bgMode === "image" && t.bgImage ? `${t.bg} url(${t.bgImage}) center / cover`
-    : t.bg;
+  const background = pageBackground(t);
   const socials = page.socials ?? [];
 
   return (
