@@ -5,6 +5,16 @@ const PROTECTED = ["/dashboard", "/onboarding"];
 const AUTH_ONLY = ["/login", "/signup", "/forgot-password"];
 
 export async function middleware(request: NextRequest) {
+  // A confirmation / reset link that lands on the home page with ?code=...
+  // (e.g. when the redirect allow-list didn't match) still gets finished.
+  const code = request.nextUrl.searchParams.get("code");
+  if (code && request.nextUrl.pathname === "/") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/auth/callback";
+    url.search = `?code=${encodeURIComponent(code)}&next=/onboarding`;
+    return NextResponse.redirect(url);
+  }
+
   const { response, user, configured } = await updateSession(request);
   if (!configured) return response;
 

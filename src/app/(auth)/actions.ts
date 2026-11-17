@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { BRAND } from "@/lib/brand";
 import { createClient, hasSupabase } from "@/lib/supabase/server";
 
-export interface FormState { error?: string; message?: string }
+/** `resend` is set when the email still needs confirming, so the form can offer a new link. */
+export interface FormState { error?: string; message?: string; resend?: string }
 
 const NOT_CONFIGURED: FormState = {
   error: "Supabase isn't set up yet. Add your keys to .env.local (see README).",
@@ -18,12 +19,33 @@ const safeNext = (v: FormDataEntryValue | null) => {
 export async function login(_: FormState, formData: FormData): Promise<FormState> {
   if (!hasSupabase()) return NOT_CONFIGURED;
   const supabase = await createClient();
+  const email = String(formData.get("email") ?? "").trim();
   const { error } = await supabase.auth.signInWithPassword({
-    email: String(formData.get("email") ?? "").trim(),
+    email,
     password: String(formData.get("password") ?? ""),
   });
-  if (error) return { error: error.message };
+  if (error) {
+    if (/not confirmed/i.test(error.message)) {
+      return { error: "Your email isn't confirmed yet. Check your inbox for the link, or send a new one.", resend: email };
+    }
+    if (/invalid login/i.test(error.message)) {
+      return { error: "That email or password isn't right. Forgot it? Use “Forgot password?” below." };
+    }
+    return { error: error.message };
+  }
   redirect(safeNext(formData.get("next")));
+}
+
+export async function resendConfirmation(_: FormState, formData: FormData): Promise<FormState> {
+  if (!hasSupabase()) return NOT_CONFIGURED;
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resend({
+    type: "signup",
+    email: String(formData.get("email") ?? "").trim(),
+    options: { emailRedirectTo: `${BRAND.siteUrl}/auth/callback?next=/onboarding` },
+  });
+  if (error) return { error: error.message };
+  return { message: "Sent. Check your inbox (and spam) for a new confirmation link." };
 }
 
 export async function signup(_: FormState, formData: FormData): Promise<FormState> {

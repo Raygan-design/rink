@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { useState } from "react";
-import { login, requestReset, signInWithGoogle, signup, updatePassword, type FormState } from "@/app/(auth)/actions";
+import { login, requestReset, resendConfirmation, signInWithGoogle, signup, updatePassword, type FormState } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui";
 
 const input = "w-full rounded-xl border border-line bg-surface px-3.5 py-3 text-sm placeholder:text-muted/70 focus:border-ink";
@@ -65,16 +65,30 @@ export function Divider({ children }: { children: React.ReactNode }) {
   );
 }
 
+function ResendConfirmation({ email }: { email: string }) {
+  const [state, action, pending] = useActionState(resendConfirmation, {});
+  return (
+    <form action={action} className="space-y-3 rounded-xl border border-line bg-surface p-3.5">
+      <input type="hidden" name="email" value={email} />
+      <Notice state={state} />
+      <Button kind="ghost" className="w-full" disabled={pending}>{pending ? "Sending…" : `Send a new confirmation link to ${email}`}</Button>
+    </form>
+  );
+}
+
 export function LoginForm({ next }: { next?: string }) {
   const [state, action, pending] = useActionState(login, {});
   return (
-    <form action={action} className="space-y-4">
-      <input type="hidden" name="next" value={next ?? "/dashboard"} />
-      <Notice state={state} />
-      <EmailField />
-      <PasswordField extra={<Link href="/forgot-password" className="text-xs font-semibold text-accent">Forgot password?</Link>} />
-      <Button kind="accent" className="w-full" disabled={pending}>{pending ? "Logging in…" : "Log in"}</Button>
-    </form>
+    <div className="space-y-4">
+      <form action={action} className="space-y-4">
+        <input type="hidden" name="next" value={next ?? "/dashboard"} />
+        <Notice state={state} />
+        <EmailField />
+        <PasswordField extra={<Link href="/forgot-password" className="text-xs font-semibold text-accent">Forgot password?</Link>} />
+        <Button kind="accent" className="w-full" disabled={pending}>{pending ? "Logging in…" : "Log in"}</Button>
+      </form>
+      {state.resend && <ResendConfirmation email={state.resend} />}
+    </div>
   );
 }
 
@@ -86,6 +100,9 @@ export function SignupForm() {
       <EmailField />
       <PasswordField autoComplete="new-password" />
       <Button kind="accent" className="w-full" disabled={pending}>{pending ? "Creating…" : "Create my page"}</Button>
+      {state.message && (
+        <p className="text-center text-sm">After you confirm, <Link href="/login" className="font-semibold text-accent">log in here</Link>.</p>
+      )}
       <p className="text-center text-xs text-muted">By continuing you agree to our Terms and Privacy Policy.</p>
     </form>
   );
