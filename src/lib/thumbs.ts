@@ -1,0 +1,14 @@
+/** A picture for a video link, with no API key needed. YouTube and Vimeo for now. */
+export function videoThumb(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  let u: URL;
+  try { u = new URL(/^https?:\/\//i.test(raw.trim()) ? raw.trim() : `https://${raw.trim()}`); } catch { return null; }
+  const host = u.hostname.replace(/^www\.|^m\./, "");
+  const parts = u.pathname.split("/").filter(Boolean);
+  let id: string | null = null;
+  if (host === "youtu.be") id = parts[0] ?? null;
+  else if (host.endsWith("youtube.com")) id = u.searchParams.get("v") ?? (["shorts", "embed", "live"].includes(parts[0]) ? parts[1] ?? null : null);
+  if (id && /^[\w-]{6,20}$/.test(id)) return `https://img.youtube.com/vi/${id}/hqdefault.jpg`;
+  if (host === "vimeo.com" && /^\d+$/.test(parts[0] ?? "")) return `https://vumbnail.com/${parts[0]}.jpg`;
+  return null;
+}

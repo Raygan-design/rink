@@ -7,6 +7,7 @@ import { BRAND, BrandGlyph, BrandTile, brandKeyForUrl } from "@/components/Brand
 import { Countdown, type CountdownStyle } from "@/components/public/Countdown";
 import { SeenMarker } from "@/components/public/SeenMarker";
 import { embedFor } from "@/lib/embeds";
+import { videoThumb } from "@/lib/thumbs";
 
 type Variant = "bento" | "list" | "hero";
 
@@ -153,10 +154,38 @@ function Tile({ b, variant, page, tag, preview }: { b: BlockRow; variant: Varian
     }
   }
 
+  // A picture on the card: the video's own thumbnail, or an image the owner uploaded.
+  const pictureKinds = ["link", "video", "music", "whatsapp", "tip", "map"];
+  const target = b.link?.destination ?? b.data.url;
+  const mode = b.data.thumb || (b.kind === "video" ? "video" : "icon");
+  const picture = pictureKinds.includes(b.kind) && look !== "bold"
+    ? (mode === "image" ? b.data.image || null : mode === "video" ? videoThumb(target) : null)
+    : null;
+  if (picture) {
+    const isVideo = mode === "video" || b.kind === "video";
+    if (compact) {
+      body = (
+        <div className="flex items-center gap-3 text-left">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={picture} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
+          <div className="min-w-0"><p className="truncate text-[15px] font-semibold">{title}</p>{sub && <p className="truncate text-xs opacity-60">{sub}</p>}</div>
+        </div>
+      );
+    } else {
+      fg = "#FFFFFF";
+      extra = { backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(0,0,0,0.72)), url(${picture})`, backgroundSize: "cover", backgroundPosition: "center" };
+      body = (
+        <div className="flex h-full min-h-[130px] flex-col justify-between">
+          {isVideo ? <span className="mx-auto mt-2 grid h-11 w-11 place-items-center rounded-full bg-white/90 text-[#FF1A1A]"><Play size={18} fill="currentColor" /></span> : <span />}
+          <div><p className="text-base font-bold leading-snug">{title}</p>{sub && <p className="mt-0.5 text-xs opacity-75">{sub}</p>}</div>
+        </div>
+      );
+    }
+  }
   if (look === "bold" && b.kind !== "photo") { bg = t.accent; fg = readableOn(t.accent); }
   const style: CSSProperties = { background: bg, color: fg, borderRadius: t.radius + (hero ? 8 : 0), ...extra };
   if (b.kind === "photo" && (look === "square" || look === "round")) { style.aspectRatio = "1 / 1"; if (look === "round") style.borderRadius = 9999; }
-  if (b.data.bg) { style.background = b.data.bg; }
+  if (b.data.bg) { if (picture || b.kind === "photo") style.backgroundColor = b.data.bg; else style.background = b.data.bg; }
   if (b.data.fg) { style.color = b.data.fg; }
   // Button style and shadow follow the theme for the "themed" tiles (links), like Linktree's button settings.
   if (b.kind === "link" && look !== "bold" && !b.data.bg) {

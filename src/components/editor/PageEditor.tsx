@@ -16,6 +16,7 @@ import { ShareModal, SocialsEditor } from "@/components/editor/extras";
 import { PublicPage } from "@/components/public/PublicPage";
 import { FIELDS, LOOKS } from "@/lib/blocks";
 import { embedFor } from "@/lib/embeds";
+import { videoThumb } from "@/lib/thumbs";
 import { shortUrl } from "@/lib/brand";
 import { FONTS } from "@/lib/font-stacks";
 import { VIBES } from "@/lib/presets";
@@ -461,14 +462,14 @@ function BlockCard(p: CardProps) {
             </a>
           </>
         )}
-        <button type="button" onClick={p.onToggle} className={cx("inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold hover:bg-app hover:text-ink", p.open && "bg-app text-ink")}><Palette size={14} /> Customise</button>
+        <button type="button" onClick={p.onToggle} className={cx("inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold hover:bg-app hover:text-ink", p.open && "bg-app text-ink")}><Palette size={14} /> Customise{b.data.bg && <i className="ml-1 inline-block h-2.5 w-2.5 rounded-full border border-black/10" style={{ background: b.data.bg }} />}</button>
         <span className="flex-1" />
         <button type="button" aria-label="Move up" disabled={p.first} onClick={() => p.onMove(-1)} className="rounded-lg p-1.5 hover:bg-app disabled:opacity-30">↑</button>
         <button type="button" aria-label="Move down" disabled={p.last} onClick={() => p.onMove(1)} className="rounded-lg p-1.5 hover:bg-app disabled:opacity-30">↓</button>
         <button type="button" aria-label="Delete" onClick={p.onDelete} className="rounded-lg p-1.5 text-danger hover:bg-app"><Trash2 size={16} /></button>
       </div>
 
-      {p.open && b.kind !== "heading" && <StylePanel block={b} layout={p.layout} onPatch={p.onPatch} />}
+      {p.open && b.kind !== "heading" && <StylePanel block={b} layout={p.layout} onPatch={p.onPatch} track={p.track} />}
     </li>
   );
 }
@@ -484,7 +485,41 @@ function MiniLook({ value }: { value: string }) {
   return <span className={cx("block h-6 w-14 rounded-lg", base)} />;
 }
 
-function StylePanel({ block: b, layout, onPatch }: { block: BlockRow; layout: Layout; onPatch: (p: BlockPatch) => void }) {
+const QUICK_BG = ["#14130F", "#FFFFFF", "#FF5A36", "#FFD23F", "#1ED760", "#3B82F6", "#8B5CF6", "#EC4899"];
+const QUICK_FG = ["#FFFFFF", "#14130F", "#FF5A36", "#FFD23F"];
+
+function Swatches({ label, value, options, onPick }: { label: string; value?: string; options: string[]; onPick: (c: string) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="w-[84px] text-xs font-semibold">{label}</span>
+      {options.map((c) => (
+        <button key={c} type="button" aria-label={`${label} ${c}`} onClick={() => onPick(c)}
+          className={cx("h-7 w-7 rounded-full border", (value ?? "").toUpperCase() === c ? "border-[3px] border-ink" : "border-line")} style={{ background: c }} />
+      ))}
+      <label className="flex cursor-pointer items-center gap-1.5 rounded-full border border-line bg-surface py-1 pl-1.5 pr-3 text-[11px] font-semibold">
+        <span className="relative h-[18px] w-[18px] overflow-hidden rounded-full" style={{ background: value || "conic-gradient(#ff4d4d, #ffd23f, #1ed760, #3b82f6, #8b5cf6, #ff4d4d)" }}>
+          <input type="color" value={value || "#FFFFFF"} onChange={(e) => onPick(e.target.value.toUpperCase())} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+        </span>
+        Custom
+      </label>
+    </div>
+  );
+}
+
+function StylePanel({ block: b, layout, onPatch, track }: { block: BlockRow; layout: Layout; onPatch: (p: BlockPatch) => void; track: <T extends { ok: boolean }>(p: Promise<T>) => Promise<T> }) {
+  const [uploading, setUploading] = useState(false);
+  const target = b.link?.destination ?? b.data.url;
+  const thumb = videoThumb(target);
+  const canPicture = ["link", "video", "music", "whatsapp", "tip", "map"].includes(b.kind);
+  const pictureNow = b.data.thumb || (b.kind === "video" && thumb ? "video" : "icon");
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    setUploading(true);
+    const fd = new FormData(); fd.set("file", file);
+    const r = await track(uploadBlockImage(fd));
+    setUploading(false);
+    if (r.ok && "url" in r) onPatch({ data: { image: (r as { url: string }).url, thumb: "image" } });
+  };
   const canEmbed = (b.kind === "video" || b.kind === "music") && !!embedFor(b.data.url);
   const looks = (LOOKS[b.kind] ?? []).filter((l) => l.value !== "player" || canEmbed);
   // Unset follows the layout: slim rows in a list, big tiles in bento.
@@ -506,22 +541,39 @@ function StylePanel({ block: b, layout, onPatch }: { block: BlockRow; layout: La
           </div>
         </div>
       )}
-      {b.kind !== "countdown" && (
+      {canPicture && (
         <div>
-          <p className="mb-2 text-xs font-semibold">Colours <span className="font-normal text-muted">(leave empty to follow your theme)</span></p>
-          <div className="flex flex-wrap items-center gap-3">
-            {([["bg", "Background", bg], ["fg", "Text", fg]] as const).map(([k, name, val]) => (
-              <label key={k} className="flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-surface py-1.5 pl-1.5 pr-3 text-xs font-semibold">
-                <span className="relative h-7 w-7 overflow-hidden rounded-lg border border-black/10" style={{ background: val || "repeating-conic-gradient(#e4e1d8 0 25%, #fff 0 50%) 0 0 / 10px 10px" }}>
-                  <input type="color" value={val || "#FFFFFF"} onChange={(e) => onPatch({ data: { [k]: e.target.value.toUpperCase() } })} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
-                </span>
-                {name}
-              </label>
-            ))}
-            {(bg || fg) && <button type="button" onClick={() => onPatch({ data: { bg: "", fg: "" } })} className="text-xs font-semibold text-accent">Reset</button>}
+          <p className="mb-2 text-xs font-semibold">Picture <span className="font-normal text-muted">shown on the card</span></p>
+          <div className="flex flex-wrap items-start gap-2.5">
+            <button type="button" onClick={() => onPatch({ data: { thumb: "icon" } })}
+              className={cx("flex w-[116px] flex-col items-center gap-2 rounded-2xl border bg-surface px-2 pb-2.5 pt-3 text-xs font-medium", pictureNow === "icon" ? "border-2 border-ink font-semibold" : "border-line text-muted hover:bg-app")}>
+              <span className="grid h-[54px] w-full place-items-center rounded-xl bg-app"><Link2 size={20} /></span>Icon
+            </button>
+            {thumb && (
+              <button type="button" onClick={() => onPatch({ data: { thumb: "video" } })}
+                className={cx("flex w-[116px] flex-col items-center gap-2 rounded-2xl border bg-surface px-2 pb-2.5 pt-3 text-xs font-medium", pictureNow === "video" ? "border-2 border-ink font-semibold" : "border-line text-muted hover:bg-app")}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={thumb} alt="" className="h-[54px] w-full rounded-xl object-cover" />Video thumbnail
+              </button>
+            )}
+            <label className={cx("flex w-[116px] cursor-pointer flex-col items-center gap-2 rounded-2xl border bg-surface px-2 pb-2.5 pt-3 text-xs font-medium", pictureNow === "image" ? "border-2 border-ink font-semibold" : "border-line text-muted hover:bg-app")}>
+              {b.data.image
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img src={b.data.image} alt="" className="h-[54px] w-full rounded-xl object-cover" />
+                : <span className="grid h-[54px] w-full place-items-center rounded-xl border border-dashed border-line text-muted">{uploading ? <Loader2 size={18} className="animate-spin" /> : <Camera size={18} />}</span>}
+              {b.data.image ? "My image" : "Upload image"}
+              <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
+            </label>
           </div>
+          <p className="mt-2 text-[11px] text-muted">{thumb ? "Video links pick up their thumbnail on their own. " : ""}Square images look best. PNG, JPG or WebP up to 5 MB.</p>
         </div>
       )}
+      <div className="space-y-2.5">
+        <p className="text-xs font-semibold">Colours <span className="font-normal text-muted">leave empty to follow your theme</span></p>
+        <Swatches label="Background" value={bg} options={QUICK_BG} onPick={(c) => onPatch({ data: { bg: c } })} />
+        <Swatches label="Text" value={fg} options={QUICK_FG} onPick={(c) => onPatch({ data: { fg: c } })} />
+        {(bg || fg) && <button type="button" onClick={() => onPatch({ data: { bg: "", fg: "" } })} className="text-xs font-semibold text-accent">Reset to theme</button>}
+      </div>
     </div>
   );
 }
