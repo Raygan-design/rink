@@ -7,6 +7,8 @@ A link in bio that feels like you. Free for creators.
 - **Bio links:** use a different link in each place you share your page (`/ayorivers/ig`, `/ayorivers/tt`). The dashboard shows which one brings visitors and which one gets clicks. This is separate from short links.
 - **Link protection:** pause a link, set an expiry date, or ask for a password.
 
+> For the current state, to-do list and working rules, see [HANDOFF.md](HANDOFF.md).
+
 > **Rink** — domain: rinkbio.com. The name lives in `src/lib/brand.ts` and `package.json`.
 
 Designs live in Figma: [LINK-IN-BIO](https://www.figma.com/design/JFx6xfToTFkVaLvJ6dDMJt/LINK-IN-BIO).
@@ -28,7 +30,7 @@ Without any keys you can still look around: `/` (landing), `/demo/list`, `/demo/
 ### 1. Create the database
 
 1. Create a project at [supabase.com](https://supabase.com).
-2. Open **SQL Editor** and run [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql). It creates the tables, row level security and the `avatars` storage bucket.
+2. Open **SQL Editor** and run every file in [`supabase/migrations/`](supabase/migrations) in order (`0001` to `0004`). They create the tables, row level security, the `avatars` storage bucket, Smart rules, plans and link protection.
 3. Copy **Project URL**, **anon key** and **service_role key** (Settings → API) into `.env.local`.
 
 ### 2. Auth settings
@@ -52,8 +54,8 @@ Import the repo, add the same four env vars (`NEXT_PUBLIC_SITE_URL` = your produ
 | `/[username]` | Public page. Logs a page view. |
 | `/[username]/[tag]` | Same page, but the visit and every click from it are tagged (a bio link). |
 | `/l/[slug]` | Short link. Logs the click after sending a `302` redirect (so it adds no delay), then goes to the destination. Handles paused, expired and password-protected links. |
-| `/dashboard` | Home, Page editor, Analytics (and per-link details), Bio links, Short links, Settings. |
-| `/onboarding` | Profile → use case → vibe → layout → first links, with a live preview. |
+| `/dashboard` | Home, Page (editor with Content, Design and Smart tabs), Links (short links and bio links), Insights (and per-link details), Settings. |
+| `/onboarding` | Claim link → profiles → pick a look, with a live preview. Then `/welcome`. |
 
 **Privacy:** IP addresses are never stored. A visitor is counted with a daily-rotating hash of IP + browser, so unique visitors work without tracking people across days.
 
@@ -70,10 +72,4 @@ supabase/migrations database schema
 
 ## Not built yet
 
-- Smart page rules (show different content by source, country or time)
-- Custom domains and uploading your own fonts
-- Drag-to-reorder and on-canvas editing (reordering uses up/down buttons for now)
-- Link scheduling UI (the database supports `starts_at` / `ends_at`)
-- Payments (Paystack, Flutterwave, mobile money) and paid plans
-- QR codes, email notifications, mobile app shell
-- Automated tests
+See "Still to do" in [HANDOFF.md](HANDOFF.md). In short: payments and paid plans, custom domains, own fonts, scheduling cards, CSV export, team seats, multiple pages, automated tests.

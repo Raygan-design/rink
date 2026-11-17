@@ -110,10 +110,10 @@ export function OnboardingFlow({ defaultName }: { defaultName: string }) {
   const last = step === STEPS.length - 1;
 
   return (
-    <main className="grid min-h-dvh lg:grid-cols-[1fr_520px]">
+    <main className="grid min-h-dvh grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_520px]">
       <AddPicker open={picking} onClose={() => setPicking(false)} linksOnly
         api={{ addLink: async (url, title) => { setExtra((l) => (l.length >= 6 ? l : [...l, { title, url }])); return null; }, addBlock: async () => "You can add that once your page is live." }} />
-      <div className="flex flex-col px-6 py-7 sm:px-12 lg:px-16">
+      <div className="flex min-w-0 flex-col px-6 py-7 sm:px-12 lg:px-16">
         <div className="flex items-center gap-4">
           <Logo />
           <div className="ml-auto flex items-center gap-1.5">
