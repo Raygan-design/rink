@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_TABS, SectionTabs } from "@/components/dashboard/SectionTabs";
 import { useMemo, useRef, useState } from "react";
 import { Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { saveRules } from "@/app/dashboard/smart/actions";
@@ -65,8 +66,9 @@ export function SmartEditor({
     <div className="mx-auto max-w-6xl">
       <div className="mb-6 flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h1 className="font-display text-3xl font-bold md:text-4xl">Smart page</h1>
-          <p className="mt-1.5 text-sm text-muted">Show different things to different visitors. No code needed.</p>
+          <h1 className="font-display text-3xl font-bold md:text-4xl">Page</h1>
+          <p className="mt-1.5 text-sm text-muted">Smart: show different things to different visitors. Rules only change what they see, never your page itself.</p>
+          <SectionTabs items={PAGE_TABS("smart")} className="mt-4" />
         </div>
         <span className="mt-2 text-xs font-medium text-muted" aria-live="polite">
           {status === "saving" && "Saving…"}{status === "saved" && "Saved"}{status === "error" && <span className="text-danger">{error}</span>}

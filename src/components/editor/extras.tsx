@@ -11,7 +11,7 @@ import { buildUrl, detectPlatform, platformByKey } from "@/lib/platforms";
 import type { Social } from "@/lib/types";
 import { hostOf } from "@/lib/utils";
 
-export function SocialsEditor({ socials, onChange }: { socials: Social[]; onChange: (next: Social[]) => void }) {
+export function SocialsEditor({ socials, onChange, bare }: { socials: Social[]; onChange: (next: Social[]) => void; bare?: boolean }) {
   const [platform, setPlatform] = useState("instagram");
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
@@ -28,11 +28,11 @@ export function SocialsEditor({ socials, onChange }: { socials: Social[]; onChan
   };
 
   return (
-    <section className="rounded-[20px] border border-line bg-surface p-5">
-      <h2 className="text-[15px] font-semibold">Social icons</h2>
-      <p className="mt-0.5 text-xs text-muted">Small round icons under your name. Great for all your accounts in one row.</p>
+    <section className={bare ? "" : "rounded-[20px] border border-line bg-surface p-5"}>
+      {!bare && <h2 className="text-[15px] font-semibold">Social icons</h2>}
+      {!bare && <p className="mt-0.5 text-xs text-muted">Small round icons under your name. Great for all your accounts in one row.</p>}
       {socials.length > 0 && (
-        <ul className="mt-3 flex flex-wrap gap-2">
+        <ul className={bare ? "flex flex-wrap gap-2" : "mt-3 flex flex-wrap gap-2"}>
           {socials.map((x, i) => (
             <li key={i} className="flex items-center gap-2 rounded-full border border-line bg-app py-1 pl-1.5 pr-1">
               <BrandTile k={x.platform} size={20} />

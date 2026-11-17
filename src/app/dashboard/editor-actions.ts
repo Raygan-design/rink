@@ -234,3 +234,24 @@ export async function loadSitePreview(id: string, choose = false): Promise<Resul
   touch();
   return { ok: true, preview, applied: apply };
 }
+
+/** Copies a card. A link card gets its own new short link so the two count clicks separately. */
+export async function duplicateBlock(id: string): Promise<Result<{ block: BlockRow }>> {
+  const { supabase, user, page } = await requirePage();
+  const { data: src } = await supabase.from("blocks").select("*, link:links(slug,destination,title)").eq("id", id).maybeSingle();
+  if (!src) return fail("That card is gone. Refresh the page.");
+  let linkId: string | null = null;
+  const srcLink = src.link as { destination: string; title: string } | null;
+  if (src.link_id && srcLink) {
+    const { link, error } = await insertShortLink(supabase, user.id, { title: srcLink.title, destination: srcLink.destination });
+    if (!link) return fail(error ?? "Couldn't copy that card.");
+    linkId = link.id;
+  }
+  const { data, error } = await supabase.from("blocks").insert({
+    page_id: page.id, kind: src.kind, size: src.size, position: src.position, data: src.data,
+    link_id: linkId, visible: src.visible, starts_at: src.starts_at, ends_at: src.ends_at,
+  }).select(BLOCK_SELECT).single();
+  if (error || !data) return fail(error?.message ?? "Couldn't copy that card.");
+  touch();
+  return { ok: true, block: shape(data) };
+}

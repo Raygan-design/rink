@@ -9,7 +9,7 @@ import { historyDaysFor } from "@/lib/plan-limits";
 import { requirePage } from "@/lib/session";
 import { countryName, fmtNumber, plural, timeAgo } from "@/lib/utils";
 
-export const metadata = { title: "Analytics" };
+export const metadata = { title: "Insights" };
 
 function Explained({ label, value, note }: { label: string; value: string; note: string }) {
   return (
@@ -45,7 +45,7 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
 
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHeader title="Analytics" sub="How your page and links are doing." actions={<RangeTabs base="/dashboard/analytics" current={range} maxDays={maxDays} />} />
+      <PageHeader title="Insights" sub="How your page and cards are doing, in plain words." actions={<RangeTabs base="/dashboard/analytics" current={range} maxDays={maxDays} />} />
 
       <section className="mb-5 rounded-[20px] bg-accent-soft p-6">
         {hasData ? (

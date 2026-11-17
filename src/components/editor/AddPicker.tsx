@@ -50,7 +50,12 @@ type Step = { type: "platform"; p: LinkPlatform } | { type: "embed"; kind: "vide
 export interface PickerApi {
   addLink: (url: string, title: string) => Promise<string | null>; // error message or null
   addBlock: (kind: BlockKind, data?: Record<string, string>) => Promise<string | null>;
+  /** show a profile as a small icon under the name instead of a card */
+  addIcon?: (platform: string, url: string) => Promise<string | null>;
 }
+
+/** Profiles that can sit under your name as a small icon. */
+const ICONABLE = new Set(["instagram", "tiktok", "youtube", "x", "facebook", "linkedin", "snapchat", "threads", "telegram", "pinterest", "twitch", "spotify", "apple-music", "soundcloud", "github", "whatsapp"]);
 
 const looksLikeLink = (v: string) => /^https?:\/\//i.test(v) || /^[\w-]+(\.[\w-]+)+(\/|$)/.test(v);
 
@@ -60,11 +65,13 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [asIcon, setAsIcon] = useState(false);
+  const [allPlatforms, setAllPlatforms] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
-    setQuery(""); setStep(null); setValue(""); setError(""); setBusy(false);
+    setQuery(""); setStep(null); setValue(""); setError(""); setBusy(false); setAsIcon(false); setAllPlatforms(false);
     setTimeout(() => input.current?.focus(), 30);
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", esc);
@@ -75,7 +82,8 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
 
   const q = query.trim().toLowerCase();
   const match = (o: Option) => !q || (o.label + " " + o.desc).toLowerCase().includes(q);
-  const platforms = useMemo(() => PLATFORMS.filter(match), [q]); // eslint-disable-line react-hooks/exhaustive-deps
+  const allMatching = useMemo(() => PLATFORMS.filter(match), [q]); // eslint-disable-line react-hooks/exhaustive-deps
+  const platforms = q || allPlatforms ? allMatching : allMatching.filter((o) => ["instagram", "tiktok", "youtube", "whatsapp", "x", "spotify"].includes(o.id));
   const blocks = useMemo(() => (linksOnly ? [] : BLOCKS.filter(match)), [q, linksOnly]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!open) return null;
@@ -109,19 +117,23 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
 
   const submitStep = () => {
     if (!step || !value.trim() || busy) return;
-    if (step.type === "platform") return run(() => api.addLink(buildUrl(step.p, value), titleFor(step.p, value)));
+    if (step.type === "platform") {
+      const url = buildUrl(step.p, value);
+      if (asIcon && api.addIcon && ICONABLE.has(step.p.key)) return run(() => api.addIcon!(step.p.key, url));
+      return run(() => api.addLink(url, titleFor(step.p, value)));
+    }
     const v = value.trim();
     if (!looksLikeLink(v)) { setError("Paste a link, like youtube.com/watch?v=…"); return; }
     return run(() => api.addBlock(step.kind, { url: /^https?:\/\//i.test(v) ? v : `https://${v}`, title: "" }));
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/45 p-4 pt-[8vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div role="dialog" aria-label="Add to your page" className="flex max-h-[84vh] w-full max-w-[720px] flex-col rounded-[24px] bg-surface p-5 shadow-2xl sm:p-7">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/45 sm:items-start sm:p-4 sm:pt-[8vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div role="dialog" aria-label="Add to your page" className="flex max-h-[88dvh] w-full max-w-[720px] flex-col rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-2xl sm:max-h-[84vh] sm:rounded-[24px] sm:p-7">
         <div className="mb-4 flex items-center gap-2">
           {step && <button type="button" aria-label="Back" onClick={() => { setStep(null); setError(""); }} className="rounded-lg p-1.5 hover:bg-app"><ArrowLeft size={18} /></button>}
           <h2 className="flex-1 font-display text-xl font-bold">
-            {step ? (step.type === "platform" ? `Add ${step.p.label}` : step.kind === "video" ? "Add a video" : "Add music") : linksOnly ? "Add a link" : "What are we adding?"}
+            {step ? (step.type === "platform" ? `Add ${step.p.label}` : step.kind === "video" ? "Add a video" : "Add music") : linksOnly ? "Add a link" : "Add to your page"}
           </h2>
           <button type="button" aria-label="Close" onClick={onClose} className="rounded-lg p-1.5 hover:bg-app"><X size={20} /></button>
         </div>
@@ -148,6 +160,20 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
                 : step.p.key === "whatsapp" ? "Your number with the country code, like 2348012345678."
                 : step.p.key === "website" ? "Paste any web address." : "Just type your handle. You can also paste the full link."}
             </p>
+            {step.type === "platform" && api.addIcon && ICONABLE.has(step.p.key) && (
+              <div className="pt-1">
+                <p className="mb-2 text-[13px] font-semibold">Where should it show?</p>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {([[false, "A card on the page", "Bigger, and shows clicks in Insights"], [true, "Icon under your name", "Small and tidy, best for profiles"]] as const).map(([v, t, d]) => (
+                    <button key={t} type="button" onClick={() => setAsIcon(v)}
+                      className={"rounded-2xl border p-3 text-left " + (asIcon === v ? "border-2 border-ink" : "border-line hover:bg-app")}>
+                      <span className="block text-[13px] font-semibold">{t}</span>
+                      <span className="mt-0.5 block text-[11.5px] text-muted">{d}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {error && <p role="alert" className="text-xs font-medium text-danger">{error}</p>}
           </form>
         ) : (
@@ -175,7 +201,7 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
 
               {platforms.length > 0 && (
                 <section>
-                  <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-muted">{linksOnly ? "Where does it go?" : "Link to a platform"}</h3>
+                  <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-muted">{linksOnly ? "Where does it go?" : "Your profiles"}</h3>
                   <ul className="grid grid-cols-4 gap-2 sm:grid-cols-6">
                     {platforms.map((o) => (
                       <li key={o.id}>
@@ -187,12 +213,15 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
                       </li>
                     ))}
                   </ul>
+                  {!q && !allPlatforms && (
+                    <button type="button" onClick={() => setAllPlatforms(true)} className="mt-2 text-xs font-semibold text-accent">More: Facebook, LinkedIn, Snapchat, Threads, Telegram, website…</button>
+                  )}
                 </section>
               )}
 
               {blocks.length > 0 && (
                 <section>
-                  <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-muted">Make it yours</h3>
+                  <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-muted">Blocks</h3>
                   <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                     {blocks.map((o) => {
                       const Icon = ICON[o.kind!];

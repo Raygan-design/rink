@@ -30,7 +30,7 @@ export default async function LinkAnalytics({ params, searchParams }: { params: 
 
   return (
     <div className="mx-auto max-w-6xl">
-      <Link href="/dashboard/analytics" className="mb-4 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink"><ArrowLeft size={15} /> Analytics</Link>
+      <Link href="/dashboard/analytics" className="mb-4 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink"><ArrowLeft size={15} /> Insights</Link>
       <PageHeader
         title={link.title || hostOf(link.destination)}
         sub={undefined}

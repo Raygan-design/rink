@@ -21,6 +21,18 @@ interface Props {
   preview?: boolean;
   /** Smart page: a note for this visitor, shown above the links */
   greeting?: string;
+  /** inside the editor: cards can be tapped to edit them, hidden ones still show */
+  edit?: EditMode;
+}
+
+export interface EditMode {
+  selected: string | null;
+  /** a card that was just added, briefly highlighted */
+  flash?: string | null;
+  onSelect: (id: string) => void;
+  onProfile?: () => void;
+  /** small toolbar shown on the selected card */
+  toolbar?: (b: BlockRow) => ReactNode;
 }
 
 export function isLive(b: BlockRow, now = Date.now()) {
@@ -59,12 +71,25 @@ function remaining(iso?: string) {
   return `${String(d).padStart(2, "0")}d  ${String(h).padStart(2, "0")}h  ${String(m).padStart(2, "0")}m`;
 }
 
-export function Tile({ b, variant, page, tag, preview }: { b: BlockRow; variant: Variant; page: Props["page"]; tag?: string; preview?: boolean }) {
+export function Tile({ b, variant, page, tag, preview, edit }: { b: BlockRow; variant: Variant; page: Props["page"]; tag?: string; preview?: boolean; edit?: EditMode }) {
   const t = page.theme;
+  const sel = edit?.selected === b.id;
+  const editProps = edit ? {
+    "data-card": b.id,
+    onClick: (e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); edit.onSelect(b.id); },
+    role: "button" as const, tabIndex: 0,
+    onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); edit.onSelect(b.id); } },
+  } : {};
+  const editCls = edit ? ["cursor-pointer outline-offset-[3px] transition-[outline-color]", sel ? "outline outline-[3px] outline-accent" : edit.flash === b.id ? "outline outline-[3px] outline-accent animate-pulse" : "hover:outline hover:outline-2 hover:outline-ink/25", !isLive(b) ? "opacity-55" : ""].join(" ") : "";
+  const badge = edit && !isLive(b)
+    ? <span className="absolute left-2 top-2 z-10 rounded-full bg-ink px-2 py-0.5 text-[10px] font-semibold text-white">{b.visible ? "Scheduled" : "Hidden · only you see it"}</span>
+    : null;
+  const tools = edit && sel && edit.toolbar ? <div className="absolute right-2 top-2 z-20" onClick={(e) => e.stopPropagation()}>{edit.toolbar(b)}</div> : null;
   const embed = (b.kind === "video" || b.kind === "music") && (!b.data.look || b.data.look === "player") ? embedFor(b.data.url) : null;
   if (embed) {
     return (
-      <div className={variant === "bento" ? "col-span-2" : ""}>
+      <div className={[variant === "bento" ? "col-span-2" : "", "relative rounded-2xl", editCls].join(" ")} {...editProps}>
+        {badge}{tools}
         {b.data.title && <p className="mb-1.5 text-sm font-semibold">{b.data.title}</p>}
         <iframe
           src={embed.src} title={b.data.title || "Player"} loading="lazy" allowFullScreen
@@ -196,6 +221,7 @@ export function Tile({ b, variant, page, tag, preview }: { b: BlockRow; variant:
   if (t.shadow === "soft") style.boxShadow = "0 8px 22px rgba(0,0,0,0.14)";
   if (t.shadow === "hard") style.boxShadow = `4px 4px 0 ${t.buttonText}`;
   const cls = [
+    editCls,
     "relative block overflow-hidden p-4 transition active:scale-[0.99]",
     variant === "bento" ? `${SPAN[b.size]} min-h-[148px]` : "",
     compact ? "py-4 text-center" : "",
@@ -207,6 +233,7 @@ export function Tile({ b, variant, page, tag, preview }: { b: BlockRow; variant:
     ? <p className="text-[15px] font-semibold">{title}</p>
     : body;
 
+  if (edit) return <div className={cls} style={style} {...editProps}>{badge}{tools}{inner}</div>;
   if (!href || preview) return <div className={cls} style={style}>{inner}</div>;
   return <a href={href} className={cls} style={style} target="_blank" rel="noopener noreferrer">{inner}</a>;
 }
@@ -230,39 +257,41 @@ export function pageBackground(t: PageRow["theme"]) {
     : t.bg;
 }
 
-export function PublicPage({ page, blocks, tag, preview, greeting }: Props) {
+export function PublicPage({ page, blocks, tag, preview, greeting, edit }: Props) {
   const t = page.theme;
-  const live = blocks.filter((b) => isLive(b)).sort((a, b) => a.position - b.position);
+  // the editor shows every card (hidden ones dimmed) in the order it holds them
+  const live = edit ? blocks : blocks.filter((b) => isLive(b)).sort((a, b) => a.position - b.position);
   const textOnBg = t.text || readableOn(t.bg);
   const initial = (page.display_name || page.username || "?").slice(0, 1).toUpperCase();
 
   const renderHeading = (b: BlockRow) => (
-    <h2 key={b.id} className="col-span-2 mt-3 text-lg font-bold" style={{ letterSpacing: "-0.02em" }}>{b.data.title || b.data.text}</h2>
+    <h2 key={b.id} className={["col-span-2 mt-3 rounded-lg text-lg font-bold", edit ? "cursor-pointer outline-offset-4 " + (edit.selected === b.id ? "outline outline-[3px] outline-accent" : "hover:outline hover:outline-2 hover:outline-ink/25") : ""].join(" ")}
+      style={{ letterSpacing: "-0.02em" }} onClick={edit ? () => edit.onSelect(b.id) : undefined}>{b.data.title || b.data.text}</h2>
   );
 
   let content: ReactNode;
   if (page.layout === "bento") {
     content = (
       <div className="grid grid-cols-2 gap-2.5" style={{ gridAutoRows: "minmax(148px, auto)" }}>
-        {live.map((b) => b.kind === "heading" ? renderHeading(b) : <Tile key={b.id} b={b} variant="bento" page={page} tag={tag} preview={preview} />)}
+        {live.map((b) => b.kind === "heading" ? renderHeading(b) : <Tile key={b.id} b={b} variant="bento" page={page} tag={tag} preview={preview} edit={edit} />)}
       </div>
     );
   } else if (page.layout === "featured") {
     const first = live.find((b) => b.kind !== "heading");
     content = (
       <div className="flex flex-col gap-2.5">
-        {first && <Tile b={first} variant="hero" page={page} tag={tag} preview={preview} />}
+        {first && <Tile b={first} variant="hero" page={page} tag={tag} preview={preview} edit={edit} />}
         {live.filter((b) => b !== first).map((b) => b.kind === "heading"
-          ? <h2 key={b.id} className="mt-3 text-lg font-bold">{b.data.title || b.data.text}</h2>
-          : <Tile key={b.id} b={b} variant="list" page={page} tag={tag} preview={preview} />)}
+          ? renderHeading(b)
+          : <Tile key={b.id} b={b} variant="list" page={page} tag={tag} preview={preview} edit={edit} />)}
       </div>
     );
   } else {
     content = (
       <div className="flex flex-col gap-2.5">
         {live.map((b) => b.kind === "heading"
-          ? <h2 key={b.id} className="mt-3 text-lg font-bold">{b.data.title || b.data.text}</h2>
-          : <Tile key={b.id} b={b} variant="list" page={page} tag={tag} preview={preview} />)}
+          ? renderHeading(b)
+          : <Tile key={b.id} b={b} variant="list" page={page} tag={tag} preview={preview} edit={edit} />)}
       </div>
     );
   }
@@ -276,7 +305,7 @@ export function PublicPage({ page, blocks, tag, preview, greeting }: Props) {
       style={{ background, color: textOnBg, fontFamily: FONTS[t.font]?.stack }}
     >
       <div className="mx-auto max-w-[440px]">
-        <header className="mb-6 flex items-center gap-4">
+        <header className={["mb-6 flex items-center gap-4 rounded-2xl", edit?.onProfile ? "-m-2 cursor-pointer p-2 hover:outline hover:outline-2 hover:outline-ink/25" : ""].join(" ")} onClick={edit?.onProfile}>
           {page.avatar_url ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={page.avatar_url} alt="" className="h-16 w-16 rounded-full object-cover" />

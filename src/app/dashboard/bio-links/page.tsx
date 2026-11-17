@@ -3,6 +3,7 @@ import { Sparkles, Trash2 } from "lucide-react";
 import { createBioLink, deleteBioLink } from "@/app/dashboard/actions";
 import { CopyButton } from "@/components/CopyButton";
 import { Button, Card, Empty, Field, PageHeader, Select } from "@/components/ui";
+import { LINK_TABS, SectionTabs } from "@/components/dashboard/SectionTabs";
 import { pct } from "@/lib/analytics";
 import { pageUrl } from "@/lib/brand";
 import { PlanNotice } from "@/components/PlanNotice";
@@ -12,7 +13,7 @@ import { loadEvents } from "@/lib/queries";
 import { requirePage } from "@/lib/session";
 import { fmtNumber } from "@/lib/utils";
 
-export const metadata = { title: "Bio links" };
+export const metadata = { title: "Where you share" };
 
 interface Bio { id: string; platform: string; label: string; tag: string }
 
@@ -54,7 +55,7 @@ export default async function BioLinks({ searchParams }: { searchParams: Promise
 
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHeader title="Bio links" sub="Put a different link in each place you share. We tell you which one brings people in." />
+      <PageHeader title="Links" sub="Put a different link in each place you share your page, and see which place brings people in." actions={<SectionTabs items={LINK_TABS("places")} />} />
       {error && <p role="alert" className="mb-5 rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{error}</p>}
 
       <div className="mb-5 grid gap-3 md:grid-cols-3">

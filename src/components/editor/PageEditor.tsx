@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
-  AlignLeft, Camera, Check, ChevronDown, Clock, ExternalLink, Eye, EyeOff, GripVertical, Heart, Hourglass,
-  Image as ImageIcon, Link2, Loader2, MapPin, MessageCircle, Music, Palette, Play, Plus, Share2, Smartphone, Trash2, Type, X,
+  AlignLeft, ArrowDown, ArrowUp, Camera, Check, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, Eye, EyeOff, GripVertical, Heart, Hourglass,
+  Image as ImageIcon, Link2, Loader2, Lock, MapPin, MessageCircle, Music, Play, Plus, Share2, Sparkles, Trash2, Type, Undo2, X,
 } from "lucide-react";
 import {
-  addBlock, addLink, deleteBlock, loadSitePreview, reorderBlocks, saveDesign, saveProfile, saveSocials, updateBlock, uploadAvatar, uploadBlockImage,
+  addBlock, addLink, deleteBlock, duplicateBlock, loadSitePreview, reorderBlocks, saveDesign, saveProfile, saveSocials, updateBlock, uploadAvatar, uploadBlockImage,
   type BlockPatch,
 } from "@/app/dashboard/editor-actions";
 import { BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
@@ -19,7 +20,7 @@ import { embedFor } from "@/lib/embeds";
 import { videoThumb, wantsSitePreview } from "@/lib/thumbs";
 import { shortUrl } from "@/lib/brand";
 import { FONTS } from "@/lib/font-stacks";
-import { VIBES } from "@/lib/presets";
+import { PAGE_COLOURS, VIBES } from "@/lib/presets";
 import { BLOCK_KIND_LABEL, type BlockKind, type BlockRow, type BlockSize, type FontKey, type Layout, type Social, type Theme } from "@/lib/types";
 import { cx, fmtNumber, hostOf } from "@/lib/utils";
 
@@ -34,6 +35,9 @@ interface PageState {
 }
 
 type Status = "idle" | "saving" | "saved" | "error";
+type Mode = "content" | "design";
+type Track = <T extends { ok: boolean }>(p: Promise<T>) => Promise<T>;
+interface Toast { id: number; text: string; action?: { label: string; run: () => void } }
 
 const KIND_ICON: Record<BlockKind, React.ComponentType<{ size?: number }>> = {
   link: Link2, heading: Type, note: AlignLeft, now: Clock, countdown: Hourglass, whatsapp: MessageCircle,
@@ -50,35 +54,59 @@ const toLocalInput = (iso?: string) => {
 
 const favicon = (url: string) => `https://www.google.com/s2/favicons?domain=${hostOf(url)}&sz=64`;
 
+const titleOf = (b: BlockRow) => b.data.title || b.link?.title || b.data.text || BLOCK_KIND_LABEL[b.kind];
+
+/** What a card is, in a few words: "Wide · Picture card". */
+function metaOf(b: BlockRow, layout: Layout) {
+  if (!b.visible) return "Hidden";
+  const size = layout === "bento" ? ({ s: "Small", w: "Wide", t: "Tall", l: "Large", full: "Wide" } as const)[b.size] : null;
+  const look = (LOOKS[b.kind] ?? []).find((l) => l.value === b.data.look)?.label;
+  return [size, look ?? BLOCK_KIND_LABEL[b.kind]].filter(Boolean).join(" · ");
+}
+
+function CardIcon({ b, size = 28 }: { b: BlockRow; size?: number }) {
+  const dest = b.link?.destination ?? b.data.url ?? "";
+  const brand = dest ? brandKeyForUrl(dest) : null;
+  if (brand) return <BrandTile k={brand} size={size} radius={Math.round(size * 0.28)} />;
+  if (b.kind === "link" && dest) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <span className="grid shrink-0 place-items-center rounded-lg bg-app" style={{ width: size, height: size }}><img src={favicon(dest)} alt="" width={18} height={18} className="h-[18px] w-[18px] rounded" /></span>;
+  }
+  const Icon = KIND_ICON[b.kind];
+  return <span className="grid shrink-0 place-items-center rounded-lg bg-accent-soft text-accent" style={{ width: size, height: size }}><Icon size={Math.round(size * 0.5)} /></span>;
+}
+
 export function PageEditor({
-  initialPage, initialBlocks, welcome,
-}: { initialPage: PageState; initialBlocks: BlockRow[]; welcome?: boolean }) {
+  initialPage, initialBlocks, welcome, initialMode = "content",
+}: { initialPage: PageState; initialBlocks: BlockRow[]; welcome?: boolean; initialMode?: Mode }) {
   const [page, setPage] = useState<PageState>(initialPage);
   const [blocks, setBlocks] = useState<BlockRow[]>(initialBlocks);
-  const [tab, setTab] = useState<"links" | "design">("links");
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [showPreview, setShowPreview] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [profileSheet, setProfileSheet] = useState(false);
+  const [flash, setFlash] = useState<string | null>(null);
   const [banner, setBanner] = useState(Boolean(welcome));
   const [sharing, setSharing] = useState(false);
+  const [toast, setToast] = useState<Toast | null>(null);
 
   const pageRef = useRef(page);
   const blocksRef = useRef(blocks);
   blocksRef.current = blocks;
   const inflight = useRef(0);
-  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const timers = useRef(new Map<string, { t: ReturnType<typeof setTimeout>; fn: () => void }>());
   const pending = useRef(new Map<string, BlockPatch>());
 
   /** Runs a server call and keeps the "Saving… / Saved" indicator honest. */
-  const track = useCallback(async <T extends { ok: boolean }>(p: Promise<T>): Promise<T> => {
+  const track = useCallback<Track>(async (p) => {
     inflight.current++;
     setStatus("saving");
-    let res: T;
+    let res;
     try {
       res = await p;
     } catch {
-      res = { ok: false, error: "Couldn't reach the server. Check your connection." } as unknown as T;
+      res = { ok: false, error: "Couldn't reach the server. Check your connection." } as never;
     }
     inflight.current--;
     const r = res as unknown as { ok: boolean; error?: string };
@@ -87,22 +115,35 @@ export function PageEditor({
     return res;
   }, []);
 
+  /** Waits a moment before saving, so typing doesn't send a request per letter. */
   const later = useCallback((key: string, fn: () => void, ms = 600) => {
-    const t = timers.current.get(key);
-    if (t) clearTimeout(t);
-    timers.current.set(key, setTimeout(() => { timers.current.delete(key); fn(); }, ms));
+    const prev = timers.current.get(key);
+    if (prev) clearTimeout(prev.t);
+    timers.current.set(key, { fn, t: setTimeout(() => { timers.current.delete(key); fn(); }, ms) });
+  }, []);
+  const cancel = (key: string) => {
+    const prev = timers.current.get(key);
+    if (prev) { clearTimeout(prev.t); timers.current.delete(key); }
+  };
+
+  // Never lose an edit: leaving the editor saves whatever is still waiting.
+  useEffect(() => {
+    const map = timers.current;
+    const warn = (e: BeforeUnloadEvent) => { if (map.size || inflight.current) e.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      map.forEach(({ t, fn }) => { clearTimeout(t); fn(); });
+      map.clear();
+    };
   }, []);
 
-  // never lose an edit when someone navigates away right after typing
+  const say = useCallback((text: string, action?: Toast["action"]) => setToast({ id: Date.now(), text, action }), []);
   useEffect(() => {
-    const flushAll = () => {
-      timers.current.forEach((t) => clearTimeout(t));
-      timers.current.clear();
-    };
-    const warn = (e: BeforeUnloadEvent) => { if (timers.current.size || inflight.current) e.preventDefault(); };
-    window.addEventListener("beforeunload", warn);
-    return () => { window.removeEventListener("beforeunload", warn); flushAll(); };
-  }, []);
+    if (!toast) return;
+    const t = setTimeout(() => setToast((cur) => (cur?.id === toast.id ? null : cur)), 6000);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   // ───── page (profile + design)
   const patchPage = (patch: Partial<PageState>, kind: "profile" | "design") => {
@@ -120,7 +161,7 @@ export function PageEditor({
   };
   const patchTheme = (patch: Partial<Theme>) => patchPage({ theme: { ...pageRef.current.theme, ...patch } }, "design");
 
-  // ───── blocks
+  // ───── cards
   const patchBlock = (id: string, patch: BlockPatch, save = true) => {
     setBlocks((bs) => bs.map((b) => {
       if (b.id !== id) return b;
@@ -150,25 +191,52 @@ export function PageEditor({
     }, instant ? 0 : 650);
   };
 
-  const removeBlock = async (id: string) => {
-    const keep = blocks;
+  /** Deleting waits six seconds so it can be undone. */
+  const removeBlock = (id: string) => {
+    const list = blocksRef.current;
+    const i = list.findIndex((b) => b.id === id);
+    if (i < 0) return;
+    const card = list[i];
+    cancel(`b:${id}`);
+    pending.current.delete(id);
     setBlocks((bs) => bs.filter((b) => b.id !== id));
-    const r = await track(deleteBlock(id));
-    if (!r.ok) setBlocks(keep);
+    if (selected === id) setSelected(null);
+    later(`del:${id}`, () => { track(deleteBlock(id)); }, 6000);
+    say(`“${titleOf(card)}” deleted`, {
+      label: "Undo",
+      run: () => {
+        cancel(`del:${id}`);
+        setBlocks((bs) => { const next = [...bs]; next.splice(Math.min(i, next.length), 0, card); return next; });
+      },
+    });
   };
 
   const persistOrder = (list: BlockRow[]) => track(reorderBlocks(list.map((b) => b.id)));
 
   const move = (id: string, dir: -1 | 1) => {
-    const i = blocks.findIndex((b) => b.id === id), j = i + dir;
-    if (i < 0 || j < 0 || j >= blocks.length) return;
-    const next = [...blocks];
+    const list = blocksRef.current;
+    const i = list.findIndex((b) => b.id === id), j = i + dir;
+    if (i < 0 || j < 0 || j >= list.length) return;
+    const next = [...list];
     [next[i], next[j]] = [next[j], next[i]];
     setBlocks(next);
     persistOrder(next);
   };
 
-  // drag and drop
+  const duplicate = async (id: string) => {
+    const r = await track(duplicateBlock(id));
+    if (!r.ok || !("block" in r)) return;
+    const list = blocksRef.current;
+    const i = list.findIndex((b) => b.id === id);
+    const next = [...list];
+    next.splice(i + 1, 0, r.block);
+    setBlocks(next);
+    persistOrder(next);
+    setSelected(r.block.id);
+    say("Card copied");
+  };
+
+  // drag and drop in the cards list
   const [armed, setArmed] = useState<string | null>(null);
   const dragId = useRef<string | null>(null);
   const onDragEnter = (overId: string) => {
@@ -196,14 +264,27 @@ export function PageEditor({
     return "found";
   };
 
-  // ───── add
+  // ───── add: new cards go to the top, glow for a moment and open their settings
   const [picking, setPicking] = useState(false);
   const closePicker = useCallback(() => setPicking(false), []);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const added = (b: BlockRow) => {
+    setBlocks((bs) => [b, ...bs]);
+    setMode("content");
+    setSelected(b.id);
+    setFlash(b.id);
+    setTimeout(() => setFlash((f) => (f === b.id ? null : f)), 2400);
+    canvasRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    say("Added to the top of your page", {
+      label: "Undo",
+      run: () => { setBlocks((bs) => bs.filter((x) => x.id !== b.id)); setSelected(null); track(deleteBlock(b.id)); },
+    });
+  };
   const pickerApi = {
     addLink: async (url: string, title: string) => {
       const r = await track(addLink({ url, title }));
       if (r.ok && "block" in r) {
-        setBlocks((bs) => [r.block, ...bs]);
+        added(r.block);
         if (wantsSitePreview(url)) findPreview(r.block.id);
         return null;
       }
@@ -211,133 +292,176 @@ export function PageEditor({
     },
     addBlock: async (kind: BlockKind, data?: Record<string, string>) => {
       const r = await track(addBlock(kind, data));
-      if (r.ok && "block" in r) { setBlocks((bs) => [r.block, ...bs]); return null; }
+      if (r.ok && "block" in r) { added(r.block); return null; }
       return !r.ok ? (r as { error: string }).error : "Couldn't add that.";
+    },
+    addIcon: async (platform: string, url: string) => {
+      const socials = pageRef.current.socials;
+      if (socials.length >= 10) return "You can show up to 10 icons.";
+      setSocials([...socials, { platform, url }]);
+      say("Added under your name");
+      return null;
     },
   };
 
+  // keyboard: Escape closes, Delete removes the selected card (with undo)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && (e.target.closest("input, textarea, select, [contenteditable]") !== null);
+      if (e.key === "Escape") { setSelected(null); setProfileSheet(false); }
+      if (!typing && selected && (e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); removeBlock(selected); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const sel = blocks.find((b) => b.id === selected) ?? null;
+  const selIndex = sel ? blocks.indexOf(sel) : -1;
   const publicUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/${page.username}`;
 
+  const toolbar = (b: BlockRow) => {
+    const i = blocks.indexOf(b);
+    const btn = "grid h-7 w-7 place-items-center rounded-md text-white hover:bg-white/15 disabled:opacity-30";
+    return (
+      <div className="flex items-center rounded-[10px] bg-ink p-0.5 shadow-lg">
+        <button type="button" title="Move up" aria-label="Move up" disabled={i === 0} onClick={() => move(b.id, -1)} className={btn}><ArrowUp size={14} /></button>
+        <button type="button" title="Move down" aria-label="Move down" disabled={i === blocks.length - 1} onClick={() => move(b.id, 1)} className={btn}><ArrowDown size={14} /></button>
+        <button type="button" title="Duplicate" aria-label="Duplicate" onClick={() => duplicate(b.id)} className={btn}><Copy size={15} /></button>
+        <button type="button" title={b.visible ? "Hide" : "Show"} aria-label={b.visible ? "Hide" : "Show"} onClick={() => patchBlock(b.id, { visible: !b.visible })} className={btn}>{b.visible ? <Eye size={15} /> : <EyeOff size={15} />}</button>
+        <button type="button" title="Delete" aria-label="Delete" onClick={() => removeBlock(b.id)} className={btn}><Trash2 size={15} /></button>
+      </div>
+    );
+  };
+
+  const edit = {
+    selected, flash,
+    onSelect: (id: string) => { setSelected(id); setMode("content"); setProfileSheet(false); },
+    onProfile: () => { setSelected(null); setMode("content"); setProfileSheet(true); document.getElementById("panel-profile")?.scrollIntoView({ behavior: "smooth", block: "start" }); },
+    toolbar,
+  };
+
+  const cardInspector = sel && (
+    <CardInspector
+      key={sel.id} block={sel} layout={page.layout} index={selIndex} count={blocks.length}
+      onBack={() => setSelected(null)} onPatch={(p) => patchBlock(sel.id, p)} onDelete={() => removeBlock(sel.id)}
+      onDuplicate={() => duplicate(sel.id)} track={track} finding={finding === sel.id} onFind={() => findPreview(sel.id, true)}
+    />
+  );
+
+  const pagePanel = (
+    <PagePanel
+      page={page} blocks={blocks} onPatchPage={(p) => patchPage(p, "profile")} onAvatar={(u) => { pageRef.current = { ...pageRef.current, avatar_url: u }; setPage(pageRef.current); }}
+      onSocials={setSocials} onSelect={(id) => setSelected(id)} onAdd={() => setPicking(true)} onToggle={(id, v) => patchBlock(id, { visible: v })}
+      armed={armed} onArm={setArmed} onDragStart={(id) => { dragId.current = id; }} onDragEnter={onDragEnter}
+      onDragEnd={() => { dragId.current = null; setArmed(null); persistOrder(blocksRef.current); }} track={track}
+    />
+  );
+
+  const designPanel = <DesignPanel page={page} onLayout={(l) => patchPage({ layout: l }, "design")} onTheme={patchTheme} track={track} />;
+
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="-mx-5 -mb-28 -mt-8 md:-mx-10 md:-mb-12 md:-mt-11 lg:flex lg:h-dvh lg:flex-col">
       <AddPicker open={picking} onClose={closePicker} api={pickerApi} />
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <h1 className="font-display text-3xl font-bold md:text-4xl">Page</h1>
-          <p className="mt-1.5 text-sm text-muted">Everything you change shows up on the right and saves itself.</p>
-        </div>
+
+      {/* top bar */}
+      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-surface px-4 py-3 md:px-6 lg:static">
+        <h1 className="font-display text-xl font-bold">Page</h1>
         <SaveStatus status={status} error={error} />
-        <a href={`/${page.username}`} target="_blank" rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold hover:bg-subtle">
-          <ExternalLink size={16} /> View page
+        <span className="flex-1" />
+        <a href={`/${page.username}`} target="_blank" rel="noopener noreferrer" aria-label="View page"
+          className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold hover:bg-subtle md:px-4">
+          <ExternalLink size={16} /> <span className="hidden sm:inline">View page</span>
         </a>
-        <button onClick={() => setSharing(true)} className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:brightness-95">
+        <button onClick={() => setSharing(true)} className="inline-flex items-center gap-2 rounded-xl bg-accent px-3 py-2 text-sm font-semibold text-white hover:brightness-95 md:px-4">
           <Share2 size={16} /> Share
         </button>
-      </div>
+      </header>
 
       {banner && (
-        <div className="mb-5 flex flex-wrap items-center gap-4 rounded-[20px] bg-gradient-to-br from-accent to-[#C2410C] p-5 text-white">
-          <div className="min-w-0 flex-1">
-            <p className="font-display text-xl font-bold">Your page is live 🎉</p>
-            <p className="mt-0.5 text-sm text-white/85">Add your link to your Instagram and TikTok bios to start getting clicks.</p>
-          </div>
-          <div className="flex items-center gap-1 rounded-2xl bg-white py-1.5 pl-4 pr-2 text-ink">
-            <span className="font-display text-sm font-bold">{publicUrl.replace(/^https?:\/\//, "")}</span>
-            <CopyButton text={publicUrl} label="Copy" className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-3 py-1.5 text-white" />
-          </div>
-          <button aria-label="Dismiss" onClick={() => setBanner(false)} className="rounded-lg p-1.5 text-white/80 hover:bg-white/15"><X size={18} /></button>
+        <div className="flex flex-wrap items-center gap-3 bg-gradient-to-r from-accent to-[#C2410C] px-4 py-3 text-white md:px-6">
+          <p className="min-w-0 flex-1 text-sm font-semibold">Your page is live. Put {publicUrl.replace(/^https?:\/\//, "")} in your Instagram and TikTok bios to start getting clicks.</p>
+          <CopyButton text={publicUrl} label="Copy link" className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-ink" />
+          <button aria-label="Dismiss" onClick={() => setBanner(false)} className="rounded-lg p-1 text-white/80 hover:bg-white/15"><X size={18} /></button>
         </div>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="min-w-0 space-y-5">
-          {/* profile */}
-          <section className="flex items-start gap-4 rounded-[20px] border border-line bg-surface p-5">
-            <AvatarUpload
-              url={page.avatar_url} name={page.display_name || page.username} accent={page.theme.accent}
-              onUploaded={(u) => { pageRef.current = { ...pageRef.current, avatar_url: u }; setPage(pageRef.current); }}
-              track={track}
-            />
-            <div className="min-w-0 flex-1 space-y-2.5">
-              <input
-                value={page.display_name} maxLength={60} placeholder="Your name"
-                onChange={(e) => patchPage({ display_name: e.target.value }, "profile")}
-                className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1.5 font-display text-xl font-bold hover:border-line focus:border-ink"
-              />
-              <textarea
-                value={page.bio} maxLength={160} rows={2} placeholder="Add a short bio"
-                onChange={(e) => patchPage({ bio: e.target.value }, "profile")}
-                className="w-full resize-none rounded-lg border border-transparent bg-transparent px-2 py-1.5 text-sm text-muted hover:border-line focus:border-ink"
-              />
-            </div>
-          </section>
-
-          <SocialsEditor socials={page.socials} onChange={setSocials} />
-
-          {/* tabs */}
-          <div className="inline-flex rounded-xl bg-subtle p-1">
-            {(["links", "design"] as const).map((t) => (
-              <button key={t} onClick={() => setTab(t)}
-                className={cx("rounded-lg px-5 py-2 text-sm", tab === t ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted")}>
-                {t === "links" ? "Links" : "Design"}
-              </button>
-            ))}
-          </div>
-
-          {tab === "links" && (
-            <div className="space-y-4">
-              <button type="button" onClick={() => setPicking(true)}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-ink py-4 text-[15px] font-semibold text-white hover:opacity-90">
-                <Plus size={19} /> Add
-              </button>
-
-              {blocks.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-line px-6 py-12 text-center">
-                  <p className="text-sm font-semibold">Nothing on your page yet</p>
-                  <p className="mt-1 text-xs text-muted">Tap Add to put your Instagram, a video, your WhatsApp or anything else on it.</p>
-                </div>
-              ) : (
-                <ul className="space-y-2.5">
-                  {blocks.map((b, i) => (
-                    <BlockCard
-                      key={b.id} block={b} layout={page.layout} first={i === 0} last={i === blocks.length - 1}
-                      open={openId === b.id} onToggle={() => setOpenId(openId === b.id ? null : b.id)}
-                      onPatch={(p) => patchBlock(b.id, p)} onDelete={() => removeBlock(b.id)} onMove={(d) => move(b.id, d)}
-                      armed={armed === b.id} onArm={(v) => setArmed(v ? b.id : null)}
-                      onDragStart={() => { dragId.current = b.id; }}
-                      onDragEnter={() => onDragEnter(b.id)}
-                      onDragEnd={() => { dragId.current = null; setArmed(null); persistOrder(blocksRef.current); }}
-                      track={track} finding={finding === b.id} onFind={() => findPreview(b.id, true)}
-                    />
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-
-          {tab === "design" && <DesignPanel page={page} onLayout={(l) => patchPage({ layout: l }, "design")} onTheme={patchTheme} track={track} />}
-        </div>
-
-        {/* live preview */}
-        <aside className={cx("xl:block", showPreview ? "fixed inset-0 z-40 grid place-items-center overflow-auto bg-ink/60 p-4 xl:static xl:bg-transparent xl:p-0" : "hidden")}>
-          <div className="xl:sticky xl:top-8">
-            <p className="mx-auto mb-3 hidden w-fit rounded-full bg-surface px-3.5 py-1.5 text-xs font-semibold xl:block"><span className="mr-2 inline-block h-2 w-2 rounded-full bg-ok" />Live preview</p>
-            <div className="relative mx-auto w-[340px] overflow-hidden rounded-[44px] border-8 border-ink bg-ink xl:w-[360px]">
-              <div className="h-[680px] overflow-y-auto rounded-[36px] xl:h-[720px]">
-                <PublicPage page={page} blocks={blocks} preview />
-              </div>
-            </div>
-            <button onClick={() => setShowPreview(false)} className="mx-auto mt-4 flex items-center gap-2 rounded-full bg-surface px-5 py-2.5 text-sm font-semibold xl:hidden"><X size={16} /> Close preview</button>
-          </div>
-        </aside>
+      {/* mode tabs on phones (the inspector has its own on large screens) */}
+      <div className="sticky top-[57px] z-20 border-b border-line bg-surface px-4 py-2.5 lg:hidden">
+        <ModeTabs mode={mode} onMode={(m) => { setMode(m); setSelected(null); }} />
       </div>
 
-      {sharing && <ShareModal url={`${window.location.origin}/${page.username}`} name={page.display_name || page.username} onClose={() => setSharing(false)} />}
+      <div className="lg:flex lg:min-h-0 lg:flex-1">
+        {/* canvas: the page itself is the editor */}
+        <div ref={canvasRef} className={cx("relative bg-[#ECEAE3] lg:block lg:flex-1 lg:overflow-y-auto", mode === "design" && "hidden")}
+          onClick={() => setSelected(null)}>
+          <div className="hidden items-center justify-center gap-2 pt-6 text-xs text-muted lg:flex">
+            {sel ? <>Editing <b className="font-semibold text-ink">{titleOf(sel)}</b> · click empty space to stop</> : "Click any card on the page to edit it"}
+          </div>
+          <div className="mx-auto lg:my-5 lg:w-[380px] lg:overflow-hidden lg:rounded-[46px] lg:border-[9px] lg:border-ink lg:bg-ink lg:shadow-xl">
+            <div className="lg:min-h-[720px] lg:overflow-hidden lg:rounded-[37px]" onClick={(e) => e.stopPropagation()}>
+              <PublicPage page={page} blocks={blocks} preview edit={edit} />
+            </div>
+          </div>
+          {blocks.length === 0 && (
+            <p className="px-6 pb-10 text-center text-sm text-muted lg:pb-6">Your page is empty. Tap <b>Add</b> to put your first link on it.</p>
+          )}
+          <div className="h-28 lg:h-6" />
+        </div>
 
-      <button onClick={() => setShowPreview(true)} className="fixed bottom-24 right-4 z-30 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-3 text-sm font-semibold text-white shadow-xl xl:hidden">
-        <Smartphone size={16} /> Preview
-      </button>
+        {/* inspector (large screens) */}
+        <aside className="hidden w-[420px] shrink-0 flex-col border-l border-line bg-surface lg:flex">
+          {sel ? cardInspector : (
+            <>
+              <div className="border-b border-line p-5 pb-4"><ModeTabs mode={mode} onMode={setMode} /></div>
+              <div className="min-h-0 flex-1 overflow-y-auto p-5">{mode === "content" ? pagePanel : designPanel}</div>
+            </>
+          )}
+        </aside>
+
+        {/* design on phones: the panel takes the screen */}
+        {mode === "design" && <div className="bg-app p-4 pb-32 lg:hidden">{designPanel}</div>}
+      </div>
+
+      {/* phones: floating Add, and bottom sheets for a card or the profile */}
+      {mode === "content" && !sel && !profileSheet && (
+        <button type="button" onClick={() => setPicking(true)}
+          className="fixed bottom-24 left-1/2 z-30 inline-flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink px-6 py-3.5 text-[15px] font-semibold text-white shadow-2xl lg:hidden">
+          <Plus size={18} /> Add
+        </button>
+      )}
+      {(sel || profileSheet) && (
+        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true">
+          <button type="button" aria-label="Close" className="absolute inset-0 bg-ink/30" onClick={() => { setSelected(null); setProfileSheet(false); }} />
+          <div className="absolute inset-x-0 bottom-0 max-h-[82dvh] overflow-y-auto rounded-t-[26px] bg-surface pb-[max(env(safe-area-inset-bottom),16px)] shadow-2xl">
+            <div className="sticky top-0 z-10 flex justify-center bg-surface pb-1 pt-2.5"><i className="block h-1.5 w-10 rounded-full bg-line" /></div>
+            {sel ? cardInspector : <div className="px-5 pb-6">{pagePanel}</div>}
+          </div>
+        </div>
+      )}
+
+      {toast && (
+        <div role="status" className="fixed bottom-24 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-2xl bg-ink py-3 pl-4 pr-3 text-sm font-medium text-white shadow-2xl lg:bottom-8">
+          <Check size={16} className="text-[#7CE3A9]" /> {toast.text}
+          {toast.action && (
+            <button type="button" onClick={() => { toast.action!.run(); setToast(null); }} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 font-semibold text-[#FFB4A3] hover:bg-white/10">
+              <Undo2 size={15} /> {toast.action.label}
+            </button>
+          )}
+        </div>
+      )}
+
+      {sharing && <ShareModal url={`${window.location.origin}/${page.username}`} name={page.display_name || page.username} onClose={() => setSharing(false)} />}
+    </div>
+  );
+}
+
+function ModeTabs({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => void }) {
+  const tab = (on: boolean) => cx("flex flex-1 items-center justify-center gap-1.5 rounded-[9px] py-2 text-[13px]", on ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted hover:text-ink");
+  return (
+    <div className="flex rounded-xl bg-subtle p-1">
+      <button type="button" onClick={() => onMode("content")} className={tab(mode === "content")}>Content</button>
+      <button type="button" onClick={() => onMode("design")} className={tab(mode === "design")}>Design</button>
+      <Link href="/dashboard/smart" className={tab(false)}><Sparkles size={13} /> Smart</Link>
     </div>
   );
 }
@@ -345,25 +469,30 @@ export function PageEditor({
 function SaveStatus({ status, error }: { status: Status; error: string }) {
   if (status === "saving") return <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted"><Loader2 size={14} className="animate-spin" /> Saving…</span>;
   if (status === "saved") return <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ok"><Check size={14} /> Saved</span>;
-  if (status === "error") return <span role="alert" className="max-w-xs text-xs font-medium text-danger">{error}</span>;
+  if (status === "error") return <span role="alert" className="max-w-xs truncate text-xs font-medium text-danger">Couldn’t save: {error}</span>;
   return null;
 }
 
 function AvatarUpload({
   url, name, accent, onUploaded, track,
-}: { url: string | null; name: string; accent: string; onUploaded: (u: string) => void; track: <T extends { ok: boolean }>(p: Promise<T>) => Promise<T> }) {
+}: { url: string | null; name: string; accent: string; onUploaded: (u: string) => void; track: Track }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   return (
-    <button type="button" onClick={() => input.current?.click()} aria-label="Change profile photo"
-      className="group relative grid h-[72px] w-[72px] shrink-0 place-items-center overflow-hidden rounded-full text-2xl font-bold text-white" style={{ background: accent }}>
-      {url
-        // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={url} alt="" className="h-full w-full object-cover" />
-        : (name || "?").slice(0, 1).toUpperCase()}
-      <span className="absolute inset-0 grid place-items-center bg-black/40 opacity-0 transition group-hover:opacity-100">
-        {busy ? <Loader2 size={20} className="animate-spin" /> : <Camera size={20} />}
-      </span>
+    <div className="flex items-center gap-4">
+      <button type="button" onClick={() => input.current?.click()} aria-label="Change profile photo"
+        className="group relative grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full text-2xl font-bold text-white" style={{ background: accent }}>
+        {url
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={url} alt="" className="h-full w-full object-cover" />
+          : (name || "?").slice(0, 1).toUpperCase()}
+        <span className="absolute inset-0 grid place-items-center bg-black/40 opacity-0 transition group-hover:opacity-100">
+          {busy ? <Loader2 size={20} className="animate-spin" /> : <Camera size={20} />}
+        </span>
+      </button>
+      <button type="button" onClick={() => input.current?.click()} className="rounded-xl border border-line px-3.5 py-2 text-[13px] font-semibold hover:bg-subtle">
+        {busy ? "Uploading…" : url ? "Change photo" : "Add a photo"}
+      </button>
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only"
         onChange={async (e) => {
           const file = e.target.files?.[0];
@@ -375,16 +504,8 @@ function AvatarUpload({
           if (r.ok && "url" in r) onUploaded((r as { url: string }).url);
           e.target.value = "";
         }} />
-    </button>
+    </div>
   );
-}
-
-interface CardProps {
-  block: BlockRow; layout: Layout; first: boolean; last: boolean; open: boolean;
-  onToggle: () => void; onPatch: (p: BlockPatch) => void; onDelete: () => void; onMove: (d: -1 | 1) => void;
-  armed: boolean; onArm: (v: boolean) => void; onDragStart: () => void; onDragEnter: () => void; onDragEnd: () => void;
-  track: <T extends { ok: boolean }>(p: Promise<T>) => Promise<T>;
-  finding: boolean; onFind: () => Promise<"found" | "none" | "error">;
 }
 
 function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
@@ -396,94 +517,178 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
   );
 }
 
+function PanelTitle({ title, sub }: { title: string; sub?: string }) {
+  return <p className="mb-2.5 flex items-baseline gap-2 text-sm font-semibold">{title}{sub && <span className="text-xs font-normal text-muted">{sub}</span>}</p>;
+}
+
+const inputCls = "w-full rounded-xl border border-line bg-app px-3.5 py-2.5 text-sm focus:border-ink focus:bg-surface";
+
+/** Nothing selected: the page's own details and the list of cards. */
+function PagePanel({
+  page, blocks, onPatchPage, onAvatar, onSocials, onSelect, onAdd, onToggle, armed, onArm, onDragStart, onDragEnter, onDragEnd, track,
+}: {
+  page: PageState; blocks: BlockRow[]; onPatchPage: (p: Partial<PageState>) => void; onAvatar: (u: string) => void; onSocials: (s: Social[]) => void;
+  onSelect: (id: string) => void; onAdd: () => void; onToggle: (id: string, v: boolean) => void;
+  armed: string | null; onArm: (id: string | null) => void; onDragStart: (id: string) => void; onDragEnter: (id: string) => void; onDragEnd: () => void; track: Track;
+}) {
+  return (
+    <div className="space-y-7">
+      <section id="panel-profile" className="space-y-3.5">
+        <PanelTitle title="Profile" />
+        <AvatarUpload url={page.avatar_url} name={page.display_name || page.username} accent={page.theme.accent} onUploaded={onAvatar} track={track} />
+        <label className="block">
+          <span className="mb-1.5 block text-xs font-semibold">Name</span>
+          <input value={page.display_name} maxLength={60} placeholder="Your name" onChange={(e) => onPatchPage({ display_name: e.target.value })} className={inputCls} />
+        </label>
+        <label className="block">
+          <span className="mb-1.5 flex text-xs font-semibold">Bio <span className="ml-auto font-normal text-muted">{page.bio.length} / 160</span></span>
+          <textarea value={page.bio} maxLength={160} rows={2} placeholder="Say what you do in a line or two" onChange={(e) => onPatchPage({ bio: e.target.value })} className={cx(inputCls, "resize-none")} />
+        </label>
+      </section>
+
+      <section>
+        <PanelTitle title="Icons under your name" sub="small round links" />
+        <SocialsEditor socials={page.socials} onChange={onSocials} bare />
+      </section>
+
+      <section>
+        <PanelTitle title="Cards" sub={blocks.length ? `${blocks.length} on your page · drag to reorder` : undefined} />
+        {blocks.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">No cards yet. Add your first link, video or WhatsApp.</p>
+        ) : (
+          <ul className="space-y-2">
+            {blocks.map((b) => (
+              <li key={b.id} draggable={armed === b.id}
+                onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; onDragStart(b.id); }}
+                onDragEnter={() => onDragEnter(b.id)} onDragOver={(e) => e.preventDefault()} onDragEnd={onDragEnd}
+                className="flex items-center gap-2.5 rounded-xl border border-line bg-surface py-2 pl-1.5 pr-2.5 hover:border-ink/30">
+                <button type="button" aria-label="Drag to reorder" onMouseDown={() => onArm(b.id)} onMouseUp={() => onArm(null)} onTouchStart={() => onArm(null)}
+                  className="cursor-grab rounded-md p-1 text-muted/60 hover:text-ink active:cursor-grabbing"><GripVertical size={16} /></button>
+                <button type="button" onClick={() => onSelect(b.id)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+                  <CardIcon b={b} />
+                  <span className="min-w-0 flex-1">
+                    <span className={cx("block truncate text-[13px] font-semibold", !b.visible && "text-muted")}>{titleOf(b)}</span>
+                    <span className={cx("block truncate text-[11px]", b.visible ? "text-muted" : "font-semibold text-[#C2371A]")}>{metaOf(b, page.layout)}</span>
+                  </span>
+                </button>
+                <button type="button" aria-label={b.visible ? "Hide card" : "Show card"} onClick={() => onToggle(b.id, !b.visible)} className="rounded-lg p-1.5 text-muted hover:bg-app hover:text-ink">
+                  {b.visible ? <Eye size={16} /> : <EyeOff size={16} />}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <button type="button" onClick={onAdd} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-accent py-3 text-sm font-semibold text-white hover:brightness-95">
+          <Plus size={17} /> Add a card
+        </button>
+      </section>
+    </div>
+  );
+}
+
 const HINT: Partial<Record<BlockKind, string>> = {
   video: "Paste a YouTube, Vimeo or TikTok link and it plays right on your page.",
   music: "Paste a Spotify, Apple Music or SoundCloud link and it plays right on your page.",
   tip: "Paste your Paystack, Flutterwave, Selar or any payment link.",
 };
 
-function BlockCard(p: CardProps) {
-  const { block: b } = p;
-  const Icon = KIND_ICON[b.kind];
-  const isLink = b.kind === "link";
+/** A card is selected: its settings in three tabs. */
+function CardInspector({
+  block: b, layout, index, count, onBack, onPatch, onDelete, onDuplicate, track, finding, onFind,
+}: {
+  block: BlockRow; layout: Layout; index: number; count: number; onBack: () => void; onPatch: (p: BlockPatch) => void; onDelete: () => void; onDuplicate: () => void;
+  track: Track; finding: boolean; onFind: () => Promise<"found" | "none" | "error">;
+}) {
+  const [tab, setTab] = useState<"content" | "style" | "visibility">("content");
   const fields = FIELDS[b.kind];
   const titleField = fields.find((f) => f.key === "title");
   const restFields = fields.filter((f) => f.key !== "title");
-
+  const hasStyle = b.kind !== "heading";
+  const t = (k: typeof tab, label: string) => (
+    <button type="button" onClick={() => setTab(k)} className={cx("flex-1 rounded-[9px] py-2 text-[13px]", tab === k ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted hover:text-ink")}>{label}</button>
+  );
+  void index; void count;
   return (
-    <li
-      id={`block-${b.id}`}
-      draggable={p.armed}
-      onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; p.onDragStart(); }}
-      onDragEnter={p.onDragEnter}
-      onDragOver={(e) => e.preventDefault()}
-      onDragEnd={p.onDragEnd}
-      className={cx("rounded-2xl border border-line bg-surface", !b.visible && "opacity-60")}
-    >
-      <div className="flex items-start gap-1.5 p-3 pl-1.5">
-        <div className="flex flex-col items-center pt-1">
-          <button type="button" aria-label="Drag to reorder" onMouseDown={() => p.onArm(true)} onMouseUp={() => p.onArm(false)} onTouchStart={() => p.onArm(false)}
-            className="cursor-grab rounded-md p-1.5 text-muted/60 hover:bg-app hover:text-ink active:cursor-grabbing"><GripVertical size={18} /></button>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="space-y-3.5 border-b border-line px-5 pb-4 pt-4">
+        <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-[13px] font-medium text-muted hover:text-ink"><ChevronLeft size={16} /> All cards</button>
+        <div className="flex items-center gap-3">
+          <CardIcon b={b} size={36} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-display text-lg font-bold">{titleOf(b)}</p>
+            <p className="truncate text-xs text-muted">{BLOCK_KIND_LABEL[b.kind]}{b.kind === "link" ? " · opens in a new tab" : ""}</p>
+          </div>
         </div>
-
-        <div className="min-w-0 flex-1">
-          {isLink ? (
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-2">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {b.link && (brandKeyForUrl(b.link.destination) ? <BrandTile k={brandKeyForUrl(b.link.destination)!} size={22} radius={7} /> : <img src={favicon(b.link.destination)} alt="" width={18} height={18} className="h-[18px] w-[18px] shrink-0 rounded" />)}
-                <input value={b.data.title ?? ""} onChange={(e) => p.onPatch({ title: e.target.value })} placeholder="Title" aria-label="Link title"
-                  className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[15px] font-semibold hover:border-line focus:border-ink" />
-              </div>
-              <input value={b.link?.destination ?? ""} onChange={(e) => p.onPatch({ url: e.target.value })} placeholder="https://…" aria-label="Link address" inputMode="url"
-                className="w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-xs text-muted hover:border-line focus:border-ink focus:text-ink" />
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent"><Icon size={16} /></span>
-                {titleField ? (
-                  <input value={b.data.title ?? ""} onChange={(e) => p.onPatch({ title: e.target.value })} placeholder={titleField.label} aria-label={titleField.label}
-                    className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[15px] font-semibold hover:border-line focus:border-ink" />
-                ) : (
-                  <span className="text-sm font-semibold">{BLOCK_KIND_LABEL[b.kind]}</span>
-                )}
-              </div>
-              {restFields.length > 0 && (
-                <div className="space-y-2.5 pl-10">
-                  {restFields.map((f) => (
-                    <FieldInput key={f.key} def={f} value={b.data[f.key] ?? ""} onChange={(v) => p.onPatch({ data: { [f.key]: v } })} track={p.track} />
-                  ))}
-                  {HINT[b.kind] && <p className="text-[11px] text-muted">{HINT[b.kind]}</p>}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1 pt-0.5">
-          <Switch on={b.visible} onChange={(v) => p.onPatch({ visible: v })} label={b.visible ? "Hide" : "Show"} />
-        </div>
+        <div className="flex rounded-xl bg-subtle p-1">{t("content", "Content")}{hasStyle && t("style", "Style")}{t("visibility", "Visibility")}</div>
       </div>
 
-      <div className="flex items-center gap-1 px-3 pb-2 pt-0 pl-12 text-muted">
-        {b.link && (
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+        {tab === "content" && (
           <>
-            <CopyButton text={shortUrl(b.link.slug)} label="Copy short link" className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-muted hover:bg-app hover:text-ink" />
-            <a href={`/dashboard/analytics/${b.link_id}`} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold hover:bg-app hover:text-ink">
-              <span className="font-display text-sm font-bold text-ink">{fmtNumber(b.clicks ?? 0)}</span> {(b.clicks ?? 0) === 1 ? "click" : "clicks"}
-            </a>
+            {(b.kind === "link" || titleField) && (
+              <label className="block">
+                <span className="mb-1.5 flex text-xs font-semibold">Title <span className="ml-auto font-normal text-muted">shown on the card</span></span>
+                <input value={b.data.title ?? ""} onChange={(e) => onPatch({ title: e.target.value })} placeholder={titleField?.label ?? "Title"} className={inputCls} />
+              </label>
+            )}
+            {b.kind === "link" && (
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-semibold">Link</span>
+                <input value={b.link?.destination ?? ""} onChange={(e) => onPatch({ url: e.target.value })} placeholder="https://…" inputMode="url" className={inputCls} />
+              </label>
+            )}
+            {restFields.map((f) => (
+              <FieldInput key={f.key} def={f} value={b.data[f.key] ?? ""} onChange={(v) => onPatch({ data: { [f.key]: v } })} track={track} />
+            ))}
+            {HINT[b.kind] && <p className="text-xs text-muted">{HINT[b.kind]}</p>}
+            {b.link && (
+              <div className="space-y-2 rounded-2xl bg-app p-4">
+                <div className="flex items-center gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold">Short link</p>
+                    <p className="truncate text-sm font-semibold text-accent">{shortUrl(b.link.slug).replace(/^https?:\/\//, "")}</p>
+                  </div>
+                  <CopyButton text={shortUrl(b.link.slug)} label="Copy" className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2" />
+                </div>
+                <a href={`/dashboard/analytics/${b.link_id}`} className="flex items-center text-[13px] font-semibold">
+                  {fmtNumber(b.clicks ?? 0)} {(b.clicks ?? 0) === 1 ? "click" : "clicks"} so far
+                  <span className="ml-auto inline-flex items-center gap-0.5 text-xs text-muted">See insights <ChevronRight size={14} /></span>
+                </a>
+              </div>
+            )}
+            <div className="flex gap-2 pt-1">
+              <button type="button" onClick={onDuplicate} className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3.5 py-2 text-[13px] font-semibold hover:bg-subtle"><Copy size={15} /> Duplicate</button>
+              <button type="button" onClick={onDelete} className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3.5 py-2 text-[13px] font-semibold text-danger hover:bg-[#FEF3F2]"><Trash2 size={15} /> Delete</button>
+            </div>
+            <p className="text-xs text-muted">Changes save on their own. Deleting can be undone.</p>
           </>
         )}
-        <button type="button" onClick={p.onToggle} className={cx("inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold hover:bg-app hover:text-ink", p.open && "bg-app text-ink")}><Palette size={14} /> Customise{b.data.bg && <i className="ml-1 inline-block h-2.5 w-2.5 rounded-full border border-black/10" style={{ background: b.data.bg }} />}</button>
-        <span className="flex-1" />
-        <button type="button" aria-label="Move up" disabled={p.first} onClick={() => p.onMove(-1)} className="rounded-lg p-1.5 hover:bg-app disabled:opacity-30">↑</button>
-        <button type="button" aria-label="Move down" disabled={p.last} onClick={() => p.onMove(1)} className="rounded-lg p-1.5 hover:bg-app disabled:opacity-30">↓</button>
-        <button type="button" aria-label="Delete" onClick={p.onDelete} className="rounded-lg p-1.5 text-danger hover:bg-app"><Trash2 size={16} /></button>
+        {tab === "style" && hasStyle && <StylePanel block={b} layout={layout} onPatch={onPatch} track={track} finding={finding} onFind={onFind} />}
+        {tab === "visibility" && (
+          <>
+            <div className="flex items-center gap-3 rounded-2xl border border-line p-4">
+              <div className="min-w-0 flex-1"><p className="text-sm font-semibold">Show on my page</p><p className="text-xs text-muted">Turn off to hide it without deleting it.</p></div>
+              <Switch on={b.visible} onChange={(v) => onPatch({ visible: v })} label={b.visible ? "Hide" : "Show"} />
+            </div>
+            <div className="space-y-3 rounded-2xl border border-line p-4">
+              <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1"><p className="text-sm font-semibold">Schedule</p><p className="text-xs text-muted">Show it only for a while, then it hides itself.</p></div>
+                <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-semibold text-[#c2371a]"><Lock size={11} /> Starter · soon</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 opacity-60">
+                <span className="rounded-xl bg-app px-3 py-2.5 text-xs text-muted">Show from: now</span>
+                <span className="rounded-xl bg-app px-3 py-2.5 text-xs text-muted">Hide after: never</span>
+              </div>
+            </div>
+            <div className="space-y-1.5 rounded-2xl border border-line p-4">
+              <p className="text-sm font-semibold">Who sees it</p>
+              <p className="text-xs leading-relaxed text-muted">Everyone. To show it only to some visitors (from TikTok, in Ghana, returning fans), use a Smart rule.</p>
+              <Link href="/dashboard/smart" className="inline-flex items-center gap-0.5 text-xs font-semibold text-accent">Open Smart <ChevronRight size={14} /></Link>
+            </div>
+          </>
+        )}
       </div>
-
-      {p.open && b.kind !== "heading" && <StylePanel block={b} layout={p.layout} onPatch={p.onPatch} track={p.track} finding={p.finding} onFind={p.onFind} />}
-    </li>
+    </div>
   );
 }
 
@@ -560,7 +765,7 @@ function StylePanel({ block: b, layout, onPatch, track, finding = false, onFind 
   const current = b.data.look || auto;
   const bg = b.data.bg, fg = b.data.fg;
   return (
-    <div className="space-y-4 border-t border-line p-4 pl-12">
+    <div className="space-y-5">
       {layout === "bento" && b.kind !== "heading" && (
         <div>
           <p className="mb-2 text-xs font-semibold">Size on your page <span className="font-normal text-muted">how much room this card takes</span></p>
@@ -705,31 +910,70 @@ function ColourField({ label, value, onChange }: { label: string; value: string;
   );
 }
 
+const choice = (on: boolean) => cx("flex flex-col items-center gap-1.5 rounded-2xl border bg-surface p-2.5 text-center", on ? "border-2 border-ink" : "border-line hover:border-ink/30");
+
+/** Design: ready-made themes first, then fine-tuning. */
 function DesignPanel({
   page, onLayout, onTheme, track,
-}: { page: PageState; onLayout: (l: Layout) => void; onTheme: (t: Partial<Theme>) => void; track: <T extends { ok: boolean }>(p: Promise<T>) => Promise<T> }) {
+}: { page: PageState; onLayout: (l: Layout) => void; onTheme: (t: Partial<Theme>) => void; track: Track }) {
   const t = page.theme;
   const [busyBg, setBusyBg] = useState(false);
+  const [colours, setColours] = useState(false);
+  const segBtn = (on: boolean) => cx("flex-1 rounded-[9px] px-2 py-2 text-xs", on ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted");
   return (
-    <div className="space-y-6">
-      <Section title="Layout">
-        <div className="grid gap-2.5 sm:grid-cols-3">
-          {([["list", "List", "A clean stack of buttons"], ["bento", "Bento", "Tiles in any size"], ["featured", "Featured", "One highlight, then buttons"]] as const).map(([k, n, d]) => (
-            <button key={k} type="button" onClick={() => onLayout(k)}
-              className={cx("rounded-2xl border bg-surface p-3.5 text-left", page.layout === k ? "border-accent ring-2 ring-accent" : "border-line hover:border-ink/30")}>
-              <span className="block text-sm font-semibold">{n}</span><span className="mt-0.5 block text-xs text-muted">{d}</span>
+    <div className="space-y-7">
+      <section>
+        <PanelTitle title="Themes" sub="a full look in one tap" />
+        <div className="grid grid-cols-3 gap-2.5">
+          {VIBES.map((v) => {
+            const on = t.bg === v.theme.bg && t.button === v.theme.button && t.font === v.theme.font;
+            return (
+              <button key={v.key} type="button" onClick={() => onTheme(v.theme)} className={choice(on)}>
+                <span className="flex h-[86px] w-full flex-col items-center gap-1.5 rounded-xl p-2" style={{ background: v.theme.bg }}>
+                  <i className="block h-4 w-4 rounded-full" style={{ background: v.theme.accent }} />
+                  {[0, 1, 2].map((i) => <i key={i} className="block h-3.5 w-full" style={{ background: v.theme.button, borderRadius: Math.min(v.theme.radius, 8) }} />)}
+                </span>
+                <span className="text-xs font-semibold" style={{ fontFamily: FONTS[v.theme.font]?.stack }}>{v.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section>
+        <PanelTitle title="Layout" />
+        <div className="grid grid-cols-3 gap-2.5">
+          {([["list", "List"], ["bento", "Bento"], ["featured", "Featured"]] as const).map(([k, n]) => (
+            <button key={k} type="button" onClick={() => onLayout(k)} className={choice(page.layout === k)}>
+              <span className="flex h-12 w-16 flex-col gap-1">
+                {k === "list" && [0, 1, 2].map((i) => <i key={i} className="block h-3 w-full rounded-sm bg-line" />)}
+                {k === "bento" && <><span className="flex gap-1"><i className="block h-[22px] flex-1 rounded-sm bg-line" /><i className="block h-[22px] flex-1 rounded-sm bg-line" /></span><i className="block h-[18px] w-full rounded-sm bg-line" /></>}
+                {k === "featured" && <><i className="block h-6 w-full rounded-sm bg-accent" /><i className="block h-2 w-full rounded-sm bg-line" /><i className="block h-2 w-full rounded-sm bg-line" /></>}
+              </span>
+              <span className="text-xs font-semibold">{n}</span>
             </button>
           ))}
         </div>
-      </Section>
+      </section>
 
-      <Section title="Background">
+      <section>
+        <PanelTitle title="Background" />
         <div className="flex rounded-xl bg-subtle p-1">
           {([["solid", "Colour"], ["gradient", "Gradient"], ["image", "Photo"]] as const).map(([k, n]) => (
-            <button key={k} type="button" onClick={() => onTheme({ bgMode: k, ...(k === "gradient" && !t.bg2 ? { bg2: t.accent } : {}) })}
-              className={cx("flex-1 rounded-lg px-2 py-2 text-xs", (t.bgMode ?? "solid") === k ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted")}>{n}</button>
+            <button key={k} type="button" onClick={() => onTheme({ bgMode: k, ...(k === "gradient" && !t.bg2 ? { bg2: t.accent } : {}) })} className={segBtn((t.bgMode ?? "solid") === k)}>{n}</button>
           ))}
         </div>
+        {(t.bgMode ?? "solid") === "solid" && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {PAGE_COLOURS.map((c) => (
+              <button key={c} type="button" aria-label={`Background ${c}`} onClick={() => onTheme({ bg: c })}
+                className={cx("h-8 w-8 rounded-full border", t.bg.toUpperCase() === c ? "border-[3px] border-ink" : "border-line")} style={{ background: c }} />
+            ))}
+            <label className="relative h-8 w-8 cursor-pointer overflow-hidden rounded-full border border-line" style={{ background: "conic-gradient(#ff4d4d, #ffd23f, #1ed760, #3b82f6, #8b5cf6, #ff4d4d)" }} aria-label="Any colour">
+              <input type="color" value={t.bg} onChange={(e) => onTheme({ bg: e.target.value.toUpperCase() })} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+            </label>
+          </div>
+        )}
         {t.bgMode === "gradient" && (
           <div className="mt-3 grid grid-cols-2 gap-2.5">
             <ColourField label="Top colour" value={t.bg} onChange={(v) => onTheme({ bg: v })} />
@@ -757,90 +1001,68 @@ function DesignPanel({
             </label>
           </div>
         )}
-      </Section>
+      </section>
 
-      <Section title="Buttons">
-        <div className="grid gap-4 sm:grid-cols-2">
+      <section>
+        <PanelTitle title="Font" />
+        <div className="grid grid-cols-3 gap-2.5">
+          {(Object.entries(FONTS) as [FontKey, (typeof FONTS)[FontKey]][]).map(([k, f]) => (
+            <button key={k} type="button" onClick={() => onTheme({ font: k })} className={choice(t.font === k)}>
+              <span className="text-2xl leading-none" style={{ fontFamily: f.stack }}>Aa</span>
+              <span className="truncate text-[11px] font-medium text-muted">{f.label}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <PanelTitle title="Corners" />
+        <div className="grid grid-cols-4 gap-2">
+          {([["Square", 0], ["Slight", 8], ["Round", 18], ["Pill", 32]] as const).map(([n, r]) => (
+            <button key={n} type="button" onClick={() => onTheme({ radius: r })} className={choice(t.radius === r)}>
+              <i className="block h-6 w-11 bg-line" style={{ borderRadius: Math.min(r, 13) }} />
+              <span className="text-[11px] font-medium">{n}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <PanelTitle title="Buttons" />
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <p className="mb-2 text-xs font-semibold">Style</p>
+            <p className="mb-1.5 text-xs text-muted">Style</p>
             <div className="flex rounded-xl bg-subtle p-1">
               {([["solid", "Solid"], ["outline", "Outline"], ["soft", "Soft"]] as const).map(([k, n]) => (
-                <button key={k} type="button" onClick={() => onTheme({ btnStyle: k })}
-                  className={cx("flex-1 rounded-lg px-2 py-2 text-xs", (t.btnStyle ?? "solid") === k ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted")}>{n}</button>
+                <button key={k} type="button" onClick={() => onTheme({ btnStyle: k })} className={segBtn((t.btnStyle ?? "solid") === k)}>{n}</button>
               ))}
             </div>
           </div>
           <div>
-            <p className="mb-2 text-xs font-semibold">Shadow</p>
+            <p className="mb-1.5 text-xs text-muted">Shadow</p>
             <div className="flex rounded-xl bg-subtle p-1">
               {([["none", "None"], ["soft", "Soft"], ["hard", "Hard"]] as const).map(([k, n]) => (
-                <button key={k} type="button" onClick={() => onTheme({ shadow: k })}
-                  className={cx("flex-1 rounded-lg px-2 py-2 text-xs", (t.shadow ?? "none") === k ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted")}>{n}</button>
+                <button key={k} type="button" onClick={() => onTheme({ shadow: k })} className={segBtn((t.shadow ?? "none") === k)}>{n}</button>
               ))}
             </div>
           </div>
         </div>
-      </Section>
+      </section>
 
-      <Section title="Colours">
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-          <ColourField label="Background" value={t.bg} onChange={(v) => onTheme({ bg: v })} />
-          <ColourField label="Text" value={t.text} onChange={(v) => onTheme({ text: v })} />
-          <ColourField label="Accent" value={t.accent} onChange={(v) => onTheme({ accent: v })} />
-          <ColourField label="Buttons" value={t.button} onChange={(v) => onTheme({ button: v })} />
-          <ColourField label="Button text" value={t.buttonText} onChange={(v) => onTheme({ buttonText: v })} />
-        </div>
-      </Section>
-
-      <Section title="Shape and font">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <p className="mb-2 text-xs font-semibold">Corners</p>
-            <div className="flex rounded-xl bg-subtle p-1">
-              {([["Square", 0], ["Slight", 8], ["Round", 18], ["Pill", 32]] as const).map(([n, r]) => (
-                <button key={n} type="button" onClick={() => onTheme({ radius: r })}
-                  className={cx("flex-1 rounded-lg px-2 py-2 text-xs", t.radius === r ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted")}>{n}</button>
-              ))}
-            </div>
+      <section>
+        <button type="button" onClick={() => setColours(!colours)} className="flex w-full items-center text-sm font-semibold">
+          Fine-tune colours <ChevronRight size={16} className={cx("ml-auto text-muted transition", colours && "rotate-90")} />
+        </button>
+        {colours && (
+          <div className="mt-3 grid grid-cols-2 gap-2.5">
+            <ColourField label="Background" value={t.bg} onChange={(v) => onTheme({ bg: v })} />
+            <ColourField label="Text" value={t.text} onChange={(v) => onTheme({ text: v })} />
+            <ColourField label="Accent" value={t.accent} onChange={(v) => onTheme({ accent: v })} />
+            <ColourField label="Buttons" value={t.button} onChange={(v) => onTheme({ button: v })} />
+            <ColourField label="Button text" value={t.buttonText} onChange={(v) => onTheme({ buttonText: v })} />
           </div>
-          <label className="block">
-            <span className="mb-2 block text-xs font-semibold">Font</span>
-            <select value={t.font} onChange={(e) => onTheme({ font: e.target.value as FontKey })} className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm">
-              {Object.entries(FONTS).map(([k, f]) => <option key={k} value={k}>{f.label}</option>)}
-            </select>
-          </label>
-        </div>
-      </Section>
-
-      <Section title="Start from a look" sub="Replaces your colours, font and corners with a ready-made set.">
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-          {VIBES.map((v) => {
-            const on = t.bg === v.theme.bg && t.button === v.theme.button && t.font === v.theme.font;
-            return (
-              <button key={v.key} type="button" onClick={() => onTheme(v.theme)}
-                className={cx("rounded-2xl border bg-surface p-2.5 text-left", on ? "border-accent ring-2 ring-accent" : "border-line hover:border-ink/30")}>
-                <span className="flex h-16 flex-col items-center justify-center gap-1 rounded-xl p-2" style={{ background: v.theme.bg }}>
-                  <i className="block h-3 w-3 rounded-full" style={{ background: v.theme.accent }} />
-                  <i className="block h-2.5 w-full rounded" style={{ background: v.theme.button, borderRadius: Math.min(v.theme.radius, 8) }} />
-                  <i className="block h-2.5 w-full rounded" style={{ background: v.theme.button, borderRadius: Math.min(v.theme.radius, 8) }} />
-                </span>
-                <span className="mt-2 block px-0.5 text-[13px] font-semibold">{v.name}</span>
-              </button>
-            );
-          })}
-        </div>
-      </Section>
-
+        )}
+      </section>
     </div>
-  );
-}
-
-function Section({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
-  return (
-    <section className="rounded-[20px] border border-line bg-surface p-5">
-      <h2 className="text-[15px] font-semibold">{title}</h2>
-      {sub && <p className="mt-0.5 text-xs text-muted">{sub}</p>}
-      <div className="mt-4">{children}</div>
-    </section>
   );
 }
