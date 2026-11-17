@@ -12,8 +12,6 @@ import { demoBlocks, demoPage } from "@/lib/demo";
 import { BillingPlans } from "@/components/settings/BillingPlans";
 import { cx } from "@/lib/utils";
 
-const PLACES = ["instagram", "tiktok", "youtube", "whatsapp", "x", "spotify", "facebook", "snapchat", "apple-music", "telegram", "threads"];
-
 const FAQ: [string, string][] = [
   ["Is it really free?", "Yes. The Free plan has unlimited links, every layout, short links with click tracking and a QR code. No card needed."],
   ["When do paid plans start?", "Soon. Until then everything is free, and we will tell you before anything changes."],
@@ -27,13 +25,6 @@ const COMPARE: [string, string[][]][] = [
   ["Your page", [["Links and cards", "Unlimited", "Unlimited", "Unlimited", "Unlimited"], ["Layouts, themes and fonts", "✓", "✓", "✓", "✓"], ["Pages", "1", "1", "1", "5"]]],
   ["Short links", [["Tracked clicks a month", "1,000", "10,000", "100,000", "Unlimited"], ["QR code for every link", "✓", "✓", "✓", "✓"], ["Password and end date", "—", "✓", "✓", "✓"]]],
   ["Insights and Smart", [["Insights history", "7 days", "30 days", "12 months", "All time"], ["Bio links (where you share)", "3", "10", "Unlimited", "Unlimited"], ["Smart page rules", "1", "3", "Unlimited", "Unlimited"]]],
-];
-
-const AFRICA = [
-  ["₵ ₦ $", "Prices in your money", "GH₵ in Ghana, ₦ in Nigeria and US$ everywhere else. Whole numbers, no surprises."],
-  ["📱", "Pay your way", "Mobile money, card or bank transfer when paid plans start. Cancel in two taps."],
-  ["💬", "WhatsApp built in", "A chat button, a booking card and sharing that goes straight to WhatsApp."],
-  ["⚡", "Light on data", "Pages open fast on mobile data, so fans don’t give up before they see you."],
 ];
 
 const tag = "text-xs font-bold uppercase tracking-[0.06em] text-accent";
@@ -112,12 +103,6 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
             <span className="h-2 w-2 rounded-full bg-[#1ed760]" /> {BRAND.host}/l/ayo-tour <span className="text-accent">962 clicks</span>
           </div>
         </div>
-      </section>
-
-      {/* Places */}
-      <section className="mx-auto flex max-w-[1440px] flex-col items-center gap-5 px-5 pb-14 md:px-20 md:pb-20">
-        <p className="text-center text-sm font-medium text-muted md:text-[15px]">Bring in every place you post. We use their real logos and open their apps.</p>
-        <div className="flex flex-wrap justify-center gap-2.5 md:gap-4">{PLACES.map((k) => <span key={`s-${k}`} className="md:hidden"><BrandTile k={k} size={40} radius={11} /></span>)}{PLACES.map((k) => <span key={`l-${k}`} className="hidden md:block"><BrandTile k={k} size={52} radius={14} /></span>)}</div>
       </section>
 
       {/* How it works */}
@@ -240,17 +225,23 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
       </section>
 
       {/* Made for Africa */}
-      <section className="bg-ink py-14 md:py-24">
-        <div className="mx-auto max-w-[1440px] px-5 md:px-20">
-          <Heading dark title="Made for how Africa shares" sub="For creators, artists and small shops who sell on WhatsApp and post on TikTok." />
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 md:mt-12 md:gap-5 lg:grid-cols-4">
-            {AFRICA.map(([i, t, b]) => (
-              <div key={t} className="flex flex-col gap-3 rounded-3xl bg-[#24231F] p-6">
-                <span className="w-fit rounded-xl bg-accent px-3 py-2 text-[15px] font-bold text-white">{i}</span>
-                <h3 className="font-display text-[21px] font-bold text-white">{t}</h3>
-                <p className="text-sm leading-relaxed text-[#A9A79E]">{b}</p>
-              </div>
-            ))}
+      <section className="bg-accent-soft py-14 md:py-20">
+        <div className="mx-auto grid max-w-[1440px] items-center gap-10 px-5 md:px-20 lg:grid-cols-[1fr_420px]">
+          <div className="flex flex-col items-start gap-4">
+            <span className="inline-flex items-center gap-2 rounded-full bg-surface px-3.5 py-1.5 text-[13px] font-semibold text-[#C2371A]">Built in Africa, for Africa</span>
+            <h2 className="font-display text-[32px] font-bold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Made for African creators and businesses.</h2>
+            <p className="max-w-[560px] text-base leading-relaxed text-[#5a4a45] md:text-[18px]">
+              Prices in your own money, WhatsApp-first sharing, and pages that open fast on mobile data. We are starting with your link in bio — invoicing and social connections are on the way.
+            </p>
+            <ul className="flex flex-wrap gap-2">
+              {["Prices in GH₵, ₦ or US$", "WhatsApp-first", "Light on data", "Invoicing — soon", "Social connections — soon"].map((s) => (
+                <li key={s} className="rounded-full bg-surface px-3.5 py-2 text-[13px] font-semibold">{s}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="flex flex-col items-center gap-4 rounded-[28px] bg-ink p-8 text-center">
+            <p className="text-[32px] leading-none">🇬🇭 🇳🇬 🇰🇪 🇿🇦</p>
+            <p className="text-[17px] font-semibold leading-snug text-white">Creators from Accra to Lagos to Nairobi share with Rink.</p>
           </div>
         </div>
       </section>

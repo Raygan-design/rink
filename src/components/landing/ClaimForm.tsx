@@ -1,37 +1,104 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check, Loader2, X } from "lucide-react";
+import { checkUsername } from "@/app/onboarding/actions";
 import { BRAND } from "@/lib/brand";
 import { cx } from "@/lib/utils";
 
 export const CLAIM_KEY = "rink:claim";
 
-/** "rinkbio.com/[yourname] Claim your link": keeps the name and carries it through sign-up. */
+type State =
+  | { k: "idle" }
+  | { k: "checking" }
+  | { k: "ok" }
+  | { k: "bad"; reason?: string; ideas: string[] };
+
+/** A few free names to offer when the one they typed is taken. */
+function ideasFor(name: string) {
+  const base = name.replace(/[^a-z0-9]/g, "");
+  if (base.length < 3) return [];
+  return [`${base}hq`, `its${base}`, `${base}.official`, `the${base}`];
+}
+
+/** "rinkbio.com/[yourname]" with a live check, then carries the name through sign-up. */
 export function ClaimForm({ dark, className }: { dark?: boolean; className?: string }) {
   const router = useRouter();
   const [name, setName] = useState("");
+  const [state, setState] = useState<State>({ k: "idle" });
   const clean = (v: string) => v.toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 30);
+
+  // check as they type, after a short pause
+  useEffect(() => {
+    const v = name.trim();
+    if (!v) { setState({ k: "idle" }); return; }
+    setState({ k: "checking" });
+    let stop = false;
+    const t = setTimeout(async () => {
+      const r = await checkUsername(v);
+      if (stop) return;
+      if (r.ok) { setState({ k: "ok" }); return; }
+      const ideas: string[] = [];
+      for (const s of ideasFor(v)) {
+        if ((await checkUsername(s)).ok) ideas.push(s);
+        if (ideas.length === 3) break;
+      }
+      if (!stop) setState({ k: "bad", reason: r.reason, ideas });
+    }, 400);
+    return () => { stop = true; clearTimeout(t); };
+  }, [name]);
+
+  const go = () => {
+    const n = clean(name);
+    try { if (n) localStorage.setItem(CLAIM_KEY, n); } catch {}
+    router.push(n ? `/signup?claim=${encodeURIComponent(n)}` : "/signup");
+  };
+
+  const ring = state.k === "ok" ? "border-ok" : state.k === "bad" ? "border-danger" : "border-line";
+
   return (
-    <form
-      className={cx("flex w-full max-w-[560px] flex-col gap-2 rounded-[18px] border border-line bg-surface p-2 shadow-[0_10px_28px_rgba(0,0,0,0.08)] sm:flex-row sm:items-center sm:pl-5", className)}
-      onSubmit={(e) => {
-        e.preventDefault();
-        const n = clean(name);
-        try { if (n) localStorage.setItem(CLAIM_KEY, n); } catch {}
-        router.push(n ? `/signup?claim=${encodeURIComponent(n)}` : "/signup");
-      }}
-    >
-      <label className="flex min-w-0 flex-1 items-center px-3 py-2.5 text-[17px] sm:px-0">
-        <span className="shrink-0 font-medium text-muted">{BRAND.host}/</span>
-        <input value={name} onChange={(e) => setName(clean(e.target.value))} placeholder="yourname" aria-label="Your name for your link"
-          autoCapitalize="none" autoCorrect="off" spellCheck={false}
-          className="min-w-0 flex-1 bg-transparent font-semibold text-ink outline-none placeholder:text-[#B5B3AA]" />
-      </label>
-      <button type="submit" className={cx("inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-base font-semibold text-white hover:brightness-95", dark ? "bg-ink" : "bg-accent")}>
-        Claim your link <ArrowRight size={18} />
-      </button>
-    </form>
+    <div className={cx("w-full max-w-[560px]", className)}>
+      <form
+        onSubmit={(e) => { e.preventDefault(); go(); }}
+        className={cx("flex flex-col gap-2 rounded-[18px] border-2 bg-surface p-2 shadow-[0_10px_28px_rgba(0,0,0,0.08)] sm:flex-row sm:items-center sm:pl-5", ring)}
+      >
+        <label className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2.5 text-[17px] sm:px-0">
+          <span className="shrink-0 font-medium text-muted">{BRAND.host}/</span>
+          <input
+            value={name}
+            onChange={(e) => setName(clean(e.target.value))}
+            placeholder="yourname"
+            aria-label="Your name for your link"
+            autoCapitalize="none" autoCorrect="off" spellCheck={false}
+            className="min-w-0 flex-1 bg-transparent font-semibold text-ink outline-none placeholder:text-[#B5B3AA]"
+          />
+          {state.k === "checking" && <Loader2 size={18} className="shrink-0 animate-spin text-muted" />}
+          {state.k === "ok" && <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ok-soft text-ok"><Check size={14} strokeWidth={3} /></span>}
+          {state.k === "bad" && <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#FDE7E6] text-danger"><X size={14} strokeWidth={3} /></span>}
+        </label>
+        <button type="submit" className={cx("inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-base font-semibold text-white hover:brightness-95", dark ? "bg-ink" : "bg-accent")}>
+          Claim your link <ArrowRight size={18} />
+        </button>
+      </form>
+
+      {state.k === "ok" && (
+        <p className="mt-2 text-sm font-semibold text-ok">{BRAND.host}/{name} is free. Grab it.</p>
+      )}
+      {state.k === "bad" && (
+        <div className="mt-2">
+          <p className="text-sm font-medium text-danger">{state.reason ?? "That name isn't available."}</p>
+          {state.ideas.length > 0 && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <span className="text-sm text-muted">Try:</span>
+              {state.ideas.map((s) => (
+                <button key={s} type="button" onClick={() => setName(s)}
+                  className="rounded-full border border-line bg-surface px-3 py-1 text-[13px] font-semibold hover:bg-subtle">{s}</button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
