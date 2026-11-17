@@ -160,7 +160,7 @@ export function Tile({ b, variant, page, tag, preview }: { b: BlockRow; variant:
   const target = b.link?.destination ?? b.data.url;
   const mode = b.data.thumb || (b.kind === "video" ? "video" : "icon");
   const picture = pictureKinds.includes(b.kind) && look !== "bold"
-    ? (mode === "image" ? b.data.image || null : mode === "video" ? videoThumb(target) : null)
+    ? (mode === "image" ? b.data.image || null : mode === "site" ? b.data.preview || null : mode === "video" ? videoThumb(target) : null)
     : null;
   if (picture) {
     const isVideo = mode === "video" || b.kind === "video";
@@ -208,7 +208,7 @@ export function Tile({ b, variant, page, tag, preview }: { b: BlockRow; variant:
     : body;
 
   if (!href || preview) return <div className={cls} style={style}>{inner}</div>;
-  return <a href={href} className={cls} style={style} target={b.link ? undefined : "_blank"} rel="noopener noreferrer">{inner}</a>;
+  return <a href={href} className={cls} style={style} target="_blank" rel="noopener noreferrer">{inner}</a>;
 }
 
 function Stack({ icon, title, sub, compact }: { icon: ReactNode; title: string; sub?: string; compact?: boolean }) {

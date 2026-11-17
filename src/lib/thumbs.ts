@@ -12,3 +12,15 @@ export function videoThumb(raw: string | null | undefined): string | null {
   if (host === "vimeo.com" && /^\d+$/.test(parts[0] ?? "")) return `https://vumbnail.com/${parts[0]}.jpg`;
   return null;
 }
+
+/** Sites that block link previews or only return a logo, and video sites that have their own thumbnail. */
+const NO_PREVIEW = /(^|\.)(instagram\.com|facebook\.com|fb\.com|fb\.me|tiktok\.com|x\.com|twitter\.com|t\.co|linkedin\.com|wa\.me|whatsapp\.com|threads\.net|youtube\.com|youtu\.be|vimeo\.com)$/;
+
+/** True for an ordinary website where looking for a share picture makes sense. */
+export function wantsSitePreview(raw: string | null | undefined): boolean {
+  if (!raw) return false;
+  try {
+    const u = new URL(/^https?:\/\//i.test(raw.trim()) ? raw.trim() : `https://${raw.trim()}`);
+    return !NO_PREVIEW.test(u.hostname.toLowerCase());
+  } catch { return false; }
+}

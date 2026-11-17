@@ -5,6 +5,8 @@ import { DEFAULT_DATA, DEFAULT_SIZE, guessTitle } from "@/lib/blocks";
 import { FONTS } from "@/lib/font-stacks";
 import { insertShortLink } from "@/lib/links";
 import { assertDestination } from "@/lib/safe-url";
+import { findSitePreview } from "@/lib/site-preview";
+import { wantsSitePreview } from "@/lib/thumbs";
 import { requirePage } from "@/lib/session";
 import { LINK_PLATFORMS } from "@/lib/platforms";
 import type { BlockKind, BlockRow, BlockSize, Layout, Social, Theme } from "@/lib/types";
@@ -103,9 +105,10 @@ export async function uploadBlockImage(formData: FormData): Promise<Result<{ url
 }
 
 // ───────────────────────── blocks
+/** New things go to the top of the page, so people see what they just added. */
 async function nextPosition(supabase: Awaited<ReturnType<typeof requirePage>>["supabase"], pageId: string) {
-  const { data } = await supabase.from("blocks").select("position").eq("page_id", pageId).order("position", { ascending: false }).limit(1);
-  return (data?.[0]?.position ?? -1) + 1;
+  const { data } = await supabase.from("blocks").select("position").eq("page_id", pageId).order("position", { ascending: true }).limit(1);
+  return (data?.[0]?.position ?? 1) - 1;
 }
 
 /** Paste a link, get a block. The title is guessed from the address and can be edited later. */
@@ -167,7 +170,10 @@ export async function updateBlock(id: string, patch: BlockPatch): Promise<Result
       if (!isHttpUrl(dest)) return fail("That link isn't valid.");
       const unsafe = await assertDestination(dest);
       if (unsafe) return fail(unsafe);
-      linkPatch.destination = dest; // the short link stays the same, so old clicks and shares keep working
+      linkPatch.destination = dest;
+      // a different address means the old website picture no longer fits
+      data.preview = "";
+      if (data.thumb === "site") data.thumb = "icon"; // the short link stays the same, so old clicks and shares keep working
     }
     if (Object.keys(linkPatch).length) {
       const { error } = await supabase.from("links").update(linkPatch).eq("id", block.link_id);
@@ -205,4 +211,24 @@ export async function deleteBlock(id: string): Promise<Result> {
   }
   touch();
   return { ok: true };
+}
+
+
+/** Looks for the website's own picture and, when one is found, shows it on the card. The owner can remove it. */
+export async function loadSitePreview(id: string): Promise<Result<{ preview: string | null }>> {
+  const { supabase } = await requirePage();
+  const { data: block } = await supabase.from("blocks").select("id,kind,data,link:links(destination)").eq("id", id).maybeSingle();
+  if (!block || block.kind !== "link") return fail("That card is gone. Refresh the page.");
+  const link = block.link as unknown as { destination: string } | null;
+  const address = link?.destination;
+  if (!address || !wantsSitePreview(address)) return { ok: true, preview: null };
+  const preview = await findSitePreview(address);
+  if (!preview) return { ok: true, preview: null };
+  const data: Record<string, string> = { ...(block.data as Record<string, string>), preview };
+  // a picture the owner chose themselves is never replaced
+  if (!data.thumb) data.thumb = "site";
+  const { error } = await supabase.from("blocks").update({ data }).eq("id", id);
+  if (error) return fail(error.message);
+  touch();
+  return { ok: true, preview };
 }

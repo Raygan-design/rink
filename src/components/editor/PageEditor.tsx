@@ -6,7 +6,7 @@ import {
   Image as ImageIcon, Link2, Loader2, MapPin, MessageCircle, Music, Palette, Play, Plus, Share2, Smartphone, Trash2, Type, X,
 } from "lucide-react";
 import {
-  addBlock, addLink, deleteBlock, reorderBlocks, saveDesign, saveProfile, saveSocials, updateBlock, uploadAvatar, uploadBlockImage,
+  addBlock, addLink, deleteBlock, loadSitePreview, reorderBlocks, saveDesign, saveProfile, saveSocials, updateBlock, uploadAvatar, uploadBlockImage,
   type BlockPatch,
 } from "@/app/dashboard/editor-actions";
 import { BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
@@ -16,11 +16,11 @@ import { ShareModal, SocialsEditor } from "@/components/editor/extras";
 import { PublicPage } from "@/components/public/PublicPage";
 import { FIELDS, LOOKS } from "@/lib/blocks";
 import { embedFor } from "@/lib/embeds";
-import { videoThumb } from "@/lib/thumbs";
+import { videoThumb, wantsSitePreview } from "@/lib/thumbs";
 import { shortUrl } from "@/lib/brand";
 import { FONTS } from "@/lib/font-stacks";
 import { VIBES } from "@/lib/presets";
-import { BLOCK_KIND_LABEL, SIZE_LABEL, type BlockKind, type BlockRow, type BlockSize, type FontKey, type Layout, type Social, type Theme } from "@/lib/types";
+import { BLOCK_KIND_LABEL, type BlockKind, type BlockRow, type BlockSize, type FontKey, type Layout, type Social, type Theme } from "@/lib/types";
 import { cx, fmtNumber, hostOf } from "@/lib/utils";
 
 interface PageState {
@@ -126,6 +126,7 @@ export function PageEditor({
       if (b.id !== id) return b;
       const data = { ...b.data, ...(patch.data ?? {}) };
       if (patch.title !== undefined) data.title = patch.title;
+      if (patch.url !== undefined && b.kind === "link") { data.preview = ""; if (data.thumb === "site") data.thumb = "icon"; }
       return {
         ...b, data,
         size: patch.size ?? b.size,
@@ -183,18 +184,34 @@ export function PageEditor({
     });
   };
 
+  // ───── website picture: looked up after a link is added; the server saves it, this just shows it
+  const [finding, setFinding] = useState<string | null>(null);
+  const findPreview = async (id: string): Promise<"found" | "none" | "error"> => {
+    setFinding(id);
+    const r = await loadSitePreview(id);
+    setFinding((cur) => (cur === id ? null : cur));
+    if (!r.ok) return "error";
+    if (!r.preview) return "none";
+    setBlocks((bs) => bs.map((b) => (b.id === id ? { ...b, data: { ...b.data, preview: r.preview as string, thumb: b.data.thumb || "site" } } : b)));
+    return "found";
+  };
+
   // ───── add
   const [picking, setPicking] = useState(false);
   const closePicker = useCallback(() => setPicking(false), []);
   const pickerApi = {
     addLink: async (url: string, title: string) => {
       const r = await track(addLink({ url, title }));
-      if (r.ok && "block" in r) { setBlocks((bs) => [...bs, r.block]); return null; }
+      if (r.ok && "block" in r) {
+        setBlocks((bs) => [r.block, ...bs]);
+        if (wantsSitePreview(url)) findPreview(r.block.id);
+        return null;
+      }
       return !r.ok ? (r as { error: string }).error : "Couldn't add that.";
     },
     addBlock: async (kind: BlockKind, data?: Record<string, string>) => {
       const r = await track(addBlock(kind, data));
-      if (r.ok && "block" in r) { setBlocks((bs) => [...bs, r.block]); return null; }
+      if (r.ok && "block" in r) { setBlocks((bs) => [r.block, ...bs]); return null; }
       return !r.ok ? (r as { error: string }).error : "Couldn't add that.";
     },
   };
@@ -291,7 +308,7 @@ export function PageEditor({
                       onDragStart={() => { dragId.current = b.id; }}
                       onDragEnter={() => onDragEnter(b.id)}
                       onDragEnd={() => { dragId.current = null; setArmed(null); persistOrder(blocksRef.current); }}
-                      track={track}
+                      track={track} finding={finding === b.id} onFind={() => findPreview(b.id)}
                     />
                   ))}
                 </ul>
@@ -367,6 +384,7 @@ interface CardProps {
   onToggle: () => void; onPatch: (p: BlockPatch) => void; onDelete: () => void; onMove: (d: -1 | 1) => void;
   armed: boolean; onArm: (v: boolean) => void; onDragStart: () => void; onDragEnter: () => void; onDragEnd: () => void;
   track: <T extends { ok: boolean }>(p: Promise<T>) => Promise<T>;
+  finding: boolean; onFind: () => Promise<"found" | "none" | "error">;
 }
 
 function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
@@ -444,12 +462,6 @@ function BlockCard(p: CardProps) {
         </div>
 
         <div className="flex shrink-0 items-center gap-1 pt-0.5">
-          {p.layout === "bento" && (
-            <select value={b.size} onChange={(e) => p.onPatch({ size: e.target.value as BlockSize })} aria-label="Tile size"
-              className="rounded-lg border border-line bg-app px-1.5 py-1.5 text-xs font-medium">
-              {(Object.keys(SIZE_LABEL) as BlockSize[]).map((s) => <option key={s} value={s}>{SIZE_LABEL[s]}</option>)}
-            </select>
-          )}
           <Switch on={b.visible} onChange={(v) => p.onPatch({ visible: v })} label={b.visible ? "Hide" : "Show"} />
         </div>
       </div>
@@ -470,21 +482,38 @@ function BlockCard(p: CardProps) {
         <button type="button" aria-label="Delete" onClick={p.onDelete} className="rounded-lg p-1.5 text-danger hover:bg-app"><Trash2 size={16} /></button>
       </div>
 
-      {p.open && b.kind !== "heading" && <StylePanel block={b} layout={p.layout} onPatch={p.onPatch} track={p.track} />}
+      {p.open && b.kind !== "heading" && <StylePanel block={b} layout={p.layout} onPatch={p.onPatch} track={p.track} finding={p.finding} onFind={p.onFind} />}
     </li>
   );
 }
 
 function MiniLook({ value }: { value: string }) {
-  const base = "bg-subtle";
-  if (value === "classic") return <span className={cx("block h-3 w-14 rounded-md", base)} />;
-  if (value === "card") return <span className={cx("block h-9 w-14 rounded-lg", base)} />;
-  if (value === "bold") return <span className="block h-3.5 w-14 rounded-md bg-accent" />;
-  if (value === "player") return <span className="grid h-9 w-14 place-items-center rounded-lg bg-ink"><Play size={12} className="text-white" /></span>;
-  if (value === "square") return <span className={cx("block h-9 w-9 rounded-lg", base)} />;
-  if (value === "round") return <span className={cx("block h-9 w-9 rounded-full", base)} />;
-  return <span className={cx("block h-6 w-14 rounded-lg", base)} />;
+  const frame = "grid h-[62px] w-full max-w-[112px] place-content-center justify-items-center gap-1.5 rounded-xl";
+  if (value === "classic") return <span className={cx(frame, "bg-subtle")}><span className="flex items-center gap-1.5"><i className="block h-3.5 w-3.5 rounded-full bg-line" /><i className="block h-1.5 w-14 rounded-full bg-line" /></span></span>;
+  if (value === "card") return <span className={cx(frame, "bg-subtle")}><i className="block h-8 w-20 rounded-md bg-[#CFE3FF]" /><i className="block h-1.5 w-12 rounded-full bg-line" /></span>;
+  if (value === "bold") return <span className={cx(frame, "bg-accent")}><i className="block h-2 w-14 rounded-full bg-white" /><i className="block h-1.5 w-9 rounded-full bg-white/60" /></span>;
+  if (value === "player") return <span className={cx(frame, "bg-ink")}><Play size={16} className="text-white" /></span>;
+  if (value === "square") return <span className={cx(frame, "bg-subtle")}><i className="block h-9 w-9 rounded-lg bg-line" /></span>;
+  if (value === "round") return <span className={cx(frame, "bg-subtle")}><i className="block h-9 w-9 rounded-full bg-line" /></span>;
+  return <span className={cx(frame, "bg-subtle")}><i className="block h-7 w-20 rounded-lg bg-line" /></span>;
 }
+
+/** The page grid has two columns. The orange block is how much of it this card takes. */
+function SizeDiagram({ cols, rows }: { cols: number; rows: number }) {
+  return (
+    <span className="relative block h-[52px] w-[52px]" aria-hidden>
+      {[0, 1, 2, 3].map((i) => <i key={i} className="absolute block h-6 w-6 rounded-md bg-line" style={{ left: (i % 2) * 28, top: Math.floor(i / 2) * 28 }} />)}
+      <i className="absolute block rounded-md bg-accent" style={{ left: 0, top: 0, width: cols * 24 + (cols - 1) * 4, height: rows * 24 + (rows - 1) * 4 }} />
+    </span>
+  );
+}
+
+const SIZE_OPTIONS: { value: BlockSize; label: string; hint: string; cols: number; rows: number }[] = [
+  { value: "s", label: "Small", hint: "Half a row", cols: 1, rows: 1 },
+  { value: "w", label: "Wide", hint: "A full row", cols: 2, rows: 1 },
+  { value: "t", label: "Tall", hint: "Half a row, two high", cols: 1, rows: 2 },
+  { value: "l", label: "Large", hint: "Full row, two high", cols: 2, rows: 2 },
+];
 
 const QUICK_BG = ["#14130F", "#FFFFFF", "#FF5A36", "#FFD23F", "#1ED760", "#3B82F6", "#8B5CF6", "#EC4899"];
 const QUICK_FG = ["#FFFFFF", "#14130F", "#FF5A36", "#FFD23F"];
@@ -507,12 +536,15 @@ function Swatches({ label, value, options, onPick }: { label: string; value?: st
   );
 }
 
-function StylePanel({ block: b, layout, onPatch, track }: { block: BlockRow; layout: Layout; onPatch: (p: BlockPatch) => void; track: <T extends { ok: boolean }>(p: Promise<T>) => Promise<T> }) {
+function StylePanel({ block: b, layout, onPatch, track, finding = false, onFind }: { block: BlockRow; layout: Layout; onPatch: (p: BlockPatch) => void; track: <T extends { ok: boolean }>(p: Promise<T>) => Promise<T>; finding?: boolean; onFind?: () => Promise<"found" | "none" | "error"> }) {
   const [uploading, setUploading] = useState(false);
+  const [findNote, setFindNote] = useState("");
   const target = b.link?.destination ?? b.data.url;
   const thumb = videoThumb(target);
   const canPicture = ["link", "video", "music", "whatsapp", "tip", "map"].includes(b.kind);
   const pictureNow = b.data.thumb || (b.kind === "video" && thumb ? "video" : "icon");
+  const canSite = b.kind === "link" && wantsSitePreview(target);
+  const sitePic = b.data.preview || "";
   const upload = async (file: File | undefined) => {
     if (!file) return;
     setUploading(true);
@@ -529,14 +561,34 @@ function StylePanel({ block: b, layout, onPatch, track }: { block: BlockRow; lay
   const bg = b.data.bg, fg = b.data.fg;
   return (
     <div className="space-y-4 border-t border-line p-4 pl-12">
+      {layout === "bento" && b.kind !== "heading" && (
+        <div>
+          <p className="mb-2 text-xs font-semibold">Size on your page <span className="font-normal text-muted">how much room this card takes</span></p>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {SIZE_OPTIONS.map((o) => {
+              const on = (b.size === "full" ? "w" : b.size) === o.value;
+              return (
+                <button key={o.value} type="button" onClick={() => onPatch({ size: o.value })} aria-pressed={on}
+                  className={cx("flex flex-col items-center gap-2 rounded-2xl border bg-surface px-2.5 py-3 text-center", on ? "border-2 border-ink" : "border-line hover:bg-app")}>
+                  <SizeDiagram cols={o.cols} rows={o.rows} />
+                  <span className={cx("text-[13px]", on ? "font-semibold" : "font-medium")}>{o.label}</span>
+                  <span className="text-[11px] leading-snug text-muted">{o.hint}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
       {looks.length > 1 && (
         <div>
-          <p className="mb-2 text-xs font-semibold">How it looks</p>
-          <div className="flex flex-wrap gap-2">
+          <p className="mb-2 text-xs font-semibold">Style <span className="font-normal text-muted">what the card looks like</span></p>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             {looks.map((l) => (
-              <button key={l.value} type="button" onClick={() => onPatch({ data: { look: l.value === auto ? "" : l.value } })}
-                className={cx("flex w-[88px] flex-col items-center gap-2 rounded-2xl border bg-surface px-2 pb-2.5 pt-3.5 text-xs font-medium", current === l.value ? "border-2 border-ink font-semibold" : "border-line text-muted hover:bg-app")}>
-                <MiniLook value={l.value} /> {l.label}
+              <button key={l.value} type="button" onClick={() => onPatch({ data: { look: l.value === auto ? "" : l.value } })} aria-pressed={current === l.value}
+                className={cx("flex flex-col items-center gap-2 rounded-2xl border bg-surface px-2.5 py-3 text-center", current === l.value ? "border-2 border-ink" : "border-line hover:bg-app")}>
+                <MiniLook value={l.value} />
+                <span className={cx("text-[13px]", current === l.value ? "font-semibold" : "font-medium")}>{l.label}</span>
+                <span className="text-[11px] leading-snug text-muted">{l.hint}</span>
               </button>
             ))}
           </div>
@@ -550,6 +602,25 @@ function StylePanel({ block: b, layout, onPatch, track }: { block: BlockRow; lay
               className={cx("flex w-[116px] flex-col items-center gap-2 rounded-2xl border bg-surface px-2 pb-2.5 pt-3 text-xs font-medium", pictureNow === "icon" ? "border-2 border-ink font-semibold" : "border-line text-muted hover:bg-app")}>
               <span className="grid h-[54px] w-full place-items-center rounded-xl bg-app"><Link2 size={20} /></span>Icon
             </button>
+            {canSite && sitePic && (
+              <div className={cx("flex w-[116px] flex-col items-center gap-1.5 rounded-2xl border bg-surface px-2 pb-2 pt-3 text-xs font-medium", pictureNow === "site" ? "border-2 border-ink font-semibold" : "border-line text-muted")}>
+                <button type="button" onClick={() => onPatch({ data: { thumb: "site" } })} className="flex w-full flex-col items-center gap-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={sitePic} alt="" className="h-[54px] w-full rounded-xl object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = "hidden"; }} />
+                  Website preview
+                </button>
+                <button type="button" onClick={() => { onPatch({ data: { preview: "", ...(pictureNow === "site" ? { thumb: "icon" } : {}) } }); setFindNote(""); }}
+                  className="text-[11px] font-semibold text-[#C2371A] hover:underline">Remove</button>
+              </div>
+            )}
+            {canSite && !sitePic && onFind && (
+              <button type="button" disabled={finding}
+                onClick={async () => { setFindNote(""); const r = await onFind(); setFindNote(r === "found" ? "" : r === "none" ? "This website doesn’t offer a picture." : "Couldn’t look just now. Try again."); }}
+                className="flex w-[116px] flex-col items-center gap-2 rounded-2xl border border-dashed border-line bg-surface px-2 pb-2.5 pt-3 text-xs font-medium text-muted hover:bg-app disabled:opacity-70">
+                <span className="grid h-[54px] w-full place-items-center rounded-xl bg-app">{finding ? <Loader2 size={18} className="animate-spin" /> : <Link2 size={18} />}</span>
+                {finding ? "Looking…" : "Find website picture"}
+              </button>
+            )}
             {thumb && (
               <button type="button" onClick={() => onPatch({ data: { thumb: "video" } })}
                 className={cx("flex w-[116px] flex-col items-center gap-2 rounded-2xl border bg-surface px-2 pb-2.5 pt-3 text-xs font-medium", pictureNow === "video" ? "border-2 border-ink font-semibold" : "border-line text-muted hover:bg-app")}>
@@ -566,7 +637,7 @@ function StylePanel({ block: b, layout, onPatch, track }: { block: BlockRow; lay
               <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
             </label>
           </div>
-          <p className="mt-2 text-[11px] text-muted">{thumb ? "Video links pick up their thumbnail on their own. " : ""}Square images look best. PNG, JPG or WebP up to 5 MB.</p>
+          <p className="mt-2 text-[11px] text-muted">{findNote ? `${findNote} ` : ""}{thumb ? "Video links pick up their thumbnail on their own. " : canSite ? "We look for the website’s own picture when you add a link. " : ""}Square images look best. PNG, JPG or WebP up to 5 MB.</p>
         </div>
       )}
       <div className="space-y-2.5">

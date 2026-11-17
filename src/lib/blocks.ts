@@ -87,15 +87,15 @@ export function guessTitle(url: string): string {
   return base ? base[0].toUpperCase() + base.slice(1) : host;
 }
 
-export interface LookDef { value: string; label: string }
+export interface LookDef { value: string; label: string; hint: string }
 
 /** How each kind of block can be shown. The first option that matches the layout is the default. */
 export const LOOKS: Partial<Record<BlockKind, LookDef[]>> = {
-  link: [{ value: "classic", label: "Classic" }, { value: "card", label: "Card" }, { value: "bold", label: "Bold" }],
-  whatsapp: [{ value: "classic", label: "Classic" }, { value: "card", label: "Card" }, { value: "bold", label: "Bold" }],
-  tip: [{ value: "classic", label: "Classic" }, { value: "card", label: "Card" }, { value: "bold", label: "Bold" }],
-  map: [{ value: "classic", label: "Classic" }, { value: "card", label: "Card" }, { value: "bold", label: "Bold" }],
-  video: [{ value: "player", label: "Player" }, { value: "classic", label: "Classic" }, { value: "card", label: "Card" }],
-  music: [{ value: "player", label: "Player" }, { value: "classic", label: "Classic" }, { value: "card", label: "Card" }],
-  photo: [{ value: "wide", label: "Wide" }, { value: "square", label: "Square" }, { value: "round", label: "Round" }],
+  link: [{ value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Big picture, title below" }, { value: "bold", label: "Colour block", hint: "Solid colour, big text" }],
+  whatsapp: [{ value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Big picture, title below" }, { value: "bold", label: "Colour block", hint: "Solid colour, big text" }],
+  tip: [{ value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Big picture, title below" }, { value: "bold", label: "Colour block", hint: "Solid colour, big text" }],
+  map: [{ value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Big picture, title below" }, { value: "bold", label: "Colour block", hint: "Solid colour, big text" }],
+  video: [{ value: "player", label: "Video player", hint: "Plays right on your page" }, { value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Thumbnail, title below" }],
+  music: [{ value: "player", label: "Music player", hint: "Plays right on your page" }, { value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Cover, title below" }],
+  photo: [{ value: "wide", label: "Wide photo", hint: "Fills the width" }, { value: "square", label: "Square photo", hint: "Equal sides" }, { value: "round", label: "Round photo", hint: "Circle crop" }],
 };
