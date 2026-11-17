@@ -42,7 +42,7 @@ export function LegalPage({ title, intro, sections }: { title: string; intro: st
       <footer className="mx-auto flex max-w-[1440px] flex-col gap-4 px-5 py-8 md:flex-row md:items-center md:px-20 md:py-12">
         <p className="text-[13px] text-muted">© {new Date().getFullYear()} Rink · {BRAND.host}</p>
         <nav className="flex gap-5 text-sm font-medium text-muted md:ml-auto md:gap-6">
-          <Link href="/pricing" className="hover:text-ink">Pricing</Link>
+          <Link href="/#pricing" className="hover:text-ink">Pricing</Link>
           <Link href="/terms" className="hover:text-ink">Terms</Link>
           <Link href="/privacy" className="hover:text-ink">Privacy</Link>
           <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-ink">Support</a>

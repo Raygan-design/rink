@@ -5,7 +5,7 @@ import { Logo } from "@/components/Logo";
 import { LinkButton } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
 import { demoBlocks, demoPage } from "@/lib/demo";
-import { cedi, PLANS } from "@/lib/plans";
+import { BillingPlans } from "@/components/settings/BillingPlans";
 import { cx } from "@/lib/utils";
 
 const STEPS = [
@@ -14,12 +14,22 @@ const STEPS = [
   { n: "3", title: "Share and watch", body: "Put one link in your Instagram, TikTok and YouTube bios and see which one brings people." },
 ];
 
-const TEASER: Record<string, string> = {
-  free: "Unlimited links, all layouts and 1,000 tracked clicks a month.",
-  starter: "10,000 tracked clicks, 10 bio links and 3 Smart rules.",
-  pro: "100,000 clicks, unlimited bio links and your own domain soon.",
-  studio: "Unlimited clicks, 5 client pages and team seats soon.",
-};
+const FAQ = [
+  ["Is it really free?", "Yes. The Free plan has unlimited links, every layout, the Playground, short links with click tracking and a QR code. No card needed."],
+  ["When do paid plans start?", "Paid plans are coming soon. Until then everything is free. We'll tell you before anything changes."],
+  ["How will I pay?", "Mobile money, card or bank transfer, in cedis. Every paid plan starts with a 7-day free trial and you can cancel any time."],
+  ["What are tracked clicks?", "Each time someone taps one of your short links, we count it and record where, when and on what device. Visits to your page itself are not counted."],
+  ["What happens if I go over my clicks?", "Your links keep working. We'll email you before anything changes and you can upgrade in one tap."],
+  ["Can I cancel?", "Any time, in two taps. Your page stays up on the Free plan."],
+];
+
+const COMPARE: string[][] = [
+  ["Tracked clicks / month", "1,000", "10,000", "100,000", "Unlimited"],
+  ["Bio links", "3", "10", "Unlimited", "Unlimited"],
+  ["Smart page rules", "1", "3", "Unlimited", "Unlimited"],
+  ["Analytics history", "7 days", "30 days", "12 months", "All time"],
+  ["Pages", "1", "1", "1", "5"],
+];
 
 const SHORT_LINKS: [string, string][] = [
   [`${BRAND.host}/l/ayo-tour`, "1,284"],
@@ -43,7 +53,7 @@ export default function Landing() {
         <Logo />
         <nav className="ml-auto flex items-center gap-5 md:gap-8">
           <Link href="#features" className="hidden text-[15px] font-medium text-muted hover:text-ink md:block">Features</Link>
-          <Link href="/pricing" className="hidden text-[15px] font-medium text-muted hover:text-ink md:block">Pricing</Link>
+          <Link href="#pricing" className="hidden text-[15px] font-medium text-muted hover:text-ink md:block">Pricing</Link>
           <Link href="/demo/bento" className="hidden text-[15px] font-medium text-muted hover:text-ink md:block">Demo</Link>
           <Link href="/login" className="hidden text-[15px] font-semibold md:block">Log in</Link>
           <LinkButton href="/signup" kind="accent"><span className="md:hidden">Start free</span><span className="hidden md:inline">Create your page</span></LinkButton>
@@ -158,23 +168,43 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Pricing teaser */}
-      <section className="mx-auto max-w-[1440px] px-5 py-14 md:px-20 md:py-24">
-        <Heading title="Simple prices, in cedis" sub="Start free. Upgrade when you grow. Prices per month, billed yearly." />
-        <div className="mt-8 grid gap-4 md:mt-12 md:grid-cols-4">
-          {PLANS.map((p) => (
-            <div key={p.key} className={cx("rounded-3xl bg-surface p-7", p.hot ? "border-2 border-accent" : "border border-line")}>
-              <div className="flex items-center gap-2">
-                <span className="text-base font-semibold text-muted">{p.name}</span>
-                {p.hot && <span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-[#c2371a]">Most popular</span>}
-              </div>
-              <p className="mt-3 flex items-end gap-1"><span className="font-display text-[44px] font-bold leading-none">{cedi(p.yearly)}</span><span className="pb-1 text-sm text-muted">/mo</span></p>
-              <p className="mt-3 text-sm leading-relaxed text-muted">{TEASER[p.key]}</p>
-            </div>
-          ))}
+      {/* Pricing, compare and questions */}
+      <section id="pricing" className="mx-auto flex max-w-[1440px] scroll-mt-4 flex-col items-center gap-4 px-5 pb-6 pt-14 text-center md:px-20 md:pb-8 md:pt-24">
+        <span className="rounded-full bg-accent-soft px-3.5 py-1.5 text-[13px] font-semibold text-[#c2371a]">Prices in Ghana cedis</span>
+        <h2 className="font-display text-[32px] font-bold leading-[1.1] md:text-5xl">Simple prices, in cedis</h2>
+        <p className="max-w-[620px] text-base leading-relaxed text-muted md:text-[19px]">Everything you need to share your links, count the clicks and make your page your own. Upgrade only when you grow.</p>
+      </section>
+      <section className="mx-auto max-w-[1440px] px-5 pt-4 md:px-20"><BillingPlans mode="public" /></section>
+      <p className="mx-auto max-w-xl px-5 pb-14 pt-2 text-center text-sm text-muted md:pb-20">Paid plans are coming soon. Until then everything is free, and we will tell you before anything changes.</p>
+
+      <section className="mx-auto max-w-[1440px] px-5 pb-14 md:px-20 md:pb-20">
+        <h2 className="mb-6 text-center font-display text-[30px] font-bold md:mb-8 md:text-[40px]">Compare plans</h2>
+        <div className="overflow-x-auto rounded-[20px] border border-line bg-surface">
+          <table className="w-full min-w-[520px] text-sm">
+            <thead>
+              <tr className="bg-subtle text-[13px] text-muted">
+                <th className="px-5 py-3.5 text-left font-semibold" />
+                {["Free", "Starter", "Pro", "Studio"].map((n) => <th key={n} className="px-3 py-3.5 text-center font-semibold">{n}</th>)}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {COMPARE.map(([label, ...vals]) => (
+                <tr key={label}>
+                  <td className="px-5 py-4 font-medium">{label}</td>
+                  {vals.map((v, i) => <td key={i} className="px-3 py-4 text-center font-semibold">{v}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-        <div className="mt-8 flex justify-center">
-          <LinkButton href="/pricing" kind="ghost">See all plans and features</LinkButton>
+      </section>
+
+      <section id="faq" className="mx-auto max-w-[760px] scroll-mt-4 px-5 pb-14 md:pb-24">
+        <h2 className="mb-6 text-center font-display text-[30px] font-bold md:mb-8 md:text-[40px]">Questions</h2>
+        <div className="divide-y divide-line rounded-[20px] border border-line bg-surface">
+          {FAQ.map(([q, a]) => (
+            <div key={q} className="px-6 py-5"><h3 className="text-[15px] font-semibold">{q}</h3><p className="mt-1.5 text-sm leading-relaxed text-muted">{a}</p></div>
+          ))}
         </div>
       </section>
 
@@ -193,7 +223,7 @@ export default function Landing() {
           <p className="mt-2 text-[13px] text-muted">© {new Date().getFullYear()} Rink · {BRAND.host}</p>
         </div>
         <nav className="flex gap-5 text-sm font-medium text-muted md:ml-auto md:gap-7">
-          <Link href="/pricing" className="hover:text-ink">Pricing</Link>
+          <Link href="#pricing" className="hover:text-ink">Pricing</Link>
           <Link href="/terms" className="hover:text-ink">Terms</Link>
           <Link href="/privacy" className="hover:text-ink">Privacy</Link>
           <a href={`mailto:support@${BRAND.host}`} className="hover:text-ink">Support</a>
