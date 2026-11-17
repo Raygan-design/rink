@@ -18,14 +18,6 @@ export default async function Settings() {
             <div><dt className="text-xs font-medium text-muted">Your link</dt><dd className="mt-1 flex items-center gap-1 font-semibold">{pageUrl(page.username).replace(/^https?:\/\//, "")}<CopyButton text={pageUrl(page.username)} /></dd></div>
           </dl>
         </Card>
-        <Card title="Coming soon">
-          <ul className="list-inside list-disc space-y-1.5 text-sm text-muted">
-            <li>Custom domain (links.yourname.com)</li>
-            <li>Upload your own fonts</li>
-            <li>Smart page: show different things to visitors from TikTok, Instagram or a country</li>
-            <li>Paystack and mobile money for plans</li>
-          </ul>
-        </Card>
         <form action={signOut}><Button kind="ghost">Log out</Button></form>
       </div>
     </div>

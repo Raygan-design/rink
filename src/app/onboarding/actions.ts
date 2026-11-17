@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { guessTitle } from "@/lib/blocks";
 import { RESERVED_USERNAMES } from "@/lib/brand";
 import { insertShortLink } from "@/lib/links";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
@@ -61,7 +62,7 @@ export async function completeOnboarding(input: OnboardingInput): Promise<{ erro
   for (const l of input.links.slice(0, 8)) {
     const destination = normaliseUrl(l.url);
     if (!isHttpUrl(destination)) continue;
-    const title = l.title.trim().slice(0, 80) || destination;
+    const title = l.title.trim().slice(0, 80) || guessTitle(destination) || destination;
     const { link } = await insertShortLink(supabase, user.id, { title, destination });
     if (!link) continue;
     await supabase.from("blocks").insert({
@@ -69,5 +70,6 @@ export async function completeOnboarding(input: OnboardingInput): Promise<{ erro
     });
   }
 
-  redirect("/dashboard?welcome=1");
+  // Straight into the editor with a "you're live" banner, so there is nothing to find or click through.
+  redirect("/dashboard/editor?welcome=1");
 }

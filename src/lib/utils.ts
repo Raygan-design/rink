@@ -52,3 +52,16 @@ export function readableOn(hex: string) {
   const r = parseInt(h.slice(0, 2), 16) / 255, g = parseInt(h.slice(2, 4), 16) / 255, b = parseInt(h.slice(4, 6), 16) / 255;
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.55 ? "#14130F" : "#FFFFFF";
 }
+
+const regionNames = typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
+
+/** "NG" → "Nigeria". Anything that isn't a country code is returned as it is. */
+export function countryName(code: string | null | undefined) {
+  if (!code) return "Unknown";
+  if (!/^[A-Za-z]{2}$/.test(code)) return code;
+  try { return regionNames?.of(code.toUpperCase()) ?? code; } catch { return code; }
+}
+
+export function plural(n: number, one: string, many = one + "s") {
+  return `${fmtNumber(n)} ${n === 1 ? one : many}`;
+}

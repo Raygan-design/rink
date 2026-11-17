@@ -9,7 +9,7 @@ import { cx } from "@/lib/utils";
 
 const NAV = [
   { href: "/dashboard", label: "Home", icon: Home, exact: true },
-  { href: "/dashboard/page", label: "Page", icon: Link2 },
+  { href: "/dashboard/editor", label: "Page", icon: Link2 },
   { href: "/dashboard/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/dashboard/bio-links", label: "Bio links", icon: AtSign },
   { href: "/dashboard/links", label: "Short links", icon: Zap },

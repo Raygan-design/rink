@@ -1,0 +1,180 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { DEFAULT_DATA, DEFAULT_SIZE, guessTitle } from "@/lib/blocks";
+import { FONTS } from "@/lib/font-stacks";
+import { insertShortLink } from "@/lib/links";
+import { requirePage } from "@/lib/session";
+import type { BlockKind, BlockRow, BlockSize, Layout, Theme } from "@/lib/types";
+import { isHttpUrl, normaliseUrl } from "@/lib/utils";
+
+type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const BLOCK_SELECT = "*, link:links(slug,destination,title,clicks(count))";
+const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
+const touch = () => revalidatePath("/dashboard", "layout");
+
+/** Normalises a row from the database into what the editor and the preview use. */
+function shape(row: Record<string, unknown>): BlockRow {
+  const link = row.link as { slug: string; destination: string; title: string; clicks?: { count: number }[] } | null;
+  return {
+    ...(row as unknown as BlockRow),
+    link: link ? { slug: link.slug, destination: link.destination, title: link.title } : null,
+    clicks: link?.clicks?.[0]?.count ?? 0,
+  };
+}
+
+// ───────────────────────── page
+export async function saveProfile(input: { display_name: string; bio: string }): Promise<Result> {
+  const { supabase, page } = await requirePage();
+  const { error } = await supabase.from("pages").update({
+    display_name: input.display_name.trim().slice(0, 60),
+    bio: input.bio.trim().slice(0, 160),
+  }).eq("id", page.id);
+  if (error) return fail(error.message);
+  touch();
+  return { ok: true };
+}
+
+export async function saveDesign(input: { layout: Layout; theme: Theme }): Promise<Result> {
+  const { supabase, page } = await requirePage();
+  const t = input.theme;
+  const colours = [t.bg, t.text, t.accent, t.button, t.buttonText];
+  if (!colours.every((c) => HEX.test(c))) return fail("That colour isn't valid.");
+  if (!["list", "bento", "featured"].includes(input.layout)) return fail("Pick a layout.");
+  const theme: Theme = {
+    ...t,
+    radius: Math.min(40, Math.max(0, Math.round(Number(t.radius) || 0))),
+    font: t.font in FONTS ? t.font : "space-grotesk",
+  };
+  const { error } = await supabase.from("pages").update({ layout: input.layout, theme }).eq("id", page.id);
+  if (error) return fail(error.message);
+  touch();
+  return { ok: true };
+}
+
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+
+async function upload(formData: FormData, prefix: string): Promise<Result<{ url: string }>> {
+  const { supabase, user } = await requirePage();
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return fail("Choose a photo first.");
+  if (file.size > 5_000_000) return fail("That photo is over 5 MB.");
+  if (!IMAGE_TYPES.includes(file.type)) return fail("Use a PNG, JPG, WebP or GIF.");
+  const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const path = `${user.id}/${prefix}-${Date.now()}.${ext}`;
+  const { error } = await supabase.storage.from("avatars").upload(path, file, { contentType: file.type, upsert: true });
+  if (error) return fail(error.message);
+  return { ok: true, url: supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl };
+}
+
+export async function uploadAvatar(formData: FormData): Promise<Result<{ url: string }>> {
+  const res = await upload(formData, "avatar");
+  if (!res.ok) return res;
+  const { supabase, page } = await requirePage();
+  await supabase.from("pages").update({ avatar_url: res.url }).eq("id", page.id);
+  touch();
+  return res;
+}
+
+export async function uploadBlockImage(formData: FormData): Promise<Result<{ url: string }>> {
+  return upload(formData, "photo");
+}
+
+// ───────────────────────── blocks
+async function nextPosition(supabase: Awaited<ReturnType<typeof requirePage>>["supabase"], pageId: string) {
+  const { data } = await supabase.from("blocks").select("position").eq("page_id", pageId).order("position", { ascending: false }).limit(1);
+  return (data?.[0]?.position ?? -1) + 1;
+}
+
+/** Paste a link, get a block. The title is guessed from the address and can be edited later. */
+export async function addLink(input: { url: string; title?: string; size?: BlockSize }): Promise<Result<{ block: BlockRow }>> {
+  const { supabase, user, page } = await requirePage();
+  const destination = normaliseUrl(input.url);
+  if (!isHttpUrl(destination)) return fail("That doesn't look like a link. Try instagram.com/you");
+  const title = (input.title?.trim() || guessTitle(destination) || destination).slice(0, 80);
+  const { link, error } = await insertShortLink(supabase, user.id, { title, destination });
+  if (!link) return fail(error ?? "Couldn't add that link.");
+  const { data, error: e2 } = await supabase.from("blocks").insert({
+    page_id: page.id, kind: "link", size: input.size ?? "w",
+    position: await nextPosition(supabase, page.id), link_id: link.id, data: { title },
+  }).select(BLOCK_SELECT).single();
+  if (e2 || !data) return fail(e2?.message ?? "Couldn't add that link.");
+  touch();
+  return { ok: true, block: shape(data) };
+}
+
+export async function addBlock(kind: BlockKind): Promise<Result<{ block: BlockRow }>> {
+  const { supabase, page } = await requirePage();
+  if (kind === "link") return fail("Paste a link to add one.");
+  const { data, error } = await supabase.from("blocks").insert({
+    page_id: page.id, kind, size: DEFAULT_SIZE[kind],
+    position: await nextPosition(supabase, page.id), data: DEFAULT_DATA[kind] ?? {},
+  }).select(BLOCK_SELECT).single();
+  if (error || !data) return fail(error?.message ?? "Couldn't add that block.");
+  touch();
+  return { ok: true, block: shape(data) };
+}
+
+export interface BlockPatch {
+  title?: string;
+  url?: string;
+  size?: BlockSize;
+  visible?: boolean;
+  data?: Record<string, string>;
+}
+
+export async function updateBlock(id: string, patch: BlockPatch): Promise<Result> {
+  const { supabase } = await requirePage();
+  const { data: block } = await supabase.from("blocks").select("id,kind,link_id,data").eq("id", id).maybeSingle();
+  if (!block) return fail("That block is gone. Refresh the page.");
+
+  const data: Record<string, string> = { ...(block.data as Record<string, string>), ...(patch.data ?? {}) };
+  if (patch.title !== undefined) data.title = patch.title.slice(0, 80);
+
+  if (block.kind === "link" && block.link_id) {
+    const linkPatch: Record<string, string> = {};
+    if (patch.title !== undefined) linkPatch.title = patch.title.slice(0, 80);
+    if (patch.url !== undefined) {
+      const dest = normaliseUrl(patch.url);
+      if (!isHttpUrl(dest)) return fail("That link isn't valid.");
+      linkPatch.destination = dest; // the short link stays the same, so old clicks and shares keep working
+    }
+    if (Object.keys(linkPatch).length) {
+      const { error } = await supabase.from("links").update(linkPatch).eq("id", block.link_id);
+      if (error) return fail(error.message);
+    }
+  }
+
+  const update: Record<string, unknown> = { data };
+  if (patch.size) update.size = patch.size;
+  if (patch.visible !== undefined) update.visible = patch.visible;
+  const { error } = await supabase.from("blocks").update(update).eq("id", id);
+  if (error) return fail(error.message);
+  touch();
+  return { ok: true };
+}
+
+export async function reorderBlocks(ids: string[]): Promise<Result> {
+  const { supabase } = await requirePage();
+  const results = await Promise.all(ids.map((id, i) => supabase.from("blocks").update({ position: i }).eq("id", id)));
+  const bad = results.find((r) => r.error);
+  if (bad?.error) return fail(bad.error.message);
+  touch();
+  return { ok: true };
+}
+
+export async function deleteBlock(id: string): Promise<Result> {
+  const { supabase } = await requirePage();
+  const { data: block } = await supabase.from("blocks").select("link_id").eq("id", id).maybeSingle();
+  const { error } = await supabase.from("blocks").delete().eq("id", id);
+  if (error) return fail(error.message);
+  // A link nobody ever clicked is just clutter. One with history is kept so its stats stay.
+  if (block?.link_id) {
+    const { count } = await supabase.from("clicks").select("id", { count: "exact", head: true }).eq("link_id", block.link_id);
+    if (!count) await supabase.from("links").delete().eq("id", block.link_id);
+  }
+  touch();
+  return { ok: true };
+}

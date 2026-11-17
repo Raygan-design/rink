@@ -1,0 +1,59 @@
+import { guessTitle } from "@/lib/blocks";
+
+export interface LinkPlatform {
+  key: string;
+  label: string;
+  abbr: string;
+  color: string;
+  /** shown in front of the input, so people only type their handle */
+  prefix: string;
+  placeholder: string;
+}
+
+/** The most common ones come first. "website" accepts any address. */
+export const LINK_PLATFORMS: LinkPlatform[] = [
+  { key: "instagram", label: "Instagram", abbr: "IG", color: "#E1306C", prefix: "instagram.com/", placeholder: "yourhandle" },
+  { key: "tiktok", label: "TikTok", abbr: "TT", color: "#14130F", prefix: "tiktok.com/@", placeholder: "yourhandle" },
+  { key: "youtube", label: "YouTube", abbr: "YT", color: "#FF0033", prefix: "youtube.com/@", placeholder: "yourchannel" },
+  { key: "whatsapp", label: "WhatsApp", abbr: "WA", color: "#25D366", prefix: "wa.me/", placeholder: "2348012345678" },
+  { key: "x", label: "X", abbr: "X", color: "#14130F", prefix: "x.com/", placeholder: "yourhandle" },
+  { key: "facebook", label: "Facebook", abbr: "f", color: "#1877F2", prefix: "facebook.com/", placeholder: "yourpage" },
+  { key: "linkedin", label: "LinkedIn", abbr: "in", color: "#0A66C2", prefix: "linkedin.com/in/", placeholder: "yourname" },
+  { key: "website", label: "Website", abbr: "www", color: "#6B6A63", prefix: "", placeholder: "yourwebsite.com" },
+  { key: "snapchat", label: "Snapchat", abbr: "SC", color: "#FFC400", prefix: "snapchat.com/add/", placeholder: "yourhandle" },
+  { key: "threads", label: "Threads", abbr: "@", color: "#14130F", prefix: "threads.net/@", placeholder: "yourhandle" },
+  { key: "pinterest", label: "Pinterest", abbr: "P", color: "#E60023", prefix: "pinterest.com/", placeholder: "yourname" },
+  { key: "twitch", label: "Twitch", abbr: "TV", color: "#9146FF", prefix: "twitch.tv/", placeholder: "yourchannel" },
+  { key: "spotify", label: "Spotify", abbr: "SP", color: "#1ED760", prefix: "open.spotify.com/", placeholder: "artist/0abc… (paste the link)" },
+  { key: "apple-music", label: "Apple Music", abbr: "AM", color: "#FA243C", prefix: "music.apple.com/", placeholder: "paste the link" },
+  { key: "soundcloud", label: "SoundCloud", abbr: "SC", color: "#FF5500", prefix: "soundcloud.com/", placeholder: "yourname" },
+  { key: "telegram", label: "Telegram", abbr: "TG", color: "#229ED9", prefix: "t.me/", placeholder: "yourname" },
+  { key: "github", label: "GitHub", abbr: "GH", color: "#14130F", prefix: "github.com/", placeholder: "yourname" },
+];
+
+/** Shown as quick chips; the rest live under "More". */
+export const FEATURED_PLATFORMS = LINK_PLATFORMS.slice(0, 8);
+
+export const platformByKey = (key: string) => LINK_PLATFORMS.find((p) => p.key === key) ?? LINK_PLATFORMS[7];
+
+/**
+ * Turns what someone typed into a full link.
+ * "mylogin" + Instagram → https://instagram.com/mylogin. A pasted full link is kept as it is.
+ */
+export function buildUrl(p: LinkPlatform, raw: string): string {
+  const v = raw.trim();
+  if (!v) return "";
+  if (/^https?:\/\//i.test(v)) return v;
+  if (p.key === "website" || !p.prefix) return `https://${v.replace(/^\/+/, "")}`;
+  const host = p.prefix.split("/")[0];
+  if (v.toLowerCase().includes(host)) return `https://${v.replace(/^\/+/, "")}`;
+  let handle = v.replace(/^@/, "").replace(/^\/+/, "");
+  if (p.key === "whatsapp") handle = handle.replace(/[^\d]/g, "");
+  return `https://${p.prefix}${handle}`;
+}
+
+/** A friendly title: "YouTube" for YouTube, the site name for a website. */
+export function titleFor(p: LinkPlatform, raw: string): string {
+  if (p.key !== "website") return p.label;
+  return guessTitle(buildUrl(p, raw)) || "Website";
+}

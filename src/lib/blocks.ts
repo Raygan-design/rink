@@ -1,0 +1,84 @@
+import type { BlockKind } from "@/lib/types";
+
+export interface FieldDef {
+  key: string;
+  label: string;
+  placeholder?: string;
+  type?: "text" | "textarea" | "datetime" | "image";
+}
+
+/** Fields shown when a block is expanded in the editor. Keys match what the public page reads. */
+export const FIELDS: Record<BlockKind, FieldDef[]> = {
+  link: [],
+  heading: [{ key: "title", label: "Heading", placeholder: "My latest" }],
+  note: [{ key: "text", label: "Text", placeholder: "Say something to your visitors", type: "textarea" }],
+  now: [{ key: "text", label: "What are you up to?", placeholder: "Listening to…, building…, reading…", type: "textarea" }],
+  countdown: [
+    { key: "title", label: "Title", placeholder: "New single out Friday" },
+    { key: "label", label: "Small label", placeholder: "Coming soon" },
+    { key: "at", label: "Counts down to", type: "datetime" },
+  ],
+  whatsapp: [
+    { key: "title", label: "Button text", placeholder: "Chat on WhatsApp" },
+    { key: "phone", label: "Number (with country code)", placeholder: "2348012345678" },
+    { key: "message", label: "Pre-filled message", placeholder: "Hi! I saw your page" },
+  ],
+  tip: [
+    { key: "title", label: "Button text", placeholder: "Send a tip" },
+    { key: "url", label: "Payment link", placeholder: "paystack.com/pay/you" },
+  ],
+  map: [
+    { key: "title", label: "Name", placeholder: "Our shop" },
+    { key: "address", label: "Address", placeholder: "Lekki Phase 1, Lagos" },
+  ],
+  video: [
+    { key: "title", label: "Title", placeholder: "Watch my latest" },
+    { key: "url", label: "Video link", placeholder: "youtube.com/watch?v=…" },
+  ],
+  music: [
+    { key: "title", label: "Title", placeholder: "Listen on Spotify" },
+    { key: "url", label: "Music link", placeholder: "open.spotify.com/…" },
+  ],
+  photo: [
+    { key: "title", label: "Caption", placeholder: "Studio, Surulere" },
+    { key: "image", label: "Photo", type: "image" },
+  ],
+};
+
+export const ADDABLE: BlockKind[] = ["note", "heading", "now", "countdown", "whatsapp", "tip", "map", "video", "music", "photo"];
+
+export const DEFAULT_SIZE: Record<BlockKind, "s" | "w" | "t" | "l" | "full"> = {
+  link: "w", heading: "full", note: "w", now: "s", countdown: "w",
+  whatsapp: "s", tip: "s", map: "s", video: "w", music: "s", photo: "t",
+};
+
+export const DEFAULT_DATA: Partial<Record<BlockKind, Record<string, string>>> = {
+  note: { text: "Write something here." },
+  heading: { title: "Heading" },
+  now: { text: "What are you up to right now?" },
+  countdown: { title: "Something big is coming", label: "Coming soon" },
+  whatsapp: { title: "Chat on WhatsApp" },
+  tip: { title: "Send a tip" },
+  map: { title: "Find us" },
+  video: { title: "Watch" },
+  music: { title: "Listen" },
+  photo: { title: "" },
+};
+
+const KNOWN: [RegExp, string][] = [
+  [/instagram\.com/, "Instagram"], [/tiktok\.com/, "TikTok"], [/youtube\.com|youtu\.be/, "YouTube"],
+  [/(^|\.)x\.com$|twitter\.com/, "X"], [/facebook\.com|fb\.com/, "Facebook"], [/linkedin\.com/, "LinkedIn"],
+  [/spotify\.com/, "Spotify"], [/music\.apple\.com/, "Apple Music"], [/soundcloud\.com/, "SoundCloud"],
+  [/wa\.me|whatsapp\.com/, "WhatsApp"], [/t\.me|telegram/, "Telegram"], [/github\.com/, "GitHub"],
+  [/substack\.com/, "Newsletter"], [/selar\.co|paystack\.com|flutterwave\.com|gumroad\.com/, "Shop"],
+  [/calendly\.com|cal\.com/, "Book a call"], [/behance\.net/, "Behance"], [/dribbble\.com/, "Dribbble"],
+];
+
+/** A friendly title from a pasted URL: instagram.com/x → "Instagram", otherwise the site name. */
+export function guessTitle(url: string): string {
+  let host = "";
+  try { host = new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).hostname.replace(/^www\./, ""); } catch { return ""; }
+  for (const [re, name] of KNOWN) if (re.test(host)) return name;
+  const base = host.split(".")[0] ?? host;
+  return base ? base[0].toUpperCase() + base.slice(1) : host;
+}

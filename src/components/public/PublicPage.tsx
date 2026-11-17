@@ -115,16 +115,26 @@ function Tile({ b, variant, page, tag, preview }: { b: BlockRow; variant: Varian
       bg = `color-mix(in srgb, ${t.accent} 14%, white)`; fg = "#14130F";
       body = <p className="self-center text-[15px] font-medium leading-snug">{b.data.text || title}</p>;
       break;
-    default: // link
-      body = (
+    default: { // link
+      const dest = b.link?.destination ?? b.data.url ?? "";
+      const icon = dest ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={`https://www.google.com/s2/favicons?domain=${hostOf(dest)}&sz=64`} alt="" width={24} height={24} className="h-6 w-6 rounded-md bg-white/60 object-contain" />
+      ) : null;
+      body = compact ? (
+        <div className="flex items-center justify-center gap-2.5">
+          {icon}<p className="text-[15px] font-semibold">{title}</p>
+        </div>
+      ) : (
         <div className="flex h-full flex-col justify-between">
-          <ArrowUpRight size={18} className="self-end opacity-50" />
+          <div className="flex items-start">{icon}<ArrowUpRight size={18} className="ml-auto opacity-50" /></div>
           <div>
-            <p className={compact ? "text-[15px] font-semibold" : "text-base font-semibold leading-snug"}>{title}</p>
-            {sub && !compact && <p className="mt-0.5 text-xs opacity-60">{sub}</p>}
+            <p className="text-base font-semibold leading-snug">{title}</p>
+            {sub && <p className="mt-0.5 text-xs opacity-60">{sub}</p>}
           </div>
         </div>
       );
+    }
   }
 
   const style: CSSProperties = { background: bg, color: fg, borderRadius: t.radius + (hero ? 8 : 0), ...extra };
@@ -135,7 +145,7 @@ function Tile({ b, variant, page, tag, preview }: { b: BlockRow; variant: Varian
     hero ? "min-h-[220px]" : "",
   ].join(" ");
 
-  const inner = compact && !["whatsapp", "tip", "map", "video", "music", "photo"].includes(b.kind)
+  const inner = compact && !["link", "whatsapp", "tip", "map", "video", "music", "photo"].includes(b.kind)
     ? <p className="text-[15px] font-semibold">{title}</p>
     : body;
 

@@ -64,6 +64,8 @@ export interface BlockRow {
   starts_at: string | null;
   ends_at: string | null;
   link?: Pick<LinkRow, "slug" | "destination" | "title"> | null;
+  /** total clicks on the block's short link (dashboard only) */
+  clicks?: number;
 }
 
 export interface EventRow {

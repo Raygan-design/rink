@@ -24,10 +24,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
 
   const url = pageUrl(page.username);
   const checklist = [
-    { done: Boolean(page.avatar_url && page.bio), label: "Add your photo and bio", href: "/dashboard/page", cta: "Page" },
-    { done: (blockCount ?? 0) > 0, label: "Add your first links", href: "/dashboard/page", cta: "Page" },
+    { done: Boolean(page.avatar_url && page.bio), label: "Add your photo and bio", href: "/dashboard/editor", cta: "Page" },
+    { done: (blockCount ?? 0) > 0, label: "Add your first links", href: "/dashboard/editor", cta: "Page" },
     { done: (bioCount ?? 0) > 0, label: "Add your link to your Instagram bio", href: "/dashboard/bio-links", cta: "Bio links" },
-    { done: c.total > 0, label: "Get your first click", href: "/dashboard/page", cta: "Share" },
+    { done: c.total > 0, label: "Get your first click", href: "/dashboard/editor", cta: "Share" },
   ];
   const doneCount = checklist.filter((x) => x.done).length;
 
