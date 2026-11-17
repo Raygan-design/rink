@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LinkRow } from "@/lib/types";
+import { friendlyDbError } from "@/lib/plan-limits";
+import { assertDestination } from "@/lib/safe-url";
 import { randomSlug } from "@/lib/utils";
 
 interface NewLink {
@@ -16,6 +18,8 @@ export async function insertShortLink(
   owner: string,
   input: NewLink,
 ): Promise<{ link?: LinkRow; error?: string }> {
+  const unsafe = await assertDestination(input.destination);
+  if (unsafe) return { error: unsafe };
   const wanted = input.slug?.toLowerCase().trim();
   const attempts = wanted ? 1 : 6;
   for (let i = 0; i < attempts; i++) {
@@ -32,7 +36,7 @@ export async function insertShortLink(
       .select()
       .single();
     if (!error) return { link: data as LinkRow };
-    if (error.code !== "23505") return { error: error.message };
+    if (error.code !== "23505") return { error: friendlyDbError(error.message) ?? error.message };
     if (wanted) return { error: "That short link name is already taken." };
   }
   return { error: "Couldn't create a short link. Please try again." };

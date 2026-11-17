@@ -2,6 +2,8 @@ import { createShortLink } from "@/app/dashboard/actions";
 import { LinksList, type LinkItem } from "@/components/links/LinksList";
 import { Button, Card, Empty, Field, PageHeader } from "@/components/ui";
 import { shortUrl } from "@/lib/brand";
+import { PlanNotice, PlanTag } from "@/components/PlanNotice";
+import { clicksThisMonth, fmtLimit, getPlan, PLAN_LIMITS, PLAN_NAME } from "@/lib/plan-limits";
 import { requirePage } from "@/lib/session";
 import type { LinkRow } from "@/lib/types";
 import { hostOf } from "@/lib/utils";
@@ -12,13 +14,18 @@ type Row = LinkRow & { clicks: { count: number }[] };
 
 export default async function Links({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
-  const { supabase } = await requirePage();
+  const { supabase, user } = await requirePage();
+  const plan = await getPlan(supabase, user.id);
+  const limits = PLAN_LIMITS[plan];
+  const used = await clicksThisMonth(supabase, user.id);
+  const capped = limits.clicks !== null && used >= limits.clicks;
   const { data } = await supabase.from("links").select("*, clicks(count)").order("created_at", { ascending: false });
   const links = (data ?? []) as unknown as Row[];
   // when was each link last clicked? one query, newest first
   const { data: recent } = await supabase.from("clicks").select("link_id,ts").order("ts", { ascending: false }).limit(3000);
   const last = new Map<string, string>();
   for (const r of recent ?? []) if (!last.has(r.link_id as string)) last.set(r.link_id as string, r.ts as string);
+  const reported = links.filter((l) => l.locked && l.disabled_reason === "reported").length;
   const items: LinkItem[] = links.map((l) => ({
     id: l.id, title: l.title || hostOf(l.destination), host: hostOf(l.destination), short: shortUrl(l.slug), slug: l.slug,
     clicks: l.clicks?.[0]?.count ?? 0, active: l.active, expired: !!(l.expires_at && new Date(l.expires_at).getTime() < Date.now()),
@@ -29,6 +36,19 @@ export default async function Links({ searchParams }: { searchParams: Promise<{ 
     <div className="mx-auto max-w-6xl">
       <PageHeader title="Short links" sub="Shorten any web address and see every click. Tap a link to see its stats." />
       {error && <p role="alert" className="mb-5 rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{error}</p>}
+
+      {reported > 0 && (
+        <p role="alert" className="mb-5 rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">
+          {reported === 1 ? "One of your links was" : `${reported} of your links were`} paused after reports from several people. Write to support if you think that is a mistake.
+        </p>
+      )}
+      {capped ? (
+        <PlanNotice plan={plan} className="mb-5" title={`${fmtLimit(used)} of ${fmtLimit(limits.clicks)} tracked clicks used this month`} bar={{ used, of: limits.clicks ?? 1 }}>
+          Your links keep working for everyone. New clicks are not counted until next month, or until you move to a bigger plan.
+        </PlanNotice>
+      ) : limits.clicks !== null ? (
+        <p className="mb-3 text-xs text-muted">{fmtLimit(used)} of {fmtLimit(limits.clicks)} tracked clicks used this month on the {PLAN_NAME[plan]} plan.</p>
+      ) : null}
 
       <Card className="mb-5">
         <form action={createShortLink} className="space-y-4">
@@ -44,10 +64,10 @@ export default async function Links({ searchParams }: { searchParams: Promise<{ 
             </label>
           </div>
           <details>
-            <summary className="cursor-pointer text-xs font-semibold text-muted">Expiry and password</summary>
+            <summary className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-muted">Expiry and password {!limits.linkProtection && <PlanTag plan="starter" />}</summary>
             <div className="mt-3 grid gap-3 md:grid-cols-2">
-              <Field label="Turn off on" name="expires_at" type="datetime-local" />
-              <Field label="Ask for a password" name="password" type="password" autoComplete="new-password" />
+              <Field label="Turn off on" name="expires_at" type="datetime-local" disabled={!limits.linkProtection} hint={limits.linkProtection ? undefined : "Available on Starter and up"} />
+              <Field label="Ask for a password" name="password" type="password" autoComplete="new-password" disabled={!limits.linkProtection} hint={limits.linkProtection ? undefined : "Available on Starter and up"} />
             </div>
           </details>
           <Button kind="accent">Shorten</Button>

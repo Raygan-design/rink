@@ -65,6 +65,9 @@ export interface LinkRow {
   active: boolean;
   expires_at: string | null;
   password_hash: string | null;
+  /** paused after reports; only the server can change these two */
+  locked?: boolean;
+  disabled_reason?: string | null;
   created_at: string;
 }
 

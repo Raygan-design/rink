@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { insertShortLink } from "@/lib/links";
 import { hashPassword } from "@/lib/password";
+import { friendlyDbError, getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
 import { PLATFORMS } from "@/lib/presets";
 import { requirePage } from "@/lib/session";
 import { isHttpUrl, normaliseUrl } from "@/lib/utils";
@@ -26,6 +27,9 @@ export async function createShortLink(formData: FormData) {
   if (slug && !/^[a-z0-9_-]{1,40}$/i.test(slug)) return done("/dashboard/links", "Use letters, numbers, dashes or underscores for the short name.");
   const expires = str(formData, "expires_at");
   const password = str(formData, "password");
+  if ((expires || password) && !PLAN_LIMITS[await getPlan(supabase, user.id)].linkProtection) {
+    return done("/dashboard/links", "Passwords and expiry dates on short links are on the Starter plan and above.");
+  }
   const { error } = await insertShortLink(supabase, user.id, {
     title: str(formData, "title").slice(0, 80) || destination,
     destination,
@@ -38,8 +42,8 @@ export async function createShortLink(formData: FormData) {
 
 export async function toggleLink(formData: FormData) {
   const { supabase } = await requirePage();
-  await supabase.from("links").update({ active: str(formData, "active") === "true" }).eq("id", str(formData, "id"));
-  done("/dashboard/links");
+  const { error } = await supabase.from("links").update({ active: str(formData, "active") === "true" }).eq("id", str(formData, "id"));
+  done("/dashboard/links", error ? friendlyDbError(error.message) ?? error.message : undefined);
 }
 
 export async function deleteLink(formData: FormData) {
@@ -50,7 +54,13 @@ export async function deleteLink(formData: FormData) {
 
 // ───────────────────────── bio links
 export async function createBioLink(formData: FormData) {
-  const { supabase, page } = await requirePage();
+  const { supabase, page, user } = await requirePage();
+  const plan = await getPlan(supabase, user.id);
+  const cap = PLAN_LIMITS[plan].bioLinks;
+  if (cap !== null) {
+    const { count } = await supabase.from("bio_links").select("id", { count: "exact", head: true }).eq("page_id", page.id);
+    if ((count ?? 0) >= cap) return done("/dashboard/bio-links", friendlyDbError("plan_limit:bio_links", plan) ?? "You've reached your bio link limit.");
+  }
   const platform = PLATFORMS.find((p) => p.key === str(formData, "platform"));
   if (!platform) return done("/dashboard/bio-links", "Pick a place.");
   const label = str(formData, "label").slice(0, 40) || platform.label;
@@ -59,8 +69,8 @@ export async function createBioLink(formData: FormData) {
   const { data: existing } = await supabase.from("bio_links").select("tag").eq("page_id", page.id);
   const taken = new Set((existing ?? []).map((e) => e.tag));
   for (let n = 2; taken.has(tag) && n < 20; n++) tag = `${platform.tag}${n}`;
-  await supabase.from("bio_links").insert({ page_id: page.id, platform: platform.key, label, tag });
-  done("/dashboard/bio-links");
+  const { error } = await supabase.from("bio_links").insert({ page_id: page.id, platform: platform.key, label, tag });
+  done("/dashboard/bio-links", error ? friendlyDbError(error.message, plan) ?? error.message : undefined);
 }
 
 export async function deleteBioLink(formData: FormData) {

@@ -5,6 +5,8 @@ import { CopyButton } from "@/components/CopyButton";
 import { Button, Card, Empty, Field, PageHeader, Select } from "@/components/ui";
 import { pct } from "@/lib/analytics";
 import { pageUrl } from "@/lib/brand";
+import { PlanNotice } from "@/components/PlanNotice";
+import { getPlan, historyDaysFor, PLAN_LIMITS, PLAN_NAME } from "@/lib/plan-limits";
 import { PLATFORMS } from "@/lib/presets";
 import { loadEvents } from "@/lib/queries";
 import { requirePage } from "@/lib/session";
@@ -16,10 +18,14 @@ interface Bio { id: string; platform: string; label: string; tag: string }
 
 export default async function BioLinks({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
-  const { supabase, page } = await requirePage();
+  const { supabase, page, user } = await requirePage();
+  const plan = await getPlan(supabase, user.id);
+  const cap = PLAN_LIMITS[plan].bioLinks;
+  const days = Math.min(30, await historyDaysFor(supabase, user.id));
   const { data } = await supabase.from("bio_links").select("*").eq("page_id", page.id).order("created_at");
   const bios = (data ?? []) as Bio[];
-  const { clicks, views } = await loadEvents(supabase, 30);
+  const { clicks, views } = await loadEvents(supabase, days);
+  const atLimit = cap !== null && bios.length >= cap;
 
   const count = (rows: { bio_tag: string | null }[], tag: string | null) => rows.filter((r) => r.bio_tag === tag).length;
   const tagged = new Set(bios.map((b) => b.tag));
@@ -28,8 +34,8 @@ export default async function BioLinks({ searchParams }: { searchParams: Promise
   const maxViews = Math.max(1, untaggedViews, ...bios.map((b) => count(views, b.tag)));
 
   // last 7 days, per place, for the little trend bars
-  const days = Array.from({ length: 7 }, (_, i) => new Date(Date.now() - (6 - i) * 86_400_000).toISOString().slice(0, 10));
-  const trend = (tag: string | null) => days.map((d) => views.filter((r) => r.ts.slice(0, 10) === d && (tag === null ? !r.bio_tag || !tagged.has(r.bio_tag) : r.bio_tag === tag)).length);
+  const week = Array.from({ length: 7 }, (_, i) => new Date(Date.now() - (6 - i) * 86_400_000).toISOString().slice(0, 10));
+  const trend = (tag: string | null) => week.map((d) => views.filter((r) => r.ts.slice(0, 10) === d && (tag === null ? !r.bio_tag || !tagged.has(r.bio_tag) : r.bio_tag === tag)).length);
   const Trend = ({ data }: { data: number[] }) => {
     const m = Math.max(1, ...data);
     return <span className="inline-flex h-6 items-end gap-[3px]" aria-hidden>{data.map((n, i) => <i key={i} className="block w-1.5 rounded-sm" style={{ height: `${Math.max(12, (n / m) * 100)}%`, background: i === data.length - 1 ? "#FF5A36" : "#E4E1D8" }} />)}</span>;
@@ -60,17 +66,22 @@ export default async function BioLinks({ searchParams }: { searchParams: Promise
         ))}
       </div>
 
-      <Card title="Add a place" className="mb-5">
+      {atLimit && (
+        <PlanNotice plan={plan} className="mb-5" title={`You have used ${bios.length} of ${cap} bio links on the ${PLAN_NAME[plan]} plan`} bar={{ used: bios.length, of: cap ?? 1 }}>
+          Your existing bio links keep working. A bigger plan lets you add more.
+        </PlanNotice>
+      )}
+      <Card title="Add a place" sub={cap !== null ? `${bios.length} of ${cap} used` : undefined} className="mb-5">
         <form action={createBioLink} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <Select label="Where will you put it?" name="platform" defaultValue="instagram">
             {PLATFORMS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
           </Select>
           <Field label="Name (optional)" name="label" placeholder="Instagram story" />
-          <Button kind="accent">Create bio link</Button>
+          <Button kind="accent" disabled={atLimit}>{atLimit ? "Limit reached" : "Create bio link"}</Button>
         </form>
       </Card>
 
-      <Card title="Your bio links" sub="Last 30 days">
+      <Card title="Your bio links" sub={`Last ${days} days`}>
         {bios.length === 0 ? (
           <Empty title="No bio links yet" body="Add one above, then paste its link where you share your page." />
         ) : (
@@ -110,7 +121,7 @@ export default async function BioLinks({ searchParams }: { searchParams: Promise
 
       {bios.length > 0 && (
         <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_1fr]">
-          <Card title="Visits by bio link" sub="Last 30 days">
+          <Card title="Visits by bio link" sub={`Last ${days} days`}>
             <ul className="space-y-3">
               {ranked.map(({ b, v }) => (
                 <li key={b.id}>

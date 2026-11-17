@@ -1,0 +1,41 @@
+"use client";
+
+import { useActionState } from "react";
+import { reportLink, type ReportState } from "./actions";
+import { REPORT_REASONS } from "./reasons";
+
+const input = "w-full rounded-xl border border-line bg-app px-3.5 py-3 text-sm placeholder:text-muted/70 focus:border-ink focus:bg-surface";
+
+export function ReportForm({ initial }: { initial?: string }) {
+  const [state, action, pending] = useActionState<ReportState, FormData>(reportLink, {});
+  if (state.ok) {
+    return <p role="status" className="rounded-2xl bg-ok-soft p-5 text-sm font-semibold text-[#0f6b49]">Thanks. We will check this link. If several people report it, it is paused automatically.</p>;
+  }
+  return (
+    <form action={action} className="space-y-4 rounded-[20px] border border-line bg-surface p-5 md:p-6">
+      {/* bots fill this in, people never see it */}
+      <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
+      <label className="block">
+        <span className="mb-1.5 block text-[13px] font-semibold">Short link</span>
+        <input name="link" required defaultValue={initial} placeholder="rinkbio.com/l/abc123" className={input} />
+      </label>
+      <label className="block">
+        <span className="mb-1.5 block text-[13px] font-semibold">What is wrong?</span>
+        <select name="reason" required defaultValue="" className={input}>
+          <option value="" disabled>Choose one</option>
+          {REPORT_REASONS.map((r) => <option key={r}>{r}</option>)}
+        </select>
+      </label>
+      <label className="block">
+        <span className="mb-1.5 block text-[13px] font-semibold">Details (optional)</span>
+        <textarea name="details" rows={3} maxLength={1000} placeholder="Anything that helps us check it" className={`${input} resize-y`} />
+      </label>
+      <label className="block">
+        <span className="mb-1.5 block text-[13px] font-semibold">Your email (optional)</span>
+        <input name="contact" type="email" placeholder="So we can tell you what we did" className={input} />
+      </label>
+      {state.error && <p role="alert" className="text-sm font-medium text-danger">{state.error}</p>}
+      <button disabled={pending} className="rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">{pending ? "Sending…" : "Send report"}</button>
+    </form>
+  );
+}

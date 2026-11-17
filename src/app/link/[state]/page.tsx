@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Ban, Clock, Link2Off } from "lucide-react";
+import { Ban, Clock, Link2Off, ShieldAlert } from "lucide-react";
 import { BRAND } from "@/lib/brand";
 
 const STATES = {
   "not-found": { icon: Link2Off, title: "This link doesn't exist", body: "It may have been typed wrong, or the owner deleted it." },
   paused: { icon: Ban, title: "This link is paused", body: "The owner has turned it off for now. Try again later." },
+  reported: { icon: ShieldAlert, title: "This link was paused", body: "It was reported by several people and is being checked. If you trust whoever sent it, ask them." },
+  blocked: { icon: ShieldAlert, title: "This link was blocked", body: "The website it points to has been used for harm, so we stopped the redirect to keep you safe." },
   expired: { icon: Clock, title: "This link has expired", body: "It was only open for a limited time." },
 } as const;
 

@@ -1,5 +1,6 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
+import { isBlockedDomain } from "@/lib/safe-url";
 import { logClick, requestMeta } from "@/lib/track";
 import type { LinkRow } from "@/lib/types";
 
@@ -16,8 +17,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   const { data } = await createAdmin().from("links").select("*").eq("slug", slug.toLowerCase()).maybeSingle();
   const link = data as LinkRow | null;
   if (!link) return go("not-found");
+  if (link.locked) return go(link.disabled_reason === "reported" ? "reported" : "paused");
   if (!link.active) return go("paused");
   if (link.expires_at && new Date(link.expires_at).getTime() < Date.now()) return go("expired");
+
+  if (await isBlockedDomain(link.destination)) return go("blocked");
 
   const tag = req.nextUrl.searchParams.get("t");
   if (link.password_hash) {
@@ -27,6 +31,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   }
 
   const meta = requestMeta(req.headers, tag);
-  after(() => logClick(link.id, meta));
+  after(() => logClick(link.id, meta, link.owner));
   return NextResponse.redirect(link.destination, { status: 302, headers: { "Cache-Control": "no-store" } });
 }

@@ -10,7 +10,7 @@ export const LEGAL_UPDATED = "17 November 2026";
 export interface LegalSection { title: string; body: ReactNode }
 
 /** Shared layout for Terms and Privacy: one narrow column, plain headings. */
-export function LegalPage({ title, intro, sections }: { title: string; intro: string; sections: LegalSection[] }) {
+export function LegalPage({ title, intro, sections, dated = true }: { title: string; intro: string; sections: LegalSection[]; dated?: boolean }) {
   return (
     <main>
       <header className="mx-auto flex max-w-[1440px] items-center gap-6 px-5 py-4 md:px-20 md:py-6">
@@ -23,7 +23,7 @@ export function LegalPage({ title, intro, sections }: { title: string; intro: st
 
       <article className="mx-auto w-full max-w-[720px] px-5 pb-16 pt-8 md:pb-24 md:pt-14">
         <h1 className="font-display text-4xl font-bold leading-[1.05] md:text-[56px]">{title}</h1>
-        <p className="mt-3 text-[15px] text-muted">Last updated {LEGAL_UPDATED}. {intro}</p>
+        <p className="mt-3 text-[15px] text-muted">{dated ? `Last updated ${LEGAL_UPDATED}. ` : ""}{intro}</p>
 
         <div className="mt-8 space-y-7 md:mt-10 md:space-y-8">
           {sections.map((s) => (
@@ -45,6 +45,7 @@ export function LegalPage({ title, intro, sections }: { title: string; intro: st
           <Link href="/#pricing" className="hover:text-ink">Pricing</Link>
           <Link href="/terms" className="hover:text-ink">Terms</Link>
           <Link href="/privacy" className="hover:text-ink">Privacy</Link>
+          <Link href="/report" className="hover:text-ink">Report a link</Link>
           <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-ink">Support</a>
         </nav>
       </footer>

@@ -7,6 +7,7 @@ import { Card, Chip, Empty, PageHeader, Stat } from "@/components/ui";
 import { parseRange, rollup } from "@/lib/analytics";
 import { shortUrl } from "@/lib/brand";
 import { loadEvents } from "@/lib/queries";
+import { historyDaysFor } from "@/lib/plan-limits";
 import { requirePage } from "@/lib/session";
 import type { LinkRow } from "@/lib/types";
 import { countryName, fmtNumber, hostOf, plural, timeAgo } from "@/lib/utils";
@@ -16,8 +17,9 @@ export const metadata = { title: "Link analytics" };
 
 export default async function LinkAnalytics({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ range?: string }> }) {
   const { id } = await params;
-  const range = parseRange((await searchParams).range);
-  const { supabase } = await requirePage();
+  const { supabase, user } = await requirePage();
+  const maxDays = await historyDaysFor(supabase, user.id);
+  const range = Math.min(parseRange((await searchParams).range), maxDays);
   const { data } = await supabase.from("links").select("*").eq("id", id).maybeSingle();
   if (!data) notFound();
   const link = data as LinkRow;
@@ -32,7 +34,7 @@ export default async function LinkAnalytics({ params, searchParams }: { params: 
       <PageHeader
         title={link.title || hostOf(link.destination)}
         sub={undefined}
-        actions={<RangeTabs base={`/dashboard/analytics/${id}`} current={range} />}
+        actions={<RangeTabs base={`/dashboard/analytics/${id}`} current={range} maxDays={maxDays} />}
       />
       <div className="-mt-3 mb-6 flex flex-wrap items-center gap-2.5">
         <Chip>{shortUrl(link.slug).replace(/^https?:\/\//, "")}<CopyButton text={shortUrl(link.slug)} className="-my-1 inline-flex rounded p-1 text-accent" /></Chip>

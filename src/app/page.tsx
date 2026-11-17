@@ -226,6 +226,7 @@ export default function Landing() {
           <Link href="#pricing" className="hover:text-ink">Pricing</Link>
           <Link href="/terms" className="hover:text-ink">Terms</Link>
           <Link href="/privacy" className="hover:text-ink">Privacy</Link>
+          <Link href="/report" className="hover:text-ink">Report a link</Link>
           <a href={`mailto:support@${BRAND.host}`} className="hover:text-ink">Support</a>
         </nav>
       </footer>

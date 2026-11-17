@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { DEFAULT_DATA, DEFAULT_SIZE, guessTitle } from "@/lib/blocks";
 import { FONTS } from "@/lib/font-stacks";
 import { insertShortLink } from "@/lib/links";
+import { assertDestination } from "@/lib/safe-url";
 import { requirePage } from "@/lib/session";
 import { LINK_PLATFORMS } from "@/lib/platforms";
 import type { BlockKind, BlockRow, BlockSize, Layout, Social, Theme } from "@/lib/types";
@@ -164,6 +165,8 @@ export async function updateBlock(id: string, patch: BlockPatch): Promise<Result
     if (patch.url !== undefined) {
       const dest = normaliseUrl(patch.url);
       if (!isHttpUrl(dest)) return fail("That link isn't valid.");
+      const unsafe = await assertDestination(dest);
+      if (unsafe) return fail(unsafe);
       linkPatch.destination = dest; // the short link stays the same, so old clicks and shares keep working
     }
     if (Object.keys(linkPatch).length) {

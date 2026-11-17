@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
+import { isPlan, PLAN_LIMITS } from "@/lib/plan-limits";
 
 export interface Meta {
   country: string | null;
@@ -56,10 +57,23 @@ export function requestMeta(h: { get(name: string): string | null }, bioTag?: st
   };
 }
 
-export async function logClick(linkId: string, meta: Meta) {
+/**
+ * Records a click, unless the owner has used up this month's tracked clicks on their plan.
+ * The redirect always works; only the counting stops.
+ */
+export async function logClick(linkId: string, meta: Meta, owner?: string) {
   if (!hasAdmin()) return;
   try {
-    await createAdmin().from("clicks").insert({ link_id: linkId, ...meta });
+    const admin = createAdmin();
+    if (owner) {
+      const { data: acc } = await admin.from("accounts").select("plan").eq("user_id", owner).maybeSingle();
+      const cap = PLAN_LIMITS[isPlan(acc?.plan) ? acc.plan : "free"].clicks;
+      if (cap !== null) {
+        const { data: used } = await admin.rpc("clicks_this_month", { uid: owner });
+        if (Number(used ?? 0) >= cap) return;
+      }
+    }
+    await admin.from("clicks").insert({ link_id: linkId, ...meta });
   } catch (e) {
     console.error("logClick failed", e);
   }
