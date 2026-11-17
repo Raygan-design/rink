@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AtSign, BarChart3, Home, Link2, Settings, Sparkles, Zap } from "lucide-react";
+import { AtSign, BarChart3, Home, Link2, LogOut, Settings, Sparkles, Zap } from "lucide-react";
+import { signOut } from "@/app/(auth)/actions";
 import { Logo } from "@/components/Logo";
 import { CopyButton } from "@/components/CopyButton";
 import { cx } from "@/lib/utils";
@@ -34,6 +35,11 @@ export function Sidebar({ pageUrl, display }: { pageUrl: string; display: string
             <Icon size={19} strokeWidth={active(href, exact) ? 2.2 : 1.8} /> {label}
           </Link>
         ))}
+        <form action={signOut}>
+          <button type="submit" className="flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm font-medium text-muted hover:bg-app">
+            <LogOut size={19} strokeWidth={1.8} /> Log out
+          </button>
+        </form>
       </nav>
       <div className="mt-auto rounded-[14px] bg-app p-3.5">
         <p className="text-xs font-medium text-muted">Your page</p>

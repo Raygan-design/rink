@@ -1,3 +1,10 @@
+/** The address used in links, QR codes and emails. Production always uses the real domain. */
+function siteUrl() {
+  const set = process.env.NEXT_PUBLIC_SITE_URL;
+  if (process.env.NODE_ENV === "production") return !set || set.includes("vercel.app") ? "https://rinkbio.com" : set;
+  return set ?? "http://localhost:3100";
+}
+
 // Product name. Domain: rinkbio.com (shown in addresses; real links use NEXT_PUBLIC_SITE_URL).
 export const BRAND = {
   /** the lowercase wordmark */
@@ -6,7 +13,7 @@ export const BRAND = {
   displayName: "Rink",
   host: "rinkbio.com",
   tagline: "A link in bio that feels like you.",
-  siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3100",
+  siteUrl: siteUrl(),
 };
 
 /** Paths that can never be a username (they are real routes). */
