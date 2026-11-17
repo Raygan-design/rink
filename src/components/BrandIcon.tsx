@@ -64,3 +64,13 @@ export function brandKeyForUrl(url: string): string | null {
     return HOSTS.find(([re]) => re.test(host))?.[1] ?? null;
   } catch { return null; }
 }
+
+/** A place you share your page: the real logo when there is one, else a coloured tile with a short label. */
+export function PlaceTile({ k, size = 28, abbr, color }: { k: string; size?: number; abbr?: string; color?: string }) {
+  if (BRAND[k]) return <BrandTile k={k} size={size} radius={Math.round(size * 0.3)} />;
+  return (
+    <span className="grid shrink-0 place-items-center font-bold text-white" style={{ width: size, height: size, borderRadius: Math.round(size * 0.3), background: color ?? "#6B6A63", fontSize: Math.round(size * 0.34) }}>
+      {abbr ?? "?"}
+    </span>
+  );
+}

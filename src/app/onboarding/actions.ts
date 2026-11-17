@@ -6,7 +6,7 @@ import { BRAND, RESERVED_USERNAMES } from "@/lib/brand";
 import { insertShortLink } from "@/lib/links";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import type { Layout, Theme } from "@/lib/types";
+import type { Layout, Social, Theme } from "@/lib/types";
 import { isHttpUrl, normaliseUrl } from "@/lib/utils";
 
 const USERNAME = /^[a-z0-9_.-]{3,30}$/;
@@ -28,6 +28,8 @@ export interface OnboardingInput {
   layout: Layout;
   theme: Theme;
   links: { title: string; url: string }[];
+  /** profiles shown as small icons under the name instead of cards */
+  socials?: Social[];
 }
 
 export async function completeOnboarding(input: OnboardingInput): Promise<{ error: string }> {
@@ -51,6 +53,7 @@ export async function completeOnboarding(input: OnboardingInput): Promise<{ erro
       layout: input.layout,
       use_case: input.use_case || null,
       theme: input.theme,
+      socials: (input.socials ?? []).filter((x) => isHttpUrl(x.url)).slice(0, 10),
     })
     .select()
     .single();
@@ -70,6 +73,6 @@ export async function completeOnboarding(input: OnboardingInput): Promise<{ erro
     });
   }
 
-  // Straight into the editor with a "you're live" banner, so there is nothing to find or click through.
-  redirect("/dashboard/editor?welcome=1");
+  // A "you're live" moment with the next steps, then the editor.
+  redirect("/welcome");
 }

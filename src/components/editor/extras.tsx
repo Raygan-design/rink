@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download, Loader2, Plus, X } from "lucide-react";
+import { Download, Loader2, Mail, Plus, X } from "lucide-react";
 import QRCode from "qrcode";
 import { CopyButton } from "@/components/CopyButton";
 import { BrandTile } from "@/components/BrandIcon";
@@ -63,7 +63,7 @@ export function ShareModal({ url, name, onClose, title = "Share your page", tip 
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-ink/60 p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label="Share your page">
-      <div className="w-full max-w-md rounded-3xl bg-surface p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-surface p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center">
           <h2 className="font-display text-2xl font-bold">{title}</h2>
           <button aria-label="Close" onClick={onClose} className="ml-auto rounded-lg p-1.5 text-muted hover:bg-subtle"><X size={20} /></button>
@@ -72,19 +72,33 @@ export function ShareModal({ url, name, onClose, title = "Share your page", tip 
           <span className="min-w-0 flex-1 truncate font-display text-[15px] font-bold">{url.replace(/^https?:\/\//, "")}</span>
           <CopyButton text={url} label="Copy" className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-white" />
         </div>
-        <div className="mx-auto mt-5 grid h-56 w-56 place-items-center rounded-2xl border border-line bg-white p-3">
+        <div className="mx-auto mt-5 grid h-48 w-48 place-items-center rounded-2xl border border-line bg-white p-3">
           {qr
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={qr} alt={`QR code for ${name}`} className="h-full w-full" />
             : <Loader2 className="animate-spin text-muted" />}
         </div>
         <p className="mt-3 text-center text-xs text-muted">Scan to open your page. Print it on a flyer, card or shop window.</p>
+        <p className="mb-2 mt-5 text-xs font-semibold text-muted">Send it</p>
+        <div className="grid grid-cols-4 gap-2">
+          {([
+            ["whatsapp", "WhatsApp", `https://wa.me/?text=${encodeURIComponent(url)}`],
+            ["x", "X", `https://x.com/intent/post?url=${encodeURIComponent(url)}`],
+            ["facebook", "Facebook", `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`],
+            ["email", "Email", `mailto:?subject=${encodeURIComponent(name)}&body=${encodeURIComponent(url)}`],
+          ] as const).map(([k, label, href]) => (
+            <a key={k} href={href} target="_blank" rel="noopener noreferrer" className="flex flex-col items-center gap-1.5 rounded-2xl border border-line py-3 text-[11px] font-medium hover:bg-app">
+              {k === "email" ? <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-subtle"><Mail size={16} /></span> : <BrandTile k={k} size={32} radius={10} />}
+              {label}
+            </a>
+          ))}
+        </div>
         <a href={qr || undefined} download={`${name || "page"}-qr.png`}
           className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-white aria-disabled:opacity-50" aria-disabled={!qr}>
           <Download size={16} /> Download QR code
         </a>
         {tip && <p className="mt-4 rounded-xl bg-accent-soft px-4 py-3 text-xs">
-          Tip: use the <b>Bio links</b> tab to make a separate link for Instagram, TikTok and WhatsApp, so you can see which one brings people.
+          Tip: under <b>Links → Where you share</b> you can make a separate link for Instagram, TikTok and WhatsApp, and see which one brings people.
         </p>}
       </div>
     </div>

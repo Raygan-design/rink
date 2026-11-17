@@ -21,7 +21,11 @@ export default async function Links({ searchParams }: { searchParams: Promise<{ 
   const used = await clicksThisMonth(supabase, user.id);
   const capped = limits.clicks !== null && used >= limits.clicks;
   const { data } = await supabase.from("links").select("*, clicks(count)").order("created_at", { ascending: false });
-  const links = (data ?? []) as unknown as Row[];
+  const all = (data ?? []) as unknown as Row[];
+  // links made for cards on the page come first, then the ones made by hand
+  const { data: onPageRows } = await supabase.from("blocks").select("link_id").not("link_id", "is", null);
+  const onPage = new Set((onPageRows ?? []).map((r) => r.link_id as string));
+  const links = [...all.filter((l) => onPage.has(l.id)), ...all.filter((l) => !onPage.has(l.id))];
   // when was each link last clicked? one query, newest first
   const { data: recent } = await supabase.from("clicks").select("link_id,ts").order("ts", { ascending: false }).limit(3000);
   const last = new Map<string, string>();
@@ -31,6 +35,7 @@ export default async function Links({ searchParams }: { searchParams: Promise<{ 
     id: l.id, title: l.title || hostOf(l.destination), host: hostOf(l.destination), short: shortUrl(l.slug), slug: l.slug,
     clicks: l.clicks?.[0]?.count ?? 0, active: l.active, expired: !!(l.expires_at && new Date(l.expires_at).getTime() < Date.now()),
     locked: !!l.password_hash, lastClicked: last.get(l.id) ?? null, created: l.created_at,
+    onPage: onPage.has(l.id), destination: l.destination,
   }));
 
   return (

@@ -4,6 +4,7 @@ import { createBioLink, deleteBioLink } from "@/app/dashboard/actions";
 import { CopyButton } from "@/components/CopyButton";
 import { Button, Card, Empty, Field, PageHeader, Select } from "@/components/ui";
 import { LINK_TABS, SectionTabs } from "@/components/dashboard/SectionTabs";
+import { PlaceTile } from "@/components/BrandIcon";
 import { pct } from "@/lib/analytics";
 import { pageUrl } from "@/lib/brand";
 import { PlanNotice } from "@/components/PlanNotice";
@@ -95,7 +96,7 @@ export default async function BioLinks({ searchParams }: { searchParams: Promise
                   const v = count(views, b.tag), c = count(clicks, b.tag), url = pageUrl(page.username, b.tag);
                   return (
                     <tr key={b.id}>
-                      <td className="px-2 py-3.5"><span className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-[10px] text-xs font-bold text-white" style={{ background: p.color }}>{p.abbr}</span><span className="font-semibold">{b.label}</span></span></td>
+                      <td className="px-2 py-3.5"><span className="flex items-center gap-3"><PlaceTile k={p.key} size={32} abbr={p.abbr} color={p.color} /><span className="font-semibold">{b.label}</span></span></td>
                       <td className="px-2"><span className="inline-flex items-center gap-1 rounded-lg bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent">{url.replace(/^https?:\/\//, "")}<CopyButton text={url} className="inline-flex rounded p-1" /></span></td>
                       <td className="px-2 text-right"><span className="font-bold">{fmtNumber(v)}</span><span className="ml-2 inline-block h-1.5 w-16 rounded-full bg-subtle align-middle"><i className="block h-full rounded-full bg-accent" style={{ width: `${(v / maxViews) * 100}%` }} /></span></td>
                       <td className="px-2 text-right">{fmtNumber(c)}</td>

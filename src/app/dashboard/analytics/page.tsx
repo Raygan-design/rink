@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BarChart3, ChevronRight, MousePointerClick } from "lucide-react";
 import { BarChart, Breakdown } from "@/components/charts";
 import { RangeTabs } from "@/components/RangeTabs";
+import { BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
 import { Card, Chip, Empty, PageHeader } from "@/components/ui";
 import { pct, parseRange, rollup } from "@/lib/analytics";
 import { loadEvents } from "@/lib/queries";
@@ -27,7 +28,7 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
   const range = Math.min(parseRange((await searchParams).range), maxDays);
   const [{ clicks, views }, { data: linkRows }] = await Promise.all([
     loadEvents(supabase, range),
-    supabase.from("links").select("id,title,slug,active").order("created_at", { ascending: false }),
+    supabase.from("links").select("id,title,slug,active,destination").order("created_at", { ascending: false }),
   ]);
   const c = rollup(clicks, range), v = rollup(views, range);
 
@@ -70,16 +71,16 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
 
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Explained label="Page views" value={fmtNumber(v.total)} note="Times your page was opened." />
-        <Explained label="Link clicks" value={fmtNumber(c.total)} note="Times someone tapped one of your links." />
-        <Explained label="Click rate" value={v.total ? `${rate}%` : "—"} note="Share of visitors who tapped a link." />
+        <Explained label="Link taps" value={fmtNumber(c.total)} note="Times someone tapped a card or link." />
+        <Explained label="Tap rate" value={v.total ? `${rate}%` : "—"} note="Out of 100 visitors, how many tapped something." />
         <Explained label="People" value={fmtNumber(v.unique)} note="Different visitors (a person counts once a day)." />
       </div>
 
-      <Card title="Link clicks per day" sub={`Last ${range} days`} className="mb-5">
+      <Card title="Taps per day" sub={`Last ${range} days`} className="mb-5">
         <BarChart data={c.byDay} />
       </Card>
 
-      <Card title="Your links" sub="Tap one to see its clicks, places and times" className="mb-5">
+      <Card title="Top cards and links" sub="Tap one to see its taps, places and times" className="mb-5">
         {ranked.length === 0 ? (
           <Empty icon={<BarChart3 size={26} />} title="No links yet" body="Add a link on your Page and it shows up here." />
         ) : (
@@ -87,6 +88,7 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
             {ranked.map((l) => (
               <li key={l.id}>
                 <Link href={`/dashboard/analytics/${l.id}`} className="flex items-center gap-4 rounded-xl px-2 py-3.5 hover:bg-app">
+                  {brandKeyForUrl(l.destination ?? "") ? <BrandTile k={brandKeyForUrl(l.destination ?? "")!} size={32} radius={9} /> : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-accent-soft text-xs font-bold text-accent">{(l.title || "?").slice(0, 1).toUpperCase()}</span>}
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2"><span className="truncate text-sm font-semibold">{l.title || "Untitled"}</span>{!l.active && <Chip tone="muted">Paused</Chip>}</span>
                     <span className="mt-2 block h-1.5 rounded-full bg-subtle"><i className="block h-full rounded-full bg-accent" style={{ width: `${l.n ? Math.max(3, (l.n / maxN) * 100) : 0}%` }} /></span>
@@ -101,7 +103,10 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
       </Card>
 
       <div className="mb-5 grid gap-5 lg:grid-cols-3">
-        <Card title="Where clicks come from" sub="App or site"><Breakdown rows={c.sources} total={c.total} /></Card>
+        <Card title="Where they came from" sub="app or site">
+          <Breakdown rows={c.sources.map(([k, n]) => [k === "Direct / unknown" ? "Opened your link directly" : k, n] as [string, number])} total={c.total} />
+          <p className="mt-3 text-[11px] leading-relaxed text-muted">“Directly” means they typed it, scanned your QR code, or came from an app that hides where people come from.</p>
+        </Card>
         <Card title="Where people are"><Breakdown rows={countries} total={c.total} /></Card>
         <Card title="What they use"><Breakdown rows={c.devices} total={c.total} /></Card>
       </div>
@@ -114,7 +119,7 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
                 <span className="w-24 shrink-0 font-semibold">{timeAgo(r.ts)}</span>
                 <span className="min-w-0 flex-1 truncate">
                   <b>{r.link?.title ?? "A link"}</b>
-                  <span className="text-muted"> · {[r.city, countryName(r.country)].filter((x) => x && x !== "Unknown").join(", ") || "Unknown place"} · {r.referrer ?? "Direct"}</span>
+                  <span className="text-muted"> · {[r.city, countryName(r.country)].filter((x) => x && x !== "Unknown").join(", ") || "Unknown place"} · {r.referrer ? `from ${r.referrer}` : "opened directly"}</span>
                 </span>
                 <span className="text-xs text-muted">{r.device ?? ""}</span>
                 {r.bio_tag && <Chip tone="muted">{r.bio_tag}</Chip>}

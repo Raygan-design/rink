@@ -30,10 +30,14 @@ const SOURCES: [RegExp, string][] = [
   [/whatsapp|wa\.me/, "WhatsApp"], [/linkedin|lnkd/, "LinkedIn"], [/google\./, "Google"],
 ];
 
+/** Our own addresses are not a "source": moving between pages here says nothing about where people came from. */
+const OWN_HOSTS = /(^|\.)rinkbio\.com$|\.vercel\.app$|^localhost$/;
+
 export function sourceFromReferrer(ref: string | null): string | null {
   if (!ref) return null;
   try {
     const host = new URL(ref).hostname.toLowerCase();
+    if (OWN_HOSTS.test(host)) return null;
     for (const [re, name] of SOURCES) if (re.test(host)) return name;
     return host.replace(/^www\./, "");
   } catch {
