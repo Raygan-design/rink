@@ -1,18 +1,13 @@
 "use client";
 
-import { PAGE_TABS, SectionTabs } from "@/components/dashboard/SectionTabs";
-import { useMemo, useRef, useState } from "react";
+import { useState } from "react";
 import { Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
-import { saveRules } from "@/app/dashboard/smart/actions";
-import { PublicPage } from "@/components/public/PublicPage";
 import {
   applyRules, blockLabel, COUNTRIES, countryLabel, newRuleId, SOURCES,
   type Action, type Cond, type SmartRule,
 } from "@/lib/smart";
-import type { BlockRow, PageRow } from "@/lib/types";
+import type { BlockRow } from "@/lib/types";
 import { cx } from "@/lib/utils";
-
-type PageProps = Pick<PageRow, "id" | "username" | "display_name" | "bio" | "avatar_url" | "layout" | "theme" | "socials">;
 
 const fmtWhen = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
@@ -28,123 +23,94 @@ export function condText(c: Cond) {
 
 const input = "w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm focus:border-ink";
 
-export function SmartEditor({
-  page, blocks, initialRules, suggestion,
-}: { page: PageProps; blocks: BlockRow[]; initialRules: SmartRule[]; suggestion: { source: string; pct: number } | null }) {
-  const [rules, setRules] = useState<SmartRule[]>(initialRules);
-  const [editing, setEditing] = useState<SmartRule | null>(null);
-  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
-  const [error, setError] = useState("");
-  const [asSource, setAsSource] = useState("");
-  const [asCountry, setAsCountry] = useState("");
-  const [asReturning, setAsReturning] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+/** Who to preview the page as, shown above the phone while the Smart tab is open. */
+export interface Visitor { source: string; country: string; returning: boolean }
 
-  const label = (id: string) => { const b = blocks.find((x) => x.id === id); return b ? blockLabel(b) : "a block that was deleted"; };
+export function previewFor(rules: SmartRule[], v: Visitor, blocks: BlockRow[]) {
+  return applyRules(rules, { source: v.source || null, country: v.country || null, returning: v.returning, now: Date.now() }, blocks);
+}
 
-  const persist = (next: SmartRule[]) => {
-    setRules(next);
-    setStatus("saving"); setError("");
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(async () => {
-      const r = await saveRules(next);
-      if (r.ok) setStatus("saved"); else { setStatus("error"); setError(r.error); }
-    }, 300);
-  };
-
-  const preview = useMemo(
-    () => applyRules(rules, { source: asSource || null, country: asCountry || null, returning: asReturning, now: Date.now() }, blocks),
-    [rules, asSource, asCountry, asReturning, blocks],
+export function PreviewAs({ v, onChange, matched }: { v: Visitor; onChange: (v: Visitor) => void; matched: number }) {
+  const pill = "rounded-full border border-line bg-surface px-3.5 py-1.5 text-[12px] font-semibold";
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-2">
+      <span className="text-xs font-semibold text-muted">Viewing as</span>
+      <select value={v.source} onChange={(e) => onChange({ ...v, source: e.target.value })} aria-label="Visitor comes from" className={pill}>
+        <option value="">Anyone</option>{SOURCES.map((s) => <option key={s} value={s}>From {s}</option>)}
+      </select>
+      <select value={v.country} onChange={(e) => onChange({ ...v, country: e.target.value })} aria-label="Visitor is in" className={pill}>
+        <option value="">Anywhere</option>{COUNTRIES.map(([c, n]) => <option key={c} value={c}>In {n}</option>)}
+      </select>
+      <label className={cx(pill, "inline-flex cursor-pointer items-center gap-1.5")}>
+        <input type="checkbox" checked={v.returning} onChange={(e) => onChange({ ...v, returning: e.target.checked })} className="accent-[#FF5A36]" /> Been here before
+      </label>
+      <span className="w-full text-center text-[11px] text-muted">{matched ? `${matched} ${matched === 1 ? "rule changes" : "rules change"} what this visitor sees` : "No rules apply to this visitor"}</span>
+    </div>
   );
+}
 
+/** The Smart tab of the editor: rules written as sentences. */
+export function SmartPanel({
+  rules, onRules, blocks, suggestion, cap,
+}: { rules: SmartRule[]; onRules: (r: SmartRule[]) => void; blocks: BlockRow[]; suggestion: { source: string; pct: number } | null; cap: number | null }) {
+  const [editing, setEditing] = useState<SmartRule | null>(null);
+  const label = (id: string) => { const b = blocks.find((x) => x.id === id); return b ? blockLabel(b) : "a card that was deleted"; };
+  const full = cap !== null && rules.length >= cap;
   const save = (r: SmartRule) => {
-    persist(rules.some((x) => x.id === r.id) ? rules.map((x) => (x.id === r.id ? r : x)) : [...rules, r]);
+    onRules(rules.some((x) => x.id === r.id) ? rules.map((x) => (x.id === r.id ? r : x)) : [...rules, r]);
     setEditing(null);
   };
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <div className="mb-6 flex flex-wrap items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <h1 className="font-display text-3xl font-bold md:text-4xl">Page</h1>
-          <p className="mt-1.5 text-sm text-muted">Smart: show different things to different visitors. Rules only change what they see, never your page itself.</p>
-          <SectionTabs items={PAGE_TABS("smart")} className="mt-4" />
-        </div>
-        <span className="mt-2 text-xs font-medium text-muted" aria-live="polite">
-          {status === "saving" && "Saving…"}{status === "saved" && "Saved"}{status === "error" && <span className="text-danger">{error}</span>}
-        </span>
-        <button onClick={() => setEditing({ id: newRuleId(), enabled: true, when: [], then: [] })}
-          className="inline-flex items-center gap-2 rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-white hover:opacity-90"><Plus size={17} /> Add rule</button>
-      </div>
+    <div className="space-y-4">
+      <p className="text-[13px] leading-relaxed text-muted">Show different things to different visitors. Rules only change what they see, never your page itself.</p>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="min-w-0 space-y-3">
-          {rules.length === 0 && (
-            <div className="rounded-[20px] border border-dashed border-line px-6 py-12 text-center">
-              <Sparkles className="mx-auto text-accent" size={26} />
-              <p className="mt-3 text-sm font-semibold">No rules yet</p>
-              <p className="mx-auto mt-1 max-w-sm text-xs text-muted">Example: if someone comes from TikTok, greet them and put your YouTube link first. Tap Add rule to try it.</p>
-            </div>
-          )}
-
-          {rules.map((r) => (
-            <article key={r.id} className={cx("rounded-[20px] border border-line bg-surface p-5", !r.enabled && "opacity-60")}>
-              <div className="flex items-start gap-3">
-                <button type="button" onClick={() => setEditing(r)} className="min-w-0 flex-1 text-left">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-md bg-ink px-2 py-0.5 text-[11px] font-bold text-white">IF</span>
-                    {r.when.length === 0 ? <Chip>Any visitor</Chip> : r.when.map((c, i) => <Chip key={i}>{condText(c)}</Chip>)}
-                  </div>
-                  <div className="mt-3 flex gap-2.5">
-                    <span className="mt-0.5 h-fit rounded-md bg-accent px-2 py-0.5 text-[11px] font-bold text-white">THEN</span>
-                    <ul className="space-y-0.5 text-sm">
-                      {r.then.map((a, i) => (
-                        <li key={i}>{a.t === "greeting" ? <>Show greeting: “{a.v}”</> : a.t === "pin" ? <>Pin “{label(a.v)}” to the top</> : <>Hide “{label(a.v)}”</>}</li>
-                      ))}
-                    </ul>
-                  </div>
-                </button>
-                <Switch on={r.enabled} onChange={(v) => persist(rules.map((x) => (x.id === r.id ? { ...x, enabled: v } : x)))} label={r.enabled ? "Turn off" : "Turn on"} />
-                <button type="button" aria-label="Delete rule" onClick={() => persist(rules.filter((x) => x.id !== r.id))} className="rounded-lg p-1.5 text-danger hover:bg-app"><Trash2 size={16} /></button>
-              </div>
-            </article>
-          ))}
-
-          {suggestion && !rules.some((r) => r.when.some((c) => c.t === "source" && c.v === suggestion.source)) && (
-            <div className="flex flex-wrap items-center gap-3 rounded-[20px] bg-accent-soft p-4">
-              <Sparkles size={20} className="text-accent" />
-              <p className="min-w-0 flex-1 text-sm"><b>Suggested for you</b><br /><span className="text-muted">{suggestion.pct}% of your visitors come from {suggestion.source}. Greet them differently?</span></p>
-              <button type="button" onClick={() => persist([...rules, { id: newRuleId(), enabled: true, when: [{ t: "source", v: suggestion.source }], then: [{ t: "greeting", v: `Hey ${suggestion.source} 👋 great to see you here` }] }])}
-                className="rounded-xl bg-surface px-4 py-2 text-[13px] font-semibold text-accent">Add rule</button>
-            </div>
-          )}
-
-          <p className="px-1 pt-2 text-xs text-muted">Smart page is free for everyone while we launch. We work out where visitors come from using your bio links, the app they opened your link in, and where they clicked from. We never store anyone's IP address.</p>
-        </div>
-
-        <aside>
-          <div className="xl:sticky xl:top-8">
-            <p className="mb-3 text-center text-[11px] font-semibold tracking-[0.12em] text-muted">PREVIEW AS</p>
-            <div className="mb-4 flex flex-wrap justify-center gap-2">
-              <select value={asSource} onChange={(e) => setAsSource(e.target.value)} aria-label="Preview as visitor from" className="rounded-full bg-surface px-4 py-2 text-[13px] font-semibold">
-                <option value="">Any source</option>{SOURCES.map((s) => <option key={s}>{s}</option>)}
-              </select>
-              <select value={asCountry} onChange={(e) => setAsCountry(e.target.value)} aria-label="Preview as visitor in" className="rounded-full bg-surface px-4 py-2 text-[13px] font-semibold">
-                <option value="">Anywhere</option>{COUNTRIES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
-              </select>
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-surface px-4 py-2 text-[13px] font-semibold">
-                <input type="checkbox" checked={asReturning} onChange={(e) => setAsReturning(e.target.checked)} className="accent-[#FF5A36]" /> Been here before
-              </label>
-            </div>
-            <div className="relative mx-auto w-[340px] overflow-hidden rounded-[44px] border-8 border-ink bg-ink xl:w-[360px]">
-              <div className="h-[680px] overflow-y-auto rounded-[36px] xl:h-[720px]">
-                <PublicPage page={page} blocks={preview.blocks} greeting={preview.greeting} preview />
-              </div>
-            </div>
-            <p className="mt-3 text-center text-xs text-muted">{preview.matched ? `${preview.matched} ${preview.matched === 1 ? "rule applies" : "rules apply"} to this visitor` : "No rules apply to this visitor"}</p>
+      {rules.map((r, n) => (
+        <article key={r.id} className={cx("rounded-2xl border border-line bg-surface p-4", !r.enabled && "opacity-60")}>
+          <div className="mb-2 flex items-center gap-2">
+            <span className="text-xs font-semibold text-muted">Rule {n + 1}</span>
+            <span className="flex-1" />
+            <Switch on={r.enabled} onChange={(v) => onRules(rules.map((x) => (x.id === r.id ? { ...x, enabled: v } : x)))} label={r.enabled ? "Turn off" : "Turn on"} />
+            <button type="button" aria-label="Delete rule" onClick={() => onRules(rules.filter((x) => x.id !== r.id))} className="rounded-lg p-1.5 text-muted hover:bg-app hover:text-danger"><Trash2 size={15} /></button>
           </div>
-        </aside>
-      </div>
+          <button type="button" onClick={() => setEditing(r)} className="block w-full space-y-1.5 text-left text-[14px] leading-relaxed">
+            <p>When someone {r.when.length === 0 ? <Chip>visits</Chip> : r.when.map((c, i) => <span key={i}>{i > 0 && " and "}<Chip>{condText(c).replace(/^Comes from/, "comes from").replace(/^Is in/, "is in").replace(/^Has visited before/, "has visited before").replace(/^First visit/, "is here for the first time")}</Chip></span>)}</p>
+            {r.then.map((a, i) => (
+              <p key={i}>{i === 0 ? "then " : "and "}{a.t === "greeting" ? <>say <b className="font-semibold">“{a.v}”</b></> : a.t === "pin" ? <>pin <b className="font-semibold">{label(a.v)}</b> to the top</> : <>hide <b className="font-semibold">{label(a.v)}</b></>}</p>
+            ))}
+            <span className="block pt-1 text-xs font-semibold text-accent">Edit rule</span>
+          </button>
+        </article>
+      ))}
+
+      {rules.length === 0 && (
+        <div className="rounded-2xl border border-dashed border-line px-5 py-8 text-center">
+          <Sparkles className="mx-auto text-accent" size={22} />
+          <p className="mt-2 text-sm font-semibold">No rules yet</p>
+          <p className="mx-auto mt-1 max-w-xs text-xs text-muted">Example: when someone comes from TikTok, say hello and pin your newest video.</p>
+        </div>
+      )}
+
+      {full ? (
+        <div className="rounded-2xl bg-app p-4">
+          <p className="text-sm font-semibold">You’re using all {cap} {cap === 1 ? "rule" : "rules"} on your plan</p>
+          <p className="mt-0.5 text-xs text-muted">Starter gives you 3 and Pro has no limit. Paid plans are coming soon.</p>
+        </div>
+      ) : (
+        <button onClick={() => setEditing({ id: newRuleId(), enabled: true, when: [], then: [] })}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent py-3 text-sm font-semibold text-white hover:brightness-95"><Plus size={17} /> Add a rule</button>
+      )}
+
+      {suggestion && !full && !rules.some((r) => r.when.some((c) => c.t === "source" && c.v === suggestion.source)) && (
+        <div className="flex items-center gap-3 rounded-2xl bg-accent-soft p-3.5">
+          <Sparkles size={18} className="shrink-0 text-accent" />
+          <p className="min-w-0 flex-1 text-[13px]"><b>Idea:</b> {suggestion.pct}% of your visitors come from {suggestion.source}. Say hello to them?</p>
+          <button type="button" onClick={() => onRules([...rules, { id: newRuleId(), enabled: true, when: [{ t: "source", v: suggestion.source }], then: [{ t: "greeting", v: `Hey ${suggestion.source} 👋 great to see you here` }] }])}
+            className="shrink-0 rounded-xl bg-surface px-3 py-1.5 text-xs font-semibold text-accent">Use</button>
+        </div>
+      )}
+
+      <p className="text-[11px] leading-relaxed text-muted">We work out where visitors come from using your links for each place, the app they opened your link in, and where they clicked from. We never store anyone’s IP address.</p>
 
       {editing && <RuleModal rule={editing} blocks={blocks} onClose={() => setEditing(null)} onSave={save} />}
     </div>
@@ -152,7 +118,7 @@ export function SmartEditor({
 }
 
 function Chip({ children }: { children: React.ReactNode }) {
-  return <span className="rounded-lg bg-app px-2.5 py-1 text-xs font-semibold">{children}</span>;
+  return <span className="rounded-lg bg-ink px-2 py-0.5 text-[13px] font-semibold text-white">{children}</span>;
 }
 
 function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {

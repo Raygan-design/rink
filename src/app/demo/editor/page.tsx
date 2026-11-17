@@ -3,13 +3,19 @@ import { PageEditor } from "@/components/editor/PageEditor";
 import { demoBlocks, demoPage } from "@/lib/demo";
 
 /** Local only: the editor with sample cards, for checking layouts without signing in. Saving does nothing here. */
-export default function DemoEditor() {
+export default async function DemoEditor({ searchParams }: { searchParams: Promise<{ mode?: string }> }) {
   if (process.env.NODE_ENV === "production") notFound();
+  const { mode } = await searchParams;
   const p = demoPage("bento");
+  const blocks = demoBlocks();
   return (
     <div className="min-h-dvh px-5 pb-28 pt-8 md:px-10 md:pb-12 md:pt-11">
       <PageEditor
-        initialBlocks={demoBlocks()}
+        initialBlocks={blocks}
+        initialMode={mode === "smart" || mode === "design" ? mode : "content"}
+        ruleCap={1}
+        suggestion={{ source: "TikTok", pct: 62 }}
+        initialRules={[{ id: "demo1", enabled: true, when: [{ t: "source", v: "Instagram" }], then: [{ t: "greeting", v: "Hey Instagram fam 👋" }, { t: "pin", v: blocks[blocks.length - 1].id }] }]}
         initialPage={{ username: p.username, display_name: p.display_name, bio: p.bio, avatar_url: p.avatar_url, layout: p.layout, theme: p.theme, socials: p.socials ?? [] }}
       />
     </div>

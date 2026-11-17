@@ -58,9 +58,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const doneCount = steps.filter((x) => x.done).length;
 
   const idea = rules.length === 0 && topSource
-    ? { title: `${pct(topSource[1], Math.max(1, v.total))}% of your visitors come from ${topSource[0]}. Greet them and pin what they came for.`, cta: "Set it up", href: "/dashboard/smart" }
+    ? { title: `${pct(topSource[1], Math.max(1, v.total))}% of your visitors come from ${topSource[0]}. Greet them and pin what they came for.`, cta: "Set it up", href: "/dashboard/editor?mode=smart" }
     : rules.length === 0
-      ? { title: "Show different things to different visitors, like a hello for TikTok fans.", cta: "Try Smart", href: "/dashboard/smart" }
+      ? { title: "Show different things to different visitors, like a hello for TikTok fans.", cta: "Try Smart", href: "/dashboard/editor?mode=smart" }
       : !blocks.some((b) => b.kind === "now")
         ? { title: "Tell visitors what you’re up to this week with a Now card.", cta: "Add one", href: "/dashboard/editor" }
         : { title: "Make a link for each place you share, and see which one works.", cta: "Open Links", href: "/dashboard/bio-links" };

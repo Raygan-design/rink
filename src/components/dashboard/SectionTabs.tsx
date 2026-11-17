@@ -19,7 +19,7 @@ export function SectionTabs({ items, className }: { items: { href: string; label
 export const PAGE_TABS = (on: "content" | "design" | "smart") => [
   { href: "/dashboard/editor", label: "Content", on: on === "content" },
   { href: "/dashboard/editor?mode=design", label: "Design", on: on === "design" },
-  { href: "/dashboard/smart", label: "Smart", on: on === "smart" },
+  { href: "/dashboard/editor?mode=smart", label: "Smart", on: on === "smart" },
 ];
 
 export const LINK_TABS = (on: "short" | "places") => [

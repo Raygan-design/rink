@@ -15,6 +15,9 @@ import { CopyButton } from "@/components/CopyButton";
 import { AddPicker } from "@/components/editor/AddPicker";
 import { ShareModal, SocialsEditor } from "@/components/editor/extras";
 import { PublicPage } from "@/components/public/PublicPage";
+import { PreviewAs, previewFor, SmartPanel, type Visitor } from "@/components/smart/SmartEditor";
+import { saveRules } from "@/app/dashboard/smart/actions";
+import type { SmartRule } from "@/lib/smart";
 import { FIELDS, LOOKS } from "@/lib/blocks";
 import { embedFor } from "@/lib/embeds";
 import { videoThumb, wantsSitePreview } from "@/lib/thumbs";
@@ -35,7 +38,7 @@ interface PageState {
 }
 
 type Status = "idle" | "saving" | "saved" | "error";
-type Mode = "content" | "design";
+type Mode = "content" | "design" | "smart";
 type Track = <T extends { ok: boolean }>(p: Promise<T>) => Promise<T>;
 interface Toast { id: number; text: string; action?: { label: string; run: () => void } }
 
@@ -77,8 +80,11 @@ function CardIcon({ b, size = 28 }: { b: BlockRow; size?: number }) {
 }
 
 export function PageEditor({
-  initialPage, initialBlocks, welcome, initialMode = "content",
-}: { initialPage: PageState; initialBlocks: BlockRow[]; welcome?: boolean; initialMode?: Mode }) {
+  initialPage, initialBlocks, welcome, initialMode = "content", initialRules = [], suggestion = null, ruleCap = null,
+}: {
+  initialPage: PageState; initialBlocks: BlockRow[]; welcome?: boolean; initialMode?: Mode;
+  initialRules?: SmartRule[]; suggestion?: { source: string; pct: number } | null; ruleCap?: number | null;
+}) {
   const [page, setPage] = useState<PageState>(initialPage);
   const [blocks, setBlocks] = useState<BlockRow[]>(initialBlocks);
   const [mode, setMode] = useState<Mode>(initialMode);
@@ -90,6 +96,8 @@ export function PageEditor({
   const [banner, setBanner] = useState(Boolean(welcome));
   const [sharing, setSharing] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
+  const [rules, setRules] = useState<SmartRule[]>(initialRules);
+  const [visitor, setVisitor] = useState<Visitor>({ source: "", country: "", returning: false });
 
   const pageRef = useRef(page);
   const blocksRef = useRef(blocks);
@@ -158,6 +166,14 @@ export function PageEditor({
     pageRef.current = next;
     setPage(next);
     track(saveSocials(socials));
+  };
+  const changeRules = (next: SmartRule[]) => {
+    const before = rules;
+    setRules(next);
+    later("rules", async () => {
+      const res = await track(saveRules(next));
+      if (!res.ok) setRules(before);
+    }, 300);
   };
   const patchTheme = (patch: Partial<Theme>) => patchPage({ theme: { ...pageRef.current.theme, ...patch } }, "design");
 
@@ -345,6 +361,7 @@ export function PageEditor({
       key={sel.id} block={sel} layout={page.layout} index={selIndex} count={blocks.length}
       onBack={() => setSelected(null)} onPatch={(p) => patchBlock(sel.id, p)} onDelete={() => removeBlock(sel.id)}
       onDuplicate={() => duplicate(sel.id)} track={track} finding={finding === sel.id} onFind={() => findPreview(sel.id, true)}
+      onSmart={() => { setSelected(null); setMode("smart"); }}
     />
   );
 
@@ -356,6 +373,9 @@ export function PageEditor({
       onDragEnd={() => { dragId.current = null; setArmed(null); persistOrder(blocksRef.current); }} track={track}
     />
   );
+
+  const smartPanel = <SmartPanel rules={rules} onRules={changeRules} blocks={blocks} suggestion={suggestion} cap={ruleCap} />;
+  const smartView = mode === "smart" ? previewFor(rules, visitor, blocks) : null;
 
   const designPanel = <DesignPanel page={page} onLayout={(l) => patchPage({ layout: l }, "design")} onTheme={patchTheme} track={track} />;
 
@@ -390,19 +410,26 @@ export function PageEditor({
         <ModeTabs mode={mode} onMode={(m) => { setMode(m); setSelected(null); }} />
       </div>
 
-      <div className="lg:flex lg:min-h-0 lg:flex-1">
+      <div className="flex flex-col lg:min-h-0 lg:flex-1 lg:flex-row">
         {/* canvas: the page itself is the editor */}
         <div ref={canvasRef} className={cx("relative bg-[#ECEAE3] lg:block lg:flex-1 lg:overflow-y-auto", mode === "design" && "hidden")}
           onClick={() => setSelected(null)}>
-          <div className="hidden items-center justify-center gap-2 pt-6 text-xs text-muted lg:flex">
+          {smartView ? (
+            <div className="px-4 pt-5 lg:pt-6" onClick={(e) => e.stopPropagation()}>
+              <PreviewAs v={visitor} onChange={setVisitor} matched={smartView.matched} />
+            </div>
+          ) : <div className="hidden items-center justify-center gap-2 pt-6 text-xs text-muted lg:flex">
             {sel ? <>Editing <b className="font-semibold text-ink">{titleOf(sel)}</b> · click empty space to stop</> : "Click any card on the page to edit it"}
-          </div>
-          <div className="mx-auto lg:my-5 lg:w-[380px] lg:overflow-hidden lg:rounded-[46px] lg:border-[9px] lg:border-ink lg:bg-ink lg:shadow-xl">
-            <div className="grid min-h-[calc(100dvh-170px)] lg:min-h-[720px] lg:overflow-hidden lg:rounded-[37px]" onClick={(e) => e.stopPropagation()}>
-              <PublicPage page={page} blocks={blocks} preview edit={edit} />
+          </div>}
+          <div className={cx("mx-auto lg:my-5 lg:w-[380px] lg:overflow-hidden lg:rounded-[46px] lg:border-[9px] lg:border-ink lg:bg-ink lg:shadow-xl",
+            smartView && "my-4 w-[min(380px,calc(100%-32px))] overflow-hidden rounded-[34px] border-[7px] border-ink bg-ink shadow-xl")}>
+            <div className={cx("grid lg:min-h-[720px] lg:overflow-hidden lg:rounded-[37px]", smartView ? "min-h-[560px] overflow-hidden rounded-[27px]" : "min-h-[calc(100dvh-170px)]")} onClick={(e) => e.stopPropagation()}>
+              {smartView
+                ? <PublicPage page={page} blocks={smartView.blocks} greeting={smartView.greeting} preview />
+                : <PublicPage page={page} blocks={blocks} preview edit={edit} />}
             </div>
           </div>
-          {blocks.length === 0 && (
+          {blocks.length === 0 && !smartView && (
             <p className="px-6 pb-10 text-center text-sm text-muted lg:pb-6">Your page is empty. Tap <b>Add</b> to put your first link on it.</p>
           )}
           <div className="h-28 lg:h-6" />
@@ -413,13 +440,15 @@ export function PageEditor({
           {sel ? cardInspector : (
             <>
               <div className="border-b border-line p-5 pb-4"><ModeTabs mode={mode} onMode={setMode} /></div>
-              <div className="min-h-0 flex-1 overflow-y-auto p-5">{mode === "content" ? pagePanel : designPanel}</div>
+              <div className="min-h-0 flex-1 overflow-y-auto p-5">{mode === "content" ? pagePanel : mode === "design" ? designPanel : smartPanel}</div>
             </>
           )}
         </aside>
 
         {/* design on phones: the panel takes the screen */}
         {mode === "design" && <div className="bg-app p-4 pb-32 lg:hidden">{designPanel}</div>}
+        {/* smart on phones: rules first, the preview below them */}
+        {mode === "smart" && <div className="order-first bg-app p-4 lg:hidden">{smartPanel}</div>}
       </div>
 
       {/* phones: floating Add, and bottom sheets for a card or the profile */}
@@ -461,7 +490,7 @@ function ModeTabs({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => void }) {
     <div className="flex rounded-xl bg-subtle p-1">
       <button type="button" onClick={() => onMode("content")} className={tab(mode === "content")}>Content</button>
       <button type="button" onClick={() => onMode("design")} className={tab(mode === "design")}>Design</button>
-      <Link href="/dashboard/smart" className={tab(false)}><Sparkles size={13} /> Smart</Link>
+      <button type="button" onClick={() => onMode("smart")} className={tab(mode === "smart")}><Sparkles size={13} /> Smart</button>
     </div>
   );
 }
@@ -594,10 +623,10 @@ const HINT: Partial<Record<BlockKind, string>> = {
 
 /** A card is selected: its settings in three tabs. */
 function CardInspector({
-  block: b, layout, index, count, onBack, onPatch, onDelete, onDuplicate, track, finding, onFind,
+  block: b, layout, index, count, onBack, onPatch, onDelete, onDuplicate, track, finding, onFind, onSmart,
 }: {
   block: BlockRow; layout: Layout; index: number; count: number; onBack: () => void; onPatch: (p: BlockPatch) => void; onDelete: () => void; onDuplicate: () => void;
-  track: Track; finding: boolean; onFind: () => Promise<"found" | "none" | "error">;
+  track: Track; finding: boolean; onFind: () => Promise<"found" | "none" | "error">; onSmart: () => void;
 }) {
   const [tab, setTab] = useState<"content" | "style" | "visibility">("content");
   const fields = FIELDS[b.kind];
@@ -683,7 +712,7 @@ function CardInspector({
             <div className="space-y-1.5 rounded-2xl border border-line p-4">
               <p className="text-sm font-semibold">Who sees it</p>
               <p className="text-xs leading-relaxed text-muted">Everyone. To show it only to some visitors (from TikTok, in Ghana, returning fans), use a Smart rule.</p>
-              <Link href="/dashboard/smart" className="inline-flex items-center gap-0.5 text-xs font-semibold text-accent">Open Smart <ChevronRight size={14} /></Link>
+              <button type="button" onClick={onSmart} className="inline-flex items-center gap-0.5 text-xs font-semibold text-accent">Open Smart <ChevronRight size={14} /></button>
             </div>
           </>
         )}

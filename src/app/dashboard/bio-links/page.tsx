@@ -137,7 +137,7 @@ export default async function BioLinks({ searchParams }: { searchParams: Promise
             <p className="flex items-center gap-2 text-xs font-semibold text-accent"><Sparkles size={15} /> Insight</p>
             <p className="mt-3 font-display text-xl font-bold leading-snug">{insight || "Share your tagged links for a few days and we'll tell you which place works best."}</p>
             <p className="mt-2 text-sm text-white/60">Try showing each place's visitors something different with Smart page.</p>
-            <Link href="/dashboard/smart" className="mt-4 inline-flex rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-ink">Set up a Smart page rule</Link>
+            <Link href="/dashboard/editor?mode=smart" className="mt-4 inline-flex rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-ink">Set up a Smart page rule</Link>
           </div>
         </div>
       )}

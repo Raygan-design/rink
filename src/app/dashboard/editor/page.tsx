@@ -1,12 +1,15 @@
 import { PageEditor } from "@/components/editor/PageEditor";
 import { requirePage } from "@/lib/session";
+import { loadEvents } from "@/lib/queries";
+import { getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
+import { isOwnSource } from "@/lib/track";
 import type { BlockRow } from "@/lib/types";
 
 export const metadata = { title: "Page" };
 
 export default async function PageEditorRoute({ searchParams }: { searchParams: Promise<{ welcome?: string; mode?: string }> }) {
   const { welcome, mode } = await searchParams;
-  const { supabase, page } = await requirePage();
+  const { supabase, page, user } = await requirePage();
   const { data } = await supabase
     .from("blocks")
     .select("*, link:links(slug,destination,title,clicks(count))")
@@ -19,10 +22,20 @@ export default async function PageEditorRoute({ searchParams }: { searchParams: 
     clicks: b.link?.clicks?.[0]?.count ?? 0,
   })) as BlockRow[];
 
+  // Smart tab: plan limit and a "most visitors come from…" idea.
+  const [plan, { views }] = await Promise.all([getPlan(supabase, user.id), loadEvents(supabase, 30)]);
+  const counts = new Map<string, number>();
+  for (const v of views) if (v.referrer && !isOwnSource(v.referrer)) counts.set(v.referrer, (counts.get(v.referrer) ?? 0) + 1);
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+  const suggestion = top && views.length >= 10 ? { source: top[0], pct: Math.round((top[1] / views.length) * 100) } : null;
+
   return (
     <PageEditor
+      initialRules={page.smart_rules ?? []}
+      suggestion={suggestion}
+      ruleCap={PLAN_LIMITS[plan].smartRules}
       welcome={Boolean(welcome)}
-      initialMode={mode === "design" ? "design" : "content"}
+      initialMode={mode === "design" || mode === "smart" ? mode : "content"}
       initialBlocks={blocks}
       initialPage={{
         username: page.username, display_name: page.display_name, bio: page.bio,
