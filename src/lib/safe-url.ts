@@ -28,16 +28,25 @@ export function checkDestination(raw: string): string | null {
   return null;
 }
 
-/** The blocked list kept in the database (add rows in Supabase to block a domain). */
+/** The blocked list lives in the database (add rows in Supabase to block a domain). It is small, so each server keeps a copy for a minute. */
+let blocked: { at: number; domains: Set<string> } | null = null;
+
+async function blockedDomains(): Promise<Set<string>> {
+  if (blocked && Date.now() - blocked.at < 60_000) return blocked.domains;
+  const { data } = await createAdmin().from("blocked_domains").select("domain").limit(5000);
+  blocked = { at: Date.now(), domains: new Set((data ?? []).map((r) => String(r.domain).toLowerCase())) };
+  return blocked.domains;
+}
+
 export async function isBlockedDomain(raw: string): Promise<boolean> {
   if (!hasAdmin()) return false;
   try {
     const host = new URL(raw).hostname.toLowerCase().replace(/\.$/, "");
+    const list = await blockedDomains();
+    if (!list.size) return false;
     // every parent domain: a.b.example.com → a.b.example.com, b.example.com, example.com
     const parts = host.split(".");
-    const candidates = parts.map((_, i) => parts.slice(i).join(".")).filter((d) => d.includes("."));
-    const { data } = await createAdmin().from("blocked_domains").select("domain").in("domain", candidates).limit(1);
-    return !!data?.length;
+    return parts.some((_, i) => list.has(parts.slice(i).join(".")));
   } catch {
     return false;
   }
