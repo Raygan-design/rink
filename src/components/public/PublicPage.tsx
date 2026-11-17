@@ -3,6 +3,7 @@ import { ArrowUpRight, Clock, Heart, Image as ImageIcon, MapPin, MessageCircle, 
 import { FONTS } from "@/lib/font-stacks";
 import type { BlockRow, BlockSize, PageRow } from "@/lib/types";
 import { hostOf, readableOn } from "@/lib/utils";
+import { embedFor } from "@/lib/embeds";
 
 type Variant = "bento" | "list" | "hero";
 
@@ -53,6 +54,20 @@ function remaining(iso?: string) {
 
 function Tile({ b, variant, page, tag, preview }: { b: BlockRow; variant: Variant; page: Props["page"]; tag?: string; preview?: boolean }) {
   const t = page.theme;
+  const embed = b.kind === "video" || b.kind === "music" ? embedFor(b.data.url) : null;
+  if (embed) {
+    return (
+      <div className={variant === "bento" ? "col-span-2" : ""}>
+        {b.data.title && <p className="mb-1.5 text-sm font-semibold">{b.data.title}</p>}
+        <iframe
+          src={embed.src} title={b.data.title || "Player"} loading="lazy" allowFullScreen
+          allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+          className="w-full overflow-hidden border-0 bg-black/5"
+          style={{ borderRadius: Math.min(t.radius, 20), aspectRatio: embed.ratio, height: embed.ratio ? undefined : embed.height, pointerEvents: preview ? "none" : undefined, maxHeight: embed.ratio === "9/16" ? 520 : undefined }}
+        />
+      </div>
+    );
+  }
   const href = hrefFor(b, tag);
   const title = b.data.title || b.link?.title || "";
   const sub = b.data.subtitle || (b.link ? hostOf(b.link.destination) : b.data.url ? hostOf(b.data.url) : "");

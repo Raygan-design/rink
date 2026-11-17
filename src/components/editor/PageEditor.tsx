@@ -387,11 +387,19 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
   );
 }
 
+const HINT: Partial<Record<BlockKind, string>> = {
+  video: "Paste a YouTube, Vimeo or TikTok link and it plays right on your page.",
+  music: "Paste a Spotify, Apple Music or SoundCloud link and it plays right on your page.",
+  tip: "Paste your Paystack, Flutterwave, Selar or any payment link.",
+};
+
 function BlockCard(p: CardProps) {
   const { block: b } = p;
   const Icon = KIND_ICON[b.kind];
   const isLink = b.kind === "link";
-  const title = b.data.title || b.data.text || b.link?.title || BLOCK_KIND_LABEL[b.kind];
+  const fields = FIELDS[b.kind];
+  const titleField = fields.find((f) => f.key === "title");
+  const restFields = fields.filter((f) => f.key !== "title");
 
   return (
     <li
@@ -421,14 +429,25 @@ function BlockCard(p: CardProps) {
                 className="w-full rounded-md border border-transparent bg-transparent px-1.5 py-1 text-xs text-muted hover:border-line focus:border-ink focus:text-ink" />
             </div>
           ) : (
-            <button type="button" onClick={p.onToggle} className="flex w-full items-center gap-2.5 py-1 text-left">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent"><Icon size={16} /></span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15px] font-semibold">{title}</span>
-                <span className="text-xs text-muted">{BLOCK_KIND_LABEL[b.kind]}</span>
-              </span>
-              <ChevronDown size={16} className={cx("text-muted transition", p.open && "rotate-180")} />
-            </button>
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent"><Icon size={16} /></span>
+                {titleField ? (
+                  <input value={b.data.title ?? ""} onChange={(e) => p.onPatch({ title: e.target.value })} placeholder={titleField.label} aria-label={titleField.label}
+                    className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[15px] font-semibold hover:border-line focus:border-ink" />
+                ) : (
+                  <span className="text-sm font-semibold">{BLOCK_KIND_LABEL[b.kind]}</span>
+                )}
+              </div>
+              {restFields.length > 0 && (
+                <div className="space-y-2.5 pl-10">
+                  {restFields.map((f) => (
+                    <FieldInput key={f.key} def={f} value={b.data[f.key] ?? ""} onChange={(v) => p.onPatch({ data: { [f.key]: v } })} track={p.track} />
+                  ))}
+                  {HINT[b.kind] && <p className="text-[11px] text-muted">{HINT[b.kind]}</p>}
+                </div>
+              )}
+            </div>
           )}
         </div>
 
@@ -443,7 +462,7 @@ function BlockCard(p: CardProps) {
         </div>
       </div>
 
-      <div className="flex items-center gap-1 border-t border-line px-3 py-1.5 text-muted">
+      <div className="flex items-center gap-1 px-3 pb-2 pt-0 pl-12 text-muted">
         {b.link && (
           <>
             <CopyButton text={shortUrl(b.link.slug)} label="Copy short link" className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-muted hover:bg-app hover:text-ink" />
@@ -455,17 +474,9 @@ function BlockCard(p: CardProps) {
         <span className="flex-1" />
         <button type="button" aria-label="Move up" disabled={p.first} onClick={() => p.onMove(-1)} className="rounded-lg p-1.5 hover:bg-app disabled:opacity-30">↑</button>
         <button type="button" aria-label="Move down" disabled={p.last} onClick={() => p.onMove(1)} className="rounded-lg p-1.5 hover:bg-app disabled:opacity-30">↓</button>
-        {b.visible ? <Eye size={15} className="mx-1" aria-hidden /> : <EyeOff size={15} className="mx-1" aria-hidden />}
         <button type="button" aria-label="Delete" onClick={p.onDelete} className="rounded-lg p-1.5 text-danger hover:bg-app"><Trash2 size={16} /></button>
       </div>
 
-      {!isLink && p.open && (
-        <div className="space-y-3 border-t border-line p-4">
-          {FIELDS[b.kind].map((f) => (
-            <FieldInput key={f.key} def={f} value={b.data[f.key] ?? ""} onChange={(v) => p.onPatch({ data: { [f.key]: v } })} track={p.track} />
-          ))}
-        </div>
-      )}
     </li>
   );
 }
