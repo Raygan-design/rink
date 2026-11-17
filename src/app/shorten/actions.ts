@@ -1,0 +1,53 @@
+"use server";
+
+import { createHash } from "crypto";
+import { headers } from "next/headers";
+import { guessTitle } from "@/lib/blocks";
+import { shortUrl } from "@/lib/brand";
+import { assertDestination } from "@/lib/safe-url";
+import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
+import { normaliseUrl, randomSlug } from "@/lib/utils";
+
+export type ShortenResult = { ok: true; slug: string; url: string } | { ok: false; error: string };
+
+const NOT_READY = "Free short links aren't switched on yet. Try again soon.";
+
+/**
+ * Makes a short link for someone without an account, from the landing page.
+ * Server only. Limited to 10 a day per person, counted with a hash of their
+ * address that changes daily — the address itself is never stored.
+ */
+export async function shortenPublic(raw: string): Promise<ShortenResult> {
+  const input = String(raw ?? "").trim();
+  if (!input) return { ok: false, error: "Paste a link first." };
+  if (!hasAdmin()) return { ok: false, error: NOT_READY };
+
+  const destination = normaliseUrl(input);
+  const unsafe = await assertDestination(destination);
+  if (unsafe) return { ok: false, error: unsafe };
+
+  const h = await headers();
+  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "0.0.0.0";
+  const day = new Date().toISOString().slice(0, 10);
+  const maker = createHash("sha256").update(`free|${ip}|${day}`).digest("hex").slice(0, 24);
+
+  const admin = createAdmin();
+  for (let i = 0; i < 6; i++) {
+    const slug = randomSlug();
+    const { error } = await admin.from("links").insert({
+      owner: null,
+      maker_hash: maker,
+      slug,
+      title: guessTitle(destination) || "Short link",
+      destination,
+    });
+    if (!error) return { ok: true, slug, url: shortUrl(slug) };
+    if (error.code === "23505") continue; // that slug was taken, pick another
+    if (/rate_limit:free_links_day/.test(error.message)) {
+      return { ok: false, error: "That's 10 free links today. Create a free account to keep going." };
+    }
+    if (/maker_hash|owner|null value/i.test(error.message)) return { ok: false, error: NOT_READY };
+    return { ok: false, error: "Couldn't make that short link. Try again." };
+  }
+  return { ok: false, error: "Couldn't make that short link. Try again." };
+}

@@ -5,6 +5,7 @@ import { PublicPage } from "@/components/public/PublicPage";
 import { BrandTile } from "@/components/BrandIcon";
 import { Logo } from "@/components/Logo";
 import { ClaimForm } from "@/components/landing/ClaimForm";
+import { Shortener } from "@/components/landing/Shortener";
 import { LinkButton } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
 import { currencyForCountry, parseCurrency } from "@/lib/currency";
@@ -102,6 +103,21 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
           <div className="absolute bottom-6 right-0 flex items-center gap-2.5 rounded-[14px] bg-ink px-4 py-3 text-[13px] font-semibold text-white shadow-[0_12px_32px_rgba(0,0,0,0.12)]">
             <span className="h-2 w-2 rounded-full bg-[#1ed760]" /> {BRAND.host}/l/ayo-tour <span className="text-accent">962 clicks</span>
           </div>
+        </div>
+      </section>
+
+      {/* Free short link — no account */}
+      <section className="bg-ink py-14 md:py-20">
+        <div className="mx-auto flex max-w-[1440px] flex-col items-center gap-5 px-5 text-center md:px-20 md:gap-6">
+          <span className="inline-flex items-center gap-2 rounded-full bg-[#24231F] px-3.5 py-1.5 text-[13px] font-semibold text-[#A9A79E]">
+            <span className="h-[7px] w-[7px] rounded-full bg-ok" /> No account needed
+          </span>
+          <h2 className="font-display text-[32px] font-bold leading-[1.08] tracking-[-0.02em] text-white md:text-[46px]">Just need a quick short link?</h2>
+          <p className="max-w-[660px] text-base leading-relaxed text-[#A9A79E] md:text-[18px]">
+            Paste any link and get a short {BRAND.host} link in one tap. Nothing to set up. Make a free account only if you want to see the clicks.
+          </p>
+          <Shortener />
+          <p className="max-w-[620px] text-[13px] text-[#A9A79E]">Free short links keep working. We check every link and block scams.</p>
         </div>
       </section>
 
