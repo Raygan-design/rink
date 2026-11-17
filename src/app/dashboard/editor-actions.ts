@@ -124,12 +124,12 @@ export async function addLink(input: { url: string; title?: string; size?: Block
   return { ok: true, block: shape(data) };
 }
 
-export async function addBlock(kind: BlockKind): Promise<Result<{ block: BlockRow }>> {
+export async function addBlock(kind: BlockKind, extra?: Record<string, string>): Promise<Result<{ block: BlockRow }>> {
   const { supabase, page } = await requirePage();
   if (kind === "link") return fail("Paste a link to add one.");
   const { data, error } = await supabase.from("blocks").insert({
     page_id: page.id, kind, size: DEFAULT_SIZE[kind],
-    position: await nextPosition(supabase, page.id), data: DEFAULT_DATA[kind] ?? {},
+    position: await nextPosition(supabase, page.id), data: { ...(DEFAULT_DATA[kind] ?? {}), ...(extra ?? {}) },
   }).select(BLOCK_SELECT).single();
   if (error || !data) return fail(error?.message ?? "Couldn't add that block.");
   touch();

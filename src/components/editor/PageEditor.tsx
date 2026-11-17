@@ -10,10 +10,10 @@ import {
   type BlockPatch,
 } from "@/app/dashboard/editor-actions";
 import { CopyButton } from "@/components/CopyButton";
-import { LinkAdder } from "@/components/PlatformPicker";
+import { AddPicker } from "@/components/editor/AddPicker";
 import { ShareModal, SocialsEditor } from "@/components/editor/extras";
 import { PublicPage } from "@/components/public/PublicPage";
-import { ADDABLE, FIELDS } from "@/lib/blocks";
+import { FIELDS } from "@/lib/blocks";
 import { shortUrl } from "@/lib/brand";
 import { FONTS } from "@/lib/font-stacks";
 import { VIBES } from "@/lib/presets";
@@ -181,18 +181,26 @@ export function PageEditor({
   };
 
   // ───── add
-  const [adding, setAdding] = useState(false);
-  const [addError, setAddError] = useState("");
-
-  const addOther = async (kind: BlockKind) => {
-    const r = await track(addBlock(kind));
-    if (r.ok && "block" in r) { setBlocks((bs) => [...bs, r.block]); setOpenId(r.block.id); }
+  const [picking, setPicking] = useState(false);
+  const closePicker = useCallback(() => setPicking(false), []);
+  const pickerApi = {
+    addLink: async (url: string, title: string) => {
+      const r = await track(addLink({ url, title }));
+      if (r.ok && "block" in r) { setBlocks((bs) => [...bs, r.block]); return null; }
+      return !r.ok ? (r as { error: string }).error : "Couldn't add that.";
+    },
+    addBlock: async (kind: BlockKind, data?: Record<string, string>) => {
+      const r = await track(addBlock(kind, data));
+      if (r.ok && "block" in r) { setBlocks((bs) => [...bs, r.block]); return null; }
+      return !r.ok ? (r as { error: string }).error : "Couldn't add that.";
+    },
   };
 
   const publicUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/${page.username}`;
 
   return (
     <div className="mx-auto max-w-6xl">
+      <AddPicker open={picking} onClose={closePicker} api={pickerApi} />
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <h1 className="font-display text-3xl font-bold md:text-4xl">Page</h1>
@@ -259,35 +267,15 @@ export function PageEditor({
 
           {tab === "links" && (
             <div className="space-y-4">
-              <LinkAdder
-                busy={adding} error={addError} onClearError={() => setAddError("")}
-                onAdd={async (url, title) => {
-                  setAdding(true); setAddError("");
-                  const r = await track(addLink({ url, title }));
-                  setAdding(false);
-                  if (r.ok && "block" in r) { setBlocks((bs) => [...bs, r.block]); return true; }
-                  if (!r.ok) setAddError((r as { error: string }).error);
-                  return false;
-                }}
-              />
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="mr-1 text-xs font-semibold text-muted">Or add</span>
-                {ADDABLE.map((k) => {
-                  const Icon = KIND_ICON[k];
-                  return (
-                    <button key={k} type="button" onClick={() => addOther(k)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium hover:bg-app">
-                      <Icon size={14} /> {BLOCK_KIND_LABEL[k]}
-                    </button>
-                  );
-                })}
-              </div>
+              <button type="button" onClick={() => setPicking(true)}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-ink py-4 text-[15px] font-semibold text-white hover:opacity-90">
+                <Plus size={19} /> Add
+              </button>
 
               {blocks.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-line px-6 py-12 text-center">
                   <p className="text-sm font-semibold">Nothing on your page yet</p>
-                  <p className="mt-1 text-xs text-muted">Paste a link above, like your Instagram or YouTube, and press Add.</p>
+                  <p className="mt-1 text-xs text-muted">Tap Add to put your Instagram, a video, your WhatsApp or anything else on it.</p>
                 </div>
               ) : (
                 <ul className="space-y-2.5">
