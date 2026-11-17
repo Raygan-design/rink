@@ -3,7 +3,9 @@ import { signOut } from "@/app/(auth)/actions";
 import { DeleteAccount, NameForm, PasswordRow } from "@/app/dashboard/settings/forms";
 import { CopyButton } from "@/components/CopyButton";
 import { Button, Card, Chip, PageHeader } from "@/components/ui";
+import { BillingPlans } from "@/components/settings/BillingPlans";
 import { pageUrl } from "@/lib/brand";
+import { FREE_CLICKS } from "@/lib/plans";
 import { requirePage } from "@/lib/session";
 import { cx, fmtNumber } from "@/lib/utils";
 
@@ -14,14 +16,6 @@ const TABS = [
   { key: "domain", label: "Domain" },
   { key: "billing", label: "Plan & billing" },
 ] as const;
-
-const FREE_CLICKS = 1000;
-
-const PLANS = [
-  { name: "Free", price: "₦0", unit: "forever", pitch: ["Unlimited links on your page", "Short links with click tracking", "Bento, List and Featured layouts", "Bio links (3 places)", "loop footer"] },
-  { name: "Pro", price: "₦3,500", unit: "/ month", hot: true, pitch: ["Everything in Free", "Your own domain", "Remove loop footer", "Upload your own fonts", "Unlimited bio links", "Export analytics (CSV)"] },
-  { name: "Studio", price: "₦9,000", unit: "/ month", pitch: ["Everything in Pro", "5 pages (clients or brands)", "Team seats", "Priority support", "Custom QR with logo"] },
-];
 
 export default async function Settings({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { tab: raw } = await searchParams;
@@ -107,7 +101,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <div className="flex flex-wrap items-center gap-4">
               <div className="min-w-0 flex-1">
                 <p className="font-display text-lg font-bold">You're on Free</p>
-                <p className="text-[13px] text-muted">Unlimited links · {fmtNumber(FREE_CLICKS)} tracked clicks a month · loop footer</p>
+                <p className="text-[13px] text-muted">Unlimited links · {fmtNumber(FREE_CLICKS)} tracked clicks a month · 3 bio links · 1 Smart page rule</p>
               </div>
               <div className="w-full sm:w-64">
                 <p className="mb-1.5 text-right text-xs font-semibold">{fmtNumber(used)} / {fmtNumber(FREE_CLICKS)} clicks used this month</p>
@@ -115,23 +109,10 @@ export default async function Settings({ searchParams }: { searchParams: Promise
               </div>
             </div>
           </Card>
-          <div className="grid gap-4 md:grid-cols-3">
-            {PLANS.map((p) => (
-              <div key={p.name} className={cx("flex flex-col rounded-[22px] p-6", p.hot ? "bg-ink text-white" : "border border-line bg-surface")}>
-                <div className="flex items-center justify-between"><h3 className="font-display text-xl font-bold">{p.name}</h3>{p.hot && <Chip>Most popular</Chip>}</div>
-                <p className="mt-4"><span className="font-display text-4xl font-bold">{p.price}</span> <span className={cx("text-sm", p.hot ? "text-white/60" : "text-muted")}>{p.unit}</span></p>
-                <ul className="mt-5 flex-1 space-y-2 text-[13px]">
-                  {p.pitch.map((f) => <li key={f} className="flex gap-2"><span className="text-ok">✓</span>{f}</li>)}
-                </ul>
-                <button disabled className={cx("mt-6 rounded-xl py-3 text-sm font-semibold", p.hot ? "bg-accent text-white opacity-70" : "border border-line opacity-70")}>
-                  {p.name === "Free" ? "Current plan" : "Coming soon"}
-                </button>
-              </div>
-            ))}
-          </div>
+          <BillingPlans />
           <Card title="Pay the way that suits you" sub="Coming with paid plans">
             <ul className="grid gap-3 text-[13px] sm:grid-cols-4">
-              {[["Card", "Visa, Mastercard, Verve"], ["Bank transfer", "Via Paystack"], ["Mobile money", "MTN, Airtel, M-Pesa"], ["USSD", "Dial a code"]].map(([t, d]) => (
+              {[["Mobile money", "MTN MoMo, Vodafone Cash, AirtelTigo Money"], ["Card", "Visa, Mastercard"], ["Bank transfer", "Via Paystack"], ["Cancel any time", "7-day free trial on every paid plan"]].map(([t, d]) => (
                 <li key={t} className="rounded-xl bg-app px-3.5 py-3"><b className="block">{t}</b><span className="text-muted">{d}</span></li>
               ))}
             </ul>

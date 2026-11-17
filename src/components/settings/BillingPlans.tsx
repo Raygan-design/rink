@@ -1,0 +1,52 @@
+"use client";
+
+import { useState } from "react";
+import { Chip } from "@/components/ui";
+import { cedi, PLANS } from "@/lib/plans";
+import { cx } from "@/lib/utils";
+
+export function BillingPlans() {
+  const [yearly, setYearly] = useState(true);
+  return (
+    <>
+      <div className="mb-5 flex flex-wrap items-center justify-center gap-3">
+        <div className="inline-flex rounded-xl bg-subtle p-1" role="group" aria-label="Billing period">
+          {([[false, "Monthly"], [true, "Yearly · save up to 25%"]] as const).map(([v, n]) => (
+            <button key={n} type="button" onClick={() => setYearly(v)}
+              className={cx("rounded-lg px-4 py-2 text-[13px]", yearly === v ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted")}>{n}</button>
+          ))}
+        </div>
+        <p className="text-xs text-muted">Prices in Ghana cedis (GH₵). About half of Linktree's.</p>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {PLANS.map((p) => {
+          const price = yearly ? p.yearly : p.monthly;
+          return (
+            <div key={p.key} className={cx("flex flex-col rounded-[22px] p-6", p.hot ? "bg-ink text-white" : "border border-line bg-surface")}>
+              <div className="flex items-center justify-between"><h3 className="font-display text-xl font-bold">{p.name}</h3>{p.hot && <Chip>Most popular</Chip>}</div>
+              <p className="mt-4 font-display text-4xl font-bold">{cedi(price)}</p>
+              <p className={cx("text-xs", p.hot ? "text-white/60" : "text-muted")}>{p.key === "free" ? "forever" : yearly ? "/ month, billed yearly" : "/ month, billed monthly"}</p>
+              <p className={cx("mt-1 h-4 text-[11px] font-semibold", p.hot ? "text-[#FFB4A3]" : "text-accent")}>
+                {p.key === "free" ? "" : yearly ? `${cedi(p.monthly)} billed monthly` : `${cedi(p.yearly)} / month if billed yearly`}
+              </p>
+              <ul className="mt-4 flex-1 space-y-2 text-[13px]">
+                {p.lead && <li className={cx("text-xs font-semibold", p.hot ? "text-white/60" : "text-muted")}>{p.lead}</li>}
+                {p.features.map((f) => (
+                  <li key={f.t} className="flex items-start gap-2">
+                    <span className={cx("mt-px", p.hot ? "text-accent" : "text-ok")}>✓</span>
+                    <span className="flex-1">{f.t}</span>
+                    {f.soon && <span className={cx("rounded-md px-1.5 py-0.5 text-[9px] font-semibold", p.hot ? "bg-white/15" : "bg-subtle text-muted")}>Soon</span>}
+                  </li>
+                ))}
+              </ul>
+              <button disabled className={cx("mt-6 rounded-xl py-3 text-sm font-semibold", p.hot ? "bg-accent text-white opacity-75" : "border border-line opacity-75")}>
+                {p.key === "free" ? "Current plan" : "Coming soon"}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
