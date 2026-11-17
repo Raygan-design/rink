@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Globe, Loader2, Plus } from "lucide-react";
-import { buildUrl, FEATURED_PLATFORMS, LINK_PLATFORMS, platformByKey, titleFor, type LinkPlatform } from "@/lib/platforms";
+import { buildUrl, LINK_PLATFORMS, platformByKey, titleFor, type LinkPlatform } from "@/lib/platforms";
 import { cx } from "@/lib/utils";
 
 export function PlatformBadge({ p, size = 28 }: { p: LinkPlatform; size?: number }) {
@@ -44,8 +44,8 @@ export function PlatformSelect({ value, onChange }: { value: string; onChange: (
 }
 
 /**
- * "Add a link" for the editor. Tap a platform and its address is filled in,
- * so people only type their handle. Paste a full link and that works too.
+ * "Add a link" for the editor: one row. Pick a platform, type a handle, press Enter.
+ * Paste a full link and the platform is detected for you.
  */
 export function LinkAdder({
   onAdd, busy, error, onClearError,
@@ -57,12 +57,19 @@ export function LinkAdder({
 }) {
   const [key, setKey] = useState("instagram");
   const [value, setValue] = useState("");
-  const [more, setMore] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const p = platformByKey(key);
-  const extra = LINK_PLATFORMS.filter((x) => !FEATURED_PLATFORMS.includes(x));
 
-  const pick = (k: string) => { setKey(k); setMore(false); onClearError(); setTimeout(() => input.current?.focus(), 0); };
+  const pick = (k: string) => { setKey(k); onClearError(); setTimeout(() => input.current?.focus(), 0); };
+
+  const change = (v: string) => {
+    setValue(v);
+    onClearError();
+    if (/[./]/.test(v)) {
+      const hit = LINK_PLATFORMS.find((x) => x.prefix && v.toLowerCase().includes(x.prefix.split("/")[0]));
+      if (hit && hit.key !== key) setKey(hit.key);
+    }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,51 +79,22 @@ export function LinkAdder({
   };
 
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-[20px] border border-line bg-surface p-4">
-      <div>
-        <p className="mb-2 text-xs font-semibold">Where does the link go?</p>
-        <div className="flex flex-wrap gap-1.5">
-          {FEATURED_PLATFORMS.map((x) => (
-            <button key={x.key} type="button" onClick={() => pick(x.key)}
-              className={cx("flex items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-[13px] font-medium transition", key === x.key ? "border-ink bg-ink text-white" : "border-line bg-surface hover:bg-app")}>
-              <PlatformBadge p={x} size={22} /> {x.label}
-            </button>
-          ))}
-          <div className="relative">
-            <button type="button" onClick={() => setMore(!more)}
-              className={cx("flex items-center gap-1.5 rounded-full border px-3 py-[7px] text-[13px] font-medium", extra.some((x) => x.key === key) ? "border-ink bg-ink text-white" : "border-line bg-surface hover:bg-app")}>
-              {extra.some((x) => x.key === key) ? p.label : "More"} <ChevronDown size={14} />
-            </button>
-            {more && (
-              <div className="absolute left-0 z-30 mt-2 w-56 rounded-2xl border border-line bg-surface p-1.5 shadow-xl">
-                {extra.map((x) => (
-                  <button key={x.key} type="button" onClick={() => pick(x.key)} className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm font-medium hover:bg-app">
-                    <PlatformBadge p={x} size={26} /> {x.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="flex gap-2">
-        <div className="flex min-w-0 flex-1 items-center rounded-xl border border-line bg-app px-3.5 focus-within:border-ink focus-within:bg-surface">
-          {p.prefix && <span className="shrink-0 select-none text-sm text-muted">{p.prefix}</span>}
+    <form onSubmit={submit} className="rounded-[20px] border border-line bg-surface p-3">
+      <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-1 rounded-xl border border-line bg-app pl-1.5 pr-3 focus-within:border-ink focus-within:bg-surface">
+          <PlatformSelect value={key} onChange={pick} />
+          {p.prefix && <span className="hidden shrink-0 select-none text-sm text-muted sm:inline">{p.prefix}</span>}
           <input
-            ref={input} value={value} onChange={(e) => { setValue(e.target.value); onClearError(); }}
-            placeholder={p.placeholder} autoComplete="off" inputMode={p.key === "whatsapp" ? "tel" : "url"} aria-label={`${p.label} link`}
+            ref={input} value={value} onChange={(e) => change(e.target.value)}
+            placeholder={p.prefix ? p.placeholder : "Paste a link"} autoComplete="off" inputMode={p.key === "whatsapp" ? "tel" : "url"} aria-label={`${p.label} link`}
             className="min-w-0 flex-1 bg-transparent py-3 text-sm font-medium outline-none"
           />
         </div>
-        <button disabled={busy || !value.trim()} className="inline-flex items-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-white disabled:opacity-50">
+        <button disabled={busy || !value.trim()} className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">
           {busy ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />} Add
         </button>
       </div>
-      <p className="text-xs text-muted">
-        {p.key === "website" ? "Paste any web address." : `Just type your ${p.key === "whatsapp" ? "number, with the country code" : "handle"}. You can also paste the full link.`}
-      </p>
-      {error && <p role="alert" className="text-xs font-medium text-danger">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-xs font-medium text-danger">{error}</p>}
     </form>
   );
 }
