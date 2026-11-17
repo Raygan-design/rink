@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlignLeft, Camera, Check, ChevronDown, Clock, ExternalLink, Eye, EyeOff, GripVertical, Heart, Hourglass,
-  Image as ImageIcon, Link2, Loader2, MapPin, MessageCircle, Music, Play, Plus, Share2, Smartphone, Trash2, Type, X,
+  Image as ImageIcon, Link2, Loader2, MapPin, MessageCircle, Music, Palette, Play, Plus, Share2, Smartphone, Trash2, Type, X,
 } from "lucide-react";
 import {
   addBlock, addLink, deleteBlock, reorderBlocks, saveDesign, saveProfile, saveSocials, updateBlock, uploadAvatar, uploadBlockImage,
@@ -14,7 +14,8 @@ import { CopyButton } from "@/components/CopyButton";
 import { AddPicker } from "@/components/editor/AddPicker";
 import { ShareModal, SocialsEditor } from "@/components/editor/extras";
 import { PublicPage } from "@/components/public/PublicPage";
-import { FIELDS } from "@/lib/blocks";
+import { FIELDS, LOOKS } from "@/lib/blocks";
+import { embedFor } from "@/lib/embeds";
 import { shortUrl } from "@/lib/brand";
 import { FONTS } from "@/lib/font-stacks";
 import { VIBES } from "@/lib/presets";
@@ -460,13 +461,68 @@ function BlockCard(p: CardProps) {
             </a>
           </>
         )}
+        <button type="button" onClick={p.onToggle} className={cx("inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold hover:bg-app hover:text-ink", p.open && "bg-app text-ink")}><Palette size={14} /> Style</button>
         <span className="flex-1" />
         <button type="button" aria-label="Move up" disabled={p.first} onClick={() => p.onMove(-1)} className="rounded-lg p-1.5 hover:bg-app disabled:opacity-30">↑</button>
         <button type="button" aria-label="Move down" disabled={p.last} onClick={() => p.onMove(1)} className="rounded-lg p-1.5 hover:bg-app disabled:opacity-30">↓</button>
         <button type="button" aria-label="Delete" onClick={p.onDelete} className="rounded-lg p-1.5 text-danger hover:bg-app"><Trash2 size={16} /></button>
       </div>
 
+      {p.open && b.kind !== "heading" && <StylePanel block={b} layout={p.layout} onPatch={p.onPatch} />}
     </li>
+  );
+}
+
+function MiniLook({ value }: { value: string }) {
+  const base = "bg-subtle";
+  if (value === "classic") return <span className={cx("block h-3 w-14 rounded-md", base)} />;
+  if (value === "card") return <span className={cx("block h-9 w-14 rounded-lg", base)} />;
+  if (value === "bold") return <span className="block h-3.5 w-14 rounded-md bg-accent" />;
+  if (value === "player") return <span className="grid h-9 w-14 place-items-center rounded-lg bg-ink"><Play size={12} className="text-white" /></span>;
+  if (value === "square") return <span className={cx("block h-9 w-9 rounded-lg", base)} />;
+  if (value === "round") return <span className={cx("block h-9 w-9 rounded-full", base)} />;
+  return <span className={cx("block h-6 w-14 rounded-lg", base)} />;
+}
+
+function StylePanel({ block: b, layout, onPatch }: { block: BlockRow; layout: Layout; onPatch: (p: BlockPatch) => void }) {
+  const canEmbed = (b.kind === "video" || b.kind === "music") && !!embedFor(b.data.url);
+  const looks = (LOOKS[b.kind] ?? []).filter((l) => l.value !== "player" || canEmbed);
+  // Unset follows the layout: slim rows in a list, big tiles in bento.
+  const auto = (b.kind === "video" || b.kind === "music") && canEmbed ? "player" : b.kind === "photo" ? "wide" : layout === "bento" ? "card" : "classic";
+  const current = b.data.look || auto;
+  const bg = b.data.bg, fg = b.data.fg;
+  return (
+    <div className="space-y-4 border-t border-line p-4 pl-12">
+      {looks.length > 1 && (
+        <div>
+          <p className="mb-2 text-xs font-semibold">How it looks</p>
+          <div className="flex flex-wrap gap-2">
+            {looks.map((l) => (
+              <button key={l.value} type="button" onClick={() => onPatch({ data: { look: l.value === auto ? "" : l.value } })}
+                className={cx("flex w-[88px] flex-col items-center gap-2 rounded-2xl border bg-surface px-2 pb-2.5 pt-3.5 text-xs font-medium", current === l.value ? "border-2 border-ink font-semibold" : "border-line text-muted hover:bg-app")}>
+                <MiniLook value={l.value} /> {l.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {b.kind !== "countdown" && (
+        <div>
+          <p className="mb-2 text-xs font-semibold">Colours <span className="font-normal text-muted">(leave empty to follow your theme)</span></p>
+          <div className="flex flex-wrap items-center gap-3">
+            {([["bg", "Background", bg], ["fg", "Text", fg]] as const).map(([k, name, val]) => (
+              <label key={k} className="flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-surface py-1.5 pl-1.5 pr-3 text-xs font-semibold">
+                <span className="relative h-7 w-7 overflow-hidden rounded-lg border border-black/10" style={{ background: val || "repeating-conic-gradient(#e4e1d8 0 25%, #fff 0 50%) 0 0 / 10px 10px" }}>
+                  <input type="color" value={val || "#FFFFFF"} onChange={(e) => onPatch({ data: { [k]: e.target.value.toUpperCase() } })} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+                </span>
+                {name}
+              </label>
+            ))}
+            {(bg || fg) && <button type="button" onClick={() => onPatch({ data: { bg: "", fg: "" } })} className="text-xs font-semibold text-accent">Reset</button>}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

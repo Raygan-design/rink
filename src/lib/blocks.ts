@@ -86,3 +86,16 @@ export function guessTitle(url: string): string {
   const base = host.split(".")[0] ?? host;
   return base ? base[0].toUpperCase() + base.slice(1) : host;
 }
+
+export interface LookDef { value: string; label: string }
+
+/** How each kind of block can be shown. The first option that matches the layout is the default. */
+export const LOOKS: Partial<Record<BlockKind, LookDef[]>> = {
+  link: [{ value: "classic", label: "Classic" }, { value: "card", label: "Card" }, { value: "bold", label: "Bold" }],
+  whatsapp: [{ value: "classic", label: "Classic" }, { value: "card", label: "Card" }, { value: "bold", label: "Bold" }],
+  tip: [{ value: "classic", label: "Classic" }, { value: "card", label: "Card" }, { value: "bold", label: "Bold" }],
+  map: [{ value: "classic", label: "Classic" }, { value: "card", label: "Card" }, { value: "bold", label: "Bold" }],
+  video: [{ value: "player", label: "Player" }, { value: "classic", label: "Classic" }, { value: "card", label: "Card" }],
+  music: [{ value: "player", label: "Player" }, { value: "classic", label: "Classic" }, { value: "card", label: "Card" }],
+  photo: [{ value: "wide", label: "Wide" }, { value: "square", label: "Square" }, { value: "round", label: "Round" }],
+};

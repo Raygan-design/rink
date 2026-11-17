@@ -59,7 +59,7 @@ function remaining(iso?: string) {
 
 function Tile({ b, variant, page, tag, preview }: { b: BlockRow; variant: Variant; page: Props["page"]; tag?: string; preview?: boolean }) {
   const t = page.theme;
-  const embed = b.kind === "video" || b.kind === "music" ? embedFor(b.data.url) : null;
+  const embed = (b.kind === "video" || b.kind === "music") && (!b.data.look || b.data.look === "player") ? embedFor(b.data.url) : null;
   if (embed) {
     return (
       <div className={variant === "bento" ? "col-span-2" : ""}>
@@ -76,8 +76,10 @@ function Tile({ b, variant, page, tag, preview }: { b: BlockRow; variant: Varian
   const href = hrefFor(b, tag);
   const title = b.data.title || b.link?.title || "";
   const sub = b.data.subtitle || (b.link ? hostOf(b.link.destination) : b.data.url ? hostOf(b.data.url) : "");
-  const compact = variant === "list";
   const hero = variant === "hero";
+  const look = b.data.look;
+  // "classic" is the slim button row, "card" the big tile, "bold" the accent button. Unset follows the layout.
+  const compact = !hero && (look === "classic" || look === "bold" ? true : look === "card" ? false : variant === "list");
 
   let bg = t.button, fg = t.buttonText, body: ReactNode, extra: CSSProperties = {};
 
@@ -151,9 +153,13 @@ function Tile({ b, variant, page, tag, preview }: { b: BlockRow; variant: Varian
     }
   }
 
+  if (look === "bold" && b.kind !== "photo") { bg = t.accent; fg = readableOn(t.accent); }
   const style: CSSProperties = { background: bg, color: fg, borderRadius: t.radius + (hero ? 8 : 0), ...extra };
+  if (b.kind === "photo" && (look === "square" || look === "round")) { style.aspectRatio = "1 / 1"; if (look === "round") style.borderRadius = 9999; }
+  if (b.data.bg) { style.background = b.data.bg; }
+  if (b.data.fg) { style.color = b.data.fg; }
   // Button style and shadow follow the theme for the "themed" tiles (links), like Linktree's button settings.
-  if (b.kind === "link") {
+  if (b.kind === "link" && look !== "bold" && !b.data.bg) {
     if (t.btnStyle === "outline") { style.background = "transparent"; style.border = `2px solid ${t.buttonText}`; }
     if (t.btnStyle === "soft") { style.background = `color-mix(in srgb, ${t.buttonText} 11%, transparent)`; }
   }
@@ -163,6 +169,7 @@ function Tile({ b, variant, page, tag, preview }: { b: BlockRow; variant: Varian
     "relative block overflow-hidden p-4 transition active:scale-[0.99]",
     variant === "bento" ? `${SPAN[b.size]} min-h-[148px]` : "",
     compact ? "py-4 text-center" : "",
+    !compact && !hero && variant === "list" ? "min-h-[132px]" : "",
     hero ? "min-h-[220px]" : "",
   ].join(" ");
 
