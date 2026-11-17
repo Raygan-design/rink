@@ -186,13 +186,13 @@ export function PageEditor({
 
   // ───── website picture: looked up after a link is added; the server saves it, this just shows it
   const [finding, setFinding] = useState<string | null>(null);
-  const findPreview = async (id: string): Promise<"found" | "none" | "error"> => {
+  const findPreview = async (id: string, choose = false): Promise<"found" | "none" | "error"> => {
     setFinding(id);
-    const r = await loadSitePreview(id);
+    const r = await loadSitePreview(id, choose);
     setFinding((cur) => (cur === id ? null : cur));
     if (!r.ok) return "error";
     if (!r.preview) return "none";
-    setBlocks((bs) => bs.map((b) => (b.id === id ? { ...b, data: { ...b.data, preview: r.preview as string, thumb: b.data.thumb || "site" } } : b)));
+    setBlocks((bs) => bs.map((b) => (b.id === id ? { ...b, data: { ...b.data, preview: r.preview as string, ...(r.applied ? { thumb: "site" } : {}) } } : b)));
     return "found";
   };
 
@@ -308,7 +308,7 @@ export function PageEditor({
                       onDragStart={() => { dragId.current = b.id; }}
                       onDragEnter={() => onDragEnter(b.id)}
                       onDragEnd={() => { dragId.current = null; setArmed(null); persistOrder(blocksRef.current); }}
-                      track={track} finding={finding === b.id} onFind={() => findPreview(b.id)}
+                      track={track} finding={finding === b.id} onFind={() => findPreview(b.id, true)}
                     />
                   ))}
                 </ul>

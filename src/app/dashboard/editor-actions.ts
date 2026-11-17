@@ -215,20 +215,22 @@ export async function deleteBlock(id: string): Promise<Result> {
 
 
 /** Looks for the website's own picture and, when one is found, shows it on the card. The owner can remove it. */
-export async function loadSitePreview(id: string): Promise<Result<{ preview: string | null }>> {
+export async function loadSitePreview(id: string, choose = false): Promise<Result<{ preview: string | null; applied: boolean }>> {
   const { supabase } = await requirePage();
   const { data: block } = await supabase.from("blocks").select("id,kind,data,link:links(destination)").eq("id", id).maybeSingle();
   if (!block || block.kind !== "link") return fail("That card is gone. Refresh the page.");
   const link = block.link as unknown as { destination: string } | null;
   const address = link?.destination;
-  if (!address || !wantsSitePreview(address)) return { ok: true, preview: null };
+  if (!address || !wantsSitePreview(address)) return { ok: true, preview: null, applied: false };
   const preview = await findSitePreview(address);
-  if (!preview) return { ok: true, preview: null };
+  if (!preview) return { ok: true, preview: null, applied: false };
   const data: Record<string, string> = { ...(block.data as Record<string, string>), preview };
-  // a picture the owner chose themselves is never replaced
-  if (!data.thumb) data.thumb = "site";
+  // Looked up automatically: only fill an empty choice, never replace a picture the owner chose.
+  // Asked for with the button: the owner wants it, so use it.
+  const apply = choose || !data.thumb;
+  if (apply) data.thumb = "site";
   const { error } = await supabase.from("blocks").update({ data }).eq("id", id);
   if (error) return fail(error.message);
   touch();
-  return { ok: true, preview };
+  return { ok: true, preview, applied: apply };
 }
