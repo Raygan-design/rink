@@ -2,7 +2,7 @@ import { cookies, headers } from "next/headers";
 import { detectSource, type Visitor } from "@/lib/smart";
 import { sourceFromReferrer } from "@/lib/track";
 
-export const SEEN_COOKIE = "loop_seen";
+export const SEEN_COOKIE = "rink_seen";
 
 /** Who is looking at the page right now, for Smart page rules. Reads headers and one cookie. Nothing is stored here. */
 export async function currentVisitor(pageId: string, opts: { tag?: string | null; ref?: string | null }): Promise<Visitor> {
