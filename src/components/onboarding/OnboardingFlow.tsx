@@ -6,8 +6,8 @@ import { checkUsername, completeOnboarding } from "@/app/onboarding/actions";
 import { Logo } from "@/components/Logo";
 import { PublicPage } from "@/components/public/PublicPage";
 import { Button, Field, TextArea } from "@/components/ui";
-import { PlatformBadge, PlatformSelect } from "@/components/PlatformPicker";
-import { buildUrl, FEATURED_PLATFORMS, platformByKey, titleFor } from "@/lib/platforms";
+import { AddPicker } from "@/components/editor/AddPicker";
+import { hostOf } from "@/lib/utils";
 import { USE_CASES, VIBES, vibeTheme } from "@/lib/presets";
 import type { BlockRow, BlockSize, Layout, PageRow } from "@/lib/types";
 import { cx } from "@/lib/utils";
@@ -16,7 +16,7 @@ import { cx } from "@/lib/utils";
 const STEPS = ["Profile", "Use case", "Style", "Links"] as const;
 
 type Avail = { state: "idle" | "checking" | "ok" | "bad"; reason?: string };
-interface DraftLink { platform: string; value: string }
+interface DraftLink { title: string; url: string }
 
 const SIZES: BlockSize[] = ["w", "s", "s", "w", "t", "s", "s", "w"];
 
@@ -70,7 +70,7 @@ export function OnboardingFlow({ defaultName }: { defaultName: string }) {
   }), [username, name, bio, layout, useCase, theme]);
 
   const previewBlocks = useMemo<BlockRow[]>(() => {
-    const filled = links.filter((l) => l.value.trim()).map((l) => titleFor(platformByKey(l.platform), l.value));
+    const filled = links.map((l) => l.title);
     const src = filled.length ? filled : ["Your first link", "Your second link", "Your third link"];
     return src.map((title, i) => ({
       id: `d${i}`, page_id: "draft", kind: "link" as const, size: layout === "bento" ? SIZES[i % SIZES.length] : "w",
@@ -94,16 +94,17 @@ export function OnboardingFlow({ defaultName }: { defaultName: string }) {
     }
     if (step < STEPS.length - 1) return setStep(step + 1);
     start(async () => {
-      const ready = links
-        .filter((l) => l.value.trim())
-        .map((l) => { const p = platformByKey(l.platform); return { title: titleFor(p, l.value), url: buildUrl(p, l.value) }; });
-      const r = await completeOnboarding({ username, display_name: name, bio, use_case: useCase, layout, theme, links: ready });
+      const r = await completeOnboarding({ username, display_name: name, bio, use_case: useCase, layout, theme, links });
       if (r?.error) setError(r.error);
     });
   }
 
-  const addLink = (platform = "instagram") => setLinks((l) => (l.length >= 8 ? l : [...l, { platform, value: "" }]));
-  const setLink = (i: number, patch: Partial<DraftLink>) => setLinks((l) => l.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const [picking, setPicking] = useState(false);
+  const closePicker = () => setPicking(false);
+  const pickerApi = {
+    addLink: async (url: string, title: string) => { setLinks((l) => (l.length >= 8 ? l : [...l, { title, url }])); return null; },
+    addBlock: async () => "Add photos, notes and more once your page is live.",
+  };
   const last = step === STEPS.length - 1;
 
   return (
@@ -192,32 +193,24 @@ export function OnboardingFlow({ defaultName }: { defaultName: string }) {
 
           {step === 3 && (
             <section className="space-y-5">
-              <Heading title="Add your first links" sub="Tap a platform and just type your handle. We fill in the rest. Each link gets its own short link, so you can see who clicks." />
-              <div className="flex flex-wrap gap-1.5">
-                {FEATURED_PLATFORMS.map((x) => (
-                  <button key={x.key} type="button" onClick={() => addLink(x.key)}
-                    className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-3 text-[13px] font-medium hover:bg-app">
-                    <PlatformBadge p={x} size={22} /> {x.label}
-                  </button>
-                ))}
-              </div>
+              <Heading title="Add your first links" sub="Pick where it goes and type your handle. Each link gets its own short link, so you can see who clicks." />
+              <AddPicker open={picking} onClose={closePicker} api={pickerApi} linksOnly />
               <div className="space-y-2.5">
-                {links.map((l, i) => {
-                  const p = platformByKey(l.platform);
-                  return (
-                    <div key={i} className="flex items-center gap-2 rounded-2xl border border-line bg-surface p-2">
-                      <PlatformSelect value={l.platform} onChange={(k) => setLink(i, { platform: k })} />
-                      <div className="flex min-w-0 flex-1 items-center rounded-lg bg-app px-3">
-                        {p.prefix && <span className="shrink-0 select-none text-sm text-muted">{p.prefix}</span>}
-                        <input value={l.value} onChange={(e) => setLink(i, { value: e.target.value })} placeholder={p.placeholder} autoFocus={!l.value}
-                          inputMode={p.key === "whatsapp" ? "tel" : "url"} aria-label={`${p.label} link`}
-                          className="min-w-0 flex-1 bg-transparent py-2.5 text-sm font-medium outline-none" />
-                      </div>
-                      <button type="button" aria-label="Remove link" onClick={() => setLinks(links.filter((_, j) => j !== i))} className="p-2 text-muted hover:text-ink"><X size={16} /></button>
+                {links.map((l, i) => (
+                  <div key={i} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`https://www.google.com/s2/favicons?domain=${hostOf(l.url)}&sz=64`} alt="" width={28} height={28} className="h-7 w-7 rounded-md" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">{l.title}</p>
+                      <p className="truncate text-xs text-muted">{l.url.replace(/^https?:\/\//, "")}</p>
                     </div>
-                  );
-                })}
-                {links.length === 0 && <p className="rounded-2xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">Tap a platform above to add your first link.</p>}
+                    <button type="button" aria-label="Remove link" onClick={() => setLinks(links.filter((_, j) => j !== i))} className="p-2 text-muted hover:text-ink"><X size={16} /></button>
+                  </div>
+                ))}
+                <button type="button" onClick={() => setPicking(true)} disabled={links.length >= 8}
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-ink py-3.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
+                  <Plus size={18} /> {links.length ? "Add another" : "Add your first link"}
+                </button>
               </div>
               <p className="rounded-xl bg-accent-soft px-4 py-3 text-[13px]">You can add photos, notes, WhatsApp and more once your page is live.</p>
             </section>

@@ -67,7 +67,7 @@ export interface PickerApi {
 
 const looksLikeLink = (v: string) => /^https?:\/\//i.test(v) || /^[\w-]+(\.[\w-]+)+(\/|$)/.test(v);
 
-export function AddPicker({ open, onClose, api }: { open: boolean; onClose: () => void; api: PickerApi }) {
+export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; onClose: () => void; api: PickerApi; linksOnly?: boolean }) {
   const [query, setQuery] = useState("");
   const [cat, setCat] = useState<Cat>("Suggested");
   const [step, setStep] = useState<Step | null>(null);
@@ -88,10 +88,12 @@ export function AddPicker({ open, onClose, api }: { open: boolean; onClose: () =
   useEffect(() => { if (step) setTimeout(() => input.current?.focus(), 30); }, [step]);
 
   const list = useMemo(() => {
+    const pool = linksOnly ? OPTIONS.filter((o) => o.platform) : OPTIONS;
     const q = query.trim().toLowerCase();
-    if (q) return OPTIONS.filter((o) => (o.label + " " + o.desc).toLowerCase().includes(q));
-    return cat === "View all" ? OPTIONS : OPTIONS.filter((o) => o.cats.includes(cat));
-  }, [query, cat]);
+    if (q) return pool.filter((o) => (o.label + " " + o.desc).toLowerCase().includes(q));
+    if (linksOnly) return pool;
+    return cat === "View all" ? pool : pool.filter((o) => o.cats.includes(cat));
+  }, [query, cat, linksOnly]);
 
   if (!open) return null;
 
@@ -104,7 +106,7 @@ export function AddPicker({ open, onClose, api }: { open: boolean; onClose: () =
 
   const pasted = query.trim();
   const pastedIsLink = looksLikeLink(pasted);
-  const embed = pastedIsLink ? embedFor(pasted) : null;
+  const embed = pastedIsLink && !linksOnly ? embedFor(pasted) : null;
   const embedKind: "video" | "music" | null = embed ? (/spotify|soundcloud|music\.apple/i.test(pasted) ? "music" : "video") : null;
 
   const submitPasted = () => {
@@ -136,7 +138,7 @@ export function AddPicker({ open, onClose, api }: { open: boolean; onClose: () =
         <div className="mb-4 flex items-center gap-2">
           {step && <button type="button" aria-label="Back" onClick={() => { setStep(null); setError(""); }} className="rounded-lg p-1.5 hover:bg-app"><ArrowLeft size={18} /></button>}
           <h2 className="flex-1 font-display text-xl font-bold">
-            {step ? (step.type === "platform" ? `Add ${step.p.label}` : step.kind === "video" ? "Add a video" : "Add music") : "Add to your page"}
+            {step ? (step.type === "platform" ? `Add ${step.p.label}` : step.kind === "video" ? "Add a video" : "Add music") : linksOnly ? "Add a link" : "Add to your page"}
           </h2>
           <button type="button" aria-label="Close" onClick={onClose} className="rounded-lg p-1.5 hover:bg-app"><X size={20} /></button>
         </div>
@@ -168,13 +170,13 @@ export function AddPicker({ open, onClose, api }: { open: boolean; onClose: () =
             <form onSubmit={(e) => { e.preventDefault(); submitPasted(); }} className="relative mb-4">
               <Search size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted" />
               <input ref={input} value={query} onChange={(e) => { setQuery(e.target.value); setError(""); }} autoComplete="off"
-                placeholder="Paste a link, or search (YouTube, WhatsApp, countdown…)"
+                placeholder={linksOnly ? "Paste a link, or search (Instagram, TikTok…)" : "Paste a link, or search (YouTube, WhatsApp, countdown…)"}
                 className="w-full rounded-[14px] border border-transparent bg-app py-3.5 pl-11 pr-4 text-[15px] outline-none focus:border-ink focus:bg-surface" />
             </form>
             {error && <p role="alert" className="mb-2 text-xs font-medium text-danger">{error}</p>}
 
             <div className="flex min-h-0 flex-1 flex-col gap-4 sm:flex-row">
-              {!query && (
+              {!query && !linksOnly && (
                 <nav className="flex shrink-0 gap-1 overflow-x-auto sm:w-40 sm:flex-col">
                   {CATS.map((c) => (
                     <button key={c} type="button" onClick={() => setCat(c)}
