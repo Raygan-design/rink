@@ -33,6 +33,9 @@ const SOURCES: [RegExp, string][] = [
 /** Our own addresses are not a "source": moving between pages here says nothing about where people came from. */
 const OWN_HOSTS = /(^|\.)rinkbio\.com$|\.vercel\.app$|^localhost$/;
 
+/** True for a stored source that is really one of our own addresses (older visits recorded these). */
+export const isOwnSource = (src: string | null | undefined) => !!src && OWN_HOSTS.test(src.toLowerCase());
+
 export function sourceFromReferrer(ref: string | null): string | null {
   if (!ref) return null;
   try {

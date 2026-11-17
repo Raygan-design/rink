@@ -398,7 +398,7 @@ export function PageEditor({
             {sel ? <>Editing <b className="font-semibold text-ink">{titleOf(sel)}</b> · click empty space to stop</> : "Click any card on the page to edit it"}
           </div>
           <div className="mx-auto lg:my-5 lg:w-[380px] lg:overflow-hidden lg:rounded-[46px] lg:border-[9px] lg:border-ink lg:bg-ink lg:shadow-xl">
-            <div className="lg:min-h-[720px] lg:overflow-hidden lg:rounded-[37px]" onClick={(e) => e.stopPropagation()}>
+            <div className="grid min-h-[calc(100dvh-170px)] lg:min-h-[720px] lg:overflow-hidden lg:rounded-[37px]" onClick={(e) => e.stopPropagation()}>
               <PublicPage page={page} blocks={blocks} preview edit={edit} />
             </div>
           </div>

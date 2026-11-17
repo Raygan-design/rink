@@ -34,7 +34,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const v = rollup(views, 7), c = rollup(clicks, 7);
 
   const srcCounts = new Map<string, number>();
-  for (const r of views) if (r.referrer) srcCounts.set(r.referrer, (srcCounts.get(r.referrer) ?? 0) + 1);
+  for (const r of views) if (r.referrer && !/rinkbio\.com$|vercel\.app$|^localhost$/.test(r.referrer)) srcCounts.set(r.referrer, (srcCounts.get(r.referrer) ?? 0) + 1);
   const topSource = [...srcCounts.entries()].sort((a, b) => b[1] - a[1])[0];
   const tagCounts = new Map<string, number>();
   for (const r of views) if (r.bio_tag) tagCounts.set(r.bio_tag, (tagCounts.get(r.bio_tag) ?? 0) + 1);
@@ -161,7 +161,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
                         {brand ? <BrandTile k={brand} size={30} radius={9} /> : <span className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[9px] bg-accent-soft text-accent"><ArrowUpRight size={15} /></span>}
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[13px] font-semibold">{r.link?.title || (r.link?.destination ? hostOf(r.link.destination) : "A link")}</span>
-                          <span className="block truncate text-xs text-muted">{[r.city, r.country].filter(Boolean).join(", ") || "Somewhere"} · {r.referrer ? `from ${r.referrer}` : "opened directly"}</span>
+                          <span className="block truncate text-xs text-muted">{[r.city, r.country].filter(Boolean).join(", ") || "Somewhere"} · {r.referrer && !/rinkbio\.com$|vercel\.app$/.test(r.referrer) ? `from ${r.referrer}` : "opened directly"}</span>
                         </span>
                         <span className="shrink-0 text-xs text-muted">{timeAgo(r.ts)}</span>
                       </li>

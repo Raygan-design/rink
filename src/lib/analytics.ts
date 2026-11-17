@@ -1,5 +1,9 @@
 import type { EventRow } from "@/lib/types";
 
+// mirrors isOwnSource in lib/track (kept here so this file stays free of server-only imports)
+const OWN = /(^|\.)rinkbio\.com$|\.vercel\.app$|^localhost$/;
+const source = (r: EventRow) => (r.referrer && !OWN.test(r.referrer.toLowerCase()) ? r.referrer : null);
+
 export const RANGES = [7, 30, 90] as const;
 export type Range = (typeof RANGES)[number];
 
@@ -45,7 +49,7 @@ export function rollup(rows: EventRow[], days: number): Rollup {
     total: rows.length,
     unique: new Set(rows.map((r) => r.visitor_hash).filter(Boolean)).size,
     byDay,
-    sources: top(rows, (r) => r.referrer),
+    sources: top(rows, source),
     countries: top(rows, (r) => r.country),
     devices: top(rows, (r) => (r.device ? r.device[0].toUpperCase() + r.device.slice(1) : null)),
   };
