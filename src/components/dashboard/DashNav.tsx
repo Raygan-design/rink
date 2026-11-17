@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AtSign, BarChart3, Home, Link2, Settings, Zap } from "lucide-react";
+import { AtSign, BarChart3, Home, Link2, Settings, Sparkles, Zap } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { CopyButton } from "@/components/CopyButton";
 import { cx } from "@/lib/utils";
@@ -10,6 +10,7 @@ import { cx } from "@/lib/utils";
 const NAV = [
   { href: "/dashboard", label: "Home", icon: Home, exact: true },
   { href: "/dashboard/editor", label: "Page", icon: Link2 },
+  { href: "/dashboard/smart", label: "Smart page", icon: Sparkles },
   { href: "/dashboard/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/dashboard/bio-links", label: "Bio links", icon: AtSign },
   { href: "/dashboard/links", label: "Short links", icon: Zap },
@@ -47,7 +48,7 @@ export function Sidebar({ pageUrl, display }: { pageUrl: string; display: string
 
 export function TabBar() {
   const active = useActive();
-  const items = NAV.filter((n) => n.label !== "Short links");
+  const items = NAV.filter((n) => n.label !== "Short links" && n.label !== "Smart page");
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-between border-t border-line bg-surface px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 md:hidden">
       {items.map(({ href, label, icon: Icon, exact }) => (

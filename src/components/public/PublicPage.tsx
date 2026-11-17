@@ -5,17 +5,20 @@ import type { BlockRow, BlockSize, PageRow } from "@/lib/types";
 import { hostOf, readableOn } from "@/lib/utils";
 import { BRAND, BrandGlyph, BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
 import { Countdown, type CountdownStyle } from "@/components/public/Countdown";
+import { SeenMarker } from "@/components/public/SeenMarker";
 import { embedFor } from "@/lib/embeds";
 
 type Variant = "bento" | "list" | "hero";
 
 interface Props {
-  page: Pick<PageRow, "display_name" | "bio" | "avatar_url" | "layout" | "theme" | "username" | "socials">;
+  page: Pick<PageRow, "display_name" | "bio" | "avatar_url" | "layout" | "theme" | "username" | "socials"> & { id?: string };
   blocks: BlockRow[];
   /** bio link tag, forwarded to short links so clicks can be attributed to it */
   tag?: string;
   /** inside the dashboard: nothing is clickable */
   preview?: boolean;
+  /** Smart page: a note for this visitor, shown above the links */
+  greeting?: string;
 }
 
 export function isLive(b: BlockRow, now = Date.now()) {
@@ -184,7 +187,7 @@ function Stack({ icon, title, sub, compact }: { icon: ReactNode; title: string; 
   );
 }
 
-export function PublicPage({ page, blocks, tag, preview }: Props) {
+export function PublicPage({ page, blocks, tag, preview, greeting }: Props) {
   const t = page.theme;
   const live = blocks.filter((b) => isLive(b)).sort((a, b) => a.position - b.position);
   const textOnBg = t.text || readableOn(t.bg);
@@ -257,7 +260,13 @@ export function PublicPage({ page, blocks, tag, preview }: Props) {
             })}
           </div>
         )}
+        {greeting && (
+          <div className="mb-3 rounded-2xl px-4 py-3.5 text-[14px] font-semibold leading-snug" style={{ background: `color-mix(in srgb, ${t.accent} 18%, ${t.bg})`, color: textOnBg, borderRadius: Math.min(t.radius, 22) }}>
+            {greeting}
+          </div>
+        )}
         {content}
+        {!preview && page.id && <SeenMarker pageId={page.id} />}
         <footer className="mt-10 text-center text-[11px] font-medium opacity-50">Made with loop</footer>
       </div>
     </div>

@@ -1,3 +1,5 @@
+import type { SmartRule } from "@/lib/smart";
+
 export type Layout = "list" | "bento" | "featured";
 export type BlockSize = "s" | "w" | "t" | "l" | "full";
 export type FontKey = "space-grotesk" | "inter" | "dm-sans" | "poppins" | "playfair" | "fraunces";
@@ -49,6 +51,7 @@ export interface PageRow {
   use_case: string | null;
   theme: Theme;
   socials?: Social[];
+  smart_rules?: SmartRule[];
   published: boolean;
   created_at: string;
 }

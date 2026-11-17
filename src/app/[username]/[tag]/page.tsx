@@ -4,9 +4,12 @@ import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { PublicPage } from "@/components/public/PublicPage";
 import { loadPublicPage } from "@/lib/public";
+import { applyRules } from "@/lib/smart";
 import { logView, requestMeta } from "@/lib/track";
+import { currentVisitor } from "@/lib/visitor";
 
 type Params = Promise<{ username: string; tag: string }>;
+type Search = Promise<{ ref?: string; utm_source?: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { username } = await params;
@@ -19,11 +22,14 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
  * /ayorivers/ig is the same page as /ayorivers, but the visit (and every link
  * clicked from it) is tagged "ig" so the owner can see which bio link works.
  */
-export default async function PublicTagged({ params }: { params: Params }) {
+export default async function PublicTagged({ params, searchParams }: { params: Params; searchParams: Search }) {
   const { username, tag } = await params;
+  const q = await searchParams;
   const data = await loadPublicPage(username);
   if (!data) notFound();
   const meta = requestMeta(await headers(), tag.toLowerCase());
   after(() => logView(data.page.id, meta));
-  return <PublicPage page={data.page} blocks={data.blocks} tag={meta.bio_tag ?? undefined} />;
+  const visitor = await currentVisitor(data.page.id, { tag: meta.bio_tag, ref: q.ref ?? q.utm_source });
+  const smart = applyRules(data.page.smart_rules, visitor, data.blocks);
+  return <PublicPage page={data.page} blocks={smart.blocks} tag={meta.bio_tag ?? undefined} greeting={smart.greeting} />;
 }

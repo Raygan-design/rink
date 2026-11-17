@@ -1,0 +1,91 @@
+import type { BlockRow } from "@/lib/types";
+
+/** Smart page: "if the visitor is X, then show Y". Pure functions, safe on server and client. */
+export type Cond =
+  | { t: "source"; v: string }
+  | { t: "country"; v: string }
+  | { t: "before"; v: string }
+  | { t: "after"; v: string }
+  | { t: "returning"; v: "yes" | "no" };
+
+export type Action =
+  | { t: "greeting"; v: string }
+  | { t: "pin"; v: string }
+  | { t: "hide"; v: string };
+
+export interface SmartRule { id: string; enabled: boolean; when: Cond[]; then: Action[] }
+
+export interface Visitor { source: string | null; country: string | null; returning: boolean; now: number }
+
+export const SOURCES = ["TikTok", "Instagram", "YouTube", "X", "Facebook", "WhatsApp", "LinkedIn", "Snapchat", "Telegram", "Google"];
+
+export const COUNTRIES: [string, string][] = [
+  ["NG", "Nigeria"], ["GH", "Ghana"], ["KE", "Kenya"], ["ZA", "South Africa"], ["UG", "Uganda"], ["TZ", "Tanzania"],
+  ["RW", "Rwanda"], ["SN", "Senegal"], ["CI", "Côte d'Ivoire"], ["CM", "Cameroon"], ["EG", "Egypt"], ["ET", "Ethiopia"],
+  ["GB", "United Kingdom"], ["US", "United States"], ["CA", "Canada"], ["DE", "Germany"], ["FR", "France"], ["AE", "United Arab Emirates"],
+  ["IN", "India"], ["BR", "Brazil"],
+];
+
+export const countryLabel = (code: string) => COUNTRIES.find(([c]) => c === code)?.[1] ?? code;
+
+const matches = (c: Cond, v: Visitor) => {
+  switch (c.t) {
+    case "source": return !!v.source && v.source.toLowerCase() === c.v.toLowerCase();
+    case "country": return !!v.country && v.country.toUpperCase() === c.v.toUpperCase();
+    case "before": { const t = new Date(c.v).getTime(); return !Number.isNaN(t) && v.now < t; }
+    case "after": { const t = new Date(c.v).getTime(); return !Number.isNaN(t) && v.now >= t; }
+    case "returning": return c.v === "yes" ? v.returning : !v.returning;
+  }
+};
+
+export const ruleMatches = (r: SmartRule, v: Visitor) => r.enabled && r.when.every((c) => matches(c, v));
+
+/** Applies every matching rule: pins go to the top, hidden blocks disappear, the first greeting wins. */
+export function applyRules(rules: SmartRule[] | undefined, v: Visitor, blocks: BlockRow[]): { greeting?: string; blocks: BlockRow[]; matched: number } {
+  const sorted = [...blocks].sort((a, b) => a.position - b.position);
+  if (!rules?.length) return { blocks: sorted, matched: 0 };
+  let greeting: string | undefined;
+  const pins: string[] = [];
+  const hidden = new Set<string>();
+  let matched = 0;
+  for (const r of rules) {
+    if (!ruleMatches(r, v)) continue;
+    matched++;
+    for (const a of r.then) {
+      if (a.t === "greeting" && !greeting && a.v.trim()) greeting = a.v.trim();
+      if (a.t === "pin" && !pins.includes(a.v)) pins.push(a.v);
+      if (a.t === "hide") hidden.add(a.v);
+    }
+  }
+  const visible = sorted.filter((b) => !hidden.has(b.id));
+  const top = pins.map((id) => visible.find((b) => b.id === id)).filter((b): b is BlockRow => !!b);
+  const rest = visible.filter((b) => !top.includes(b));
+  return { greeting, blocks: [...top, ...rest].map((b, i) => ({ ...b, position: i })), matched };
+}
+
+const ABBR: Record<string, string> = { ig: "Instagram", tt: "TikTok", yt: "YouTube", tw: "X", x: "X", fb: "Facebook", wa: "WhatsApp", li: "LinkedIn", sc: "Snapchat", tg: "Telegram" };
+
+/** Works out where a visitor came from: ?ref=, a bio link tag, the referrer, or the in-app browser. */
+export function detectSource(opts: { ref?: string | null; tag?: string | null; referrer?: string | null; ua?: string | null }): string | null {
+  const norm = (s?: string | null) => {
+    if (!s) return null;
+    const k = s.toLowerCase();
+    return SOURCES.find((x) => x.toLowerCase() === k) ?? ABBR[k] ?? null;
+  };
+  const fromUA = (ua: string) => {
+    const u = ua.toLowerCase();
+    if (/tiktok|musical_ly|bytedance/.test(u)) return "TikTok";
+    if (/instagram/.test(u)) return "Instagram";
+    if (/fban|fbav|fb_iab/.test(u)) return "Facebook";
+    if (/snapchat/.test(u)) return "Snapchat";
+    if (/linkedinapp/.test(u)) return "LinkedIn";
+    return null;
+  };
+  return norm(opts.ref) ?? norm(opts.tag) ?? norm(opts.referrer) ?? (opts.ua ? fromUA(opts.ua) : null);
+}
+
+export const newRuleId = () => Math.random().toString(36).slice(2, 10);
+
+export function blockLabel(b: Pick<BlockRow, "data" | "link" | "kind">) {
+  return b.data.title || b.link?.title || b.data.text?.slice(0, 40) || b.kind;
+}
