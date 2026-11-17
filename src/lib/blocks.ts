@@ -4,7 +4,8 @@ export interface FieldDef {
   key: string;
   label: string;
   placeholder?: string;
-  type?: "text" | "textarea" | "datetime" | "image";
+  type?: "text" | "textarea" | "datetime" | "image" | "select";
+  options?: { value: string; label: string }[];
 }
 
 /** Fields shown when a block is expanded in the editor. Keys match what the public page reads. */
@@ -16,7 +17,10 @@ export const FIELDS: Record<BlockKind, FieldDef[]> = {
   countdown: [
     { key: "title", label: "Title", placeholder: "New single out Friday" },
     { key: "label", label: "Small label", placeholder: "Coming soon" },
-    { key: "at", label: "Counts down to", type: "datetime" },
+    { key: "at", label: "Date and time it ends", type: "datetime" },
+    { key: "style", label: "Look", type: "select", options: [
+      { value: "digital", label: "Digital watch" }, { value: "flip", label: "Flip cards" }, { value: "simple", label: "Simple text" },
+    ] },
   ],
   whatsapp: [
     { key: "title", label: "Button text", placeholder: "Chat on WhatsApp" },
@@ -56,7 +60,7 @@ export const DEFAULT_DATA: Partial<Record<BlockKind, Record<string, string>>> = 
   note: { text: "Write something here." },
   heading: { title: "Heading" },
   now: { text: "What are you up to right now?" },
-  countdown: { title: "Something big is coming", label: "Coming soon" },
+  countdown: { title: "Something big is coming", label: "Coming soon", style: "digital" },
   whatsapp: { title: "Chat on WhatsApp" },
   tip: { title: "Send a tip" },
   map: { title: "Find us" },

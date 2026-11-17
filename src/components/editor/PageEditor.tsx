@@ -480,6 +480,10 @@ function FieldInput({
       <span className="mb-1.5 block text-xs font-semibold">{def.label}</span>
       {def.type === "textarea" ? (
         <textarea value={value} rows={3} maxLength={300} placeholder={def.placeholder} onChange={(e) => onChange(e.target.value)} className={cx(cls, "resize-none")} />
+      ) : def.type === "select" ? (
+        <select value={value || def.options?.[0]?.value} onChange={(e) => onChange(e.target.value)} className={cls}>
+          {def.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
       ) : def.type === "datetime" ? (
         <input type="datetime-local" value={toLocalInput(value)} className={cls}
           onChange={(e) => { const d = new Date(e.target.value); if (!Number.isNaN(d.getTime())) onChange(d.toISOString()); }} />

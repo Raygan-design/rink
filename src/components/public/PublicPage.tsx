@@ -4,6 +4,7 @@ import { FONTS } from "@/lib/font-stacks";
 import type { BlockRow, BlockSize, PageRow } from "@/lib/types";
 import { hostOf, readableOn } from "@/lib/utils";
 import { BRAND, BrandGlyph, BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
+import { Countdown, type CountdownStyle } from "@/components/public/Countdown";
 import { embedFor } from "@/lib/embeds";
 
 type Variant = "bento" | "list" | "hero";
@@ -116,16 +117,9 @@ function Tile({ b, variant, page, tag, preview }: { b: BlockRow; variant: Varian
       );
       break;
     case "countdown":
-      bg = `linear-gradient(135deg, ${t.accent}, #7C2D12)`; fg = "#FFFFFF";
-      body = (
-        <div className="flex h-full flex-col justify-between">
-          <span className="text-[10px] font-semibold tracking-[0.14em] opacity-80">{(b.data.label || "COMING SOON").toUpperCase()}</span>
-          <div>
-            <p className="text-[22px] font-bold leading-tight" style={{ letterSpacing: "-0.03em" }}>{title}</p>
-            <p className="mt-1 text-xs font-semibold opacity-80">{remaining(b.data.at) ?? ""}</p>
-          </div>
-        </div>
-      );
+      bg = b.data.style === "flip" ? `linear-gradient(135deg, ${t.accent}, #7C2D12)` : b.data.style === "simple" ? `linear-gradient(135deg, ${t.accent}, #7C2D12)` : "linear-gradient(160deg, #14130F, #2A2924)";
+      fg = "#FFFFFF";
+      body = <Countdown at={b.data.at} label={b.data.label} title={title} accent={t.accent} style={(b.data.style as CountdownStyle) || "digital"} />;
       break;
     case "note":
       bg = `color-mix(in srgb, ${t.accent} 14%, white)`; fg = "#14130F";
@@ -169,7 +163,7 @@ function Tile({ b, variant, page, tag, preview }: { b: BlockRow; variant: Varian
     hero ? "min-h-[220px]" : "",
   ].join(" ");
 
-  const inner = compact && !["link", "whatsapp", "tip", "map", "video", "music", "photo"].includes(b.kind)
+  const inner = compact && !["link", "whatsapp", "tip", "map", "video", "music", "photo", "countdown"].includes(b.kind)
     ? <p className="text-[15px] font-semibold">{title}</p>
     : body;
 
