@@ -1,22 +1,23 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Chip } from "@/components/ui";
-import { cedi, PLANS } from "@/lib/plans";
+import { BEST_SAVING, cedi, PLANS } from "@/lib/plans";
 import { cx } from "@/lib/utils";
 
-export function BillingPlans() {
+export function BillingPlans({ mode = "settings" }: { mode?: "settings" | "public" }) {
   const [yearly, setYearly] = useState(true);
   return (
     <>
       <div className="mb-5 flex flex-wrap items-center justify-center gap-3">
         <div className="inline-flex rounded-xl bg-subtle p-1" role="group" aria-label="Billing period">
-          {([[false, "Monthly"], [true, "Yearly · save up to 25%"]] as const).map(([v, n]) => (
+          {([[false, "Monthly"], [true, `Yearly · save up to ${BEST_SAVING}%`]] as const).map(([v, n]) => (
             <button key={n} type="button" onClick={() => setYearly(v)}
               className={cx("rounded-lg px-4 py-2 text-[13px]", yearly === v ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted")}>{n}</button>
           ))}
         </div>
-        <p className="text-xs text-muted">Prices in Ghana cedis (GH₵). About half of Linktree's.</p>
+        <p className="text-xs text-muted">Prices in Ghana cedis (GH₵). Cancel any time.</p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -40,9 +41,13 @@ export function BillingPlans() {
                   </li>
                 ))}
               </ul>
-              <button disabled className={cx("mt-6 rounded-xl py-3 text-sm font-semibold", p.hot ? "bg-accent text-white opacity-75" : "border border-line opacity-75")}>
-                {p.key === "free" ? "Current plan" : "Coming soon"}
-              </button>
+              {mode === "public" && p.key === "free" ? (
+                <Link href="/signup" className="mt-6 rounded-xl bg-ink py-3 text-center text-sm font-semibold text-white">Create your page, free</Link>
+              ) : (
+                <button disabled className={cx("mt-6 rounded-xl py-3 text-sm font-semibold", p.hot ? "bg-accent text-white opacity-75" : "border border-line opacity-75")}>
+                  {p.key === "free" ? (mode === "public" ? "Free forever" : "Current plan") : "Coming soon"}
+                </button>
+              )}
             </div>
           );
         })}

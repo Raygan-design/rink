@@ -1,7 +1,6 @@
 /**
- * Plans, priced in Ghana cedis at about half of Linktree's prices.
- * Linktree (US$, yearly / monthly): Starter 6 / 8, Pro 12 / 15, Premium 30 / 35.
- * Working rate: about GH₵11.5 per US$1 (mid-2026). Re-check before launch.
+ * Plans, priced in Ghana cedis (GH₵).
+ * Working rate when these were set: about GH₵11.5 per US$1. Re-check before launch.
  * `soon` marks a feature that is planned but not built yet.
  */
 export interface Feature { t: string; soon?: boolean }
@@ -52,3 +51,8 @@ export const PLANS: Plan[] = [
 
 export const FREE_CLICKS = 1000;
 export const cedi = (n: number) => `GH₵${new Intl.NumberFormat("en-GH").format(n)}`;
+
+/** How much cheaper yearly billing is than monthly, in whole percent. */
+export const yearlySaving = (p: Plan) => (p.monthly > 0 ? Math.round((1 - p.yearly / p.monthly) * 100) : 0);
+/** The biggest saving across the paid plans, for the toggle label. */
+export const BEST_SAVING = Math.max(...PLANS.map(yearlySaving));

@@ -19,6 +19,7 @@ export default function Landing() {
       <header className="mx-auto flex max-w-6xl items-center px-6 py-6">
         <Logo />
         <nav className="ml-auto flex items-center gap-3">
+          <Link href="/pricing" className="text-sm font-semibold text-muted hover:text-ink">Pricing</Link>
           <Link href="/login" className="text-sm font-semibold text-muted hover:text-ink">Log in</Link>
           <LinkButton href="/signup" kind="accent">Create your page</LinkButton>
         </nav>

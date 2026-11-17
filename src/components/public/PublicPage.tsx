@@ -187,7 +187,7 @@ export function Tile({ b, variant, page, tag, preview }: { b: BlockRow; variant:
   if (b.kind === "photo" && (look === "square" || look === "round")) { style.aspectRatio = "1 / 1"; if (look === "round") style.borderRadius = 9999; }
   if (b.data.bg) { if (picture || b.kind === "photo") style.backgroundColor = b.data.bg; else style.background = b.data.bg; }
   if (b.data.fg) { style.color = b.data.fg; }
-  // Button style and shadow follow the theme for the "themed" tiles (links), like Linktree's button settings.
+  // Button style and shadow follow the theme for the "themed" tiles (links).
   if (b.kind === "link" && look !== "bold" && !b.data.bg) {
     if (t.btnStyle === "outline") { style.background = "transparent"; style.border = `2px solid ${t.buttonText}`; }
     if (t.btnStyle === "soft") { style.background = `color-mix(in srgb, ${t.buttonText} 11%, transparent)`; }
