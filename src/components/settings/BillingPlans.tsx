@@ -3,12 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Chip } from "@/components/ui";
-import { BEST_SAVING, cedi, PLANS } from "@/lib/plans";
+import { CURRENCIES, type Currency } from "@/lib/currency";
+import { bestSavingFor, PLANS, priceLabel } from "@/lib/plans";
 import { cx } from "@/lib/utils";
 
-export function BillingPlans({ mode = "settings" }: { mode?: "settings" | "public" }) {
+export function BillingPlans({ mode = "settings", currency = "GHS" }: { mode?: "settings" | "public"; currency?: Currency }) {
   const [yearly, setYearly] = useState(true);
   const pub = mode === "public";
+  const best = bestSavingFor(currency);
   return (
     <>
       <div className="mb-5 flex flex-wrap items-center justify-center gap-3">
@@ -18,34 +20,33 @@ export function BillingPlans({ mode = "settings" }: { mode?: "settings" | "publi
               <button key={n} type="button" onClick={() => setYearly(v)}
                 className={cx("flex items-center gap-2 rounded-[10px] px-[18px] py-2.5 text-sm font-semibold", yearly === v ? "bg-ink text-white" : "text-muted")}>
                 {n}
-                {v && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-white">Save up to {BEST_SAVING}%</span>}
+                {v && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-white">Save up to {best}%</span>}
               </button>
             ))}
           </div>
         ) : (
           <>
             <div className="inline-flex rounded-xl bg-subtle p-1" role="group" aria-label="Billing period">
-              {([[false, "Monthly"], [true, `Yearly · save up to ${BEST_SAVING}%`]] as const).map(([v, n]) => (
+              {([[false, "Monthly"], [true, `Yearly · save up to ${best}%`]] as const).map(([v, n]) => (
                 <button key={n} type="button" onClick={() => setYearly(v)}
                   className={cx("rounded-lg px-4 py-2 text-[13px]", yearly === v ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted")}>{n}</button>
               ))}
             </div>
-            <p className="text-xs text-muted">Prices in Ghana cedis (GH₵). Cancel any time.</p>
+            <p className="text-xs text-muted">Prices in {CURRENCIES[currency].label} ({CURRENCIES[currency].symbol}). Cancel any time.</p>
           </>
         )}
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4 xl:items-stretch">
         {PLANS.map((p) => {
-          const price = yearly ? p.yearly : p.monthly;
-          const dark = p.hot && !pub;
+                    const dark = p.hot && !pub;
           return (
             <div key={p.key} className={cx("flex flex-col p-6", pub ? cx("rounded-3xl bg-surface", p.hot ? "p-[27px]" : "p-7") : "min-h-[440px] rounded-[22px]", dark ? "bg-ink text-white" : pub && p.hot ? "border-2 border-accent" : "border border-line bg-surface")}>
               <div className="flex h-8 items-center justify-between"><h3 className="font-display text-xl font-bold">{p.name}</h3>{p.hot && <Chip>Most popular</Chip>}</div>
-              <p className={cx("font-display font-bold", pub ? "mt-3 text-[44px] leading-none" : "mt-4 text-4xl")}>{cedi(price)}</p>
+              <p className={cx("font-display font-bold", pub ? "mt-3 text-[44px] leading-none" : "mt-4 text-4xl")}>{priceLabel(p, currency, yearly)}</p>
               <p className={cx("text-xs", dark ? "text-white/60" : "text-muted")}>{p.key === "free" ? "forever" : yearly ? "/ month, billed yearly" : "/ month, billed monthly"}</p>
               <p className={cx("mt-1 h-4 text-[11px] font-semibold", dark ? "text-[#FFB4A3]" : "text-accent")}>
-                {p.key === "free" ? "" : yearly ? `${cedi(p.monthly)} billed monthly` : `${cedi(p.yearly)} / month if billed yearly`}
+                {p.key === "free" ? "" : yearly ? `${priceLabel(p, currency, false)} billed monthly` : `${priceLabel(p, currency, true)} / month if billed yearly`}
               </p>
               <ul className="mt-4 flex-1 space-y-2 text-[13px]">
                 {p.lead && <li className={cx("text-xs font-semibold", dark ? "text-white/60" : "text-muted")}>{p.lead}</li>}

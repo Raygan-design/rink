@@ -1,6 +1,6 @@
 /**
- * Plans, priced in Ghana cedis (GH₵).
- * Working rate when these were set: about GH₵11.5 per US$1. Re-check before launch.
+ * Plans. The numbers on each plan are the Ghana cedi prices; what visitors see in other
+ * currencies comes from src/lib/currency.ts (see the rates noted there).
  * `soon` marks a feature that is planned but not built yet.
  */
 export interface Feature { t: string; soon?: boolean }
@@ -56,3 +56,23 @@ export const cedi = (n: number) => `GH₵${new Intl.NumberFormat("en-GH").format
 export const yearlySaving = (p: Plan) => (p.monthly > 0 ? Math.round((1 - p.yearly / p.monthly) * 100) : 0);
 /** The biggest saving across the paid plans, for the toggle label. */
 export const BEST_SAVING = Math.max(...PLANS.map(yearlySaving));
+
+import { money, PRICES, type Currency } from "@/lib/currency";
+
+/** Per-month price of a plan in a currency. Free is always 0. */
+export function priceOf(p: Plan, c: Currency, yearly: boolean): number {
+  if (p.key === "free") return 0;
+  const [y, m] = PRICES[c][p.key];
+  return yearly ? y : m;
+}
+
+export const priceLabel = (p: Plan, c: Currency, yearly: boolean) => money(c, priceOf(p, c, yearly));
+
+/** Whole-percent saving for billing yearly, in that currency. */
+export function savingFor(p: Plan, c: Currency): number {
+  if (p.key === "free") return 0;
+  const [y, m] = PRICES[c][p.key];
+  return Math.round((1 - y / m) * 100);
+}
+
+export const bestSavingFor = (c: Currency) => Math.max(...PLANS.map((p) => savingFor(p, c)));

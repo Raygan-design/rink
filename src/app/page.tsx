@@ -1,9 +1,11 @@
+import { headers } from "next/headers";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { PublicPage } from "@/components/public/PublicPage";
 import { Logo } from "@/components/Logo";
 import { LinkButton } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
+import { CURRENCIES, CURRENCY_LIST, currencyForCountry, parseCurrency } from "@/lib/currency";
 import { demoBlocks, demoPage } from "@/lib/demo";
 import { BillingPlans } from "@/components/settings/BillingPlans";
 import { cx } from "@/lib/utils";
@@ -17,7 +19,7 @@ const STEPS = [
 const FAQ = [
   ["Is it really free?", "Yes. The Free plan has unlimited links, every layout, short links with click tracking and a QR code. No card needed."],
   ["When do paid plans start?", "Paid plans are coming soon. Until then everything is free. We'll tell you before anything changes."],
-  ["How will I pay?", "Mobile money, card or bank transfer, in cedis. Every paid plan starts with a 7-day free trial and you can cancel any time."],
+  ["How will I pay?", "Mobile money, card or bank transfer, in your local currency. Every paid plan starts with a 7-day free trial and you can cancel any time."],
   ["What are tracked clicks?", "Each time someone taps one of your short links, we count it and record where, when and on what device. Visits to your page itself are not counted."],
   ["What happens if I go over my clicks?", "Your links keep working. We'll email you before anything changes and you can upgrade in one tap."],
   ["Can I cancel?", "Any time, in two taps. Your page stays up on the Free plan."],
@@ -46,7 +48,9 @@ function Heading({ title, sub }: { title: string; sub?: string }) {
   );
 }
 
-export default function Landing() {
+export default async function Landing({ searchParams }: { searchParams: Promise<{ cur?: string }> }) {
+  // prices follow the visitor's country unless they pick a currency
+  const currency = parseCurrency((await searchParams).cur) ?? currencyForCountry((await headers()).get("x-vercel-ip-country"));
   return (
     <main>
       <header className="mx-auto flex max-w-[1440px] items-center gap-6 px-5 py-4 md:px-20 md:py-6">
@@ -75,7 +79,7 @@ export default function Landing() {
             <LinkButton href="/demo/bento" kind="ghost" className="!px-6 !py-4 !text-base">See a live demo</LinkButton>
           </div>
           <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-[13px] font-medium text-muted md:text-sm">
-            {["Free to start", "No card needed", "Prices in cedis"].map((t) => (
+            {["Free to start", "No card needed", "Prices in your currency"].map((t) => (
               <li key={t} className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-accent" />{t}</li>
             ))}
           </ul>
@@ -171,12 +175,19 @@ export default function Landing() {
 
       {/* Pricing, compare and questions */}
       <section id="pricing" className="mx-auto flex max-w-[1440px] scroll-mt-4 flex-col items-center gap-4 px-5 pb-6 pt-14 text-center md:px-20 md:pb-8 md:pt-24">
-        <span className="rounded-full bg-accent-soft px-3.5 py-1.5 text-[13px] font-semibold text-[#c2371a]">Prices in Ghana cedis</span>
-        <h2 className="font-display text-[32px] font-bold leading-[1.1] md:text-5xl">Simple prices, in cedis</h2>
+        <h2 className="font-display text-[32px] font-bold leading-[1.1] md:text-5xl">Simple prices. Start free.</h2>
         <p className="max-w-[620px] text-base leading-relaxed text-muted md:text-[19px]">Everything you need to share your links, count the clicks and make your page your own. Upgrade only when you grow.</p>
       </section>
-      <section className="mx-auto max-w-[1440px] px-5 pt-4 md:px-20"><BillingPlans mode="public" /></section>
-      <p className="mx-auto max-w-xl px-5 pb-14 pt-2 text-center text-sm text-muted md:pb-20">Paid plans are coming soon. Until then everything is free, and we will tell you before anything changes.</p>
+      <section className="mx-auto max-w-[1440px] px-5 pt-4 md:px-20"><BillingPlans mode="public" currency={currency} /></section>
+      <div className="mx-auto flex flex-wrap items-center justify-center gap-2 px-5 pb-3 pt-1" role="group" aria-label="Currency">
+        {CURRENCY_LIST.map((c) => (
+          <Link key={c} href={`/?cur=${c}#pricing`} scroll={false} aria-current={c === currency}
+            className={cx("rounded-full px-3.5 py-1.5 text-[13px] font-semibold", c === currency ? "bg-ink text-white" : "border border-line bg-surface text-ink hover:bg-subtle")}>
+            {CURRENCIES[c].symbol} {CURRENCIES[c].where}
+          </Link>
+        ))}
+      </div>
+      <p className="mx-auto max-w-xl px-5 pb-14 pt-2 text-center text-sm text-muted md:pb-20">We pick the currency for your country, and you can change it above. Paid plans are coming soon. Until then everything is free, and we will tell you before anything changes.</p>
 
       <section className="mx-auto max-w-[1440px] px-5 pb-14 md:px-20 md:pb-20">
         <h2 className="mb-6 text-center font-display text-[30px] font-bold md:mb-8 md:text-[40px]">Compare plans</h2>

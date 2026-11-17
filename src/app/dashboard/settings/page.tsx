@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import Link from "next/link";
 import { signOut } from "@/app/(auth)/actions";
 import { DeleteAccount, NameForm, PasswordRow } from "@/app/dashboard/settings/forms";
@@ -5,6 +6,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { Button, Card, Chip, PageHeader } from "@/components/ui";
 import { BillingPlans } from "@/components/settings/BillingPlans";
 import { pageUrl } from "@/lib/brand";
+import { currencyForCountry } from "@/lib/currency";
 import { FREE_CLICKS } from "@/lib/plans";
 import { requirePage } from "@/lib/session";
 import { cx, fmtNumber } from "@/lib/utils";
@@ -109,7 +111,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
               </div>
             </div>
           </Card>
-          <BillingPlans />
+          <BillingPlans currency={currencyForCountry((await headers()).get("x-vercel-ip-country"))} />
           <Card title="Pay the way that suits you" sub="Coming with paid plans">
             <ul className="grid gap-3 text-[13px] sm:grid-cols-4">
               {[["Mobile money", "MTN MoMo, Vodafone Cash, AirtelTigo Money"], ["Card", "Visa, Mastercard"], ["Bank transfer", "Via Paystack"], ["Cancel any time", "7-day free trial on every paid plan"]].map(([t, d]) => (

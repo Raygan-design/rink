@@ -1,0 +1,41 @@
+/**
+ * Prices are shown in the visitor's own currency:
+ * Ghana sees cedis, Nigeria sees naira, everyone else sees US dollars.
+ *
+ * The numbers below are written out, not calculated, so every price is a clean whole number.
+ * Working rates when they were set (November 2026), to re-check before charging anyone:
+ *   GH₵11.6 per US$1 (mid-market, early November 2026)
+ *   ₦1,400 per US$1 (quotes range from about ₦1,330 to ₦1,550, so this is a middle figure)
+ * US$ is the cedi price divided by 11.6 and rounded to the nearest dollar.
+ * ₦ is the same amount rounded to the nearest ₦100.
+ */
+export type Currency = "GHS" | "NGN" | "USD";
+
+export const CURRENCIES: Record<Currency, { symbol: string; label: string; where: string }> = {
+  GHS: { symbol: "GH₵", label: "Ghana cedis", where: "Ghana" },
+  NGN: { symbol: "₦", label: "Nigerian naira", where: "Nigeria" },
+  USD: { symbol: "US$", label: "US dollars", where: "Everywhere else" },
+};
+
+export const CURRENCY_LIST = Object.keys(CURRENCIES) as Currency[];
+
+export function currencyForCountry(country: string | null | undefined): Currency {
+  const c = (country ?? "").toUpperCase();
+  return c === "GH" ? "GHS" : c === "NG" ? "NGN" : "USD";
+}
+
+export const parseCurrency = (v: unknown): Currency | null => {
+  const s = String(v ?? "").toUpperCase();
+  return (CURRENCY_LIST as string[]).includes(s) ? (s as Currency) : null;
+};
+
+export type PaidPlan = "starter" | "pro" | "studio";
+
+/** [billed yearly, billed monthly], both per month */
+export const PRICES: Record<Currency, Record<PaidPlan, [number, number]>> = {
+  GHS: { starter: [35, 45], pro: [70, 85], studio: [175, 200] },
+  NGN: { starter: [4200, 5400], pro: [8400, 10300], studio: [21100, 24100] },
+  USD: { starter: [3, 4], pro: [6, 7], studio: [15, 17] },
+};
+
+export const money = (c: Currency, n: number) => `${CURRENCIES[c].symbol}${new Intl.NumberFormat("en-US").format(n)}`;
