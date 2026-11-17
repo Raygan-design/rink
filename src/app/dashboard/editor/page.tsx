@@ -25,7 +25,7 @@ export default async function PageEditorRoute({ searchParams }: { searchParams: 
       initialBlocks={blocks}
       initialPage={{
         username: page.username, display_name: page.display_name, bio: page.bio,
-        avatar_url: page.avatar_url, layout: page.layout, theme: page.theme,
+        avatar_url: page.avatar_url, layout: page.layout, theme: page.theme, socials: page.socials ?? [],
       }}
     />
   );

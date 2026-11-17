@@ -6,6 +6,10 @@ export type BlockKind =
   | "link" | "heading" | "note" | "now" | "countdown"
   | "whatsapp" | "tip" | "map" | "video" | "music" | "photo";
 
+export type BgMode = "solid" | "gradient" | "image";
+export type BtnStyle = "solid" | "outline" | "soft";
+export type ShadowKind = "none" | "soft" | "hard";
+
 export interface Theme {
   bg: string;
   text: string;
@@ -14,7 +18,15 @@ export interface Theme {
   buttonText: string;
   radius: number;
   font: FontKey;
+  /** background: solid colour (default), a two-colour gradient, or a photo */
+  bgMode?: BgMode;
+  bg2?: string;
+  bgImage?: string;
+  btnStyle?: BtnStyle;
+  shadow?: ShadowKind;
 }
+
+export interface Social { platform: string; url: string }
 
 export const DEFAULT_THEME: Theme = {
   bg: "#FFE9E3",
@@ -36,6 +48,7 @@ export interface PageRow {
   layout: Layout;
   use_case: string | null;
   theme: Theme;
+  socials?: Social[];
   published: boolean;
   created_at: string;
 }

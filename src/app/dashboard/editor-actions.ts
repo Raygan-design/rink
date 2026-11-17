@@ -5,7 +5,8 @@ import { DEFAULT_DATA, DEFAULT_SIZE, guessTitle } from "@/lib/blocks";
 import { FONTS } from "@/lib/font-stacks";
 import { insertShortLink } from "@/lib/links";
 import { requirePage } from "@/lib/session";
-import type { BlockKind, BlockRow, BlockSize, Layout, Theme } from "@/lib/types";
+import { LINK_PLATFORMS } from "@/lib/platforms";
+import type { BlockKind, BlockRow, BlockSize, Layout, Social, Theme } from "@/lib/types";
 import { isHttpUrl, normaliseUrl } from "@/lib/utils";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -43,12 +44,30 @@ export async function saveDesign(input: { layout: Layout; theme: Theme }): Promi
   const colours = [t.bg, t.text, t.accent, t.button, t.buttonText];
   if (!colours.every((c) => HEX.test(c))) return fail("That colour isn't valid.");
   if (!["list", "bento", "featured"].includes(input.layout)) return fail("Pick a layout.");
+  if (t.bg2 && !HEX.test(t.bg2)) return fail("That colour isn't valid.");
+  if (t.bgImage && !isHttpUrl(t.bgImage)) return fail("That background photo isn't valid.");
   const theme: Theme = {
     ...t,
     radius: Math.min(40, Math.max(0, Math.round(Number(t.radius) || 0))),
     font: t.font in FONTS ? t.font : "space-grotesk",
+    bgMode: ["solid", "gradient", "image"].includes(t.bgMode ?? "") ? t.bgMode : "solid",
+    btnStyle: ["solid", "outline", "soft"].includes(t.btnStyle ?? "") ? t.btnStyle : "solid",
+    shadow: ["none", "soft", "hard"].includes(t.shadow ?? "") ? t.shadow : "none",
   };
   const { error } = await supabase.from("pages").update({ layout: input.layout, theme }).eq("id", page.id);
+  if (error) return fail(error.message);
+  touch();
+  return { ok: true };
+}
+
+export async function saveSocials(list: Social[]): Promise<Result> {
+  const { supabase, page } = await requirePage();
+  const known = new Set(LINK_PLATFORMS.map((p) => p.key));
+  const clean = list
+    .filter((x) => known.has(x.platform) && isHttpUrl(x.url))
+    .slice(0, 10)
+    .map((x) => ({ platform: x.platform, url: x.url }));
+  const { error } = await supabase.from("pages").update({ socials: clean }).eq("id", page.id);
   if (error) return fail(error.message);
   touch();
   return { ok: true };

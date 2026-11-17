@@ -6,7 +6,12 @@ export function demoPage(layout: Layout): PageRow {
   return {
     id: "demo", owner: "demo", username: "ayorivers", display_name: "Ayo Rivers",
     bio: "Afrosoul singer in Lagos. New single out Friday.", avatar_url: null,
-    layout, use_case: "musician", theme: DEFAULT_THEME, published: true, created_at: new Date().toISOString(),
+    layout, use_case: "musician", theme: DEFAULT_THEME, published: true,
+    socials: [
+      { platform: "instagram", url: "https://instagram.com/ayorivers" },
+      { platform: "tiktok", url: "https://tiktok.com/@ayorivers" },
+      { platform: "youtube", url: "https://youtube.com/@ayorivers" },
+    ], created_at: new Date().toISOString(),
   };
 }
 

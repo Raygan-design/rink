@@ -3,20 +3,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlignLeft, Camera, Check, ChevronDown, Clock, ExternalLink, Eye, EyeOff, GripVertical, Heart, Hourglass,
-  Image as ImageIcon, Link2, Loader2, MapPin, MessageCircle, Music, Play, Plus, Smartphone, Trash2, Type, X,
+  Image as ImageIcon, Link2, Loader2, MapPin, MessageCircle, Music, Play, Plus, Share2, Smartphone, Trash2, Type, X,
 } from "lucide-react";
 import {
-  addBlock, addLink, deleteBlock, reorderBlocks, saveDesign, saveProfile, updateBlock, uploadAvatar, uploadBlockImage,
+  addBlock, addLink, deleteBlock, reorderBlocks, saveDesign, saveProfile, saveSocials, updateBlock, uploadAvatar, uploadBlockImage,
   type BlockPatch,
 } from "@/app/dashboard/editor-actions";
 import { CopyButton } from "@/components/CopyButton";
 import { LinkAdder } from "@/components/PlatformPicker";
+import { ShareModal, SocialsEditor } from "@/components/editor/extras";
 import { PublicPage } from "@/components/public/PublicPage";
 import { ADDABLE, FIELDS } from "@/lib/blocks";
 import { shortUrl } from "@/lib/brand";
 import { FONTS } from "@/lib/font-stacks";
 import { VIBES } from "@/lib/presets";
-import { BLOCK_KIND_LABEL, SIZE_LABEL, type BlockKind, type BlockRow, type BlockSize, type FontKey, type Layout, type Theme } from "@/lib/types";
+import { BLOCK_KIND_LABEL, SIZE_LABEL, type BlockKind, type BlockRow, type BlockSize, type FontKey, type Layout, type Social, type Theme } from "@/lib/types";
 import { cx, fmtNumber, hostOf } from "@/lib/utils";
 
 interface PageState {
@@ -26,6 +27,7 @@ interface PageState {
   avatar_url: string | null;
   layout: Layout;
   theme: Theme;
+  socials: Social[];
 }
 
 type Status = "idle" | "saving" | "saved" | "error";
@@ -56,6 +58,7 @@ export function PageEditor({
   const [openId, setOpenId] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const [banner, setBanner] = useState(Boolean(welcome));
+  const [sharing, setSharing] = useState(false);
 
   const pageRef = useRef(page);
   const blocksRef = useRef(blocks);
@@ -105,6 +108,12 @@ export function PageEditor({
     setPage(next);
     if (kind === "profile") later("profile", () => track(saveProfile({ display_name: pageRef.current.display_name, bio: pageRef.current.bio })), 700);
     else later("design", () => track(saveDesign({ layout: pageRef.current.layout, theme: pageRef.current.theme })), 350);
+  };
+  const setSocials = (socials: Social[]) => {
+    const next = { ...pageRef.current, socials };
+    pageRef.current = next;
+    setPage(next);
+    track(saveSocials(socials));
   };
   const patchTheme = (patch: Partial<Theme>) => patchPage({ theme: { ...pageRef.current.theme, ...patch } }, "design");
 
@@ -194,6 +203,9 @@ export function PageEditor({
           className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold hover:bg-subtle">
           <ExternalLink size={16} /> View page
         </a>
+        <button onClick={() => setSharing(true)} className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:brightness-95">
+          <Share2 size={16} /> Share
+        </button>
       </div>
 
       {banner && (
@@ -232,6 +244,8 @@ export function PageEditor({
               />
             </div>
           </section>
+
+          <SocialsEditor socials={page.socials} onChange={setSocials} />
 
           {/* tabs */}
           <div className="inline-flex rounded-xl bg-subtle p-1">
@@ -294,7 +308,7 @@ export function PageEditor({
             </div>
           )}
 
-          {tab === "design" && <DesignPanel page={page} onLayout={(l) => patchPage({ layout: l }, "design")} onTheme={patchTheme} />}
+          {tab === "design" && <DesignPanel page={page} onLayout={(l) => patchPage({ layout: l }, "design")} onTheme={patchTheme} track={track} />}
         </div>
 
         {/* live preview */}
@@ -310,6 +324,8 @@ export function PageEditor({
           </div>
         </aside>
       </div>
+
+      {sharing && <ShareModal url={`${window.location.origin}/${page.username}`} name={page.display_name || page.username} onClose={() => setSharing(false)} />}
 
       <button onClick={() => setShowPreview(true)} className="fixed bottom-24 right-4 z-30 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-3 text-sm font-semibold text-white shadow-xl xl:hidden">
         <Smartphone size={16} /> Preview
@@ -417,12 +433,6 @@ function BlockCard(p: CardProps) {
         </div>
 
         <div className="flex shrink-0 items-center gap-1 pt-0.5">
-          {isLink && b.link && (
-            <span className="mr-1 hidden text-right sm:block" title="Total clicks">
-              <span className="block font-display text-sm font-bold leading-none">{fmtNumber(b.clicks ?? 0)}</span>
-              <span className="text-[10px] text-muted">clicks</span>
-            </span>
-          )}
           {p.layout === "bento" && (
             <select value={b.size} onChange={(e) => p.onPatch({ size: e.target.value as BlockSize })} aria-label="Tile size"
               className="rounded-lg border border-line bg-app px-1.5 py-1.5 text-xs font-medium">
@@ -437,7 +447,9 @@ function BlockCard(p: CardProps) {
         {b.link && (
           <>
             <CopyButton text={shortUrl(b.link.slug)} label="Copy short link" className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-muted hover:bg-app hover:text-ink" />
-            <a href={`/dashboard/analytics/${b.link_id}`} className="rounded-lg px-2 py-1.5 text-xs font-semibold hover:bg-app hover:text-ink">Stats</a>
+            <a href={`/dashboard/analytics/${b.link_id}`} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold hover:bg-app hover:text-ink">
+              <span className="font-display text-sm font-bold text-ink">{fmtNumber(b.clicks ?? 0)}</span> {(b.clicks ?? 0) === 1 ? "click" : "clicks"}
+            </a>
           </>
         )}
         <span className="flex-1" />
@@ -509,8 +521,11 @@ function ColourField({ label, value, onChange }: { label: string; value: string;
   );
 }
 
-function DesignPanel({ page, onLayout, onTheme }: { page: PageState; onLayout: (l: Layout) => void; onTheme: (t: Partial<Theme>) => void }) {
+function DesignPanel({
+  page, onLayout, onTheme, track,
+}: { page: PageState; onLayout: (l: Layout) => void; onTheme: (t: Partial<Theme>) => void; track: <T extends { ok: boolean }>(p: Promise<T>) => Promise<T> }) {
   const t = page.theme;
+  const [busyBg, setBusyBg] = useState(false);
   return (
     <div className="space-y-6">
       <Section title="Layout">
@@ -540,6 +555,65 @@ function DesignPanel({ page, onLayout, onTheme }: { page: PageState; onLayout: (
               </button>
             );
           })}
+        </div>
+      </Section>
+
+      <Section title="Background">
+        <div className="flex rounded-xl bg-subtle p-1">
+          {([["solid", "Colour"], ["gradient", "Gradient"], ["image", "Photo"]] as const).map(([k, n]) => (
+            <button key={k} type="button" onClick={() => onTheme({ bgMode: k, ...(k === "gradient" && !t.bg2 ? { bg2: t.accent } : {}) })}
+              className={cx("flex-1 rounded-lg px-2 py-2 text-xs", (t.bgMode ?? "solid") === k ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted")}>{n}</button>
+          ))}
+        </div>
+        {t.bgMode === "gradient" && (
+          <div className="mt-3 grid grid-cols-2 gap-2.5">
+            <ColourField label="Top colour" value={t.bg} onChange={(v) => onTheme({ bg: v })} />
+            <ColourField label="Bottom colour" value={t.bg2 ?? t.accent} onChange={(v) => onTheme({ bg2: v })} />
+          </div>
+        )}
+        {t.bgMode === "image" && (
+          <div className="mt-3 flex items-center gap-3">
+            {t.bgImage
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={t.bgImage} alt="" className="h-16 w-16 rounded-xl object-cover" />
+              : <span className="grid h-16 w-16 place-items-center rounded-xl bg-app text-muted"><ImageIcon size={22} /></span>}
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm font-semibold hover:bg-subtle">
+              {busyBg ? <Loader2 size={15} className="animate-spin" /> : <Camera size={15} />} {t.bgImage ? "Change photo" : "Upload a photo"}
+              <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                setBusyBg(true);
+                const fd = new FormData(); fd.set("file", file);
+                const r = await track(uploadBlockImage(fd));
+                setBusyBg(false);
+                if (r.ok && "url" in r) onTheme({ bgImage: (r as { url: string }).url, bgMode: "image" });
+                e.target.value = "";
+              }} />
+            </label>
+          </div>
+        )}
+      </Section>
+
+      <Section title="Buttons">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <p className="mb-2 text-xs font-semibold">Style</p>
+            <div className="flex rounded-xl bg-subtle p-1">
+              {([["solid", "Solid"], ["outline", "Outline"], ["soft", "Soft"]] as const).map(([k, n]) => (
+                <button key={k} type="button" onClick={() => onTheme({ btnStyle: k })}
+                  className={cx("flex-1 rounded-lg px-2 py-2 text-xs", (t.btnStyle ?? "solid") === k ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted")}>{n}</button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="mb-2 text-xs font-semibold">Shadow</p>
+            <div className="flex rounded-xl bg-subtle p-1">
+              {([["none", "None"], ["soft", "Soft"], ["hard", "Hard"]] as const).map(([k, n]) => (
+                <button key={k} type="button" onClick={() => onTheme({ shadow: k })}
+                  className={cx("flex-1 rounded-lg px-2 py-2 text-xs", (t.shadow ?? "none") === k ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted")}>{n}</button>
+              ))}
+            </div>
+          </div>
         </div>
       </Section>
 

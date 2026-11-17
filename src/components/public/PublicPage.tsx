@@ -7,7 +7,7 @@ import { hostOf, readableOn } from "@/lib/utils";
 type Variant = "bento" | "list" | "hero";
 
 interface Props {
-  page: Pick<PageRow, "display_name" | "bio" | "avatar_url" | "layout" | "theme" | "username">;
+  page: Pick<PageRow, "display_name" | "bio" | "avatar_url" | "layout" | "theme" | "username" | "socials">;
   blocks: BlockRow[];
   /** bio link tag, forwarded to short links so clicks can be attributed to it */
   tag?: string;
@@ -138,6 +138,13 @@ function Tile({ b, variant, page, tag, preview }: { b: BlockRow; variant: Varian
   }
 
   const style: CSSProperties = { background: bg, color: fg, borderRadius: t.radius + (hero ? 8 : 0), ...extra };
+  // Button style and shadow follow the theme for the "themed" tiles (links), like Linktree's button settings.
+  if (b.kind === "link") {
+    if (t.btnStyle === "outline") { style.background = "transparent"; style.border = `2px solid ${t.buttonText}`; }
+    if (t.btnStyle === "soft") { style.background = `color-mix(in srgb, ${t.buttonText} 11%, transparent)`; }
+  }
+  if (t.shadow === "soft") style.boxShadow = "0 8px 22px rgba(0,0,0,0.14)";
+  if (t.shadow === "hard") style.boxShadow = `4px 4px 0 ${t.buttonText}`;
   const cls = [
     "relative block overflow-hidden p-4 transition active:scale-[0.99]",
     variant === "bento" ? `${SPAN[b.size]} min-h-[148px]` : "",
@@ -203,10 +210,16 @@ export function PublicPage({ page, blocks, tag, preview }: Props) {
     );
   }
 
+  const background =
+    t.bgMode === "gradient" && t.bg2 ? `linear-gradient(160deg, ${t.bg}, ${t.bg2})`
+    : t.bgMode === "image" && t.bgImage ? `${t.bg} url(${t.bgImage}) center / cover`
+    : t.bg;
+  const socials = page.socials ?? [];
+
   return (
     <div
       className={preview ? "min-h-full px-5 py-9" : "min-h-dvh px-5 py-12"}
-      style={{ background: t.bg, color: textOnBg, fontFamily: FONTS[t.font]?.stack }}
+      style={{ background, color: textOnBg, fontFamily: FONTS[t.font]?.stack }}
     >
       <div className="mx-auto max-w-[440px]">
         <header className="mb-6 flex items-center gap-4">
@@ -221,6 +234,21 @@ export function PublicPage({ page, blocks, tag, preview }: Props) {
             {page.bio && <p className="mt-1 text-[13px] leading-snug opacity-70">{page.bio}</p>}
           </div>
         </header>
+        {socials.length > 0 && (
+          <div className="mb-6 flex flex-wrap gap-2.5">
+            {socials.map((x, i) => {
+              const icon = (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={`https://www.google.com/s2/favicons?domain=${hostOf(x.url)}&sz=64`} alt={x.platform} width={20} height={20} className="h-5 w-5 rounded" />
+              );
+              const cls = "grid h-10 w-10 place-items-center rounded-full";
+              const st = { background: t.button };
+              return preview
+                ? <span key={i} className={cls} style={st}>{icon}</span>
+                : <a key={i} href={x.url} target="_blank" rel="noopener noreferrer" aria-label={x.platform} className={cls} style={st}>{icon}</a>;
+            })}
+          </div>
+        )}
         {content}
         <footer className="mt-10 text-center text-[11px] font-medium opacity-50">Made with loop</footer>
       </div>
