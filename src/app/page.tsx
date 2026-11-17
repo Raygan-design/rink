@@ -240,28 +240,6 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
         </div>
       </section>
 
-      {/* Made for Africa */}
-      <section className="bg-accent-soft py-14 md:py-20">
-        <div className="mx-auto grid max-w-[1440px] items-center gap-10 px-5 md:px-20 lg:grid-cols-[1fr_420px]">
-          <div className="flex flex-col items-start gap-4">
-            <span className="inline-flex items-center gap-2 rounded-full bg-surface px-3.5 py-1.5 text-[13px] font-semibold text-[#C2371A]">Built in Africa, for Africa</span>
-            <h2 className="font-display text-[32px] font-bold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Made for African creators and businesses.</h2>
-            <p className="max-w-[560px] text-base leading-relaxed text-[#5a4a45] md:text-[18px]">
-              Prices in your own money, WhatsApp-first sharing, and pages that open fast on mobile data. We are starting with your link in bio — invoicing and social connections are on the way.
-            </p>
-            <ul className="flex flex-wrap gap-2">
-              {["Prices in GH₵, ₦ or US$", "WhatsApp-first", "Light on data", "Invoicing — soon", "Social connections — soon"].map((s) => (
-                <li key={s} className="rounded-full bg-surface px-3.5 py-2 text-[13px] font-semibold">{s}</li>
-              ))}
-            </ul>
-          </div>
-          <div className="flex flex-col items-center gap-4 rounded-[28px] bg-ink p-8 text-center">
-            <p className="text-[32px] leading-none">🇬🇭 🇳🇬 🇰🇪 🇿🇦</p>
-            <p className="text-[17px] font-semibold leading-snug text-white">Creators from Accra to Lagos to Nairobi share with Rink.</p>
-          </div>
-        </div>
-      </section>
-
       {/* Pricing */}
       <section id="pricing" className="mx-auto max-w-[1440px] scroll-mt-4 px-5 pb-6 pt-14 md:px-20 md:pt-24">
         <Heading title="Simple prices. Start free." sub="Everything you need to share your links and count the clicks is free. Upgrade only when you grow." />
