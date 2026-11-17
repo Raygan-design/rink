@@ -20,11 +20,11 @@ export function BillingPlans({ mode = "settings" }: { mode?: "settings" | "publi
         <p className="text-xs text-muted">Prices in Ghana cedis (GH₵). Cancel any time.</p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4 xl:items-stretch">
         {PLANS.map((p) => {
           const price = yearly ? p.yearly : p.monthly;
           return (
-            <div key={p.key} className={cx("flex flex-col rounded-[22px] p-6", p.hot ? "bg-ink text-white" : "border border-line bg-surface")}>
+            <div key={p.key} className={cx("flex min-h-[440px] flex-col rounded-[22px] p-6", p.hot ? "bg-ink text-white" : "border border-line bg-surface")}>
               <div className="flex items-center justify-between"><h3 className="font-display text-xl font-bold">{p.name}</h3>{p.hot && <Chip>Most popular</Chip>}</div>
               <p className="mt-4 font-display text-4xl font-bold">{cedi(price)}</p>
               <p className={cx("text-xs", p.hot ? "text-white/60" : "text-muted")}>{p.key === "free" ? "forever" : yearly ? "/ month, billed yearly" : "/ month, billed monthly"}</p>

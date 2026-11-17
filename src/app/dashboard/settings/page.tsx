@@ -31,7 +31,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   }
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className={cx("mx-auto", tab === "billing" ? "max-w-6xl" : "max-w-4xl")}>
       <PageHeader title="Settings" />
       <nav className="mb-6 flex gap-5 border-b border-line">
         {TABS.map((t) => (
