@@ -1061,7 +1061,7 @@ function DesignPanel({
       </section>
 
       <section>
-        <PanelTitle title="Quick starts" sub="a whole look in one tap — tweak anything above" />
+        <PanelTitle title="Themes" sub="a full look in one tap" />
         <div className="grid grid-cols-4 gap-2">
           {VIBES.map((v) => {
             const on = t.bg === v.theme.bg && t.button === v.theme.button && t.font === v.theme.font;
