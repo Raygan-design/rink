@@ -53,7 +53,7 @@ export function SocialsEditor({ socials, onChange }: { socials: Social[]; onChan
   );
 }
 
-export function ShareModal({ url, name, onClose }: { url: string; name: string; onClose: () => void }) {
+export function ShareModal({ url, name, onClose, title = "Share your page", tip = true }: { url: string; name: string; onClose: () => void; title?: string; tip?: boolean }) {
   const [qr, setQr] = useState("");
   useEffect(() => {
     let live = true;
@@ -65,7 +65,7 @@ export function ShareModal({ url, name, onClose }: { url: string; name: string; 
     <div className="fixed inset-0 z-50 grid place-items-center bg-ink/60 p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label="Share your page">
       <div className="w-full max-w-md rounded-3xl bg-surface p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center">
-          <h2 className="font-display text-2xl font-bold">Share your page</h2>
+          <h2 className="font-display text-2xl font-bold">{title}</h2>
           <button aria-label="Close" onClick={onClose} className="ml-auto rounded-lg p-1.5 text-muted hover:bg-subtle"><X size={20} /></button>
         </div>
         <div className="flex items-center gap-2 rounded-2xl border border-line bg-app py-2 pl-4 pr-2">
@@ -83,9 +83,9 @@ export function ShareModal({ url, name, onClose }: { url: string; name: string; 
           className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-white aria-disabled:opacity-50" aria-disabled={!qr}>
           <Download size={16} /> Download QR code
         </a>
-        <p className="mt-4 rounded-xl bg-accent-soft px-4 py-3 text-xs">
+        {tip && <p className="mt-4 rounded-xl bg-accent-soft px-4 py-3 text-xs">
           Tip: use the <b>Bio links</b> tab to make a separate link for Instagram, TikTok and WhatsApp, so you can see which one brings people.
-        </p>
+        </p>}
       </div>
     </div>
   );

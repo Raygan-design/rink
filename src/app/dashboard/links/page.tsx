@@ -1,12 +1,10 @@
-import Link from "next/link";
-import { ChevronRight, Lock, Trash2 } from "lucide-react";
-import { createShortLink, deleteLink, toggleLink } from "@/app/dashboard/actions";
-import { CopyButton } from "@/components/CopyButton";
-import { Button, Card, Chip, Empty, Field, PageHeader } from "@/components/ui";
+import { createShortLink } from "@/app/dashboard/actions";
+import { LinksList, type LinkItem } from "@/components/links/LinksList";
+import { Button, Card, Empty, Field, PageHeader } from "@/components/ui";
 import { shortUrl } from "@/lib/brand";
 import { requirePage } from "@/lib/session";
 import type { LinkRow } from "@/lib/types";
-import { fmtNumber, hostOf } from "@/lib/utils";
+import { hostOf } from "@/lib/utils";
 
 export const metadata = { title: "Short links" };
 
@@ -17,6 +15,15 @@ export default async function Links({ searchParams }: { searchParams: Promise<{ 
   const { supabase } = await requirePage();
   const { data } = await supabase.from("links").select("*, clicks(count)").order("created_at", { ascending: false });
   const links = (data ?? []) as unknown as Row[];
+  // when was each link last clicked? one query, newest first
+  const { data: recent } = await supabase.from("clicks").select("link_id,ts").order("ts", { ascending: false }).limit(3000);
+  const last = new Map<string, string>();
+  for (const r of recent ?? []) if (!last.has(r.link_id as string)) last.set(r.link_id as string, r.ts as string);
+  const items: LinkItem[] = links.map((l) => ({
+    id: l.id, title: l.title || hostOf(l.destination), host: hostOf(l.destination), short: shortUrl(l.slug), slug: l.slug,
+    clicks: l.clicks?.[0]?.count ?? 0, active: l.active, expired: !!(l.expires_at && new Date(l.expires_at).getTime() < Date.now()),
+    locked: !!l.password_hash, lastClicked: last.get(l.id) ?? null, created: l.created_at,
+  }));
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -50,35 +57,7 @@ export default async function Links({ searchParams }: { searchParams: Promise<{ 
       {links.length === 0 ? (
         <Empty title="No short links yet" body="Paste a web address above. Every link on your page also shows up here." />
       ) : (
-        <div className="overflow-hidden rounded-[20px] border border-line bg-surface">
-          <ul className="divide-y divide-line">
-            {links.map((l) => {
-              const expired = l.expires_at && new Date(l.expires_at).getTime() < Date.now();
-              const n = l.clicks?.[0]?.count ?? 0;
-              return (
-                <li key={l.id} className="group relative flex flex-wrap items-center gap-x-5 gap-y-2 px-5 py-4 hover:bg-app">
-                  {/* the whole row opens the stats; the buttons below sit above this layer */}
-                  <Link href={`/dashboard/analytics/${l.id}`} aria-label={`View stats for ${l.title || hostOf(l.destination)}`} className="absolute inset-0" />
-                  <div className="pointer-events-none min-w-0 flex-1 basis-64">
-                    <p className="truncate text-sm font-semibold">{l.title || hostOf(l.destination)}</p>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                      <span className="pointer-events-auto relative z-10"><Chip>{shortUrl(l.slug).replace(/^https?:\/\//, "")}<CopyButton text={shortUrl(l.slug)} className="-my-1 inline-flex rounded p-1 text-accent" /></Chip></span>
-                      <span className="truncate text-xs text-muted">{hostOf(l.destination)}</span>
-                      {l.password_hash && <Lock size={13} className="text-muted" aria-label="Password protected" />}
-                    </div>
-                  </div>
-                  <div className="pointer-events-none text-right"><p className="font-display text-xl font-bold leading-none">{fmtNumber(n)}</p><p className="text-[11px] text-muted">{n === 1 ? "click" : "clicks"}</p></div>
-                  <Chip tone={expired ? "muted" : l.active ? "ok" : "muted"}>{expired ? "Expired" : l.active ? "Active" : "Paused"}</Chip>
-                  <div className="relative z-10 flex items-center gap-1">
-                    <form action={toggleLink}><input type="hidden" name="id" value={l.id} /><input type="hidden" name="active" value={String(!l.active)} /><button className="rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-subtle">{l.active ? "Pause" : "Resume"}</button></form>
-                    <form action={deleteLink}><input type="hidden" name="id" value={l.id} /><button aria-label="Delete link" className="rounded-lg p-1.5 text-danger hover:bg-subtle"><Trash2 size={15} /></button></form>
-                  </div>
-                  <ChevronRight size={18} className="pointer-events-none text-muted" />
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+        <LinksList links={items} />
       )}
     </div>
   );

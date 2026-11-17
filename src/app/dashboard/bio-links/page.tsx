@@ -1,4 +1,5 @@
-import { Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Sparkles, Trash2 } from "lucide-react";
 import { createBioLink, deleteBioLink } from "@/app/dashboard/actions";
 import { CopyButton } from "@/components/CopyButton";
 import { Button, Card, Empty, Field, PageHeader, Select } from "@/components/ui";
@@ -25,6 +26,25 @@ export default async function BioLinks({ searchParams }: { searchParams: Promise
   const untaggedViews = views.filter((r) => !r.bio_tag || !tagged.has(r.bio_tag)).length;
   const untaggedClicks = clicks.filter((r) => !r.bio_tag || !tagged.has(r.bio_tag)).length;
   const maxViews = Math.max(1, untaggedViews, ...bios.map((b) => count(views, b.tag)));
+
+  // last 7 days, per place, for the little trend bars
+  const days = Array.from({ length: 7 }, (_, i) => new Date(Date.now() - (6 - i) * 86_400_000).toISOString().slice(0, 10));
+  const trend = (tag: string | null) => days.map((d) => views.filter((r) => r.ts.slice(0, 10) === d && (tag === null ? !r.bio_tag || !tagged.has(r.bio_tag) : r.bio_tag === tag)).length);
+  const Trend = ({ data }: { data: number[] }) => {
+    const m = Math.max(1, ...data);
+    return <span className="inline-flex h-6 items-end gap-[3px]" aria-hidden>{data.map((n, i) => <i key={i} className="block w-1.5 rounded-sm" style={{ height: `${Math.max(12, (n / m) * 100)}%`, background: i === data.length - 1 ? "#FF5A36" : "#E4E1D8" }} />)}</span>;
+  };
+
+  // a plain-words comparison for the Insight card
+  const ranked = bios.map((b) => ({ b, v: count(views, b.tag), c: count(clicks, b.tag) })).sort((a, b) => b.v - a.v);
+  const rate = (x: { v: number; c: number }) => (x.v ? x.c / x.v : 0);
+  let insight = "";
+  if (ranked.length >= 2 && ranked[1].v > 0) {
+    const a = ranked[0], b2 = ranked[1];
+    const better = rate(b2) > rate(a) ? b2 : a, other = better === a ? b2 : a;
+    insight = `${a.b.label} brings ${Math.max(1, Math.round((a.v / b2.v) * 10) / 10)}× more visits than ${b2.b.label}${better !== a ? `, but ${b2.b.label} visitors click ${Math.round((rate(b2) - rate(a)) * 100)}% more` : ""}.`;
+    void other;
+  } else if (ranked.length === 1 && ranked[0].v > 0) insight = `${ranked[0].b.label} brought ${ranked[0].v} ${ranked[0].v === 1 ? "visit" : "visits"} this month.`;
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -55,8 +75,8 @@ export default async function BioLinks({ searchParams }: { searchParams: Promise
           <Empty title="No bio links yet" body="Add one above, then paste its link where you share your page." />
         ) : (
           <div className="-mx-2 overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead><tr className="text-xs text-muted"><th className="px-2 py-2 font-medium">Where</th><th className="px-2 font-medium">Your link</th><th className="px-2 text-right font-medium">Visits</th><th className="px-2 text-right font-medium">Link clicks</th><th className="px-2 text-right font-medium">Click rate</th><th className="px-2" /></tr></thead>
+            <table className="w-full min-w-[820px] text-left text-sm">
+              <thead><tr className="text-xs text-muted"><th className="px-2 py-2 font-medium">Where</th><th className="px-2 font-medium">Your link</th><th className="px-2 text-right font-medium">Visits</th><th className="px-2 text-right font-medium">Link clicks</th><th className="px-2 text-right font-medium">Click rate</th><th className="px-2 font-medium">Last 7 days</th><th className="px-2" /></tr></thead>
               <tbody className="divide-y divide-line">
                 {bios.map((b) => {
                   const p = PLATFORMS.find((x) => x.key === b.platform) ?? PLATFORMS[PLATFORMS.length - 1];
@@ -68,6 +88,7 @@ export default async function BioLinks({ searchParams }: { searchParams: Promise
                       <td className="px-2 text-right"><span className="font-bold">{fmtNumber(v)}</span><span className="ml-2 inline-block h-1.5 w-16 rounded-full bg-subtle align-middle"><i className="block h-full rounded-full bg-accent" style={{ width: `${(v / maxViews) * 100}%` }} /></span></td>
                       <td className="px-2 text-right">{fmtNumber(c)}</td>
                       <td className="px-2 text-right">{v ? `${pct(c, v)}%` : "—"}</td>
+                      <td className="px-2"><Trend data={trend(b.tag)} /></td>
                       <td className="px-2 text-right"><form action={deleteBioLink}><input type="hidden" name="id" value={b.id} /><button aria-label="Delete bio link" className="rounded-lg p-1.5 text-danger hover:bg-subtle"><Trash2 size={15} /></button></form></td>
                     </tr>
                   );
@@ -78,6 +99,7 @@ export default async function BioLinks({ searchParams }: { searchParams: Promise
                   <td className="px-2 text-right font-bold text-ink">{fmtNumber(untaggedViews)}</td>
                   <td className="px-2 text-right">{fmtNumber(untaggedClicks)}</td>
                   <td className="px-2 text-right">{untaggedViews ? `${pct(untaggedClicks, untaggedViews)}%` : "—"}</td>
+                  <td className="px-2"><Trend data={trend(null)} /></td>
                   <td />
                 </tr>
               </tbody>
@@ -85,6 +107,27 @@ export default async function BioLinks({ searchParams }: { searchParams: Promise
           </div>
         )}
       </Card>
+
+      {bios.length > 0 && (
+        <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_1fr]">
+          <Card title="Visits by bio link" sub="Last 30 days">
+            <ul className="space-y-3">
+              {ranked.map(({ b, v }) => (
+                <li key={b.id}>
+                  <div className="mb-1 flex justify-between text-sm"><span className="font-medium">{b.label}</span><span className="font-bold">{fmtNumber(v)}</span></div>
+                  <div className="h-2 rounded-full bg-subtle"><i className="block h-full rounded-full bg-accent" style={{ width: `${(v / maxViews) * 100}%` }} /></div>
+                </li>
+              ))}
+            </ul>
+          </Card>
+          <div className="rounded-[20px] bg-ink p-6 text-white">
+            <p className="flex items-center gap-2 text-xs font-semibold text-accent"><Sparkles size={15} /> Insight</p>
+            <p className="mt-3 font-display text-xl font-bold leading-snug">{insight || "Share your tagged links for a few days and we'll tell you which place works best."}</p>
+            <p className="mt-2 text-sm text-white/60">Try showing each place's visitors something different with Smart page.</p>
+            <Link href="/dashboard/smart" className="mt-4 inline-flex rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-ink">Set up a Smart page rule</Link>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
