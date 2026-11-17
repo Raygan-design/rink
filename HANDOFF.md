@@ -34,6 +34,7 @@ Migrations in `supabase/migrations/` are run by hand in the Supabase SQL editor,
 | `0002_socials.sql` | social icons on a page |
 | `0003_smart_rules.sql` | `pages.smart_rules` |
 | `0004_plans_and_protection.sql` | accounts and plans, plan limit functions and triggers, short-link rate limits and lock flags, reports, blocked domains |
+| `0005_free_short_links.sql` | **NOT RUN YET** — lets the landing page make short links with no account (nullable `links.owner`, `maker_hash`, 10/day cap) |
 
 A new migration must be a new numbered file and the owner must be told to run it (or run it with them) before the code that needs it ships.
 
@@ -90,7 +91,8 @@ The v2 redesign was approved and **is built and live**:
 
 ## Still to do (rough priority)
 
-0. **Mismatch to fix:** the landing page and plan list promise Pro "12 months" and Studio "All time" insights, but `historyDays` in `src/lib/plan-limits.ts` caps both at 90 days (and the range tabs cap at it). Either raise the code limits or change the wording, so we do not promise what the product does not do.
+0. **Run `supabase/migrations/0005_free_short_links.sql`** in the Supabase SQL editor. Until it runs, the "Just need a quick short link?" box on the landing page answers "Free short links aren't switched on yet".
+0b. **Mismatch to fix:** the landing page and plan list promise Pro "12 months" and Studio "All time" insights, but `historyDays` in `src/lib/plan-limits.ts` caps both at 90 days (and the range tabs cap at it). Either raise the code limits or change the wording, so we do not promise what the product does not do.
 1. Check the claimed-name flow end to end with a real new account (landing claim box, sign-up, email confirm, onboarding prefill). Only the first two steps were tested locally.
 2. Live test of add, undo, delete and duplicate on rinkbio.com, and clean up any test cards.
 3. Settings (design D6) and Bio links (D3) are only loosely aligned with the Figma designs.
