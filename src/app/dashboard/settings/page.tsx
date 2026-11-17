@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import Link from "next/link";
-import { signOut } from "@/app/(auth)/actions";
+import { connectGoogle, signOut } from "@/app/(auth)/actions";
 import { DeleteAccount, NameForm, PasswordRow } from "@/app/dashboard/settings/forms";
 import { CopyButton } from "@/components/CopyButton";
 import { Button, Card, Chip, PageHeader } from "@/components/ui";
@@ -24,6 +24,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const tab = TABS.find((t) => t.key === raw)?.key ?? "account";
   const { supabase, user, page } = await requirePage();
   const url = pageUrl(page.username);
+  const hasGoogle = user.identities?.some((i) => i.provider === "google") ?? false;
 
   let used = 0;
   if (tab === "billing") {
@@ -66,6 +67,21 @@ export default async function Settings({ searchParams }: { searchParams: Promise
               <div>
                 <p className="mb-1.5 text-[13px] font-semibold">Password</p>
                 <PasswordRow />
+              </div>
+              <div className="sm:col-span-2">
+                <p className="mb-1.5 text-[13px] font-semibold">Google</p>
+                {hasGoogle ? (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-line px-3.5 py-3 text-sm font-medium">
+                    <span className="flex items-center gap-2.5"><span className="font-display text-base font-bold text-[#4285F4]">G</span> Connected · sign in with Google or email</span><Chip tone="ok">On</Chip>
+                  </div>
+                ) : (
+                  <form action={connectGoogle}>
+                    <button className="flex w-full items-center justify-between gap-2 rounded-xl border border-line px-3.5 py-3 text-sm font-medium hover:bg-subtle">
+                      <span className="flex items-center gap-2.5"><span className="font-display text-base font-bold text-[#4285F4]">G</span> Connect Google</span><span className="text-[13px] font-semibold text-accent">Connect</span>
+                    </button>
+                  </form>
+                )}
+                <p className="mt-1.5 text-xs text-muted">Sign in with one tap next time. Your page and links stay the same.</p>
               </div>
             </div>
           </Card>

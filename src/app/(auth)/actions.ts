@@ -95,6 +95,18 @@ export async function signInWithGoogle() {
   redirect(data.url);
 }
 
+/** Link a Google identity to an account that signed up with email, so they can also sign in with Google. */
+export async function connectGoogle() {
+  if (!hasSupabase()) redirect("/dashboard/settings");
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.linkIdentity({
+    provider: "google",
+    options: { redirectTo: `${BRAND.siteUrl}/auth/callback?next=/dashboard/settings` },
+  });
+  if (error || !data?.url) redirect("/dashboard/settings?error=google");
+  redirect(data.url);
+}
+
 export async function signOut() {
   if (hasSupabase()) await (await createClient()).auth.signOut();
   redirect("/");

@@ -74,11 +74,16 @@ export function detectSource(opts: { ref?: string | null; tag?: string | null; r
   };
   const fromUA = (ua: string) => {
     const u = ua.toLowerCase();
-    if (/tiktok|musical_ly|bytedance/.test(u)) return "TikTok";
+    // In-app browser user-agents. Many apps (especially on Android) put their name here
+    // even when they send no referrer, so this is our most reliable signal for real traffic.
+    if (/tiktok|musical_ly|bytedance|trill/.test(u)) return "TikTok";
     if (/instagram/.test(u)) return "Instagram";
-    if (/fban|fbav|fb_iab/.test(u)) return "Facebook";
-    if (/snapchat/.test(u)) return "Snapchat";
-    if (/linkedinapp/.test(u)) return "LinkedIn";
+    if (/fban|fbav|fb_iab|fbios|\bfb_/.test(u)) return "Facebook";
+    if (/whatsapp/.test(u)) return "WhatsApp";
+    if (/telegram/.test(u)) return "Telegram";
+    if (/snapchat|snap /.test(u)) return "Snapchat";
+    if (/linkedinapp|linkedin/.test(u)) return "LinkedIn";
+    if (/twitter|twitterandroid/.test(u)) return "X";
     return null;
   };
   return norm(opts.ref) ?? norm(opts.tag) ?? norm(opts.referrer) ?? (opts.ua ? fromUA(opts.ua) : null);

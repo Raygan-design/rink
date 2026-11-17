@@ -110,7 +110,14 @@ export function SmartPanel({
         </div>
       )}
 
-      <p className="text-[11px] leading-relaxed text-muted">We work out where visitors come from using your links for each place, the app they opened your link in, and where they clicked from. We never store anyone’s IP address.</p>
+      {rules.length > 0 && (
+        <div className="rounded-2xl border border-line bg-app p-3.5">
+          <p className="text-[12px] font-semibold">Test a rule</p>
+          <p className="mt-1 text-[11px] leading-relaxed text-muted">Use <b>Viewing as</b> above to preview any visitor. To try it for real, open your page with <b>?ref=tiktok</b> on the end, or share the matching link under <b>Links → Where you share</b>. Country and “been here before” rules fire on their own.</p>
+        </div>
+      )}
+
+      <p className="text-[11px] leading-relaxed text-muted">We work out where visitors come from using the link they tapped, the app they opened it in, and where they clicked from. Some apps (like WhatsApp on iPhone) hide this, so for those share your tagged link under <b>Links → Where you share</b>. We never store anyone’s IP address.</p>
 
       {editing && <RuleModal rule={editing} blocks={blocks} onClose={() => setEditing(null)} onSave={save} />}
     </div>

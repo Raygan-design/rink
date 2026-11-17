@@ -952,24 +952,6 @@ function DesignPanel({
   return (
     <div className="space-y-7">
       <section>
-        <PanelTitle title="Themes" sub="a full look in one tap" />
-        <div className="grid grid-cols-3 gap-2.5">
-          {VIBES.map((v) => {
-            const on = t.bg === v.theme.bg && t.button === v.theme.button && t.font === v.theme.font;
-            return (
-              <button key={v.key} type="button" onClick={() => onTheme(v.theme)} className={choice(on)}>
-                <span className="flex h-[86px] w-full flex-col items-center gap-1.5 rounded-xl p-2" style={{ background: v.theme.bg }}>
-                  <i className="block h-4 w-4 rounded-full" style={{ background: v.theme.accent }} />
-                  {[0, 1, 2].map((i) => <i key={i} className="block h-3.5 w-full" style={{ background: v.theme.button, borderRadius: Math.min(v.theme.radius, 8) }} />)}
-                </span>
-                <span className="text-xs font-semibold" style={{ fontFamily: FONTS[v.theme.font]?.stack }}>{v.name}</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <section>
         <PanelTitle title="Layout" />
         <div className="grid grid-cols-3 gap-2.5">
           {([["list", "List"], ["bento", "Bento"], ["featured", "Featured"]] as const).map(([k, n]) => (
@@ -1075,6 +1057,25 @@ function DesignPanel({
               ))}
             </div>
           </div>
+        </div>
+      </section>
+
+      <section>
+        <PanelTitle title="Quick starts" sub="a whole look in one tap — tweak anything above" />
+        <div className="grid grid-cols-4 gap-2">
+          {VIBES.map((v) => {
+            const on = t.bg === v.theme.bg && t.button === v.theme.button && t.font === v.theme.font;
+            return (
+              <button key={v.key} type="button" onClick={() => onTheme(v.theme)}
+                className={cx("flex flex-col items-center gap-1 rounded-xl border bg-surface p-1.5 text-center", on ? "border-2 border-ink" : "border-line hover:border-ink/30")}>
+                <span className="flex h-[46px] w-full flex-col items-center gap-1 rounded-lg p-1.5" style={{ background: v.theme.bg }}>
+                  <i className="block h-2.5 w-2.5 rounded-full" style={{ background: v.theme.accent }} />
+                  {[0, 1].map((i) => <i key={i} className="block h-2 w-full" style={{ background: v.theme.button, borderRadius: Math.min(v.theme.radius, 6) }} />)}
+                </span>
+                <span className="text-[10px] font-semibold leading-none" style={{ fontFamily: FONTS[v.theme.font]?.stack }}>{v.name}</span>
+              </button>
+            );
+          })}
         </div>
       </section>
 
