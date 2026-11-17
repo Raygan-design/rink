@@ -1,0 +1,219 @@
+import type { CSSProperties, ReactNode } from "react";
+import { ArrowUpRight, Clock, Heart, Image as ImageIcon, MapPin, MessageCircle, Music, Play } from "lucide-react";
+import { FONTS } from "@/lib/font-stacks";
+import type { BlockRow, BlockSize, PageRow } from "@/lib/types";
+import { hostOf, readableOn } from "@/lib/utils";
+
+type Variant = "bento" | "list" | "hero";
+
+interface Props {
+  page: Pick<PageRow, "display_name" | "bio" | "avatar_url" | "layout" | "theme" | "username">;
+  blocks: BlockRow[];
+  /** bio link tag, forwarded to short links so clicks can be attributed to it */
+  tag?: string;
+  /** inside the dashboard: nothing is clickable */
+  preview?: boolean;
+}
+
+export function isLive(b: BlockRow, now = Date.now()) {
+  if (!b.visible) return false;
+  if (b.starts_at && new Date(b.starts_at).getTime() > now) return false;
+  if (b.ends_at && new Date(b.ends_at).getTime() < now) return false;
+  return true;
+}
+
+function hrefFor(b: BlockRow, tag?: string): string | null {
+  if (b.link) return `/l/${b.link.slug}${tag ? `?t=${tag}` : ""}`;
+  if (b.kind === "whatsapp" && b.data.phone) {
+    const text = b.data.message ? `?text=${encodeURIComponent(b.data.message)}` : "";
+    return `https://wa.me/${b.data.phone.replace(/\D/g, "")}${text}`;
+  }
+  if (b.kind === "map" && b.data.address) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.data.address)}`;
+  }
+  return b.data.url || null;
+}
+
+const SPAN: Record<BlockSize, string> = {
+  s: "col-span-1 row-span-1",
+  w: "col-span-2 row-span-1",
+  t: "col-span-1 row-span-2",
+  l: "col-span-2 row-span-2",
+  full: "col-span-2",
+};
+
+function remaining(iso?: string) {
+  if (!iso) return null;
+  const ms = new Date(iso).getTime() - Date.now();
+  if (Number.isNaN(ms)) return null;
+  if (ms <= 0) return "Live now";
+  const d = Math.floor(ms / 86_400_000), h = Math.floor((ms % 86_400_000) / 3_600_000), m = Math.floor((ms % 3_600_000) / 60_000);
+  return `${String(d).padStart(2, "0")}d  ${String(h).padStart(2, "0")}h  ${String(m).padStart(2, "0")}m`;
+}
+
+function Tile({ b, variant, page, tag, preview }: { b: BlockRow; variant: Variant; page: Props["page"]; tag?: string; preview?: boolean }) {
+  const t = page.theme;
+  const href = hrefFor(b, tag);
+  const title = b.data.title || b.link?.title || "";
+  const sub = b.data.subtitle || (b.link ? hostOf(b.link.destination) : b.data.url ? hostOf(b.data.url) : "");
+  const compact = variant === "list";
+  const hero = variant === "hero";
+
+  let bg = t.button, fg = t.buttonText, body: ReactNode, extra: CSSProperties = {};
+
+  switch (b.kind) {
+    case "whatsapp":
+      bg = "#25D366"; fg = "#14130F";
+      body = <Stack icon={<MessageCircle size={22} />} title={title || "Chat on WhatsApp"} sub={sub || "Replies fast"} compact={compact} />;
+      break;
+    case "tip":
+      bg = `color-mix(in srgb, ${t.accent} 22%, white)`; fg = "#14130F";
+      body = <Stack icon={<Heart size={22} color={t.accent} />} title={title || "Send a tip"} sub={sub} compact={compact} />;
+      break;
+    case "map":
+      bg = "#FFE9C7"; fg = "#14130F";
+      body = <Stack icon={<MapPin size={22} color="#7C2D12" />} title={title || b.data.address || "Find us"} sub="Get directions" compact={compact} />;
+      break;
+    case "video":
+      bg = "#14130F"; fg = "#FFFFFF";
+      body = <Stack icon={<Play size={22} />} title={title || "Watch"} sub={sub} compact={compact} />;
+      break;
+    case "music":
+      bg = "#1ED760"; fg = "#14130F";
+      body = <Stack icon={<Music size={22} />} title={title || "Listen"} sub={sub} compact={compact} />;
+      break;
+    case "photo":
+      bg = "#14130F"; fg = "#FFFFFF";
+      if (b.data.image) extra = { backgroundImage: `url(${b.data.image})`, backgroundSize: "cover", backgroundPosition: "center" };
+      body = <Stack icon={<ImageIcon size={22} />} title={title} sub={sub} compact={compact} />;
+      break;
+    case "now":
+      bg = "#FFFFFF"; fg = "#14130F";
+      body = (
+        <div className="flex h-full flex-col justify-between">
+          <div className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.14em] opacity-60"><Clock size={13} /> NOW</div>
+          <div>
+            <div className="mb-2 flex items-end gap-[3px]">{[10, 18, 13, 22].map((h, i) => <i key={i} className="block w-1 rounded-sm" style={{ height: h, background: t.accent }} />)}</div>
+            <p className="text-[13px] font-semibold leading-snug">{b.data.text || title}</p>
+          </div>
+        </div>
+      );
+      break;
+    case "countdown":
+      bg = `linear-gradient(135deg, ${t.accent}, #7C2D12)`; fg = "#FFFFFF";
+      body = (
+        <div className="flex h-full flex-col justify-between">
+          <span className="text-[10px] font-semibold tracking-[0.14em] opacity-80">{(b.data.label || "COMING SOON").toUpperCase()}</span>
+          <div>
+            <p className="text-[22px] font-bold leading-tight" style={{ letterSpacing: "-0.03em" }}>{title}</p>
+            <p className="mt-1 text-xs font-semibold opacity-80">{remaining(b.data.at) ?? ""}</p>
+          </div>
+        </div>
+      );
+      break;
+    case "note":
+      bg = `color-mix(in srgb, ${t.accent} 14%, white)`; fg = "#14130F";
+      body = <p className="self-center text-[15px] font-medium leading-snug">{b.data.text || title}</p>;
+      break;
+    default: // link
+      body = (
+        <div className="flex h-full flex-col justify-between">
+          <ArrowUpRight size={18} className="self-end opacity-50" />
+          <div>
+            <p className={compact ? "text-[15px] font-semibold" : "text-base font-semibold leading-snug"}>{title}</p>
+            {sub && !compact && <p className="mt-0.5 text-xs opacity-60">{sub}</p>}
+          </div>
+        </div>
+      );
+  }
+
+  const style: CSSProperties = { background: bg, color: fg, borderRadius: t.radius + (hero ? 8 : 0), ...extra };
+  const cls = [
+    "relative block overflow-hidden p-4 transition active:scale-[0.99]",
+    variant === "bento" ? `${SPAN[b.size]} min-h-[148px]` : "",
+    compact ? "py-4 text-center" : "",
+    hero ? "min-h-[220px]" : "",
+  ].join(" ");
+
+  const inner = compact && !["whatsapp", "tip", "map", "video", "music", "photo"].includes(b.kind)
+    ? <p className="text-[15px] font-semibold">{title}</p>
+    : body;
+
+  if (!href || preview) return <div className={cls} style={style}>{inner}</div>;
+  return <a href={href} className={cls} style={style} target={b.link ? undefined : "_blank"} rel="noopener noreferrer">{inner}</a>;
+}
+
+function Stack({ icon, title, sub, compact }: { icon: ReactNode; title: string; sub?: string; compact?: boolean }) {
+  if (compact) return <div className="flex items-center justify-center gap-2.5 text-[15px] font-semibold">{icon}{title}</div>;
+  return (
+    <div className="flex h-full flex-col justify-between">
+      {icon}
+      <div>
+        <p className="text-[15px] font-bold leading-snug">{title}</p>
+        {sub && <p className="mt-0.5 text-xs opacity-60">{sub}</p>}
+      </div>
+    </div>
+  );
+}
+
+export function PublicPage({ page, blocks, tag, preview }: Props) {
+  const t = page.theme;
+  const live = blocks.filter((b) => isLive(b)).sort((a, b) => a.position - b.position);
+  const textOnBg = t.text || readableOn(t.bg);
+  const initial = (page.display_name || page.username || "?").slice(0, 1).toUpperCase();
+
+  const renderHeading = (b: BlockRow) => (
+    <h2 key={b.id} className="col-span-2 mt-3 text-lg font-bold" style={{ letterSpacing: "-0.02em" }}>{b.data.title || b.data.text}</h2>
+  );
+
+  let content: ReactNode;
+  if (page.layout === "bento") {
+    content = (
+      <div className="grid grid-cols-2 gap-2.5" style={{ gridAutoRows: "minmax(148px, auto)" }}>
+        {live.map((b) => b.kind === "heading" ? renderHeading(b) : <Tile key={b.id} b={b} variant="bento" page={page} tag={tag} preview={preview} />)}
+      </div>
+    );
+  } else if (page.layout === "featured") {
+    const first = live.find((b) => b.kind !== "heading");
+    content = (
+      <div className="flex flex-col gap-2.5">
+        {first && <Tile b={first} variant="hero" page={page} tag={tag} preview={preview} />}
+        {live.filter((b) => b !== first).map((b) => b.kind === "heading"
+          ? <h2 key={b.id} className="mt-3 text-lg font-bold">{b.data.title || b.data.text}</h2>
+          : <Tile key={b.id} b={b} variant="list" page={page} tag={tag} preview={preview} />)}
+      </div>
+    );
+  } else {
+    content = (
+      <div className="flex flex-col gap-2.5">
+        {live.map((b) => b.kind === "heading"
+          ? <h2 key={b.id} className="mt-3 text-lg font-bold">{b.data.title || b.data.text}</h2>
+          : <Tile key={b.id} b={b} variant="list" page={page} tag={tag} preview={preview} />)}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={preview ? "min-h-full px-5 py-9" : "min-h-dvh px-5 py-12"}
+      style={{ background: t.bg, color: textOnBg, fontFamily: FONTS[t.font]?.stack }}
+    >
+      <div className="mx-auto max-w-[440px]">
+        <header className="mb-6 flex items-center gap-4">
+          {page.avatar_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={page.avatar_url} alt="" className="h-16 w-16 rounded-full object-cover" />
+          ) : (
+            <div className="grid h-16 w-16 shrink-0 place-items-center rounded-full text-2xl font-bold" style={{ background: t.accent, color: readableOn(t.accent) }}>{initial}</div>
+          )}
+          <div className="min-w-0">
+            <h1 className="truncate text-[22px] font-bold leading-tight" style={{ letterSpacing: "-0.03em" }}>{page.display_name || `@${page.username}`}</h1>
+            {page.bio && <p className="mt-1 text-[13px] leading-snug opacity-70">{page.bio}</p>}
+          </div>
+        </header>
+        {content}
+        <footer className="mt-10 text-center text-[11px] font-medium opacity-50">Made with loop</footer>
+      </div>
+    </div>
+  );
+}

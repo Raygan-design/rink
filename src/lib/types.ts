@@ -1,0 +1,89 @@
+export type Layout = "list" | "bento" | "featured";
+export type BlockSize = "s" | "w" | "t" | "l" | "full";
+export type FontKey = "space-grotesk" | "inter" | "dm-sans" | "poppins" | "playfair" | "fraunces";
+
+export type BlockKind =
+  | "link" | "heading" | "note" | "now" | "countdown"
+  | "whatsapp" | "tip" | "map" | "video" | "music" | "photo";
+
+export interface Theme {
+  bg: string;
+  text: string;
+  accent: string;
+  button: string;
+  buttonText: string;
+  radius: number;
+  font: FontKey;
+}
+
+export const DEFAULT_THEME: Theme = {
+  bg: "#FFE9E3",
+  text: "#14130F",
+  accent: "#FF5A36",
+  button: "#FFFFFF",
+  buttonText: "#14130F",
+  radius: 18,
+  font: "space-grotesk",
+};
+
+export interface PageRow {
+  id: string;
+  owner: string;
+  username: string;
+  display_name: string;
+  bio: string;
+  avatar_url: string | null;
+  layout: Layout;
+  use_case: string | null;
+  theme: Theme;
+  published: boolean;
+  created_at: string;
+}
+
+export interface LinkRow {
+  id: string;
+  owner: string;
+  slug: string;
+  title: string;
+  destination: string;
+  active: boolean;
+  expires_at: string | null;
+  password_hash: string | null;
+  created_at: string;
+}
+
+export interface BlockRow {
+  id: string;
+  page_id: string;
+  kind: BlockKind;
+  size: BlockSize;
+  position: number;
+  data: Record<string, string>;
+  link_id: string | null;
+  visible: boolean;
+  starts_at: string | null;
+  ends_at: string | null;
+  link?: Pick<LinkRow, "slug" | "destination" | "title"> | null;
+}
+
+export interface EventRow {
+  ts: string;
+  country: string | null;
+  city: string | null;
+  device: string | null;
+  browser: string | null;
+  os: string | null;
+  referrer: string | null;
+  bio_tag: string | null;
+  visitor_hash: string | null;
+}
+
+export const BLOCK_KIND_LABEL: Record<BlockKind, string> = {
+  link: "Link", heading: "Heading", note: "Note", now: "Now",
+  countdown: "Countdown", whatsapp: "WhatsApp", tip: "Tip jar",
+  map: "Map", video: "Video", music: "Music", photo: "Photo",
+};
+
+export const SIZE_LABEL: Record<BlockSize, string> = {
+  s: "Small", w: "Wide", t: "Tall", l: "Large", full: "Full",
+};

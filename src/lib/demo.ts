@@ -1,0 +1,33 @@
+import type { BlockRow, Layout, PageRow } from "@/lib/types";
+import { DEFAULT_THEME } from "@/lib/types";
+
+/** Sample content so the product can be previewed without a database. */
+export function demoPage(layout: Layout): PageRow {
+  return {
+    id: "demo", owner: "demo", username: "ayorivers", display_name: "Ayo Rivers",
+    bio: "Afrosoul singer in Lagos. New single out Friday.", avatar_url: null,
+    layout, use_case: "musician", theme: DEFAULT_THEME, published: true, created_at: new Date().toISOString(),
+  };
+}
+
+let n = 0;
+const block = (kind: BlockRow["kind"], size: BlockRow["size"], data: Record<string, string>): BlockRow => ({
+  id: `demo-${++n}`, page_id: "demo", kind, size, position: n, data, link_id: null, visible: true,
+  starts_at: null, ends_at: null, link: null,
+});
+
+export function demoBlocks(): BlockRow[] {
+  n = 0;
+  const inThree = new Date(Date.now() + 2 * 86_400_000 + 14 * 3_600_000).toISOString();
+  return [
+    block("countdown", "w", { title: "Midnight in Lagos", label: "New single", at: inThree }),
+    block("now", "s", { text: "Listening to City Boys, Burna Boy" }),
+    block("music", "s", { title: "Listen on Spotify", subtitle: "4.2k monthly listeners", url: "https://open.spotify.com" }),
+    block("photo", "t", { title: "Studio, Surulere" }),
+    block("whatsapp", "s", { title: "Book me on WhatsApp", phone: "2348000000000" }),
+    block("tip", "s", { title: "Send a tip", url: "https://example.com/tip" }),
+    block("note", "w", { text: "“Music is how I say what I can't text.”" }),
+    block("link", "w", { title: "Watch on YouTube", url: "https://youtube.com" }),
+    block("link", "w", { title: "Shop my presets", url: "https://example.com/shop" }),
+  ];
+}
