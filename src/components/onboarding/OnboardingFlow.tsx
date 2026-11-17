@@ -7,6 +7,7 @@ import { BrandTile } from "@/components/BrandIcon";
 import { AddPicker } from "@/components/editor/AddPicker";
 import { HandleInput } from "@/components/HandleInput";
 import { Logo } from "@/components/Logo";
+import { CLAIM_KEY } from "@/components/landing/ClaimForm";
 import { PublicPage } from "@/components/public/PublicPage";
 import { BRAND } from "@/lib/brand";
 import { FONTS } from "@/lib/font-stacks";
@@ -44,6 +45,14 @@ export function OnboardingFlow({ defaultName }: { defaultName: string }) {
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const [picking, setPicking] = useState(false);
+
+  // a name picked on the landing page comes along through sign-up
+  useEffect(() => {
+    try {
+      const c = localStorage.getItem(CLAIM_KEY);
+      if (c) { setUsername((u) => u || c); localStorage.removeItem(CLAIM_KEY); }
+    } catch {}
+  }, []);
 
   // availability check, debounced; when taken, offer free names
   useEffect(() => {
