@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connectGoogle, signOut } from "@/app/(auth)/actions";
 import { DeleteAccount, NameForm, PasswordRow } from "@/app/dashboard/settings/forms";
 import { CopyButton } from "@/components/CopyButton";
+import { GoogleIcon } from "@/components/GoogleIcon";
 import { Button, Card, Chip, PageHeader } from "@/components/ui";
 import { BillingPlans } from "@/components/settings/BillingPlans";
 import { pageUrl } from "@/lib/brand";
@@ -72,12 +73,12 @@ export default async function Settings({ searchParams }: { searchParams: Promise
                 <p className="mb-1.5 text-[13px] font-semibold">Google</p>
                 {hasGoogle ? (
                   <div className="flex items-center justify-between gap-2 rounded-xl border border-line px-3.5 py-3 text-sm font-medium">
-                    <span className="flex items-center gap-2.5"><span className="font-display text-base font-bold text-[#4285F4]">G</span> Connected · sign in with Google or email</span><Chip tone="ok">On</Chip>
+                    <span className="flex items-center gap-2.5"><GoogleIcon /> Connected · sign in with Google or email</span><Chip tone="ok">On</Chip>
                   </div>
                 ) : (
                   <form action={connectGoogle}>
                     <button className="flex w-full items-center justify-between gap-2 rounded-xl border border-line px-3.5 py-3 text-sm font-medium hover:bg-subtle">
-                      <span className="flex items-center gap-2.5"><span className="font-display text-base font-bold text-[#4285F4]">G</span> Connect Google</span><span className="text-[13px] font-semibold text-accent">Connect</span>
+                      <span className="flex items-center gap-2.5"><GoogleIcon /> Connect Google</span><span className="text-[13px] font-semibold text-accent">Connect</span>
                     </button>
                   </form>
                 )}

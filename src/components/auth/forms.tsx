@@ -6,6 +6,7 @@ import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { useState } from "react";
 import { login, requestReset, resendConfirmation, signInWithGoogle, signup, updatePassword, type FormState } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui";
+import { GoogleIcon } from "@/components/GoogleIcon";
 
 const input = "w-full rounded-xl border border-line bg-surface px-3.5 py-3 text-sm placeholder:text-muted/70 focus:border-ink";
 
@@ -51,7 +52,7 @@ export function GoogleButton() {
   return (
     <form action={signInWithGoogle}>
       <button className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-line bg-surface px-5 py-3 text-sm font-semibold hover:bg-subtle">
-        <span className="font-display text-base font-bold text-[#4285F4]">G</span> Continue with Google
+        <GoogleIcon /> Continue with Google
       </button>
     </form>
   );
