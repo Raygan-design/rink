@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { guessTitle } from "@/lib/blocks";
-import { RESERVED_USERNAMES } from "@/lib/brand";
+import { BRAND, RESERVED_USERNAMES } from "@/lib/brand";
 import { insertShortLink } from "@/lib/links";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -17,7 +17,7 @@ export async function checkUsername(raw: string): Promise<{ ok: boolean; reason?
   if (RESERVED_USERNAMES.has(name)) return { ok: false, reason: "That name is reserved." };
   if (!hasAdmin()) return { ok: true };
   const { data } = await createAdmin().from("pages").select("id").eq("username", name).maybeSingle();
-  return data ? { ok: false, reason: `loop.link/${name} is already taken.` } : { ok: true };
+  return data ? { ok: false, reason: `${BRAND.host}/${name} is already taken.` } : { ok: true };
 }
 
 export interface OnboardingInput {

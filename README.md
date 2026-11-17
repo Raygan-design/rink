@@ -1,4 +1,4 @@
-# loop
+# Rink
 
 A link in bio that feels like you. Free for creators.
 
@@ -7,7 +7,7 @@ A link in bio that feels like you. Free for creators.
 - **Bio links:** use a different link in each place you share your page (`/ayorivers/ig`, `/ayorivers/tt`). The dashboard shows which one brings visitors and which one gets clicks. This is separate from short links.
 - **Link protection:** pause a link, set an expiry date, or ask for a password.
 
-> **"loop" is a working name.** Change it in `src/lib/brand.ts` and `package.json` when the real name is picked.
+> **Rink** — domain: rinkbio.com. The name lives in `src/lib/brand.ts` and `package.json`.
 
 Designs live in Figma: [LINK-IN-BIO](https://www.figma.com/design/JFx6xfToTFkVaLvJ6dDMJt/LINK-IN-BIO).
 

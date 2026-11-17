@@ -1,6 +1,10 @@
-// Working name. Change it here and in package.json when the real name is picked.
+// Product name. Domain: rinkbio.com (shown in addresses; real links use NEXT_PUBLIC_SITE_URL).
 export const BRAND = {
-  name: "loop",
+  /** the lowercase wordmark */
+  name: "rink",
+  /** the name inside sentences */
+  displayName: "Rink",
+  host: "rinkbio.com",
   tagline: "A link in bio that feels like you.",
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3100",
 };

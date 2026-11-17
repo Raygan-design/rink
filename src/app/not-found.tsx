@@ -9,7 +9,7 @@ export default function NotFound() {
         <Logo className="mb-8" />
         <h1 className="font-display text-4xl font-bold">This page doesn&apos;t exist</h1>
         <p className="mt-2 text-muted">The link may be wrong, or the name isn&apos;t taken yet.</p>
-        <LinkButton href="/signup" kind="accent" className="mt-6">Claim it on {BRAND.name}</LinkButton>
+        <LinkButton href="/signup" kind="accent" className="mt-6">Claim it on {BRAND.displayName}</LinkButton>
       </div>
     </main>
   );

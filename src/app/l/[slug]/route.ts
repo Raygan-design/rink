@@ -4,7 +4,7 @@ import { logClick, requestMeta } from "@/lib/track";
 import type { LinkRow } from "@/lib/types";
 
 /**
- * Short link redirect: loop.link/l/pod → destination.
+ * Short link redirect: rinkbio.com/l/pod → destination.
  * The click is logged after the redirect is sent, so it adds no delay.
  * A 302 (not 301) keeps browsers from caching it, so every click reaches us.
  */

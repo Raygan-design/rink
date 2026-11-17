@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { ArrowUpRight, Clock, Globe, Heart, Image as ImageIcon, MapPin, MessageCircle, Music, Play } from "lucide-react";
+import { BRAND as SITE } from "@/lib/brand";
 import { FONTS } from "@/lib/font-stacks";
 import type { BlockRow, BlockSize, PageRow } from "@/lib/types";
 import { hostOf, readableOn } from "@/lib/utils";
@@ -306,7 +307,7 @@ export function PublicPage({ page, blocks, tag, preview, greeting }: Props) {
         )}
         {content}
         {!preview && page.id && <SeenMarker pageId={page.id} />}
-        <footer className="mt-10 text-center text-[11px] font-medium opacity-50">Made with loop</footer>
+        <footer className="mt-10 text-center text-[11px] font-medium opacity-50">Made with {SITE.displayName}</footer>
       </div>
     </div>
   );

@@ -20,7 +20,7 @@ export default async function LinkState({ params }: { params: Promise<{ state: s
         <div className="mx-auto mb-5 grid h-16 w-16 place-items-center rounded-full bg-accent-soft text-accent"><Icon size={28} /></div>
         <h1 className="font-display text-3xl font-bold">{s.title}</h1>
         <p className="mt-2 text-muted">{s.body}</p>
-        <Link href="/" className="mt-6 inline-block rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-white">Make your own page on {BRAND.name}</Link>
+        <Link href="/" className="mt-6 inline-block rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-white">Make your own page on {BRAND.displayName}</Link>
       </div>
     </main>
   );

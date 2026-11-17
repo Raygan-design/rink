@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { ArrowLeft, ArrowRight, Check, Plus, X } from "lucide-react";
 import { checkUsername, completeOnboarding } from "@/app/onboarding/actions";
 import { Logo } from "@/components/Logo";
+import { BRAND } from "@/lib/brand";
 import { PublicPage } from "@/components/public/PublicPage";
 import { Button, Field, TextArea } from "@/components/ui";
 import { AddPicker } from "@/components/editor/AddPicker";
@@ -127,7 +128,7 @@ export function OnboardingFlow({ defaultName }: { defaultName: string }) {
                 <label className="mb-1.5 block text-[13px] font-semibold" htmlFor="handle">Your link</label>
                 <div className={cx("flex items-center rounded-xl border bg-surface px-3.5 py-3 text-sm",
                   avail.state === "ok" ? "border-ok" : avail.state === "bad" ? "border-danger" : "border-line")}>
-                  <span className="text-muted">loop.link/</span>
+                  <span className="text-muted">{BRAND.host}/</span>
                   <input id="handle" value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g, ""))}
                     placeholder="yourname" className="min-w-0 flex-1 bg-transparent font-medium outline-none" maxLength={30} />
                   {avail.state === "checking" && <span className="text-xs text-muted">Checking…</span>}

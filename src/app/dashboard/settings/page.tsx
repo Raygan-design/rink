@@ -91,7 +91,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
               ))}
             </ol>
           </Card>
-          <p className="rounded-xl bg-accent-soft px-4 py-3 text-[13px]">Custom domains arrive with the Pro plan. Your loop link keeps working in the meantime.</p>
+          <p className="rounded-xl bg-accent-soft px-4 py-3 text-[13px]">Custom domains arrive with the Pro plan. Your Rink link keeps working in the meantime.</p>
         </div>
       )}
 

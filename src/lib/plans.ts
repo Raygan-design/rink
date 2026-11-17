@@ -22,7 +22,7 @@ export const PLANS: Plan[] = [
     features: [
       { t: "Unlimited links and tiles" }, { t: "List, Bento and Featured layouts" }, { t: "Playground, themes, fonts and card pictures" },
       { t: "YouTube and Spotify players" }, { t: "Short links, 1,000 tracked clicks a month" }, { t: "3 bio links · 1 Smart page rule" },
-      { t: "7-day analytics · QR code" }, { t: "“Made with loop” footer" },
+      { t: "7-day analytics · QR code" }, { t: "“Made with Rink” footer" },
     ],
   },
   {
