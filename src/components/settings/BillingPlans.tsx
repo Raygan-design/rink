@@ -40,8 +40,8 @@ export function BillingPlans({ mode = "settings" }: { mode?: "settings" | "publi
           const price = yearly ? p.yearly : p.monthly;
           const dark = p.hot && !pub;
           return (
-            <div key={p.key} className={cx("flex flex-col p-6", pub ? "rounded-3xl bg-surface p-7" : "min-h-[440px] rounded-[22px]", dark ? "bg-ink text-white" : pub && p.hot ? "border-2 border-accent" : "border border-line bg-surface")}>
-              <div className="flex items-center justify-between"><h3 className="font-display text-xl font-bold">{p.name}</h3>{p.hot && <Chip>Most popular</Chip>}</div>
+            <div key={p.key} className={cx("flex flex-col p-6", pub ? cx("rounded-3xl bg-surface", p.hot ? "p-[27px]" : "p-7") : "min-h-[440px] rounded-[22px]", dark ? "bg-ink text-white" : pub && p.hot ? "border-2 border-accent" : "border border-line bg-surface")}>
+              <div className="flex h-8 items-center justify-between"><h3 className="font-display text-xl font-bold">{p.name}</h3>{p.hot && <Chip>Most popular</Chip>}</div>
               <p className={cx("font-display font-bold", pub ? "mt-3 text-[44px] leading-none" : "mt-4 text-4xl")}>{cedi(price)}</p>
               <p className={cx("text-xs", dark ? "text-white/60" : "text-muted")}>{p.key === "free" ? "forever" : yearly ? "/ month, billed yearly" : "/ month, billed monthly"}</p>
               <p className={cx("mt-1 h-4 text-[11px] font-semibold", dark ? "text-[#FFB4A3]" : "text-accent")}>
@@ -58,9 +58,9 @@ export function BillingPlans({ mode = "settings" }: { mode?: "settings" | "publi
                 ))}
               </ul>
               {mode === "public" && p.key === "free" ? (
-                <Link href="/signup" className="mt-6 rounded-xl bg-ink py-3 text-center text-sm font-semibold text-white">Create your page, free</Link>
+                <Link href="/signup" className="mt-6 rounded-xl border border-transparent bg-ink py-3 text-center text-sm font-semibold text-white">Create your page, free</Link>
               ) : (
-                <button disabled className={cx("mt-6 rounded-xl py-3 text-sm font-semibold", p.hot ? "bg-accent text-white opacity-75" : "border border-line opacity-75")}>
+                <button disabled className={cx("mt-6 rounded-xl py-3 text-sm font-semibold", p.hot ? "border border-transparent bg-accent text-white opacity-75" : "border border-line opacity-75")}>
                   {p.key === "free" ? (mode === "public" ? "Free forever" : "Current plan") : "Coming soon"}
                 </button>
               )}
