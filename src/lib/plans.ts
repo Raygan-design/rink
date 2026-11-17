@@ -20,7 +20,7 @@ export const PLANS: Plan[] = [
   {
     key: "free", name: "Free", yearly: 0, monthly: 0,
     features: [
-      { t: "Unlimited links and tiles" }, { t: "List, Bento and Featured layouts" }, { t: "Playground, themes, fonts and card pictures" },
+      { t: "Unlimited links and tiles" }, { t: "List, Bento and Featured layouts" }, { t: "Themes, fonts and card pictures" },
       { t: "YouTube and Spotify players" }, { t: "Short links, 1,000 tracked clicks a month" }, { t: "3 bio links · 1 Smart page rule" },
       { t: "7-day analytics · QR code" }, { t: "“Made with Rink” footer" },
     ],

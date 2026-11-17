@@ -13,7 +13,6 @@ import { BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
 import { CopyButton } from "@/components/CopyButton";
 import { AddPicker } from "@/components/editor/AddPicker";
 import { ShareModal, SocialsEditor } from "@/components/editor/extras";
-import { Playground } from "@/components/editor/Playground";
 import { PublicPage } from "@/components/public/PublicPage";
 import { FIELDS, LOOKS } from "@/lib/blocks";
 import { embedFor } from "@/lib/embeds";
@@ -56,7 +55,7 @@ export function PageEditor({
 }: { initialPage: PageState; initialBlocks: BlockRow[]; welcome?: boolean }) {
   const [page, setPage] = useState<PageState>(initialPage);
   const [blocks, setBlocks] = useState<BlockRow[]>(initialBlocks);
-  const [tab, setTab] = useState<"links" | "design" | "playground">("links");
+  const [tab, setTab] = useState<"links" | "design">("links");
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -261,26 +260,13 @@ export function PageEditor({
 
           {/* tabs */}
           <div className="inline-flex rounded-xl bg-subtle p-1">
-            {(["links", "design", "playground"] as const).map((t) => (
+            {(["links", "design"] as const).map((t) => (
               <button key={t} onClick={() => setTab(t)}
                 className={cx("rounded-lg px-5 py-2 text-sm", tab === t ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted")}>
-                {t === "links" ? "Links" : t === "design" ? "Design" : "Playground"}
+                {t === "links" ? "Links" : "Design"}
               </button>
             ))}
           </div>
-
-          {tab === "playground" && (
-            <Playground
-              page={page} blocks={blocks}
-              onPatch={(id, p) => patchBlock(id, p)}
-              onDelete={removeBlock}
-              onMove={move}
-              onReorder={(next) => { setBlocks(next); persistOrder(next); }}
-              onLayout={(l) => patchPage({ layout: l }, "design")}
-              onEdit={(id) => { setTab("links"); setTimeout(() => document.getElementById(`block-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 80); }}
-              customise={(b) => <StylePanel block={b} layout={page.layout} onPatch={(p) => patchBlock(b.id, p)} track={track} />}
-            />
-          )}
 
           {tab === "links" && (
             <div className="space-y-4">

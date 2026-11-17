@@ -15,7 +15,7 @@ const STEPS = [
 ];
 
 const FAQ = [
-  ["Is it really free?", "Yes. The Free plan has unlimited links, every layout, the Playground, short links with click tracking and a QR code. No card needed."],
+  ["Is it really free?", "Yes. The Free plan has unlimited links, every layout, short links with click tracking and a QR code. No card needed."],
   ["When do paid plans start?", "Paid plans are coming soon. Until then everything is free. We'll tell you before anything changes."],
   ["How will I pay?", "Mobile money, card or bank transfer, in cedis. Every paid plan starts with a 7-day free trial and you can cancel any time."],
   ["What are tracked clicks?", "Each time someone taps one of your short links, we count it and record where, when and on what device. Visits to your page itself are not counted."],
@@ -158,10 +158,11 @@ export default function Landing() {
               </div>
             </div>
             <div className="rounded-[28px] bg-[#e4f6ea] p-7">
-              <h3 className="font-display text-2xl font-bold leading-tight">Make it yours in the Playground</h3>
-              <p className="mt-3 text-[15px] leading-relaxed text-[#3e5a48]">Drag, resize and recolour tiles until the page feels like you.</p>
-              <div className="mt-5 flex h-[60px] gap-2">
-                {["bg-surface", "bg-[#25d366]", "bg-ink", "bg-accent"].map((c) => <span key={c} className={cx("flex-1 rounded-[14px]", c)} />)}
+              <h3 className="font-display text-2xl font-bold leading-tight">A QR code for every link</h3>
+              <p className="mt-3 text-[15px] leading-relaxed text-[#3e5a48]">Print it, post it or put it on a flyer. People scan it and land on your link.</p>
+              <div className="mt-5 flex items-center gap-3.5">
+                <span className="grid h-16 w-16 place-items-center rounded-xl bg-ink text-sm font-semibold text-white">QR</span>
+                <span className="text-[13px] text-[#3e5a48]">{BRAND.host}/l/ayo-tour</span>
               </div>
             </div>
           </div>
