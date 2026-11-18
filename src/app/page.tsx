@@ -62,7 +62,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
       <SiteHeader />
 
       {/* Hero */}
-      <section className="mx-auto grid max-w-[1440px] items-center gap-10 px-5 pb-12 pt-4 md:px-20 md:pb-16 md:pt-10 lg:grid-cols-[1fr_600px]">
+      <section className="mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)] items-center gap-10 px-5 pb-12 pt-4 md:px-20 md:pb-16 md:pt-10 lg:grid-cols-[minmax(0,1fr)_600px]">
         <div className="flex flex-col items-start gap-5 md:gap-6">
           <span className="inline-flex items-center gap-2 rounded-full bg-accent-soft px-3.5 py-1.5 text-xs font-semibold text-[#C2371A] md:text-[13px]">
             <span className="h-2 w-2 rounded-full bg-accent" /> For creators and small businesses across Africa
@@ -245,7 +245,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
       </section>
 
       {/* Invoices */}
-      <section id="invoices" className="mx-auto grid max-w-[1440px] scroll-mt-4 items-center gap-10 px-5 py-14 md:px-20 md:py-24 lg:grid-cols-2 lg:gap-16">
+      <section id="invoices" className="mx-auto grid max-w-[1440px] scroll-mt-4 grid-cols-[minmax(0,1fr)] items-center gap-10 px-5 py-14 md:px-20 md:py-24 lg:grid-cols-2 lg:gap-16">
         <div className="flex flex-col items-start gap-5">
           <span className={tag}>Invoices</span>
           <h2 className="font-display text-[34px] font-bold leading-[1.08] tracking-[-0.02em] md:text-[52px]">Invoices that look as good as your work.</h2>

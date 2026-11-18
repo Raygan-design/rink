@@ -96,14 +96,14 @@ export function ClaimForm({ dark, className }: { dark?: boolean; className?: str
       </form>
 
       {state.k === "ok" && (
-        <p className="mt-2 text-sm font-semibold text-ok">{BRAND.host}/{name} is free. Grab it.</p>
+        <p className={cx("mt-2 text-sm font-semibold", dark ? "text-white" : "text-ok")}>{BRAND.host}/{name} is free. Grab it.</p>
       )}
       {state.k === "bad" && (
         <div className="mt-2">
-          <p className={cx("text-sm font-medium text-danger", nudge && "font-bold")}>{state.reason ?? "That name isn't available."}{nudge && " Pick another to continue."}</p>
+          <p className={cx("text-sm font-medium", dark ? "text-white" : "text-danger", nudge && "font-bold")}>{state.reason ?? "That name isn't available."}{nudge && " Pick another to continue."}</p>
           {state.ideas.length > 0 && (
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              <span className="text-sm text-muted">Try:</span>
+              <span className={cx("text-sm", dark ? "text-white/80" : "text-muted")}>Try:</span>
               {state.ideas.map((s) => (
                 <button key={s} type="button" onClick={() => setName(s)}
                   className="rounded-full border border-line bg-surface px-3 py-1 text-[13px] font-semibold hover:bg-subtle">{s}</button>
