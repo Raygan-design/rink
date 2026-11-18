@@ -25,11 +25,19 @@ export function DashPage({
   return (
     <>
       <header className="sticky top-0 z-30 -mx-5 -mt-8 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-surface px-5 py-3 md:-mx-10 md:-mt-11 md:px-10 md:py-3.5">
-        {/* a plain name truncates; a node (a switcher, a back arrow) keeps its own overflow so menus can open */}
-        {typeof title === "string"
-          ? <h1 className="min-w-0 flex-1 truncate font-display text-xl font-bold md:text-[22px]">{title}</h1>
-          : <h1 className="flex min-w-0 flex-1 items-center font-display text-xl font-bold md:text-[22px]">{title}</h1>}
-        <Suspense fallback={null}><Notifications /></Suspense>
+        {/*
+          On a phone the name takes the whole first line and the buttons wrap
+          underneath, so a long name is never squeezed to nothing. From md up
+          it all sits on one line again.
+          A plain name truncates; a node (a switcher, a back arrow) keeps its
+          own overflow so menus can open.
+        */}
+        <div className="flex min-w-0 basis-full items-center gap-3 md:flex-1 md:basis-auto">
+          {typeof title === "string"
+            ? <h1 className="min-w-0 flex-1 truncate font-display text-xl font-bold md:text-[22px]">{title}</h1>
+            : <h1 className="flex min-w-0 flex-1 items-center font-display text-xl font-bold md:text-[22px]">{title}</h1>}
+          <Suspense fallback={null}><Notifications /></Suspense>
+        </div>
         {actions}
       </header>
       <div className={cx("mx-auto pt-5 md:pt-7", max)}>
