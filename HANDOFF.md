@@ -34,7 +34,7 @@ The owner is a non-developer creator. Talk to them in plain words and show desig
    - Supabase → Authentication → Providers → **Google**: enable, paste the Client ID and Client Secret.
    - Supabase → Authentication → URL Configuration: Site URL `https://rinkbio.com`, Redirect URLs include `https://rinkbio.com/auth/callback`.
    - For the **Connect Google** row in Settings, also switch on **manual linking** in Supabase Auth settings.
-3. **Run `supabase/migrations/0006_invoicing.sql`** before the invoicing branch is merged and deployed. Until then the Invoices screen says *"Invoicing isn’t switched on yet."*
+3. Migration 0006 (invoicing) has been run. Invoicing goes live when `claude/invoicing` is merged into `main`.
 4. A `support@rinkbio.com` alias in Zoho; a final logo (then refresh the email templates); Paystack when paid plans start.
 
 ## Database
@@ -48,7 +48,7 @@ Migrations in `supabase/migrations/` are run by hand in the Supabase SQL editor,
 | `0003_smart_rules.sql` | `pages.smart_rules` | applied |
 | `0004_plans_and_protection.sql` | accounts and plans, limit functions and triggers, link rate limits and lock flags, reports, blocked domains | applied |
 | `0005_free_short_links.sql` | free short links with no account (nullable `links.owner`, `maker_hash`, 10 a day per person) | **not run yet** |
-| `0006_invoicing.sql` | `invoice_clients`, `invoices`, `invoice_payments`, `pages.billing` (ways to pay + invoice look), RLS, 200 invoices a day cap | **not run yet** |
+| `0006_invoicing.sql` | `invoice_clients`, `invoices`, `invoice_payments`, `pages.billing` (ways to pay + invoice look), RLS, 200 invoices a day cap | applied (2026-11-18) |
 
 A new migration must be a new numbered file, and the owner must run it before the code that needs it ships.
 
@@ -105,7 +105,7 @@ Built and live:
 - **Google** — sign-in on login and sign-up, and "Connect Google" in Settings for email accounts. Waiting on the provider being enabled (above).
 - **Smart rules work.** Verified live: `rinkbio.com/<name>?ref=whatsapp` fired the greeting, and the editor's "Viewing as" preview fires too. The weak point is **detecting the source for real traffic** — many apps send no referrer. `detectSource` in `src/lib/smart.ts` reads `?ref=`, the bio-link tag, the referrer and the in-app browser user-agent. iPhone WhatsApp cannot be detected; for those the owner should share the tagged link from Links → Where you share.
 - Abuse protection on short links: per-owner rate limits, blocked domains, reports, SSRF-safe picture fetching.
-- **Invoicing** (branch `claude/invoicing`, needs migration 0006). How it works:
+- **Invoicing** (branch `claude/invoicing`; migration 0006 is applied). How it works:
   - Invoices live under a new **Invoices** item in the sidebar, with two tabs: **Invoices** (earnings tiles, the list with filters, money in over 6 months, who still owes you) and **Clients** (your regulars: what each paid and still owes, their invoices, "New invoice for …").
   - **New invoice** makes a draft with your usual currency, due days and ways to pay, then opens the editor: four steps, **Who → What → Pay → Look**, with "Next" at the bottom and the invoice on the left (click a part of it to jump to its step). Saves on its own.
   - **Ways to pay** (mobile money, bank, payment link, cash, other) are saved once on the page (`pages.billing.pay`) and switched on per invoice (`invoices.pay_ids`). **Look** (Clean / Bold / Classic, colour, font, logo, PAID stamp, PDF) is one look for every invoice (`pages.billing.look`).
