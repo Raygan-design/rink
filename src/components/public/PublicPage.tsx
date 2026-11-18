@@ -233,9 +233,9 @@ export function Tile({ b, variant, page, tag, preview, edit }: { b: BlockRow; va
     hero ? "min-h-[220px]" : "",
   ].join(" ");
 
-  const inner = compact && !["link", "whatsapp", "tip", "map", "video", "music", "photo", "countdown"].includes(b.kind)
-    ? <p className="text-[15px] font-semibold">{title}</p>
-    : body;
+  // Every card draws its own contents. Notes and "Now" keep their words in data.text,
+  // so falling back to the title here left them showing an empty box in a List page.
+  const inner = body;
 
   if (edit) return <div className={cls} style={style} {...editProps}>{badge}{tools}{inner}</div>;
   if (!href || preview) return <div className={cls} style={style}>{inner}</div>;
