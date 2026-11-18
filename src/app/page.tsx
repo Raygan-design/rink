@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import Link from "next/link";
-import { ArrowUpRight, Check, Copy, Eye, Minus, Plus, ReceiptText, Trash2, Undo2 } from "lucide-react";
+import { ArrowUpRight, Check, Minus, Plus, ReceiptText } from "lucide-react";
 import { PublicPage } from "@/components/public/PublicPage";
 import { BrandTile } from "@/components/BrandIcon";
 import { ClaimForm } from "@/components/landing/ClaimForm";
@@ -36,9 +36,6 @@ function Heading({ title, sub, dark }: { title: string; sub?: string; dark?: boo
   );
 }
 
-function Card({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cx("flex flex-col gap-3 rounded-[28px] p-7 md:p-8", className ?? "bg-surface")}>{children}</div>;
-}
 
 export default async function Landing({ searchParams }: { searchParams: Promise<{ cur?: string }> }) {
   // Prices follow the visitor's country. ?cur= only works locally, for testing.
@@ -56,7 +53,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
           <span className="inline-flex items-center gap-2 rounded-full bg-accent-soft px-3.5 py-1.5 text-xs font-semibold text-[#C2371A] md:text-[13px]">
             <span className="h-2 w-2 rounded-full bg-accent" /> For creators and small businesses across Africa
           </span>
-          <h1 className="font-display text-[38px] font-bold leading-[1.04] tracking-[-0.02em] md:text-[56px] md:leading-[1.04]">One link for everything you do. <span className="text-accent">Invoices for everyone you work with.</span></h1>
+          <h1 className="font-display text-[38px] font-bold leading-[1.04] tracking-[-0.02em] md:text-[56px] md:leading-[1.04]">One link for everything you do.</h1>
           <p className="max-w-[560px] text-base leading-relaxed text-muted md:text-xl">Put your links, work, socials and bookings on one page that looks like you. Then create, send and track invoices for your clients from the same app.</p>
           <ClaimForm />
           <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[13px] font-medium text-muted md:text-sm">
@@ -86,67 +83,6 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
         </div>
       </section>
 
-
-      {/* Features */}
-      <section id="link-in-bio" className="scroll-mt-4 bg-[#efede6] py-14 md:py-24">
-        <div className="mx-auto max-w-[1440px] px-5 md:px-20">
-          <p className={cx(tag, "text-center")}>Link in bio</p>
-          <div className="mt-3"><Heading title="Your link in bio, your way" sub="All your links on one page that looks like you." /></div>
-          <div className="mt-8 grid gap-4 md:mt-12 md:gap-5 lg:grid-cols-3">
-            <Card className="bg-surface lg:col-span-3">
-              <p className={tag}>Customise</p>
-              <h3 className="font-display text-[26px] font-bold leading-tight tracking-[-0.01em] md:text-[34px]">Make every card yours</h3>
-              <p className="max-w-[620px] text-[15px] leading-relaxed text-muted md:text-base">Colours, fonts, sizes and shadows, card by card.</p>
-              <div className="mt-2 flex gap-5 overflow-hidden rounded-[20px] bg-[#ECEAE3] p-4 md:h-[300px] md:p-[22px] md:pb-0">
-                <div className="hidden w-[240px] shrink-0 flex-col gap-2.5 rounded-t-[24px] border-[6px] border-b-0 border-ink bg-[#FFF1E8] p-3.5 md:flex">
-                  <span className="rounded-xl bg-surface px-3 py-2.5 text-xs font-semibold">Stream the new single</span>
-                  <span className="flex w-fit gap-2.5 rounded-lg bg-ink px-2.5 py-1.5 text-white">{[ArrowUpRight, Copy, Eye, Trash2].map((I, i) => <I key={i} size={12} />)}</span>
-                  <span className="rounded-xl bg-surface px-3 py-2.5 text-xs font-semibold outline outline-2 outline-accent">Book me for shows</span>
-                  <span className="rounded-xl bg-surface px-3 py-2.5 text-xs font-semibold">Shop my merch</span>
-                </div>
-                <div className="flex min-w-0 flex-1 flex-col gap-3 rounded-[18px] bg-surface p-4 md:rounded-b-none">
-                  <p className="text-[15px] font-bold">Book me for shows</p>
-                  <div className="flex rounded-[10px] bg-subtle p-[3px] text-xs">{["Content", "Style", "Visibility"].map((s, i) => <span key={s} className={cx("flex-1 rounded-lg py-1.5 text-center", i === 1 ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted")}>{s}</span>)}</div>
-                  {[["Font", "Space Grotesk"], ["Card colour", "Orange  ·  #FF5A36"]].map(([l, v]) => (
-                    <div key={l}><p className="mb-1 text-[11px] font-semibold text-muted">{l}</p><p className="rounded-[10px] border border-line px-3 py-2 text-xs font-medium">{v}</p></div>
-                  ))}
-                  <p className="flex w-fit items-center gap-3 rounded-xl bg-ink px-3 py-2 text-xs font-medium text-white">Shadow set to Soft <span className="flex items-center gap-1 font-bold text-[#FFB4A3]"><Undo2 size={12} /> Undo</span></p>
-                </div>
-              </div>
-            </Card>
-
-            <Card>
-              <p className={tag}>Smart rules</p>
-              <h3 className="font-display text-[26px] font-bold leading-tight">Show the right link to the right person</h3>
-              <p className="text-sm leading-relaxed text-muted">Pin your video for TikTok visitors. Welcome back regulars.</p>
-              <div className="mt-auto space-y-1.5 rounded-2xl bg-surface p-3.5 text-[13px] font-medium">
-                <p>When someone <span className="rounded-md bg-ink px-1.5 py-0.5 text-xs font-semibold text-white">comes from TikTok</span></p>
-                <p>then pin “Watch the video” to the top</p>
-              </div>
-            </Card>
-            <Card>
-              <p className={tag}>Analytics</p>
-              <h3 className="font-display text-[26px] font-bold leading-tight">See what gets tapped</h3>
-              <p className="rounded-2xl bg-accent-soft p-4 text-sm font-semibold leading-relaxed">In the last 7 days, 2,340 people opened your page and 812 tapped a link. Most came from TikTok.</p>
-              <div className="mt-auto flex h-[70px] items-end gap-[7px]">{[30, 44, 36, 52, 40, 66, 58].map((h, i) => <span key={i} className={cx("flex-1 rounded-[5px]", i === 5 ? "bg-accent" : "bg-[#FFC9BB]")} style={{ height: h }} />)}</div>
-            </Card>
-            <Card>
-              <p className={tag}>Where you share</p>
-              <h3 className="font-display text-[26px] font-bold leading-tight">Know which bio works</h3>
-              <p className="text-sm leading-relaxed text-muted">A link for each platform, so you see what brings people in.</p>
-              <div className="mt-auto space-y-3">
-                {[["tiktok", "1,036", 100], ["instagram", "412", 40], ["youtube", "188", 18]].map(([k, n, w]) => (
-                  <div key={k as string} className="flex items-center gap-2.5"><BrandTile k={k as string} size={24} radius={7} /><span className="h-2 flex-1 rounded-full bg-subtle"><i className="block h-full rounded-full bg-accent" style={{ width: `${w}%` }} /></span><span className="w-11 text-right text-xs font-bold">{n}</span></div>
-                ))}
-              </div>
-            </Card>
-
-          </div>
-        </div>
-      </section>
-
-      {/* Invoices */}
-      <InvoiceFeatures />
 
       {/* How it works */}
       <section id="how" className="mx-auto max-w-[1440px] scroll-mt-4 px-5 py-14 md:px-20 md:py-24">
@@ -179,6 +115,9 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
           ))}
         </div>
       </section>
+
+      {/* Invoices */}
+      <InvoiceFeatures />
 
       {/* Pricing */}
       <section id="pricing" className="mx-auto max-w-[1440px] scroll-mt-4 px-5 pb-6 pt-14 md:px-20 md:pt-24">
