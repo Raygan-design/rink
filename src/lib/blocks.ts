@@ -12,7 +12,8 @@ export interface FieldDef {
 export const FIELDS: Record<BlockKind, FieldDef[]> = {
   link: [],
   heading: [{ key: "title", label: "Heading", placeholder: "My latest" }],
-  note: [{ key: "text", label: "Text", placeholder: "Say something to your visitors", type: "textarea" }],
+  note: [{ key: "text", label: "Text", placeholder: "Say something to your visitors", type: "textarea" },
+    { key: "subtitle", label: "Short line", placeholder: "Who said it, or leave empty" }],
   now: [{ key: "text", label: "What are you up to?", placeholder: "Listening to…, building…, reading…", type: "textarea" }],
   countdown: [
     { key: "title", label: "Title", placeholder: "New single out Friday" },
@@ -29,6 +30,7 @@ export const FIELDS: Record<BlockKind, FieldDef[]> = {
   ],
   tip: [
     { key: "title", label: "Button text", placeholder: "Send a tip" },
+    { key: "subtitle", label: "Short line", placeholder: "Buy me a coffee" },
     { key: "url", label: "Payment link", placeholder: "paystack.com/pay/you" },
   ],
   map: [
@@ -97,5 +99,6 @@ export const LOOKS: Partial<Record<BlockKind, LookDef[]>> = {
   map: [{ value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Big picture, title below" }, { value: "bold", label: "Colour block", hint: "Solid colour, big text" }],
   video: [{ value: "player", label: "Video player", hint: "Plays right on your page" }, { value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Thumbnail, title below" }],
   music: [{ value: "player", label: "Music player", hint: "Plays right on your page" }, { value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Cover, title below" }],
+  note: [{ value: "quote", label: "Quote", hint: "Big quote mark" }, { value: "plain", label: "Plain", hint: "Just the words" }, { value: "highlight", label: "Highlight", hint: "Accent colour" }],
   photo: [{ value: "wide", label: "Wide photo", hint: "Fills the width" }, { value: "square", label: "Square photo", hint: "Equal sides" }, { value: "round", label: "Round photo", hint: "Circle crop" }],
 };

@@ -790,7 +790,9 @@ function StylePanel({ block: b, layout, onPatch, track, finding = false, onFind 
   const canEmbed = ["video", "music", "link"].includes(b.kind) && !!embedFor(target);
   const looks = (LOOKS[b.kind] ?? []).filter((l) => l.value !== "player" || canEmbed);
   // Unset follows the layout: slim rows in a list, big tiles in bento.
-  const auto = (b.kind === "video" || b.kind === "music") && canEmbed ? "player" : b.kind === "photo" ? "wide" : layout === "bento" ? "card" : "classic";
+  const auto = (b.kind === "video" || b.kind === "music") && canEmbed ? "player"
+    : b.kind === "photo" ? "wide" : b.kind === "note" ? "quote"
+    : layout === "bento" ? "card" : "classic";
   const current = b.data.look || auto;
   const bg = b.data.bg, fg = b.data.fg;
   return (

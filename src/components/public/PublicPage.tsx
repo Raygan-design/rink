@@ -110,7 +110,10 @@ export function Tile({ b, variant, page, tag, preview, edit }: { b: BlockRow; va
   const hero = variant === "hero";
   const look = b.data.look;
   // "classic" is the slim button row, "card" the big tile, "bold" the accent button. Unset follows the layout.
-  const compact = !hero && (look === "classic" || look === "bold" ? true : look === "card" ? false : variant === "list");
+  // A note, a tip jar, a "now" and a map say more than a title, so they never
+  // shrink to the one-line row that links use.
+  const rich = ["note", "now", "tip", "map"].includes(b.kind);
+  const compact = !rich && !hero && (look === "classic" || look === "bold" ? true : look === "card" ? false : variant === "list");
 
   let bg = t.button, fg = t.buttonText, body: ReactNode, extra: CSSProperties = {};
 
@@ -120,12 +123,31 @@ export function Tile({ b, variant, page, tag, preview, edit }: { b: BlockRow; va
       body = <Stack icon={<MessageCircle size={22} />} title={title || "Chat on WhatsApp"} sub={sub || "Replies fast"} compact={compact} />;
       break;
     case "tip":
-      bg = `color-mix(in srgb, ${t.accent} 22%, white)`; fg = "#14130F";
-      body = <Stack icon={<Heart size={22} color={t.accent} />} title={title || "Send a tip"} sub={sub} compact={compact} />;
+      bg = `linear-gradient(150deg, color-mix(in srgb, ${t.accent} 16%, white), color-mix(in srgb, ${t.accent} 34%, white))`;
+      fg = "#14130F";
+      body = (
+        <div className="flex items-center gap-3 text-left">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/75"><Heart size={20} color={t.accent} fill={t.accent} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-bold leading-snug">{title || "Send a tip"}</span>
+            {b.data.subtitle && <span className="mt-0.5 block text-xs opacity-70">{b.data.subtitle}</span>}
+          </span>
+          <ArrowUpRight size={18} className="shrink-0 opacity-55" />
+        </div>
+      );
       break;
     case "map":
       bg = "#FFE9C7"; fg = "#14130F";
-      body = <Stack icon={<MapPin size={22} color="#7C2D12" />} title={title || b.data.address || "Find us"} sub="Get directions" compact={compact} />;
+      body = (
+        <div className="flex items-center gap-3 text-left">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/75"><MapPin size={20} color="#B45309" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-bold leading-snug">{title || b.data.address || "Find us"}</span>
+            <span className="mt-0.5 block text-xs opacity-70">{b.data.address && title ? b.data.address : "Get directions"}</span>
+          </span>
+          <ArrowUpRight size={18} className="shrink-0 opacity-55" />
+        </div>
+      );
       break;
     case "video":
       bg = "#14130F"; fg = "#FFFFFF";
@@ -157,10 +179,21 @@ export function Tile({ b, variant, page, tag, preview, edit }: { b: BlockRow; va
       fg = "#FFFFFF";
       body = <Countdown at={b.data.at} label={b.data.label} title={title} accent={t.accent} style={(b.data.style as CountdownStyle) || "digital"} />;
       break;
-    case "note":
-      bg = `color-mix(in srgb, ${t.accent} 14%, white)`; fg = "#14130F";
-      body = <p className="self-center text-[15px] font-medium leading-snug">{b.data.text || title}</p>;
+    case "note": {
+      // A quote by default: the words are the point, so give them room.
+      const style = b.data.look || "quote";
+      if (style === "highlight") { bg = t.accent; fg = readableOn(t.accent); }
+      else { bg = t.button; fg = t.buttonText; }
+      const centred = style === "quote";
+      body = (
+        <div className={["flex h-full flex-col justify-center gap-1", centred ? "items-center text-center" : ""].join(" ")}>
+          {centred && <span className="text-[38px] font-bold leading-none" style={{ color: t.accent, opacity: 0.32 }}>&ldquo;</span>}
+          <p className={centred || style === "highlight" ? "text-[17px] font-bold leading-snug" : "text-[15px] font-medium leading-snug"}>{b.data.text || title}</p>
+          {b.data.subtitle && <p className="text-xs opacity-65">{b.data.subtitle}</p>}
+        </div>
+      );
       break;
+    }
     default: { // link
       const dest = b.link?.destination ?? b.data.url ?? "";
       const brand = dest ? brandKeyForUrl(dest) : null;
