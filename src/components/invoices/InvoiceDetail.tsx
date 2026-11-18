@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { BellRing, Check, Copy, Download, ExternalLink, Pencil, Plus, RotateCcw, Trash2, Wallet, X } from "lucide-react";
+import { BellRing, Check, Copy, Download, ExternalLink, Mail, Pencil, Plus, RotateCcw, Trash2, Wallet, X } from "lucide-react";
 import { cancelInvoice, deleteInvoice, deletePayment, duplicateInvoice, reopenInvoice } from "@/app/dashboard/invoices/actions";
 import { DashPage } from "@/components/dashboard/DashPage";
 import { CopyButton } from "@/components/CopyButton";
@@ -56,6 +56,7 @@ export function InvoiceDetail({
   const reminder = `Hi${name ? ` ${name}` : ""}, a friendly reminder about invoice ${inv.number} for ${m(left)}${inv.due_date ? `, ${dueText(inv, today).toLowerCase()}` : ""}. You can see it and pay here: ${publicUrl}\n\nThank you,\n${owner.name}`;
   const digits = (inv.client?.phone ?? "").replace(/\D/g, "");
   const wa = `https://wa.me/${digits.length >= 11 ? digits : ""}?text=${encodeURIComponent(reminder)}`;
+  const mail = `mailto:${encodeURIComponent(inv.client?.email ?? "")}?subject=${encodeURIComponent(`Reminder: invoice ${inv.number}`)}&body=${encodeURIComponent(reminder)}`;
 
   const act = (action: (fd: FormData) => Promise<void>, children: ReactNode, cls: string, ask?: string) => demo
     ? <button type="button" className={cls}>{children}</button>
@@ -70,7 +71,8 @@ export function InvoiceDetail({
       </span>}
       actions={<>
         <Link href={`${base}/${inv.id}/edit`} className={ghost}><Pencil size={15} /> Edit</Link>
-        {open && <a href={wa} target="_blank" rel="noopener noreferrer" className={ghost}><BellRing size={15} /> Send a reminder</a>}
+        {open && <a href={wa} target="_blank" rel="noopener noreferrer" className={ghost}><BellRing size={15} /> WhatsApp reminder</a>}
+        {open && <a href={mail} className={ghost}><Mail size={15} /> Email reminder</a>}
         {open && left > 0 && (
           <MarkPaidButton demo={demo} info={markInfo} className="inline-flex items-center gap-2 rounded-xl bg-accent px-3.5 py-2 text-[13px] font-semibold text-white hover:brightness-95">
             <Check size={15} /> Mark as paid

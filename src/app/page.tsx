@@ -91,12 +91,12 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
       <section id="link-in-bio" className="scroll-mt-4 bg-[#efede6] py-14 md:py-24">
         <div className="mx-auto max-w-[1440px] px-5 md:px-20">
           <p className={cx(tag, "text-center")}>Link in bio</p>
-          <div className="mt-3"><Heading title="Every link you share, on a page that’s unmistakably yours" sub="Put your music, videos, shop, bookings and socials behind one link. Style every card, see what gets tapped, and show different visitors different things." /></div>
+          <div className="mt-3"><Heading title="Your link in bio, your way" sub="All your links on one page that looks like you." /></div>
           <div className="mt-8 grid gap-4 md:mt-12 md:gap-5 lg:grid-cols-3">
-            <Card className="bg-surface lg:col-span-2">
+            <Card className="bg-surface lg:col-span-3">
               <p className={tag}>Customise</p>
-              <h3 className="font-display text-[26px] font-bold leading-tight tracking-[-0.01em] md:text-[34px]">Your brand, down to the last card</h3>
-              <p className="max-w-[620px] text-[15px] leading-relaxed text-muted md:text-base">Start from a theme, then set the colour, font, size and shadow of every card. Your page is the editor, so what you see is what your visitors get.</p>
+              <h3 className="font-display text-[26px] font-bold leading-tight tracking-[-0.01em] md:text-[34px]">Make every card yours</h3>
+              <p className="max-w-[620px] text-[15px] leading-relaxed text-muted md:text-base">Colours, fonts, sizes and shadows, card by card.</p>
               <div className="mt-2 flex gap-5 overflow-hidden rounded-[20px] bg-[#ECEAE3] p-4 md:h-[300px] md:p-[22px] md:pb-0">
                 <div className="hidden w-[240px] shrink-0 flex-col gap-2.5 rounded-t-[24px] border-[6px] border-b-0 border-ink bg-[#FFF1E8] p-3.5 md:flex">
                   <span className="rounded-xl bg-surface px-3 py-2.5 text-xs font-semibold">Stream the new single</span>
@@ -106,34 +106,34 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col gap-3 rounded-[18px] bg-surface p-4 md:rounded-b-none">
                   <p className="text-[15px] font-bold">Book me for shows</p>
-                  <div className="flex rounded-[10px] bg-subtle p-[3px] text-xs">{["Content", "Style", "Visibility"].map((s, i) => <span key={s} className={cx("flex-1 rounded-lg py-1.5 text-center", i === 0 ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted")}>{s}</span>)}</div>
-                  {[["Title", "Book me for shows"], ["Link", "wa.me/233201234567"]].map(([l, v]) => (
+                  <div className="flex rounded-[10px] bg-subtle p-[3px] text-xs">{["Content", "Style", "Visibility"].map((s, i) => <span key={s} className={cx("flex-1 rounded-lg py-1.5 text-center", i === 1 ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted")}>{s}</span>)}</div>
+                  {[["Font", "Space Grotesk"], ["Card colour", "Orange  ·  #FF5A36"]].map(([l, v]) => (
                     <div key={l}><p className="mb-1 text-[11px] font-semibold text-muted">{l}</p><p className="rounded-[10px] border border-line px-3 py-2 text-xs font-medium">{v}</p></div>
                   ))}
-                  <p className="flex w-fit items-center gap-3 rounded-xl bg-ink px-3 py-2 text-xs font-medium text-white">“Shop my merch” deleted <span className="flex items-center gap-1 font-bold text-[#FFB4A3]"><Undo2 size={12} /> Undo</span></p>
+                  <p className="flex w-fit items-center gap-3 rounded-xl bg-ink px-3 py-2 text-xs font-medium text-white">Shadow set to Soft <span className="flex items-center gap-1 font-bold text-[#FFB4A3]"><Undo2 size={12} /> Undo</span></p>
                 </div>
               </div>
             </Card>
 
-            <Card className="bg-accent-soft">
+            <Card>
               <p className={tag}>Smart rules</p>
-              <h3 className="font-display text-[26px] font-bold leading-tight">Greet every visitor like a regular</h3>
-              <p className="text-sm leading-relaxed text-[#5a4a45]">Pin your video for TikTok fans, show a delivery note to people in Ghana, welcome back returning fans. Your page adapts on its own.</p>
+              <h3 className="font-display text-[26px] font-bold leading-tight">Show the right link to the right person</h3>
+              <p className="text-sm leading-relaxed text-muted">Pin your video for TikTok visitors. Welcome back regulars.</p>
               <div className="mt-auto space-y-1.5 rounded-2xl bg-surface p-3.5 text-[13px] font-medium">
                 <p>When someone <span className="rounded-md bg-ink px-1.5 py-0.5 text-xs font-semibold text-white">comes from TikTok</span></p>
                 <p>then pin “Watch the video” to the top</p>
               </div>
             </Card>
-            <Card className="lg:col-span-2">
+            <Card>
               <p className={tag}>Analytics</p>
-              <h3 className="font-display text-[26px] font-bold leading-tight">Know what’s working, in plain words</h3>
+              <h3 className="font-display text-[26px] font-bold leading-tight">See what gets tapped</h3>
               <p className="rounded-2xl bg-accent-soft p-4 text-sm font-semibold leading-relaxed">In the last 7 days, 2,340 people opened your page and 812 tapped a link. Most came from TikTok.</p>
               <div className="mt-auto flex h-[70px] items-end gap-[7px]">{[30, 44, 36, 52, 40, 66, 58].map((h, i) => <span key={i} className={cx("flex-1 rounded-[5px]", i === 5 ? "bg-accent" : "bg-[#FFC9BB]")} style={{ height: h }} />)}</div>
             </Card>
             <Card>
               <p className={tag}>Where you share</p>
-              <h3 className="font-display text-[26px] font-bold leading-tight">Find out which bio brings people in</h3>
-              <p className="text-sm leading-relaxed text-muted">A separate link for Instagram, TikTok and YouTube, so you can see which one actually sends you visitors.</p>
+              <h3 className="font-display text-[26px] font-bold leading-tight">Know which bio works</h3>
+              <p className="text-sm leading-relaxed text-muted">A link for each platform, so you see what brings people in.</p>
               <div className="mt-auto space-y-3">
                 {[["tiktok", "1,036", 100], ["instagram", "412", 40], ["youtube", "188", 18]].map(([k, n, w]) => (
                   <div key={k as string} className="flex items-center gap-2.5"><BrandTile k={k as string} size={24} radius={7} /><span className="h-2 flex-1 rounded-full bg-subtle"><i className="block h-full rounded-full bg-accent" style={{ width: `${w}%` }} /></span><span className="w-11 text-right text-xs font-bold">{n}</span></div>
