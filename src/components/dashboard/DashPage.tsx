@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { Notifications } from "@/components/dashboard/Notifications";
 import { cx } from "@/lib/utils";
 
 /**
@@ -28,6 +29,7 @@ export function DashPage({
         {typeof title === "string"
           ? <h1 className="min-w-0 flex-1 truncate font-display text-xl font-bold md:text-[22px]">{title}</h1>
           : <h1 className="flex min-w-0 flex-1 items-center font-display text-xl font-bold md:text-[22px]">{title}</h1>}
+        <Suspense fallback={null}><Notifications /></Suspense>
         {actions}
       </header>
       <div className={cx("mx-auto pt-5 md:pt-7", max)}>

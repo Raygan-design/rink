@@ -24,7 +24,7 @@ import { videoThumb, wantsSitePreview } from "@/lib/thumbs";
 import { shortUrl } from "@/lib/brand";
 import { FONTS } from "@/lib/font-stacks";
 import { PAGE_COLOURS, VIBES } from "@/lib/presets";
-import { BLOCK_KIND_LABEL, type BlockKind, type BlockRow, type BlockSize, type FontKey, type Layout, type Social, type Theme } from "@/lib/types";
+import { BLOCK_KIND_LABEL, isHalfWidth, type BlockKind, type BlockRow, type BlockSize, type FontKey, type Layout, type Social, type Theme } from "@/lib/types";
 import { cx, fmtNumber, hostOf } from "@/lib/utils";
 
 interface PageState {
@@ -733,20 +733,18 @@ function MiniLook({ value }: { value: string }) {
 }
 
 /** The page grid has two columns. The orange block is how much of it this card takes. */
-function SizeDiagram({ cols, rows }: { cols: number; rows: number }) {
+function WidthDiagram({ half }: { half: boolean }) {
   return (
-    <span className="relative block h-[52px] w-[52px]" aria-hidden>
-      {[0, 1, 2, 3].map((i) => <i key={i} className="absolute block h-6 w-6 rounded-md bg-line" style={{ left: (i % 2) * 28, top: Math.floor(i / 2) * 28 }} />)}
-      <i className="absolute block rounded-md bg-accent" style={{ left: 0, top: 0, width: cols * 24 + (cols - 1) * 4, height: rows * 24 + (rows - 1) * 4 }} />
+    <span className="flex h-[34px] w-[78px] gap-1.5" aria-hidden>
+      <i className={cx("block h-full rounded-md bg-accent", half ? "w-[36px]" : "w-full")} />
+      {half && <i className="block h-full w-[36px] rounded-md bg-line" />}
     </span>
   );
 }
 
-const SIZE_OPTIONS: { value: BlockSize; label: string; hint: string; cols: number; rows: number }[] = [
-  { value: "s", label: "Small", hint: "Half a row", cols: 1, rows: 1 },
-  { value: "w", label: "Wide", hint: "A full row", cols: 2, rows: 1 },
-  { value: "t", label: "Tall", hint: "Half a row, two high", cols: 1, rows: 2 },
-  { value: "l", label: "Large", hint: "Full row, two high", cols: 2, rows: 2 },
+const WIDTH_OPTIONS: { value: BlockSize; label: string; hint: string }[] = [
+  { value: "w", label: "Full width", hint: "The whole row" },
+  { value: "s", label: "Half width", hint: "Two sit side by side" },
 ];
 
 const QUICK_BG = ["#14130F", "#FFFFFF", "#FF5A36", "#FFD23F", "#1ED760", "#3B82F6", "#8B5CF6", "#EC4899"];
@@ -797,22 +795,23 @@ function StylePanel({ block: b, layout, onPatch, track, finding = false, onFind 
   const bg = b.data.bg, fg = b.data.fg;
   return (
     <div className="space-y-5">
-      {layout === "bento" && b.kind !== "heading" && (
+      {b.kind !== "heading" && (
         <div>
-          <p className="mb-2 text-xs font-semibold">Size on your page <span className="font-normal text-muted">how much room this card takes</span></p>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            {SIZE_OPTIONS.map((o) => {
-              const on = (b.size === "full" ? "w" : b.size) === o.value;
+          <p className="mb-2 text-xs font-semibold">Width <span className="font-normal text-muted">how much room this card takes</span></p>
+          <div className="grid grid-cols-2 gap-2.5">
+            {WIDTH_OPTIONS.map((o) => {
+              const on = isHalfWidth(b.size) === (o.value === "s");
               return (
                 <button key={o.value} type="button" onClick={() => onPatch({ size: o.value })} aria-pressed={on}
                   className={cx("flex flex-col items-center gap-2 rounded-2xl border bg-surface px-2.5 py-3 text-center", on ? "border-2 border-ink" : "border-line hover:bg-app")}>
-                  <SizeDiagram cols={o.cols} rows={o.rows} />
+                  <WidthDiagram half={o.value === "s"} />
                   <span className={cx("text-[13px]", on ? "font-semibold" : "font-medium")}>{o.label}</span>
                   <span className="text-[11px] leading-snug text-muted">{o.hint}</span>
                 </button>
               );
             })}
           </div>
+          <p className="mt-2 rounded-xl bg-app px-3 py-2 text-[11px] leading-relaxed text-muted">Every card can be full or half width. Two halves in a row sit beside each other.</p>
         </div>
       )}
       {looks.length > 1 && (
@@ -1002,14 +1001,17 @@ function DesignPanel({
       <section>
         <PanelTitle title="Layout" />
         <div className="grid grid-cols-3 gap-2.5">
-          {([["list", "List"], ["bento", "Bento"], ["featured", "Featured"]] as const).map(([k, n]) => (
-            <button key={k} type="button" onClick={() => onLayout(k)} className={choice(page.layout === k)}>
+          {([["list", "List", "One per row", false], ["bento", "Bento", "Coming soon", true], ["featured", "Featured", "Coming soon", true]] as const).map(([k, n, hint, soon]) => (
+            <button key={k} type="button" disabled={soon} title={soon ? "Coming soon" : undefined}
+              onClick={() => { if (!soon) onLayout(k); }}
+              className={cx(choice(page.layout === k), soon && "cursor-not-allowed opacity-55")}>
               <span className="flex h-12 w-16 flex-col gap-1">
                 {k === "list" && [0, 1, 2].map((i) => <i key={i} className="block h-3 w-full rounded-sm bg-line" />)}
                 {k === "bento" && <><span className="flex gap-1"><i className="block h-[22px] flex-1 rounded-sm bg-line" /><i className="block h-[22px] flex-1 rounded-sm bg-line" /></span><i className="block h-[18px] w-full rounded-sm bg-line" /></>}
                 {k === "featured" && <><i className="block h-6 w-full rounded-sm bg-accent" /><i className="block h-2 w-full rounded-sm bg-line" /><i className="block h-2 w-full rounded-sm bg-line" /></>}
               </span>
               <span className="text-xs font-semibold">{n}</span>
+              <span className="text-[10px] font-medium text-muted">{hint}</span>
             </button>
           ))}
         </div>

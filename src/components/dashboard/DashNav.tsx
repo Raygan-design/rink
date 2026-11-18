@@ -15,6 +15,7 @@ const NAV = [
   { href: "/dashboard/links", label: "Links", icon: Link2, also: ["/dashboard/bio-links"] },
   { href: "/dashboard/invoices", label: "Invoices", icon: ReceiptText, also: [] as string[] },
   { href: "/dashboard/analytics", label: "Insights", icon: BarChart3, also: [] as string[] },
+  { href: "/dashboard/settings", label: "Settings", icon: Settings, also: [] as string[] },
 ];
 
 function useActive() {
@@ -30,7 +31,6 @@ export type NavCounts = Partial<Record<string, number>>;
 
 export function Sidebar({ pageUrl, display, user, counts = {} }: { pageUrl: string; display: string; user: NavUser; counts?: NavCounts }) {
   const active = useActive();
-  const path = usePathname();
   return (
     <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface px-3.5 pb-4 pt-6 md:flex">
       <Logo href="/dashboard" className="mb-6 px-3" />
@@ -56,16 +56,14 @@ export function Sidebar({ pageUrl, display, user, counts = {} }: { pageUrl: stri
             <CopyButton text={pageUrl} />
           </div>
         </div>
-        <div className={cx("flex items-center gap-2.5 rounded-[12px] p-2", path.startsWith("/dashboard/settings") && "bg-subtle")}>
+        <div className="flex items-center gap-2.5 rounded-[12px] p-2">
           <Link href="/dashboard/settings" className="flex min-w-0 flex-1 items-center gap-2.5">
             {user.avatar
               // eslint-disable-next-line @next/next/no-img-element
               ? <img src={user.avatar} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />
               : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold text-white" style={{ background: user.accent }}>{(user.name || "?").slice(0, 1).toUpperCase()}</span>}
-            <span className="min-w-0">
-              <span className="block truncate text-[13px] font-semibold">{user.name}</span>
-              <span className="flex items-center gap-1 text-[11px] text-muted"><Settings size={11} /> {user.plan} plan · Settings</span>
-            </span>
+            <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{user.name}</span>
+            <span className="shrink-0 rounded-full bg-app px-2 py-0.5 text-[10px] font-semibold text-muted">{user.plan}</span>
           </Link>
           <form action={signOut}>
             <button type="submit" title="Log out" aria-label="Log out" className="rounded-lg p-2 text-muted hover:bg-app hover:text-ink"><LogOut size={16} /></button>

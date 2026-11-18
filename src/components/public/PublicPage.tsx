@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { ArrowUpRight, Clock, Globe, Heart, Image as ImageIcon, MapPin, MessageCircle, Music, Play } from "lucide-react";
 import { BRAND as SITE } from "@/lib/brand";
 import { FONTS } from "@/lib/font-stacks";
-import type { BlockRow, BlockSize, PageRow } from "@/lib/types";
+import { isHalfWidth, type BlockRow, type BlockSize, type PageRow } from "@/lib/types";
 import { hostOf, readableOn } from "@/lib/utils";
 import { BRAND, BrandGlyph, BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
 import { Countdown, type CountdownStyle } from "@/components/public/Countdown";
@@ -228,6 +228,7 @@ export function Tile({ b, variant, page, tag, preview, edit }: { b: BlockRow; va
     editCls,
     "relative block overflow-hidden p-4 transition active:scale-[0.99]",
     variant === "bento" ? `${SPAN[b.size]} min-h-[148px]` : "",
+    variant === "list" ? (isHalfWidth(b.size) ? "col-span-1" : "col-span-2") : "",
     compact ? "py-4 text-center" : "",
     !compact && !hero && variant === "list" ? "min-h-[132px]" : "",
     hero ? "min-h-[220px]" : "",
@@ -298,7 +299,7 @@ export function PublicPage({ page, blocks, tag, preview, greeting, edit }: Props
     );
   } else {
     content = (
-      <div className="flex flex-col gap-2.5">
+      <div className="grid grid-cols-2 gap-2.5">
         {live.map((b) => b.kind === "heading"
           ? renderHeading(b)
           : <Tile key={b.id} b={b} variant="list" page={page} tag={tag} preview={preview} edit={edit} />)}

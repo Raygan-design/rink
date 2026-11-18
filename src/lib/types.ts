@@ -116,6 +116,12 @@ export const BLOCK_KIND_LABEL: Record<BlockKind, string> = {
   map: "Map", video: "Video", music: "Music", photo: "Photo",
 };
 
+/**
+ * Cards are either the whole row or half of it. Pages made before this held
+ * four sizes; the two tall ones still read as half a row.
+ */
+export const isHalfWidth = (size: BlockSize) => size === "s" || size === "t";
+
 export const SIZE_LABEL: Record<BlockSize, string> = {
   s: "Small", w: "Wide", t: "Tall", l: "Large", full: "Full",
 };
