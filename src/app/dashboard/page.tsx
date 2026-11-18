@@ -3,6 +3,7 @@ import { ArrowUpRight, Check, ChevronRight, MousePointerClick, Palette, Sparkles
 import { BrandTile, brandKeyForUrl, PlaceTile } from "@/components/BrandIcon";
 import { CopyButton } from "@/components/CopyButton";
 import { ShareButton } from "@/components/ShareButton";
+import { DashPage } from "@/components/dashboard/DashPage";
 import { PublicPage } from "@/components/public/PublicPage";
 import { pct, rollup } from "@/lib/analytics";
 import { pageUrl } from "@/lib/brand";
@@ -73,19 +74,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   ];
 
   return (
-    <div className="mx-auto max-w-[1180px]">
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <h1 className="font-display text-3xl font-bold md:text-4xl">{welcome ? `Welcome, ${name}` : `${hello}, ${name}`}</h1>
-          <p className="mt-1.5 text-sm text-muted">{welcome ? "Your page is live. Share it to get your first click." : "Here’s how your page did in the last 7 days."}</p>
-        </div>
+    <DashPage
+      max="max-w-[1180px]"
+      title={welcome ? `Welcome, ${name}` : `${hello}, ${name}`}
+      sub={welcome ? "Your page is live. Share it to get your first click." : "Here’s how your page did in the last 7 days."}
+      actions={<>
         {cap !== null && (
-          <Link href="/dashboard/settings?tab=billing" className="rounded-full bg-subtle px-3 py-1.5 text-xs font-semibold text-muted hover:text-ink">
+          <Link href="/dashboard/settings?tab=billing" className="hidden rounded-full bg-subtle px-3 py-1.5 text-xs font-semibold text-muted hover:text-ink sm:block">
             {PLAN_NAME[plan]} · {fmtLimit(used)} of {fmtLimit(cap)} clicks this month
           </Link>
         )}
         <ShareButton url={url} name={name} label="Share page" />
-      </div>
+      </>}
+    >
 
       <div className="grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
         <div className="space-y-5">
@@ -200,6 +201,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
           </div>
         </div>
       </div>
-    </div>
+    </DashPage>
   );
 }

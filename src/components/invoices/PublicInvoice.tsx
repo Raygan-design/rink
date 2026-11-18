@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BellRing, Check, Download, Loader2 } from "lucide-react";
 import { clientSaysPaid } from "@/app/i/[slug]/actions";
 import { InvoicePaper, type PaperClient, type PaperInvoice, type PaperOwner } from "@/components/invoices/InvoicePaper";
@@ -16,11 +16,23 @@ export function PublicInvoice({
 }) {
   const [said, setSaid] = useState(saidPaid);
   const [busy, setBusy] = useState(false);
+
+  /* The browser's print box is what saves the PDF, and it names the file after
+     the page title, so give it a proper name while printing. */
+  const savePdf = useCallback(() => {
+    const was = document.title;
+    document.title = `Invoice ${inv.number} — ${owner.name}`;
+    const back = () => { document.title = was; window.removeEventListener("afterprint", back); };
+    window.addEventListener("afterprint", back);
+    window.print();
+    setTimeout(back, 60_000);
+  }, [inv.number, owner.name]);
+
   useEffect(() => {
     if (!autoPrint) return;
-    const t = setTimeout(() => window.print(), 600);
+    const t = setTimeout(savePdf, 600);
     return () => clearTimeout(t);
-  }, [autoPrint]);
+  }, [autoPrint, savePdf]);
 
   const total = totals(inv).total;
   const left = Math.max(0, total - paid);
@@ -36,8 +48,8 @@ export function PublicInvoice({
   };
 
   return (
-    <main className="min-h-dvh bg-app px-4 pb-14 pt-6 print:bg-white print:p-0 md:pt-10">
-      <div className="mx-auto w-full max-w-[660px] space-y-4">
+    <main className="min-h-dvh bg-app px-4 pb-14 pt-6 print:min-h-0 print:bg-white print:p-0 md:pt-10">
+      <div className="mx-auto w-full max-w-[660px] space-y-4 print:space-y-0">
         {preview && (
           <p className="rounded-xl bg-[#FFF4D6] px-4 py-3 text-[13px] font-medium text-[#7A5A00] print:hidden">
             Only you can see this. {inv.status === "draft" ? "It’s a draft until you send it." : "This is what your client sees."}
@@ -53,7 +65,7 @@ export function PublicInvoice({
           </p>
         )}
 
-        <InvoicePaper inv={inv} client={client} owner={owner} pay={pay} look={look} paid={paid} copyable className="print:shadow-none" />
+        <InvoicePaper inv={inv} client={client} owner={owner} pay={pay} look={look} paid={paid} copyable className="print-sheet" />
 
         <div className="space-y-3 print:hidden">
           <div className="flex flex-col gap-2.5 sm:flex-row">
@@ -68,13 +80,16 @@ export function PublicInvoice({
               )
             )}
             {look.pdf && (
-              <button type="button" onClick={() => window.print()}
+              <button type="button" onClick={savePdf}
                 className={cx("inline-flex items-center justify-center gap-2 rounded-[13px] border border-line bg-surface px-5 py-3.5 text-[15px] font-semibold hover:bg-subtle", !canSay && "flex-1")}>
                 <Download size={17} /> Download PDF
               </button>
             )}
           </div>
-          {canSay && !said && <p className="text-center text-[11px] text-muted">Tapping “I have paid this” lets {owner.name} know to check. It doesn’t move any money.</p>}
+          <p className="text-center text-[11px] leading-relaxed text-muted">
+            {canSay && !said && <>Tapping “I have paid this” lets {owner.name} know to check. It doesn’t move any money.<br /></>}
+            {look.pdf && <>To save a copy, pick <b className="font-semibold">Save as PDF</b> in the box that opens.</>}
+          </p>
           <p className="pt-2 text-center text-[11px] text-muted">Made with Rink · <a href="/" className="font-semibold text-accent hover:underline">Make your own invoice</a></p>
         </div>
       </div>

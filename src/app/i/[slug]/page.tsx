@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { BRAND } from "@/lib/brand";
+import { shareText } from "@/lib/invoice-share";
 import { PublicInvoice } from "@/components/invoices/PublicInvoice";
 import { cleanBilling, INVOICE_SELECT, paidSoFar, payFor, shapeInvoice, shownStatus, type InvoiceRow } from "@/lib/invoices";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
@@ -18,11 +20,31 @@ async function load(slug: string) {
   return { admin, inv, page };
 }
 
+/**
+ * What WhatsApp and email show when the link is pasted: the invoice, not Rink.
+ * Drafts give nothing away, and the client's own details are never in the preview.
+ */
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const found = await load(slug);
-  const title = found ? `Invoice ${found.inv.number} from ${found.page.display_name || found.page.username}` : "Invoice";
-  return { title, robots: { index: false, follow: false } };
+  const quiet: Metadata = { title: "Invoice", robots: { index: false, follow: false } };
+  if (!found || found.inv.status === "draft") return quiet;
+  const { inv, page } = found;
+  const who = page.display_name || page.username;
+  const share = shareText(inv, who);
+  return {
+    title: share.title,
+    description: share.description,
+    robots: { index: false, follow: false },
+    openGraph: {
+      type: "website",
+      title: share.title,
+      description: share.description,
+      siteName: BRAND.displayName,
+      url: `${BRAND.siteUrl}/i/${inv.slug}`,
+    },
+    twitter: { card: "summary_large_image", title: share.title, description: share.description },
+  };
 }
 
 /** The invoice link a client opens. No account needed. Drafts are only visible to their owner. */

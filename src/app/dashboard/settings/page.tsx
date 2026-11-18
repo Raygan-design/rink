@@ -4,7 +4,8 @@ import { connectGoogle, signOut } from "@/app/(auth)/actions";
 import { DeleteAccount, NameForm, PasswordRow } from "@/app/dashboard/settings/forms";
 import { CopyButton } from "@/components/CopyButton";
 import { GoogleIcon } from "@/components/GoogleIcon";
-import { Button, Card, Chip, PageHeader } from "@/components/ui";
+import { DashPage } from "@/components/dashboard/DashPage";
+import { Button, Card, Chip } from "@/components/ui";
 import { BillingPlans } from "@/components/settings/BillingPlans";
 import { pageUrl } from "@/lib/brand";
 import { currencyForCountry } from "@/lib/currency";
@@ -35,8 +36,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   }
 
   return (
-    <div className={cx("mx-auto", tab === "billing" ? "max-w-6xl" : "max-w-4xl")}>
-      <PageHeader title="Settings" />
+    <DashPage title="Settings" max={tab === "billing" ? "max-w-6xl" : "max-w-4xl"}>
       <nav className="mb-6 flex gap-5 border-b border-line">
         {TABS.map((t) => (
           <Link key={t.key} href={`/dashboard/settings?tab=${t.key}`}
@@ -138,6 +138,6 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           </Card>
         </div>
       )}
-    </div>
+    </DashPage>
   );
 }

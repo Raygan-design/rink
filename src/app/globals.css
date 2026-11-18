@@ -29,3 +29,27 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
     outline-offset: 2px;
   }
 }
+
+/* ───────────────────────── saving an invoice as a PDF
+   The browser's print box is what saves the PDF, so the invoice has to keep
+   its colours and lose the app around it. */
+@media print {
+  @page { size: A4; margin: 12mm; }
+
+  /* without this browsers drop every background, so the invoice loses its header */
+  *, *::before, *::after {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  html, body { background: #fff !important; }
+
+  .print-sheet {
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    border: 1px solid var(--color-line) !important;
+  }
+
+  /* keep a line, a row of buttons or the totals from splitting across pages */
+  .print-keep { break-inside: avoid; }
+}

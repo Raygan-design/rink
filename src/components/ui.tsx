@@ -92,18 +92,6 @@ export function Chip({ children, tone = "accent" }: { children: ReactNode; tone?
   return <span className={cx("inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-semibold", t)}>{children}</span>;
 }
 
-export function PageHeader({ title, sub, actions }: { title: string; sub?: string; actions?: ReactNode }) {
-  return (
-    <div className="mb-6 flex flex-wrap items-center gap-3">
-      <div className="min-w-0 flex-1">
-        <h1 className="font-display text-3xl font-bold md:text-4xl">{title}</h1>
-        {sub && <p className="mt-1.5 text-sm text-muted">{sub}</p>}
-      </div>
-      {actions}
-    </div>
-  );
-}
-
 export function Empty({ icon, title, body }: { icon?: ReactNode; title: string; body?: string }) {
   return (
     <div className="grid place-items-center gap-2 rounded-2xl border border-dashed border-line px-6 py-10 text-center">

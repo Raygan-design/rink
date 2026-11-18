@@ -23,7 +23,7 @@ The owner is a non-developer creator. Talk to them in plain words and show desig
 - **Resend** sends all email through Supabase SMTP, sender `dev@rinkbio.com`.
 - Env vars (`.env.example`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SITE_URL`.
 - Country (for clicks and for prices) comes from Vercel's `x-vercel-ip-country`, so it is empty locally.
-- Design: Figma file `JFx6xfToTFkVaLvJ6dDMJt` (LINK-IN-BIO), page **"V2 · UX redesign"** — this is the live design flow: `B1–B8` editor, `C1–C3` editor on a phone, `D1–D6` dashboard plus four `Phone · …` screens, `E0–E5` sign-up and onboarding, `L1`/`L2` landing, and the section **"F · Invoicing"** below the landing (`F1–F12` plus three `Phone · …` screens; `F0` holds the shared Sidebar and Status pill components). "Archive · not in code" (its own page) holds superseded designs.
+- Design: Figma file `JFx6xfToTFkVaLvJ6dDMJt` (LINK-IN-BIO), page **"V2 · UX redesign"** — this is the live design flow: `B1–B8` editor, `C1–C3` editor on a phone, `D1–D6` dashboard plus four `Phone · …` screens, `E0–E5` sign-up and onboarding, `L1`/`L2` landing, and the section **"F · Invoicing"** below the landing (`F1–F13` plus three `Phone · …` screens; `F0` holds the shared Sidebar and Status pill components). "Archive · not in code" (its own page) holds superseded designs.
 
 ## Things only the owner can do (features already coded, waiting on these)
 
@@ -85,6 +85,7 @@ src/app/l/[slug]/route.ts             short link redirect + click logging (servi
 src/components/editor/PageEditor.tsx  the editor: canvas = the real page; Content / Design / Smart
 src/components/public/PublicPage.tsx  renders a page (public, preview and edit modes)
 src/components/smart/SmartEditor.tsx  Smart panel, rule modal, "Viewing as" preview
+src/components/dashboard/DashPage.tsx the white top bar + content shell every dashboard screen uses (matches Figma)
 src/app/dashboard/invoices/           Invoices list, clients, one invoice ([id]), the editor ([id]/edit), server actions
 src/app/i/[slug]                      the invoice link a client opens (service role, like a public page)
 src/components/invoices/              InvoicePaper (the invoice itself), InvoiceEditor, switcher, send sheet, mark as paid
@@ -98,6 +99,7 @@ Local-only routes that work without Supabase: `/demo/editor` (`?mode=design` or 
 
 Built and live:
 
+- **Every dashboard screen** sits in `DashPage`: a sticky white top bar with the screen's name and its buttons, then the screen below. It cancels the layout's padding with negative margins, so keep it a direct child of the dashboard `<main>`. The page editor and the invoice editor draw their own bars the same way.
 - **Editor** — the phone preview is the editor. Tap a card to edit it; inspector tabs Content / Style / Visibility; undo for delete; duplicate; new cards go to the top; website picture found automatically. Smart is the third tab (Content / Design / Smart).
 - **Design panel order**: Header, Layout, Background, Font, Corners, Buttons, **Themes (small, at the bottom)**, Fine-tune colours.
 - **Header options** (`theme.header` / `theme.avatar` / `theme.headerAlign`): Row, Stacked or Name only; circle, rounded or no picture; left or centred. Rendered in `PublicPage`, validated in `saveDesign`.
@@ -111,7 +113,9 @@ Built and live:
   - **Ways to pay** (mobile money, bank, payment link, cash, other) are saved once on the page (`pages.billing.pay`) and switched on per invoice (`invoices.pay_ids`). **Look** (Clean / Bold / Classic, colour, font, logo, PAID stamp, PDF) is one look for every invoice (`pages.billing.look`).
   - **Send** gives the link, WhatsApp, email and PDF (the browser's print to PDF). Sending marks a draft as sent. The switcher at the top jumps to any invoice; the arrows step through the list.
   - **Mark as paid** records a payment (all of it or part). An invoice turns Paid when payments reach the total, and back if one is removed. Overdue is worked out from the due date, not stored.
-  - The client's page has **"I have paid this"**, which only tells the owner (`client_says_paid_at`); it never marks it paid. Views are counted, not the owner's own.
+  - The client's page has **"I have paid this"**, which only tells the owner (`client_says_paid_at`); it never marks it paid. Views are counted, not the owner's own. The owner sees a green notice at the top of Invoices and a count on the sidebar's Invoices item until they record it or press "Not yet" (`clearSaysPaid`).
+  - **Download PDF** is the browser's own print box with "Save as PDF". `@media print` in `globals.css` keeps the colours (`print-color-adjust: exact`, without which the header band is dropped) and `document.title` is set so the file is named after the invoice.
+  - **Sharing the link** uses `src/lib/invoice-share.ts` for the words and `src/app/i/[slug]/opengraph-image.tsx` for the picture, so WhatsApp shows the amount and who it is from instead of the Rink homepage. Drafts give nothing away and the client is never named in a preview.
   - Totals on the Invoices screen add up only the currency the owner bills in most; other currencies are listed under the tiles. A new invoice uses the currency of the last one (the first one follows the visitor's country, like prices do).
 
 ## Still to do

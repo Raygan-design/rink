@@ -55,7 +55,7 @@ export function demoInvoices(): InvoiceRow[] {
     inv({ id: "inv13", number: "INV-0013", client_id: "serwaa", status: "draft", made: 0, sent_at: null, deposit_percent: 50,
       items: [item("Birthday shoot · full day", 1, 500), item("Edited photos", 20, 10), item("Printed album", 1, 200)],
       note: "Thank you! Half now and half on the day is fine." }),
-    inv({ id: "inv12", number: "INV-0012", client_id: "kwame", made: 8, first_seen_at: at(ago(7)), views: 2,
+    inv({ id: "inv12", number: "INV-0012", client_id: "kwame", made: 8, first_seen_at: at(ago(7)), views: 2, client_says_paid_at: at(ago(1)),
       items: [item("Brand shoot · two looks", 1, 1500), item("Retouched photos", 10, 30)] }),
     inv({ id: "inv11", number: "INV-0011", client_id: "zenith", made: 18, first_seen_at: at(ago(17)), views: 3,
       items: [item("Logo animation · 15 seconds", 1, 450), item("Extra revision", 1, 100), item("Social cut-downs", 2, 25)] }),

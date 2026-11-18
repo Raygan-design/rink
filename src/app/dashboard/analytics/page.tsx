@@ -3,7 +3,8 @@ import { BarChart3, ChevronRight, MousePointerClick } from "lucide-react";
 import { BarChart, Breakdown } from "@/components/charts";
 import { RangeTabs } from "@/components/RangeTabs";
 import { BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
-import { Card, Chip, Empty, PageHeader } from "@/components/ui";
+import { DashPage } from "@/components/dashboard/DashPage";
+import { Card, Chip, Empty } from "@/components/ui";
 import { pct, parseRange, rollup } from "@/lib/analytics";
 import { loadEvents } from "@/lib/queries";
 import { historyDaysFor } from "@/lib/plan-limits";
@@ -45,8 +46,7 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
   const rate = v.total ? Math.min(100, pct(c.total, v.total)) : 0;
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <PageHeader title="Insights" sub="How your page and cards are doing, in plain words." actions={<RangeTabs base="/dashboard/analytics" current={range} maxDays={maxDays} />} />
+    <DashPage title="Insights" sub="How your page and cards are doing, in plain words." actions={<RangeTabs base="/dashboard/analytics" current={range} maxDays={maxDays} />}>
 
       <section className="mb-5 rounded-[20px] bg-accent-soft p-6">
         {hasData ? (
@@ -128,6 +128,6 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
           </ul>
         )}
       </Card>
-    </div>
+    </DashPage>
   );
 }

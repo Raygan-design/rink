@@ -376,10 +376,12 @@ function WhatStep({ inv, patch, total, deposit }: { inv: Edit; patch: (p: Partia
         {inv.items.map((it, i) => (
           <li key={it.id} className="space-y-2 rounded-xl bg-app p-3">
             <div className="flex items-center gap-1.5">
-              <input value={it.title} onChange={(e) => edit(it.id, { title: e.target.value })} placeholder="What did you do?" aria-label="What you did"
-                className="min-w-0 flex-1 rounded-lg bg-transparent px-1 py-1 text-[13px] font-semibold outline-none placeholder:font-medium placeholder:text-muted/70 focus:bg-surface" />
-              <span className="shrink-0 font-display text-sm font-bold">{money(inv.currency, it.qty * it.price)}</span>
-              <span className="flex shrink-0">
+              <span className="min-w-0 flex-1">
+                <span className="mb-1 block text-[11px] font-medium text-muted">Line {i + 1}</span>
+                <input value={it.title} onChange={(e) => edit(it.id, { title: e.target.value })} placeholder="What did you do?" aria-label="What you did"
+                  className={cx(field, "w-full font-semibold placeholder:font-normal")} />
+              </span>
+              <span className="flex shrink-0 self-end pb-1.5">
                 <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:opacity-25"><ArrowUp size={14} /></button>
                 <button type="button" aria-label="Move down" disabled={i === inv.items.length - 1} onClick={() => move(i, 1)} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:opacity-25"><ArrowDown size={14} /></button>
                 <button type="button" aria-label="Remove line" onClick={() => setItems(inv.items.filter((x) => x.id !== it.id), 0)} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-danger"><Trash2 size={14} /></button>
@@ -387,13 +389,15 @@ function WhatStep({ inv, patch, total, deposit }: { inv: Edit; patch: (p: Partia
             </div>
             <div className="flex items-center gap-2">
               <input inputMode="decimal" value={it.qty || ""} onChange={(e) => edit(it.id, { qty: Number(numIn(e.target.value)) || 0 })} aria-label="How many" placeholder="1"
-                className={cx(field, "w-16 shrink-0 text-center")} />
+                className={cx(field, "w-14 shrink-0 text-center")} />
               <span className="text-[13px] text-muted">×</span>
               <span className="flex min-w-0 flex-1 items-center rounded-[11px] border border-line bg-surface px-3 py-2.5 text-[13px] focus-within:border-ink">
                 <span className="mr-1 text-muted">{sym}</span>
                 <input inputMode="decimal" value={it.price || ""} onChange={(e) => edit(it.id, { price: Number(numIn(e.target.value)) || 0 })} aria-label="Price" placeholder="0"
                   className="min-w-0 flex-1 bg-transparent outline-none" />
               </span>
+              <span className="text-[13px] text-muted">=</span>
+              <span className="shrink-0 font-display text-sm font-bold">{money(inv.currency, it.qty * it.price)}</span>
             </div>
           </li>
         ))}

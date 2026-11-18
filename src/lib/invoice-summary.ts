@@ -134,6 +134,19 @@ export function listRows(invoices: InvoiceRow[], today = todayISO(), base?: stri
   });
 }
 
+/** Invoices where the client tapped "I have paid this" and nothing is recorded yet. */
+export function saysPaidRows(invoices: InvoiceRow[], base = "/dashboard/invoices") {
+  return invoices
+    .filter((i) => i.client_says_paid_at && i.status === "sent")
+    .sort((a, b) => (a.client_says_paid_at! < b.client_says_paid_at! ? 1 : -1))
+    .map((i) => ({
+      id: i.id, number: i.number, client: i.client?.name ?? "",
+      amount: money(i.currency, totals(i).total), at: i.client_says_paid_at!,
+      left: Math.max(0, round2(totals(i).total - paidSoFar(i))), currency: i.currency,
+      href: invoiceHref(i, base),
+    }));
+}
+
 export interface ClientStat {
   id: string;
   name: string;

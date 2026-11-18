@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Sparkles, Trash2 } from "lucide-react";
 import { createBioLink, deleteBioLink } from "@/app/dashboard/actions";
 import { CopyButton } from "@/components/CopyButton";
-import { Button, Card, Empty, Field, PageHeader, Select } from "@/components/ui";
+import { DashPage } from "@/components/dashboard/DashPage";
+import { Button, Card, Empty, Field, Select } from "@/components/ui";
 import { LINK_TABS, SectionTabs } from "@/components/dashboard/SectionTabs";
 import { PlaceTile } from "@/components/BrandIcon";
 import { pct } from "@/lib/analytics";
@@ -55,8 +56,7 @@ export default async function BioLinks({ searchParams }: { searchParams: Promise
   } else if (ranked.length === 1 && ranked[0].v > 0) insight = `${ranked[0].b.label} brought ${ranked[0].v} ${ranked[0].v === 1 ? "visit" : "visits"} this month.`;
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <PageHeader title="Links" sub="Put a different link in each place you share your page, and see which place brings people in." actions={<SectionTabs items={LINK_TABS("places")} />} />
+    <DashPage title="Links" sub="Put a different link in each place you share your page, and see which place brings people in." actions={<SectionTabs items={LINK_TABS("places")} />}>
       {error && <p role="alert" className="mb-5 rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{error}</p>}
 
       <div className="mb-5 grid gap-3 md:grid-cols-3">
@@ -141,6 +141,6 @@ export default async function BioLinks({ searchParams }: { searchParams: Promise
           </div>
         </div>
       )}
-    </div>
+    </DashPage>
   );
 }

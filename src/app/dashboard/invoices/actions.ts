@@ -219,6 +219,15 @@ export async function recordPayment(input: NewPayment): Promise<Result<{ status:
   return { ok: true, status: (after?.status ?? inv.status) as InvoiceStatus };
 }
 
+/** "They have not paid after all": clears the client's claim so the notice goes away. */
+export async function clearSaysPaid(formData: FormData) {
+  const { supabase } = await requirePage();
+  const id = String(formData.get("id"));
+  await supabase.from("invoices").update({ client_says_paid_at: null }).eq("id", id);
+  touch();
+  redirect(String(formData.get("back") || "/dashboard/invoices"));
+}
+
 export async function deletePayment(formData: FormData) {
   const { supabase } = await requirePage();
   const id = String(formData.get("id"));

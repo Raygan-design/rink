@@ -38,13 +38,13 @@ export function InvoicesTable({ rows, demo }: { rows: InvoiceListRow[]; demo?: b
       </div>
 
       <div className="overflow-hidden rounded-[20px] border border-line bg-surface">
-        <div className="hidden grid-cols-[minmax(0,1fr)_104px_124px_118px] gap-3 border-b border-line bg-app px-5 py-3 text-xs font-medium text-muted lg:grid">
+        <div className="hidden grid-cols-[minmax(0,1fr)_104px_116px_152px] gap-3 border-b border-line bg-app px-5 py-3 text-xs font-medium text-muted lg:grid">
           <span>Invoice</span><span>Amount</span><span>Status</span><span />
         </div>
         {shown.length === 0 && <p className="px-5 py-10 text-center text-sm text-muted">{rows.length ? "No invoices match." : "No invoices yet."}</p>}
         <ul className="divide-y divide-line">
           {shown.map((r) => (
-            <li key={r.id} className="group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-3.5 hover:bg-app lg:grid-cols-[minmax(0,1fr)_104px_124px_118px] lg:px-5">
+            <li key={r.id} className="group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-3.5 hover:bg-app lg:grid-cols-[minmax(0,1fr)_104px_116px_152px] lg:px-5">
               <Link href={r.href} aria-label={`Open ${r.number}`} className="absolute inset-0" />
               <div className="pointer-events-none flex min-w-0 items-center gap-3">
                 <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full bg-ink font-display text-sm font-bold text-white">{(r.client || "?").slice(0, 1).toUpperCase()}</span>
@@ -59,10 +59,10 @@ export function InvoicesTable({ rows, demo }: { rows: InvoiceListRow[]; demo?: b
                 <span className={cx("text-xs lg:text-[11px]", r.status === "overdue" ? "font-semibold text-danger" : "text-muted")}>{r.due}</span>
               </span>
               <div className="relative z-10 flex items-center justify-end gap-1.5">
-                {r.saysPaid && <span title="Your client says they have paid" aria-label="Your client says they have paid" className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2 py-1 text-[11px] font-semibold text-ok"><BellRing size={12} /><span className="lg:hidden">Says paid</span></span>}
+                {r.saysPaid && <span title="Your client says they have paid" aria-label="Your client says they have paid" className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ok-soft text-ok"><BellRing size={13} /></span>}
                 {r.left > 0 && (
                   <MarkPaidButton demo={demo} info={{ id: r.id, number: r.number, client: r.client, currency: r.currency, left: r.left }}
-                    className="inline-flex items-center gap-1 rounded-[9px] bg-subtle px-2.5 py-1.5 text-xs font-semibold hover:bg-line">
+                    className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[9px] bg-subtle px-2.5 py-1.5 text-xs font-semibold hover:bg-line">
                     <Check size={13} strokeWidth={2.6} /> Mark paid
                   </MarkPaidButton>
                 )}

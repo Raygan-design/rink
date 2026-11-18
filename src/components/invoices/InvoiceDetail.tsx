@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { BellRing, Check, Copy, Download, ExternalLink, Pencil, Plus, RotateCcw, Trash2, Wallet, X } from "lucide-react";
 import { cancelInvoice, deleteInvoice, deletePayment, duplicateInvoice, reopenInvoice } from "@/app/dashboard/invoices/actions";
+import { DashPage } from "@/components/dashboard/DashPage";
 import { CopyButton } from "@/components/CopyButton";
 import { ConfirmButton } from "@/components/invoices/ConfirmButton";
 import { InvoicePaper, type PaperOwner } from "@/components/invoices/InvoicePaper";
@@ -61,11 +62,13 @@ export function InvoiceDetail({
     : <form action={action}><input type="hidden" name="id" value={inv.id} />{ask ? <ConfirmButton question={ask} className={cls}>{children}</ConfirmButton> : <button className={cls}>{children}</button>}</form>;
 
   return (
-    <div className="mx-auto max-w-[1180px]">
-      <div className="mb-6 flex flex-wrap items-center gap-2.5">
+    <DashPage
+      max="max-w-[1180px]"
+      title={<span className="flex min-w-0 items-center gap-2.5">
         <InvoiceSwitcher current={inv.id} items={switchItems} demo={demo} />
         <StatusPill status={status} />
-        <span className="flex-1" />
+      </span>}
+      actions={<>
         <Link href={`${base}/${inv.id}/edit`} className={ghost}><Pencil size={15} /> Edit</Link>
         {open && <a href={wa} target="_blank" rel="noopener noreferrer" className={ghost}><BellRing size={15} /> Send a reminder</a>}
         {open && left > 0 && (
@@ -73,7 +76,8 @@ export function InvoiceDetail({
             <Check size={15} /> Mark as paid
           </MarkPaidButton>
         )}
-      </div>
+      </>}
+    >
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_336px]">
         <div className="min-w-0 space-y-4">
@@ -196,6 +200,6 @@ export function InvoiceDetail({
           </section>
         </div>
       </div>
-    </div>
+    </DashPage>
   );
 }

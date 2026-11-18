@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { BarChart, Breakdown } from "@/components/charts";
 import { CopyButton } from "@/components/CopyButton";
-import { Card, Chip, Empty, PageHeader, Stat } from "@/components/ui";
+import { DashPage } from "@/components/dashboard/DashPage";
+import { Card, Chip, Empty, Stat } from "@/components/ui";
 import { parseRange, rollup } from "@/lib/analytics";
 import { shortUrl } from "@/lib/brand";
 import { loadEvents } from "@/lib/queries";
@@ -29,14 +30,14 @@ export default async function LinkAnalytics({ params, searchParams }: { params: 
   for (const r of clicks) tags.set(r.bio_tag ?? "No tag", (tags.get(r.bio_tag ?? "No tag") ?? 0) + 1);
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <Link href="/dashboard/analytics" className="mb-4 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink"><ArrowLeft size={15} /> Insights</Link>
-      <PageHeader
-        title={link.title || hostOf(link.destination)}
-        sub={undefined}
-        actions={<RangeTabs base={`/dashboard/analytics/${id}`} current={range} maxDays={maxDays} />}
-      />
-      <div className="-mt-3 mb-6 flex flex-wrap items-center gap-2.5">
+    <DashPage
+      title={<span className="flex min-w-0 items-center gap-2">
+        <Link href="/dashboard/analytics" aria-label="Back to Insights" className="shrink-0 text-muted hover:text-ink"><ArrowLeft size={18} /></Link>
+        <span className="truncate">{link.title || hostOf(link.destination)}</span>
+      </span>}
+      actions={<RangeTabs base={`/dashboard/analytics/${id}`} current={range} maxDays={maxDays} />}
+    >
+      <div className="mb-6 flex flex-wrap items-center gap-2.5">
         <Chip>{shortUrl(link.slug).replace(/^https?:\/\//, "")}<CopyButton text={shortUrl(link.slug)} className="-my-1 inline-flex rounded p-1 text-accent" /></Chip>
         <ArrowRight size={14} className="text-muted" />
         <span className="text-sm text-muted">{link.destination}</span>
@@ -96,6 +97,6 @@ export default async function LinkAnalytics({ params, searchParams }: { params: 
           </div>
         )}
       </Card>
-    </div>
+    </DashPage>
   );
 }

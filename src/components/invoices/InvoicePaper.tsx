@@ -102,7 +102,7 @@ export function InvoicePaper({
             {lines.length === 0 ? (
               <p className="py-3 text-xs text-muted">{editing ? "Add what you did in step 2." : "No lines yet."}</p>
             ) : lines.map((i) => (
-              <div key={i.id} className="grid grid-cols-[minmax(0,1fr)_26px_62px_70px] sm:grid-cols-[minmax(0,1fr)_40px_76px_84px] items-baseline gap-2 border-b border-subtle py-2 text-xs last:border-0">
+              <div key={i.id} className="print-keep grid grid-cols-[minmax(0,1fr)_26px_62px_70px] sm:grid-cols-[minmax(0,1fr)_40px_76px_84px] items-baseline gap-2 border-b border-subtle py-2 text-xs last:border-0">
                 <span className="min-w-0 break-words">{i.title || "Untitled"}</span>
                 <span className="text-right">{i.qty}</span>
                 <span className="text-right">{m(i.price)}</span>
@@ -112,7 +112,7 @@ export function InvoicePaper({
           </div>
         ))}
 
-        <div className="ml-auto w-full max-w-[260px] space-y-1 text-xs">
+        <div className="print-keep ml-auto w-full max-w-[260px] space-y-1 text-xs">
           <Row label="Subtotal" value={m(t.subtotal)} />
           {t.discount > 0 && <Row label="Discount" value={`-${m(t.discount)}`} />}
           {t.tax > 0 && <Row label={`Tax ${inv.tax_percent}%`} value={m(t.tax)} />}
@@ -125,7 +125,7 @@ export function InvoicePaper({
         </div>
 
         {part("pay", (
-          <div className="rounded-xl bg-app px-4 py-3">
+          <div className="print-keep rounded-xl bg-app px-4 py-3">
             <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-muted">How to pay</p>
             {pay.length === 0 ? (
               <p className="mt-1 text-xs text-muted">{editing ? "Add a way to pay in step 3." : "Ask for payment details."}</p>
@@ -137,7 +137,7 @@ export function InvoicePaper({
                       <span className="block text-[11px] text-muted">{p.label || PAY_KINDS.find((k) => k.value === p.kind)?.label}</span>
                       <span className="block break-words text-xs font-semibold">{p.details}</span>
                     </span>
-                    {copyable && p.details && <CopyButton text={p.details} label="Copy" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-app px-2.5 py-1.5 text-ink hover:bg-subtle" />}
+                    {copyable && p.details && <CopyButton text={p.details} label="Copy" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-app px-2.5 py-1.5 text-ink hover:bg-subtle print:hidden" />}
                   </li>
                 ))}
               </ul>

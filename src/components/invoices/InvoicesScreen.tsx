@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { Bell, Plus, ReceiptText } from "lucide-react";
 import { createInvoice } from "@/app/dashboard/invoices/actions";
+import { DashPage } from "@/components/dashboard/DashPage";
 import { SectionTabs } from "@/components/dashboard/SectionTabs";
 import { InvoicesTable } from "@/components/invoices/InvoicesTable";
+import { SaysPaidNotice, type SaysPaid } from "@/components/invoices/SaysPaidNotice";
 import type { InvoiceListRow, Summary } from "@/lib/invoice-summary";
 import { money, niceDate } from "@/lib/invoices";
 import { cx } from "@/lib/utils";
@@ -26,35 +28,29 @@ export function NewInvoiceButton({ demo, clientId, label = "New invoice", classN
 }
 
 /** Invoices: what you made, what is still owed, and every invoice. */
-export function InvoicesScreen({ summary, rows, error, demo, notice }: { summary: Summary; rows: InvoiceListRow[]; error?: string; demo?: boolean; notice?: string }) {
+export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, notice }: { summary: Summary; rows: InvoiceListRow[]; saysPaid?: SaysPaid[]; error?: string; demo?: boolean; notice?: string }) {
   const m = (n: number) => money(summary.currency, n);
   const base = demo ? "/demo/invoices" : "/dashboard/invoices";
-  const header = (
-    <div className="mb-6 flex flex-wrap items-center gap-3">
-      <div className="min-w-[min(100%,260px)] flex-1">
-        <h1 className="font-display text-3xl font-bold md:text-4xl">Invoices</h1>
-        <p className="mt-1.5 text-sm text-muted">Make an invoice, send the link, tick it off when the money lands.</p>
-      </div>
-      <SectionTabs items={INVOICE_TABS("invoices", base)} />
-      <NewInvoiceButton demo={demo} />
-    </div>
+  const shell = (inner: React.ReactNode, max?: string) => (
+    <DashPage
+      max={max}
+      title="Invoices"
+      sub="Make an invoice, send the link, tick it off when the money lands."
+      actions={<><SectionTabs items={INVOICE_TABS("invoices", base)} /><NewInvoiceButton demo={demo} /></>}
+    >
+      {inner}
+    </DashPage>
   );
 
   if (notice) {
-    return (
-      <div className="mx-auto max-w-6xl">
-        {header}
-        <p role="status" className="rounded-2xl bg-[#FFF4D6] p-5 text-sm font-medium text-[#7A5A00]">{notice}</p>
-      </div>
-    );
+    return shell(<p role="status" className="rounded-2xl bg-[#FFF4D6] p-5 text-sm font-medium text-[#7A5A00]">{notice}</p>);
   }
 
   if (rows.length === 0) {
-    return (
-      <div className="mx-auto max-w-6xl">
-        {header}
+    return shell(
+      <>
         {error && <p role="alert" className="mb-5 rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{error}</p>}
-        <section className={cx(card, "mx-auto mt-6 max-w-[680px] px-6 py-10 text-center md:px-12")}>
+        <section className={cx(card, "mx-auto mt-2 max-w-[680px] px-6 py-10 text-center md:px-12")}>
           <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-accent-soft text-accent"><ReceiptText size={26} /></span>
           <h2 className="mt-5 font-display text-[28px] font-bold">Get paid for your work</h2>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">Make an invoice, send the link on WhatsApp, and tick it off when the money lands. Rink keeps the running total of what you have earned.</p>
@@ -70,7 +66,7 @@ export function InvoicesScreen({ summary, rows, error, demo, notice }: { summary
           <div className="mt-6 flex justify-center"><NewInvoiceButton demo={demo} label="Make your first invoice" /></div>
           <p className="mt-4 text-xs text-muted">Your client does not need an account to open it.</p>
         </section>
-      </div>
+      </>,
     );
   }
 
@@ -82,10 +78,10 @@ export function InvoicesScreen({ summary, rows, error, demo, notice }: { summary
     { label: "Paid all time", value: m(summary.allTime), note: summary.since ? `since ${niceDate(summary.since)}` : "nothing recorded yet" },
   ];
 
-  return (
-    <div className="mx-auto max-w-[1180px]">
-      {header}
+  return shell(
+    <>
       {error && <p role="alert" className="mb-5 rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{error}</p>}
+      <SaysPaidNotice rows={saysPaid} demo={demo} />
 
       <div className="mb-5 grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
         {tiles.map((t) => (
@@ -144,6 +140,7 @@ export function InvoicesScreen({ summary, rows, error, demo, notice }: { summary
           </section>
         </div>
       </div>
-    </div>
+    </>,
+    "max-w-[1180px]",
   );
 }

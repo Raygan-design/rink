@@ -1,6 +1,7 @@
 import { createShortLink } from "@/app/dashboard/actions";
 import { LinksList, type LinkItem } from "@/components/links/LinksList";
-import { Button, Card, Empty, Field, PageHeader } from "@/components/ui";
+import { DashPage } from "@/components/dashboard/DashPage";
+import { Button, Card, Empty, Field } from "@/components/ui";
 import { LINK_TABS, SectionTabs } from "@/components/dashboard/SectionTabs";
 import { shortUrl } from "@/lib/brand";
 import { PlanNotice, PlanTag } from "@/components/PlanNotice";
@@ -39,8 +40,7 @@ export default async function Links({ searchParams }: { searchParams: Promise<{ 
   }));
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <PageHeader title="Links" sub="Short links that count clicks, and a link for each place you share your page." actions={<SectionTabs items={LINK_TABS("short")} />} />
+    <DashPage title="Links" sub="Short links that count clicks, and a link for each place you share your page." actions={<SectionTabs items={LINK_TABS("short")} />}>
       {error && <p role="alert" className="mb-5 rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{error}</p>}
 
       {reported > 0 && (
@@ -85,6 +85,6 @@ export default async function Links({ searchParams }: { searchParams: Promise<{ 
       ) : (
         <LinksList links={items} />
       )}
-    </div>
+    </DashPage>
   );
 }

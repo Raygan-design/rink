@@ -25,7 +25,10 @@ function useActive() {
 
 export interface NavUser { name: string; avatar: string | null; accent: string; plan: string }
 
-export function Sidebar({ pageUrl, display, user }: { pageUrl: string; display: string; user: NavUser }) {
+/** A small count beside a menu item, e.g. clients who say they have paid. */
+export type NavCounts = Partial<Record<string, number>>;
+
+export function Sidebar({ pageUrl, display, user, counts = {} }: { pageUrl: string; display: string; user: NavUser; counts?: NavCounts }) {
   const active = useActive();
   const path = usePathname();
   return (
@@ -38,6 +41,9 @@ export function Sidebar({ pageUrl, display, user }: { pageUrl: string; display: 
             <Link key={n.href} href={n.href}
               className={cx("flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm", on ? "bg-subtle font-semibold" : "font-medium text-muted hover:bg-app hover:text-ink")}>
               <n.icon size={19} strokeWidth={on ? 2.2 : 1.8} /> {n.label}
+              {(counts[n.href] ?? 0) > 0 && (
+                <span aria-label={`${counts[n.href]} needing a look`} className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-ok px-1.5 text-[11px] font-bold text-white">{counts[n.href]}</span>
+              )}
             </Link>
           );
         })}
@@ -70,13 +76,17 @@ export function Sidebar({ pageUrl, display, user }: { pageUrl: string; display: 
   );
 }
 
-export function TabBar() {
+export function TabBar({ counts = {} }: { counts?: NavCounts }) {
   const active = useActive();
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-between border-t border-line bg-surface px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 md:hidden">
       {NAV.map((n) => (
         <Link key={n.href} href={n.href} className={cx("flex flex-1 flex-col items-center gap-1 py-1 text-[11px]", active(n) ? "font-semibold text-ink" : "font-medium text-muted")}>
-          <n.icon size={22} strokeWidth={active(n) ? 2.2 : 1.8} /> {n.label}
+          <span className="relative">
+            <n.icon size={22} strokeWidth={active(n) ? 2.2 : 1.8} />
+            {(counts[n.href] ?? 0) > 0 && <i aria-hidden className="absolute -right-1.5 -top-0.5 block h-2.5 w-2.5 rounded-full border-2 border-surface bg-ok" />}
+          </span>
+          {n.label}
         </Link>
       ))}
     </nav>

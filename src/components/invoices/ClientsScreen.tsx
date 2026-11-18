@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Plus, Trash2, Users } from "lucide-react";
 import { addClientForm, deleteClient, updateClient } from "@/app/dashboard/invoices/actions";
+import { DashPage } from "@/components/dashboard/DashPage";
 import { SectionTabs } from "@/components/dashboard/SectionTabs";
 import { ClientsTable } from "@/components/invoices/ClientsTable";
 import { ConfirmButton } from "@/components/invoices/ConfirmButton";
@@ -20,15 +21,15 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice }
   const showForm = adding || clients.length === 0;
 
   return (
-    <div className="mx-auto max-w-[1180px]">
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <div className="min-w-[min(100%,260px)] flex-1">
-          <h1 className="font-display text-3xl font-bold md:text-4xl">Invoices</h1>
-          <p className="mt-1.5 text-sm text-muted">Your clients: pick them when you make an invoice, and see what each one has paid you.</p>
-        </div>
+    <DashPage
+      max="max-w-[1180px]"
+      title="Invoices"
+      sub="Your clients: pick them when you make an invoice, and see what each one has paid you."
+      actions={<>
         <SectionTabs items={INVOICE_TABS("clients", base)} />
         <Link href={`${base}/clients?add=1`} className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:brightness-95"><Plus size={16} /> Add a client</Link>
-      </div>
+      </>}
+    >
       {notice && <p role="status" className="mb-5 rounded-2xl bg-[#FFF4D6] p-5 text-sm font-medium text-[#7A5A00]">{notice}</p>}
       {error && <p role="alert" className="mb-5 rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{error}</p>}
 
@@ -124,6 +125,6 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice }
           )}
         </div>
       </div>
-    </div>
+    </DashPage>
   );
 }
