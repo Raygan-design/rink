@@ -145,6 +145,8 @@ Built and live:
 
 ## Gotchas
 
+- **Emails and phone numbers on screen:** sign up, check your email, log in, password and resend screens show them partly hidden (`te•••••an@gmail.com`, `••• ••• 4567`) with `src/lib/mask.ts`. Only dashboard screens, where the owner is logged in, show them in full.
+
 - A file with `"use server"` may only export async functions; keep constants elsewhere (a `/report` 500 came from this). Type-only exports are fine.
 - No Supabase locally, so the dashboard cannot be opened on `localhost` — use `/demo/*` or the live site.
 - Database errors from server actions should go through `friendlyDbError` in `src/lib/plan-limits.ts`.

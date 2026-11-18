@@ -7,6 +7,7 @@ import { useState } from "react";
 import { login, requestReset, resendConfirmation, signInWithGoogle, signup, updatePassword, type FormState } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui";
 import { GoogleIcon } from "@/components/GoogleIcon";
+import { maskEmail } from "@/lib/mask";
 
 const input = "w-full rounded-xl border border-line bg-surface px-3.5 py-3 text-sm placeholder:text-muted/70 focus:border-ink";
 
@@ -73,7 +74,7 @@ function ResendConfirmation({ email }: { email: string }) {
     <form action={action} className="space-y-3 rounded-xl border border-line bg-surface p-3.5">
       <input type="hidden" name="email" value={email} />
       <Notice state={state} />
-      <Button kind="ghost" className="w-full" disabled={pending}>{pending ? "Sending…" : `Send a new confirmation link to ${email}`}</Button>
+      <Button kind="ghost" className="w-full" disabled={pending}>{pending ? "Sending…" : `Send a new confirmation link to ${maskEmail(email)}`}</Button>
     </form>
   );
 }
@@ -112,7 +113,7 @@ function CheckEmail({ email, onBack }: { email: string; onBack: () => void }) {
       <span className="grid h-14 w-14 place-items-center rounded-2xl bg-accent-soft text-accent"><MailCheck size={26} /></span>
       <div>
         <h1 className="font-display text-[30px] font-bold leading-[1.15] sm:text-4xl">Check your email</h1>
-        <p className="mt-2 text-[15px] text-muted">We sent a link to <b className="font-semibold text-ink">{email}</b>. Tap it to finish making your page. It can take a minute.</p>
+        <p className="mt-2 text-[15px] text-muted">We sent a link to <b className="font-semibold text-ink">{maskEmail(email)}</b>. Tap it to finish making your page. It can take a minute.</p>
       </div>
       {inbox && (
         <a href={inbox.href} target="_blank" rel="noopener noreferrer"
