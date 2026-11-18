@@ -4,8 +4,8 @@ import { ArrowUpRight, Check, Copy, Eye, Minus, Plus, ReceiptText, Trash2, Undo2
 import { PublicPage } from "@/components/public/PublicPage";
 import { BrandTile } from "@/components/BrandIcon";
 import { ClaimForm } from "@/components/landing/ClaimForm";
+import { InvoiceFeatures } from "@/components/landing/InvoiceFeatures";
 import { SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
-import { LinkButton } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
 import { currencyForCountry, parseCurrency } from "@/lib/currency";
 import { demoBlocks, demoPage } from "@/lib/demo";
@@ -56,11 +56,11 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
           <span className="inline-flex items-center gap-2 rounded-full bg-accent-soft px-3.5 py-1.5 text-xs font-semibold text-[#C2371A] md:text-[13px]">
             <span className="h-2 w-2 rounded-full bg-accent" /> For creators and small businesses across Africa
           </span>
-          <h1 className="font-display text-[42px] font-bold leading-[1.02] tracking-[-0.02em] md:text-[72px] md:leading-[1]">The link in bio that does your invoices too.</h1>
-          <p className="max-w-[560px] text-base leading-relaxed text-muted md:text-xl">Build a page that looks like you, see what people tap, and create, send and track every invoice from the same app. Free to start, made for your phone.</p>
+          <h1 className="font-display text-[42px] font-bold leading-[1.02] tracking-[-0.02em] md:text-[60px] md:leading-[1.02]">One link for your audience. Proper invoices for your clients.</h1>
+          <p className="max-w-[560px] text-base leading-relaxed text-muted md:text-xl">Build a link in bio that looks exactly like your brand and shows you what people tap. Then create, send and track professional invoices from the same app. Free to start, made for your phone.</p>
           <ClaimForm />
           <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[13px] font-medium text-muted md:text-sm">
-            {["Free forever plan", "No card needed", "Built for your phone"].map((t) => (
+            {["Free forever plan", "No card needed", "Set up in 2 minutes"].map((t) => (
               <li key={t} className="flex items-center gap-1.5"><span className="grid h-[18px] w-[18px] place-items-center rounded-full bg-ok-soft text-ok"><Check size={11} strokeWidth={3} /></span>{t}</li>
             ))}
           </ul>
@@ -91,12 +91,12 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
       <section id="link-in-bio" className="scroll-mt-4 bg-[#efede6] py-14 md:py-24">
         <div className="mx-auto max-w-[1440px] px-5 md:px-20">
           <p className={cx(tag, "text-center")}>Link in bio</p>
-          <div className="mt-3"><Heading title="A link in bio that looks like you, and tells you what works" sub="Everything you share in one link. Make it yours, see who taps what, and show the right thing to the right people." /></div>
+          <div className="mt-3"><Heading title="Every link you share, on a page that’s unmistakably yours" sub="Put your music, videos, shop, bookings and socials behind one link. Style every card, see what gets tapped, and show different visitors different things." /></div>
           <div className="mt-8 grid gap-4 md:mt-12 md:gap-5 lg:grid-cols-3">
             <Card className="bg-surface lg:col-span-2">
               <p className={tag}>Customise</p>
-              <h3 className="font-display text-[26px] font-bold leading-tight tracking-[-0.01em] md:text-[34px]">Make it yours. Every bit of it.</h3>
-              <p className="max-w-[620px] text-[15px] leading-relaxed text-muted md:text-base">Pick a theme, then change any card’s colour, font, size or shadow. Your page is the editor: tap a card and change it. Undo is one tap away.</p>
+              <h3 className="font-display text-[26px] font-bold leading-tight tracking-[-0.01em] md:text-[34px]">Your brand, down to the last card</h3>
+              <p className="max-w-[620px] text-[15px] leading-relaxed text-muted md:text-base">Start from a theme, then set the colour, font, size and shadow of every card. Your page is the editor, so what you see is what your visitors get.</p>
               <div className="mt-2 flex gap-5 overflow-hidden rounded-[20px] bg-[#ECEAE3] p-4 md:h-[300px] md:p-[22px] md:pb-0">
                 <div className="hidden w-[240px] shrink-0 flex-col gap-2.5 rounded-t-[24px] border-[6px] border-b-0 border-ink bg-[#FFF1E8] p-3.5 md:flex">
                   <span className="rounded-xl bg-surface px-3 py-2.5 text-xs font-semibold">Stream the new single</span>
@@ -117,8 +117,8 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
 
             <Card className="bg-accent-soft">
               <p className={tag}>Smart rules</p>
-              <h3 className="font-display text-[26px] font-bold leading-tight">Show the right link to the right people</h3>
-              <p className="text-sm leading-relaxed text-[#5a4a45]">Show different things to different visitors. Greet TikTok fans, pin a link for Ghana, welcome people back.</p>
+              <h3 className="font-display text-[26px] font-bold leading-tight">Greet every visitor like a regular</h3>
+              <p className="text-sm leading-relaxed text-[#5a4a45]">Pin your video for TikTok fans, show a delivery note to people in Ghana, welcome back returning fans. Your page adapts on its own.</p>
               <div className="mt-auto space-y-1.5 rounded-2xl bg-surface p-3.5 text-[13px] font-medium">
                 <p>When someone <span className="rounded-md bg-ink px-1.5 py-0.5 text-xs font-semibold text-white">comes from TikTok</span></p>
                 <p>then pin “Watch the video” to the top</p>
@@ -126,14 +126,14 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
             </Card>
             <Card className="lg:col-span-2">
               <p className={tag}>Analytics</p>
-              <h3 className="font-display text-[26px] font-bold leading-tight">See what people tap</h3>
+              <h3 className="font-display text-[26px] font-bold leading-tight">Know what’s working, in plain words</h3>
               <p className="rounded-2xl bg-accent-soft p-4 text-sm font-semibold leading-relaxed">In the last 7 days, 2,340 people opened your page and 812 tapped a link. Most came from TikTok.</p>
               <div className="mt-auto flex h-[70px] items-end gap-[7px]">{[30, 44, 36, 52, 40, 66, 58].map((h, i) => <span key={i} className={cx("flex-1 rounded-[5px]", i === 5 ? "bg-accent" : "bg-[#FFC9BB]")} style={{ height: h }} />)}</div>
             </Card>
             <Card>
               <p className={tag}>Where you share</p>
-              <h3 className="font-display text-[26px] font-bold leading-tight">Know which bio works</h3>
-              <p className="text-sm leading-relaxed text-muted">A different link for each place you post, so you can see which one brings people.</p>
+              <h3 className="font-display text-[26px] font-bold leading-tight">Find out which bio brings people in</h3>
+              <p className="text-sm leading-relaxed text-muted">A separate link for Instagram, TikTok and YouTube, so you can see which one actually sends you visitors.</p>
               <div className="mt-auto space-y-3">
                 {[["tiktok", "1,036", 100], ["instagram", "412", 40], ["youtube", "188", 18]].map(([k, n, w]) => (
                   <div key={k as string} className="flex items-center gap-2.5"><BrandTile k={k as string} size={24} radius={7} /><span className="h-2 flex-1 rounded-full bg-subtle"><i className="block h-full rounded-full bg-accent" style={{ width: `${w}%` }} /></span><span className="w-11 text-right text-xs font-bold">{n}</span></div>
@@ -146,48 +146,11 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
       </section>
 
       {/* Invoices */}
-      <section id="invoices" className="mx-auto grid max-w-[1440px] scroll-mt-4 grid-cols-[minmax(0,1fr)] items-center gap-10 px-5 py-14 md:px-20 md:py-24 lg:grid-cols-2 lg:gap-16">
-        <div className="flex flex-col items-start gap-5">
-          <span className={tag}>Invoices</span>
-          <h2 className="font-display text-[34px] font-bold leading-[1.08] tracking-[-0.02em] md:text-[52px]">Invoices that look like your brand, and keep track for you.</h2>
-          <p className="max-w-[560px] text-base leading-relaxed text-muted md:text-[19px]">Create a professional invoice on your phone in a minute, send it on WhatsApp and always know where it stands. No more mixing up who has paid and who hasn’t.</p>
-          <ul className="space-y-3 text-[15px] font-medium">
-            {["Design it your way: your logo, colours and font, saved for every invoice", "Send a link, not a PDF: on WhatsApp, email or anywhere", "Track every one: see when it’s opened, what’s paid and what’s overdue", "Follow up kindly: a ready-made WhatsApp reminder in one tap"].map((t) => (
-              <li key={t} className="flex items-start gap-2.5"><span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-ok-soft text-ok"><Check size={12} strokeWidth={3} /></span>{t}</li>
-            ))}
-          </ul>
-          <LinkButton href="/signup" kind="accent" className="mt-1">Create your first invoice</LinkButton>
-        </div>
-        <div className="relative mx-auto w-full max-w-[460px]">
-          <div className="rounded-[28px] border border-line bg-surface p-6 shadow-[0_24px_60px_rgba(0,0,0,0.10)] md:p-8">
-            <div className="flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-full bg-accent font-bold text-white">A</span>
-              <div className="min-w-0 flex-1"><p className="font-semibold">Ayo Rivers</p><p className="text-xs text-muted">Photographer · Accra</p></div>
-              <span className="text-xs font-bold tracking-[0.08em] text-muted">INVOICE</span>
-            </div>
-            <p className="mt-6 text-xs text-muted">Billed to</p>
-            <p className="font-semibold">Serwaa Events</p>
-            <div className="mt-5 space-y-2.5 border-y border-line py-4 text-sm">
-              {[["Birthday shoot · full day", "GH₵500"], ["Edited photos × 20", "GH₵200"], ["Printed album", "GH₵200"]].map(([a, b]) => (
-                <p key={a} className="flex justify-between gap-4"><span className="text-muted">{a}</span><span className="font-semibold">{b}</span></p>
-              ))}
-            </div>
-            <p className="mt-4 flex items-baseline justify-between"><span className="font-semibold">Total</span><span className="font-display text-3xl font-bold">GH₵900</span></p>
-            <div className="mt-5 rounded-2xl bg-app p-3.5 text-sm">
-              <p className="text-xs font-semibold text-muted">How to pay</p>
-              <p className="mt-1 font-semibold">MTN Mobile Money · 024 123 4567</p>
-            </div>
-          </div>
-          <div className="absolute -right-2 -top-4 rotate-6 rounded-xl border-2 border-ok bg-surface px-3 py-1.5 font-display text-lg font-bold text-ok md:-right-6">PAID</div>
-          <div className="absolute -bottom-5 left-4 flex items-center gap-2.5 rounded-[14px] bg-ink px-4 py-3 text-[13px] font-semibold text-white shadow-[0_12px_32px_rgba(0,0,0,0.15)]">
-            <Eye size={16} className="text-accent" /> Serwaa opened it · 2 min ago
-          </div>
-        </div>
-      </section>
+      <InvoiceFeatures />
 
       {/* How it works */}
       <section id="how" className="mx-auto max-w-[1440px] scroll-mt-4 px-5 py-14 md:px-20 md:py-24">
-        <Heading title="Live in three steps" sub="No designer, no developer. Most people are live in under two minutes." />
+        <Heading title="Set up in two minutes" sub="No designer, no developer. Claim your name, add your links, and you’re live." />
         <div className="mt-8 grid gap-4 md:mt-12 md:grid-cols-3 md:gap-5">
           {[
             ["1", "Claim your link", "Pick your name. We suggest free ones if yours is taken.",
@@ -246,8 +209,8 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
       {/* Final call */}
       <section className="mx-auto max-w-[1440px] px-5 pb-6 md:px-20 md:pb-10">
         <div className="flex flex-col items-center gap-4 rounded-[28px] bg-accent px-5 py-10 text-center md:rounded-[36px] md:p-16">
-          <h2 className="font-display text-[34px] font-bold leading-[1.08] tracking-[-0.02em] text-white md:text-[56px]">Your page and your invoices, sorted.</h2>
-          <p className="max-w-xl text-base text-accent-soft md:text-[19px]">Claim your name and set up in two minutes. Free, no card.</p>
+          <h2 className="font-display text-[34px] font-bold leading-[1.08] tracking-[-0.02em] text-white md:text-[56px]">Claim your name before someone else does</h2>
+          <p className="max-w-xl text-base text-accent-soft md:text-[19px]">Your link in bio and invoices, free to start. No card needed.</p>
           <ClaimForm dark className="mt-2 border-0" />
         </div>
       </section>
