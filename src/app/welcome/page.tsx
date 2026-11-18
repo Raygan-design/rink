@@ -54,7 +54,7 @@ export default async function Welcome() {
           <p className="mt-2.5 text-xs text-white/45">Each of these links counts its own visits, so you can see which place brings people (under Links → Where you share).</p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <Link href="/dashboard/editor" className="rounded-xl bg-white px-5 py-3 text-[15px] font-semibold text-ink">Keep editing my page</Link>
-            <ShareButton url={url} name={name} kind="ghost" label="QR code and sharing" qr />
+            <ShareButton url={url} name={name} kind="onDark" label="QR code and sharing" qr />
           </div>
         </div>
       </div>

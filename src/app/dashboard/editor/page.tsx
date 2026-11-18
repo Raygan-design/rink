@@ -1,3 +1,6 @@
+import { Suspense } from "react";
+import { MeButton } from "@/components/dashboard/MeButton";
+import { Notifications } from "@/components/dashboard/Notifications";
 import { PageEditor } from "@/components/editor/PageEditor";
 import { requirePage } from "@/lib/session";
 import { loadEvents } from "@/lib/queries";
@@ -31,6 +34,7 @@ export default async function PageEditorRoute({ searchParams }: { searchParams: 
 
   return (
     <PageEditor
+      barEnd={<><Suspense fallback={null}><Notifications /></Suspense><Suspense fallback={null}><MeButton /></Suspense></>}
       initialRules={page.smart_rules ?? []}
       suggestion={suggestion}
       ruleCap={PLAN_LIMITS[plan].smartRules}

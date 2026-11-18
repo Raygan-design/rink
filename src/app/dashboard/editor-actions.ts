@@ -167,6 +167,14 @@ export async function updateBlock(id: string, patch: BlockPatch): Promise<Result
 
   const data: Record<string, string> = { ...(block.data as Record<string, string>), ...(patch.data ?? {}) };
   if (patch.title !== undefined) data.title = patch.title.slice(0, 80);
+  // a card's own style: only known values get saved, anything else falls back to the theme
+  const pick = (k: string, ok: (v: string) => boolean) => { if (k in data && data[k] !== "" && !ok(data[k])) data[k] = ""; };
+  pick("bg", (v) => /^#[0-9a-f]{3,8}$/i.test(v));
+  pick("fg", (v) => /^#[0-9a-f]{3,8}$/i.test(v));
+  pick("font", (v) => v in FONTS);
+  pick("shadow", (v) => ["none", "soft", "hard"].includes(v));
+  pick("hsize", (v) => ["s", "m", "l"].includes(v));
+  pick("align", (v) => ["left", "centre"].includes(v));
 
   if (block.kind === "link" && block.link_id) {
     const linkPatch: Record<string, string> = {};

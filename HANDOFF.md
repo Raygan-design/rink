@@ -97,6 +97,9 @@ Local-only routes that work without Supabase: `/demo/editor` (`?mode=design` or 
 
 ## Current state
 
+- **Positioning:** Rink is the toolkit that runs a creator's or small business's work ("Get found. Get paid. Grow."), not only a link in bio. The landing page has a Tools section: page, short links, invoices (live) and analytics (coming soon). Keep `TOOLS` in `src/app/page.tsx` honest about what is live.
+- **Card styles:** every card (headings too) can override the theme in its Style tab: colours, font, shadow; headings also size and alignment. Stored in `blocks.data` (`bg`, `fg`, `font`, `shadow`, `hsize`, `align`), checked on save in `updateBlock`, drawn with `src/lib/card-style.ts`.
+
 - **Sign up flow:** landing "Claim your link" (blocks taken names) → `/signup?claim=name` (Create account | Log in switch keeps the name) → email sign-up shows "Check your email" in place (with an Open Gmail/Outlook button and resend); the name is saved on the account (`user_metadata.claim`) so it survives confirming on another phone. Google sign-up carries it as `/onboarding?claim=`. Onboarding step 1 is prefilled from either.
 - **Phones:** bottom tab bar has five tabs (Home, Page, Links, Invoices, Insights); your picture in the top bar (`MeButton`) opens Settings. Invoice editor on a phone is a full-screen step form with Preview toggle and the total in the bottom bar. Onboarding has a pinned Continue bar and a "See my page so far" sheet. Figma has a phone frame beside every web screen, and a "How the phone version works" note in Shared parts.
 - **Landing:** shared header/footer in `components/landing/SiteChrome.tsx`; invoices section added; free shortener moved to `/shorten`.

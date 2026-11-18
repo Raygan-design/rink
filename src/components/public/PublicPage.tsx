@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { ArrowUpRight, Clock, Globe, Heart, Image as ImageIcon, MapPin, MessageCircle, Music, Play } from "lucide-react";
 import { BRAND as SITE } from "@/lib/brand";
 import { FONTS } from "@/lib/font-stacks";
+import { cardFont, cardShadow, HEADING_SIZE, safeColour } from "@/lib/card-style";
 import { isHalfWidth, type BlockRow, type BlockSize, type PageRow } from "@/lib/types";
 import { hostOf, readableOn } from "@/lib/utils";
 import { BRAND, BrandGlyph, BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
@@ -119,13 +120,14 @@ export function Tile({ b, variant, page, tag, preview, edit }: { b: BlockRow; va
   // shrink to the one-line row that links use.
   const rich = ["note", "now", "tip", "map"].includes(b.kind);
   const compact = !rich && !hero && (look === "classic" || look === "bold" ? true : look === "card" ? false : variant === "list");
+  const half = variant === "list" && isHalfWidth(b.size);
 
   let bg = t.button, fg = t.buttonText, body: ReactNode, extra: CSSProperties = {};
 
   switch (b.kind) {
     case "whatsapp":
       bg = "#25D366"; fg = "#14130F";
-      body = <Stack icon={<MessageCircle size={22} />} title={title || "Chat on WhatsApp"} sub={sub || "Replies fast"} compact={compact} />;
+      body = <Stack icon={<MessageCircle size={22} />} title={title || "Chat on WhatsApp"} sub={sub || "Replies fast"} compact={compact} half={half} />;
       break;
     case "tip":
       bg = `linear-gradient(150deg, color-mix(in srgb, ${t.accent} 16%, white), color-mix(in srgb, ${t.accent} 34%, white))`;
@@ -156,16 +158,16 @@ export function Tile({ b, variant, page, tag, preview, edit }: { b: BlockRow; va
       break;
     case "video":
       bg = "#14130F"; fg = "#FFFFFF";
-      body = <Stack icon={<Play size={22} />} title={title || "Watch"} sub={sub} compact={compact} />;
+      body = <Stack icon={<Play size={22} />} title={title || "Watch"} sub={sub} compact={compact} half={half} />;
       break;
     case "music":
       bg = "#1ED760"; fg = "#14130F";
-      body = <Stack icon={<Music size={22} />} title={title || "Listen"} sub={sub} compact={compact} />;
+      body = <Stack icon={<Music size={22} />} title={title || "Listen"} sub={sub} compact={compact} half={half} />;
       break;
     case "photo":
       bg = "#14130F"; fg = "#FFFFFF";
       if (b.data.image) extra = { backgroundImage: `url(${b.data.image})`, backgroundSize: "cover", backgroundPosition: "center" };
-      body = <Stack icon={<ImageIcon size={22} />} title={title} sub={sub} compact={compact} />;
+      body = <Stack icon={<ImageIcon size={22} />} title={title} sub={sub} compact={compact} half={half} />;
       break;
     case "now":
       bg = "#FFFFFF"; fg = "#14130F";
@@ -206,11 +208,7 @@ export function Tile({ b, variant, page, tag, preview, edit }: { b: BlockRow; va
         // eslint-disable-next-line @next/next/no-img-element
         <img src={`https://www.google.com/s2/favicons?domain=${hostOf(dest)}&sz=64`} alt="" width={24} height={24} className="h-6 w-6 rounded-md bg-white/60 object-contain" />
       ) : null;
-      body = compact ? (
-        <div className="flex items-center justify-center gap-2.5">
-          {icon}<p className="text-[15px] font-semibold">{title}</p>
-        </div>
-      ) : (
+      body = compact ? <CompactRow icon={icon} title={title} half={half} /> : (
         <div className="flex h-full flex-col justify-between">
           <div className="flex items-start">{icon}<ArrowUpRight size={18} className="ml-auto opacity-50" /></div>
           <div>
@@ -253,21 +251,25 @@ export function Tile({ b, variant, page, tag, preview, edit }: { b: BlockRow; va
   if (look === "bold" && b.kind !== "photo") { bg = t.accent; fg = readableOn(t.accent); }
   const style: CSSProperties = { background: bg, color: fg, borderRadius: t.radius + (hero ? 8 : 0), ...extra };
   if (b.kind === "photo" && (look === "square" || look === "round")) { style.aspectRatio = "1 / 1"; if (look === "round") style.borderRadius = 9999; }
-  if (b.data.bg) { if (picture || b.kind === "photo") style.backgroundColor = b.data.bg; else style.background = b.data.bg; }
-  if (b.data.fg) { style.color = b.data.fg; }
+  const ownBg = safeColour(b.data.bg), ownFg = safeColour(b.data.fg);
+  if (ownBg) { if (picture || b.kind === "photo") style.backgroundColor = ownBg; else style.background = ownBg; }
+  if (ownFg) { style.color = ownFg; }
+  const ownFont = cardFont(b);
+  if (ownFont) style.fontFamily = ownFont;
   // Button style and shadow follow the theme for the "themed" tiles (links).
-  if (b.kind === "link" && look !== "bold" && !b.data.bg) {
+  if (b.kind === "link" && look !== "bold" && !ownBg) {
     if (t.btnStyle === "outline") { style.background = "transparent"; style.border = `2px solid ${t.buttonText}`; }
     if (t.btnStyle === "soft") { style.background = `color-mix(in srgb, ${t.buttonText} 11%, transparent)`; }
   }
-  if (t.shadow === "soft") style.boxShadow = "0 8px 22px rgba(0,0,0,0.14)";
-  if (t.shadow === "hard") style.boxShadow = `4px 4px 0 ${t.buttonText}`;
+  // each card can pick its own shadow; empty follows the theme
+  const shadow = cardShadow(b, t);
+  if (shadow) style.boxShadow = shadow;
   const cls = [
     editCls,
     "relative block overflow-hidden p-4 transition active:scale-[0.99]",
     variant === "bento" ? `${SPAN[b.size]} min-h-[148px]` : "",
     variant === "list" ? (isHalfWidth(b.size) ? "col-span-1" : "col-span-2") : "",
-    compact ? "py-4 text-center" : "",
+    compact ? "flex flex-col justify-center py-4 text-center" : "",
     !compact && !hero && variant === "list" ? "min-h-[132px]" : "",
     hero ? "min-h-[220px]" : "",
   ].join(" ");
@@ -281,8 +283,28 @@ export function Tile({ b, variant, page, tag, preview, edit }: { b: BlockRow; va
   return <a href={href} className={cls} style={style} target="_blank" rel="noopener noreferrer">{inner}</a>;
 }
 
-function Stack({ icon, title, sub, compact }: { icon: ReactNode; title: string; sub?: string; compact?: boolean }) {
-  if (compact) return <div className="flex items-center justify-center gap-2.5 text-[15px] font-semibold">{icon}{title}</div>;
+/**
+ * A slim card's icon and title. On a half-width card the icon sits above the
+ * title so a two-line title stays centred under it; on a full row they sit
+ * side by side. The icon never shrinks.
+ */
+function CompactRow({ icon, title, half }: { icon: ReactNode; title: string; half?: boolean }) {
+  if (half) return (
+    <div className="flex flex-col items-center justify-center gap-2 text-center">
+      {icon && <span className="grid shrink-0 place-items-center">{icon}</span>}
+      <p className="text-[14px] font-semibold leading-snug">{title}</p>
+    </div>
+  );
+  return (
+    <div className="flex items-center justify-center gap-2.5">
+      {icon && <span className="grid shrink-0 place-items-center">{icon}</span>}
+      <p className="min-w-0 text-[15px] font-semibold leading-snug">{title}</p>
+    </div>
+  );
+}
+
+function Stack({ icon, title, sub, compact, half }: { icon: ReactNode; title: string; sub?: string; compact?: boolean; half?: boolean }) {
+  if (compact) return <CompactRow icon={icon} title={title} half={half} />;
   return (
     <div className="flex h-full flex-col justify-between">
       {icon}
@@ -314,8 +336,8 @@ export function PublicPage({ page, blocks, tag, preview, greeting, edit }: Props
   const pictureCls = avatarShape === "rounded" ? "rounded-2xl" : "rounded-full";
 
   const renderHeading = (b: BlockRow) => (
-    <h2 key={b.id} className={["col-span-2 mt-3 rounded-lg text-lg font-bold", edit ? "cursor-pointer outline-offset-4 " + (edit.selected === b.id ? "outline outline-[3px] outline-accent" : "hover:outline hover:outline-2 hover:outline-ink/25") : ""].join(" ")}
-      style={{ letterSpacing: "-0.02em" }} onClick={edit ? () => edit.onSelect(b.id) : undefined}>{b.data.title || b.data.text}</h2>
+    <h2 key={b.id} className={["col-span-2 mt-3 rounded-lg font-bold leading-tight", HEADING_SIZE[b.data.hsize] ?? "text-lg", b.data.align === "centre" ? "text-center" : "", edit ? "cursor-pointer outline-offset-4 " + (edit.selected === b.id ? "outline outline-[3px] outline-accent" : "hover:outline hover:outline-2 hover:outline-ink/25") : ""].join(" ")}
+      style={{ letterSpacing: "-0.02em", color: safeColour(b.data.fg), fontFamily: cardFont(b) }} onClick={edit ? () => edit.onSelect(b.id) : undefined}>{b.data.title || b.data.text}</h2>
   );
 
   let content: ReactNode;

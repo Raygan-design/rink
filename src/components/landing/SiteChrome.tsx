@@ -7,7 +7,7 @@ import { cx } from "@/lib/utils";
 
 /** The menu on the landing page and the public tools around it (like the link shortener). */
 const NAV: [string, string][] = [
-  ["/#features", "Features"],
+  ["/#tools", "Tools"],
   ["/#invoices", "Invoices"],
   ["/#pricing", "Pricing"],
   ["/shorten", "Link shortener"],

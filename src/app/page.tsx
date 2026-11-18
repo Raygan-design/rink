@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import Link from "next/link";
-import { ArrowUpRight, Check, Copy, Eye, Minus, Plus, Sparkles, Trash2, Undo2 } from "lucide-react";
+import { ArrowUpRight, BarChart3, Check, Copy, Eye, Link2, Minus, ReceiptText, Smartphone, Plus, Sparkles, Trash2, Undo2 } from "lucide-react";
 import { PublicPage } from "@/components/public/PublicPage";
 import { BrandTile } from "@/components/BrandIcon";
 import { ClaimForm } from "@/components/landing/ClaimForm";
@@ -18,6 +18,7 @@ const FAQ: [string, string][] = [
   ["How will I pay?", "Mobile money, card or bank transfer, in your own currency. Cancel any time."],
   ["What is a tracked click?", "Each time someone taps one of your short links we count it, with where, when and on what phone. Visits to your page itself are not counted."],
   ["What if I go over my clicks?", "Your links keep working. We email you first, and you can upgrade in one tap."],
+  ["Is Rink only a link in bio?", "No. Your page is where it starts. Rink already does short links with tracking and invoices, and analytics for all your social accounts is next. New tools join your account as they launch."],
   ["Can I use my own domain?", `It is coming to Pro. For now every page lives at ${BRAND.host}/yourname.`],
 ];
 
@@ -28,6 +29,14 @@ const COMPARE: [string, string[][]][] = [
 ];
 
 const tag = "text-xs font-bold uppercase tracking-[0.06em] text-accent";
+
+/** What Rink does today, and what is next. Keep "live" true only for tools people can use now. */
+const TOOLS = [
+  [Smartphone, "Link-in-bio page", "A page that looks like your brand, with your work, services, music and videos in one place.", true, "/signup"],
+  [Link2, "Short links and QR codes", "Every link gets a short version and a QR code. See who tapped, from where and on what phone.", true, "/shorten"],
+  [ReceiptText, "Invoices", "Branded invoices you can track from sent to paid, with reminders and mobile money built in.", true, "/#invoices"],
+  [BarChart3, "Analytics", "All your numbers from Instagram, TikTok and YouTube in one dashboard, in plain words.", false, ""],
+] as const;
 
 function Heading({ title, sub, dark }: { title: string; sub?: string; dark?: boolean }) {
   return (
@@ -56,13 +65,13 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
       <section className="mx-auto grid max-w-[1440px] items-center gap-10 px-5 pb-12 pt-4 md:px-20 md:pb-16 md:pt-10 lg:grid-cols-[1fr_600px]">
         <div className="flex flex-col items-start gap-5 md:gap-6">
           <span className="inline-flex items-center gap-2 rounded-full bg-accent-soft px-3.5 py-1.5 text-xs font-semibold text-[#C2371A] md:text-[13px]">
-            <span className="h-2 w-2 rounded-full bg-accent" /> Made for creators and small businesses in Africa
+            <span className="h-2 w-2 rounded-full bg-accent" /> For creators and small businesses across Africa
           </span>
-          <h1 className="font-display text-[46px] font-bold leading-none tracking-[-0.02em] md:text-[84px] md:leading-[0.98]">One link for everything you do.</h1>
-          <p className="max-w-[560px] text-base leading-relaxed text-muted md:text-xl">A page that looks like you, short links that count every tap, and insights in plain words. Live in two minutes, free.</p>
+          <h1 className="font-display text-[46px] font-bold leading-none tracking-[-0.02em] md:text-[84px] md:leading-[0.98]">Get found. Get paid. Grow.</h1>
+          <p className="max-w-[560px] text-base leading-relaxed text-muted md:text-xl">Rink brings the tools your business runs on into one place: a page that shows off your work, short links that count every tap, and invoices your clients actually pay. Free to start.</p>
           <ClaimForm />
           <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[13px] font-medium text-muted md:text-sm">
-            {["Free forever plan", "No card needed", "Prices in your currency"].map((t) => (
+            {["Free forever plan", "No card needed", "Mobile money ready"].map((t) => (
               <li key={t} className="flex items-center gap-1.5"><span className="grid h-[18px] w-[18px] place-items-center rounded-full bg-ok-soft text-ok"><Check size={11} strokeWidth={3} /></span>{t}</li>
             ))}
           </ul>
@@ -89,9 +98,36 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
       </section>
 
 
+      {/* Every tool */}
+      <section id="tools" className="mx-auto max-w-[1440px] scroll-mt-4 px-5 pb-6 pt-10 md:px-20 md:pt-16">
+        <div className="mx-auto max-w-[760px] text-center">
+          <p className={tag}>One account. Every tool.</p>
+          <h2 className="mt-3 font-display text-[34px] font-bold leading-[1.08] tracking-[-0.02em] md:text-[52px]">More than a link in bio</h2>
+          <p className="mt-3 text-base leading-relaxed text-muted md:text-[19px]">Rink is growing into the toolkit that runs your business. Start with what you need today, and new tools join your account as they launch.</p>
+        </div>
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 md:mt-12 lg:grid-cols-4">
+          {TOOLS.map(([Icon, name, desc, live, href]) => {
+            const I = Icon as typeof Link2;
+            const inner = (
+              <>
+                <div className="flex items-center justify-between">
+                  <span className={cx("grid h-10 w-10 place-items-center rounded-xl", live ? "bg-accent-soft text-accent" : "bg-subtle text-muted")}><I size={20} /></span>
+                  <span className={cx("rounded-full px-2.5 py-1 text-xs font-semibold", live ? "bg-ok-soft text-ok" : "bg-subtle text-muted")}>{live ? "Live" : "Coming soon"}</span>
+                </div>
+                <p className="mt-4 font-display text-xl font-bold md:text-2xl">{name as string}</p>
+                <p className="mt-1.5 text-[15px] leading-relaxed text-muted">{desc as string}</p>
+              </>
+            );
+            return href
+              ? <Link key={name as string} href={href as string} className="flex flex-col rounded-[24px] border border-line bg-surface p-6 transition hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(0,0,0,0.06)]">{inner}</Link>
+              : <div key={name as string} className="flex flex-col rounded-[24px] bg-[#EFEDE6] p-6">{inner}</div>;
+          })}
+        </div>
+      </section>
+
       {/* How it works */}
       <section id="how" className="mx-auto max-w-[1440px] scroll-mt-4 px-5 py-14 md:px-20 md:py-24">
-        <Heading title="Live in three steps" sub="No design skills, no developer. Most people are done before their tea gets cold." />
+        <Heading title="Live in three steps" sub="No designer, no developer. Most people are live in under two minutes." />
         <div className="mt-8 grid gap-4 md:mt-12 md:grid-cols-3 md:gap-5">
           {[
             ["1", "Claim your link", "Pick your name. We suggest free ones if yours is taken.",
@@ -124,7 +160,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
       {/* Features */}
       <section id="features" className="scroll-mt-4 bg-[#efede6] py-14 md:py-24">
         <div className="mx-auto max-w-[1440px] px-5 md:px-20">
-          <Heading title="Everything one link should do" sub="A page that looks like you, links that count, and tools that help you grow. All in one place." />
+          <Heading title="A page that works as hard as you do" sub="Show your work, sell your services and see what brings people in. All from the link in your bio." />
           <div className="mt-8 grid gap-4 md:mt-12 md:gap-5 lg:grid-cols-3">
             <Card className="bg-surface lg:col-span-2">
               <p className={tag}>Edit right on your page</p>
@@ -212,14 +248,14 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
       <section id="invoices" className="mx-auto grid max-w-[1440px] scroll-mt-4 items-center gap-10 px-5 py-14 md:px-20 md:py-24 lg:grid-cols-2 lg:gap-16">
         <div className="flex flex-col items-start gap-5">
           <span className={tag}>Invoices</span>
-          <h2 className="font-display text-[34px] font-bold leading-[1.08] tracking-[-0.02em] md:text-[52px]">Send an invoice. Get paid on mobile money.</h2>
-          <p className="max-w-[560px] text-base leading-relaxed text-muted md:text-[19px]">Make it on your phone in a minute, send the link on WhatsApp, and tick it off when the money lands. Rink keeps the running total.</p>
+          <h2 className="font-display text-[34px] font-bold leading-[1.08] tracking-[-0.02em] md:text-[52px]">Invoices that look as good as your work.</h2>
+          <p className="max-w-[560px] text-base leading-relaxed text-muted md:text-[19px]">Design branded invoices in minutes, see where every one stands, and nudge clients who forget. Get paid sooner, without the awkward chasing.</p>
           <ul className="space-y-3 text-[15px] font-medium">
-            {["Mobile money, bank or a payment link: your client sees every way to pay", "Know when they open it, and send a friendly reminder in one tap", "Your clients need no account. It opens like any link"].map((t) => (
+            {["Your brand, not a template: your logo, colours and every way you get paid", "Track each one from sent to opened to paid, with a running total of what you are owed", "Friendly reminders in one tap. Clients open it like any link, no app or account"].map((t) => (
               <li key={t} className="flex items-start gap-2.5"><span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-ok-soft text-ok"><Check size={12} strokeWidth={3} /></span>{t}</li>
             ))}
           </ul>
-          <LinkButton href="/signup" kind="accent" className="mt-1">Start free</LinkButton>
+          <LinkButton href="/signup" kind="accent" className="mt-1">Create your first invoice</LinkButton>
         </div>
         <div className="relative mx-auto w-full max-w-[460px]">
           <div className="rounded-[28px] border border-line bg-surface p-6 shadow-[0_24px_60px_rgba(0,0,0,0.10)] md:p-8">
@@ -250,7 +286,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
 
       {/* Pricing */}
       <section id="pricing" className="mx-auto max-w-[1440px] scroll-mt-4 px-5 pb-6 pt-14 md:px-20 md:pt-24">
-        <Heading title="Simple prices. Start free." sub="Everything you need to share your links and count the clicks is free. Upgrade only when you grow." />
+        <Heading title="Simple prices. Start free." sub="Your page, short links and invoices are free to start. Upgrade when your business grows." />
         <div className="mt-8"><BillingPlans mode="public" currency={currency} /></div>
         <p className="mx-auto mt-5 max-w-xl text-center text-sm text-muted">Prices show in your local currency: GH₵ in Ghana, ₦ in Nigeria, US$ everywhere else. Paid plans are coming soon; until then everything is free.</p>
       </section>
@@ -302,8 +338,8 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
       {/* Final call */}
       <section className="mx-auto max-w-[1440px] px-5 pb-6 md:px-20 md:pb-10">
         <div className="flex flex-col items-center gap-4 rounded-[28px] bg-accent px-5 py-10 text-center md:rounded-[36px] md:p-16">
-          <h2 className="font-display text-[34px] font-bold leading-[1.08] tracking-[-0.02em] text-white md:text-[56px]">Your page is two minutes away</h2>
-          <p className="max-w-xl text-base text-accent-soft md:text-[19px]">Claim your name before someone else does. Free, no card.</p>
+          <h2 className="font-display text-[34px] font-bold leading-[1.08] tracking-[-0.02em] text-white md:text-[56px]">Your business, one link away</h2>
+          <p className="max-w-xl text-base text-accent-soft md:text-[19px]">Claim your name, then set up your page, links and invoices in minutes. Free, no card.</p>
           <ClaimForm dark className="mt-2 border-0" />
         </div>
       </section>

@@ -80,9 +80,11 @@ function CardIcon({ b, size = 28 }: { b: BlockRow; size?: number }) {
 }
 
 export function PageEditor({
-  initialPage, initialBlocks, welcome, initialMode = "content", initialRules = [], suggestion = null, ruleCap = null,
+  initialPage, initialBlocks, welcome, initialMode = "content", initialRules = [], suggestion = null, ruleCap = null, barEnd,
 }: {
   initialPage: PageState; initialBlocks: BlockRow[]; welcome?: boolean; initialMode?: Mode;
+  /** the bell (and your picture on a phone), drawn by the server, at the end of the top bar */
+  barEnd?: React.ReactNode;
   initialRules?: SmartRule[]; suggestion?: { source: string; pct: number } | null; ruleCap?: number | null;
 }) {
   const [page, setPage] = useState<PageState>(initialPage);
@@ -395,6 +397,7 @@ export function PageEditor({
         <button onClick={() => setSharing(true)} className="inline-flex items-center gap-2 rounded-xl bg-accent px-3 py-2 text-sm font-semibold text-white hover:brightness-95 md:px-4">
           <Share2 size={16} /> Share
         </button>
+        {barEnd}
       </header>
 
       {banner && (
@@ -632,7 +635,7 @@ function CardInspector({
   const fields = FIELDS[b.kind];
   const titleField = fields.find((f) => f.key === "title");
   const restFields = fields.filter((f) => f.key !== "title");
-  const hasStyle = b.kind !== "heading";
+  const hasStyle = true;
   const t = (k: typeof tab, label: string) => (
     <button type="button" onClick={() => setTab(k)} className={cx("flex-1 rounded-[9px] py-2 text-[13px]", tab === k ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted hover:text-ink")}>{label}</button>
   );
@@ -795,9 +798,10 @@ function StylePanel({ block: b, layout, onPatch, track, finding = false, onFind 
     : layout === "bento" ? "card" : "classic";
   const current = b.data.look || auto;
   const bg = b.data.bg, fg = b.data.fg;
+  if (b.kind === "heading") return <HeadingStyle b={b} onPatch={onPatch} />;
   return (
     <div className="space-y-5">
-      {b.kind !== "heading" && (
+      {(
         <div>
           <p className="mb-2 text-xs font-semibold">Width <span className="font-normal text-muted">how much room this card takes</span></p>
           <div className="grid grid-cols-2 gap-2.5">
@@ -885,6 +889,69 @@ function StylePanel({ block: b, layout, onPatch, track, finding = false, onFind 
         <Swatches label="Background" value={bg} options={QUICK_BG} onPick={(c) => onPatch({ data: { bg: c } })} />
         <Swatches label="Text" value={fg} options={QUICK_FG} onPick={(c) => onPatch({ data: { fg: c } })} />
         {(bg || fg) && <button type="button" onClick={() => onPatch({ data: { bg: "", fg: "" } })} className="text-xs font-semibold text-accent">Reset to theme</button>}
+      </div>
+      <CardFont b={b} onPatch={onPatch} />
+      <CardShadow b={b} onPatch={onPatch} />
+    </div>
+  );
+}
+
+/** Font for this card only. "Theme font" follows the Design tab. */
+function CardFont({ b, onPatch }: { b: BlockRow; onPatch: (p: BlockPatch) => void }) {
+  const now = (b.data.font ?? "") as FontKey | "";
+  return (
+    <div>
+      <p className="mb-2 text-xs font-semibold">Font <span className="font-normal text-muted">for this card only</span></p>
+      <div className="flex flex-wrap gap-1.5">
+        {([["", "Theme font"], ...Object.entries(FONTS).map(([k, f]) => [k, f.label.replace(" Display", "")])] as [string, string][]).map(([k, label]) => (
+          <button key={k || "theme"} type="button" onClick={() => onPatch({ data: { font: k } })} aria-pressed={now === k}
+            className={cx("rounded-[10px] border px-3 py-2 text-[13px]", now === k ? "border-ink bg-ink font-semibold text-white" : "border-line bg-surface font-medium hover:bg-app")}
+            style={k ? { fontFamily: FONTS[k as FontKey].stack } : undefined}>{label}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Shadow for this card only. "Theme" follows the Design tab. */
+function CardShadow({ b, onPatch }: { b: BlockRow; onPatch: (p: BlockPatch) => void }) {
+  const now = b.data.shadow ?? "";
+  const opts: [string, string, string | undefined][] = [["", "Theme", undefined], ["none", "None", "none"], ["soft", "Soft", "0 6px 14px rgba(0,0,0,0.18)"], ["hard", "Hard", "3px 3px 0 #14130F"]];
+  return (
+    <div>
+      <p className="mb-2 text-xs font-semibold">Shadow <span className="font-normal text-muted">for this card only</span></p>
+      <div className="grid grid-cols-4 gap-2">
+        {opts.map(([k, label, sh]) => (
+          <button key={k || "theme"} type="button" onClick={() => onPatch({ data: { shadow: k } })} aria-pressed={now === k}
+            className={cx("flex flex-col items-center gap-2 rounded-xl border bg-surface px-1 pb-2 pt-3 text-xs", now === k ? "border-2 border-ink font-semibold" : "border-line font-medium hover:bg-app")}>
+            <span className={cx("h-5 w-10 rounded-md border border-line bg-surface", k === "" && "border-dashed")} style={sh && sh !== "none" ? { boxShadow: sh } : undefined} />
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Headings get their own small set: colour, font, size and where they sit. */
+function HeadingStyle({ b, onPatch }: { b: BlockRow; onPatch: (p: BlockPatch) => void }) {
+  const seg = (on: boolean) => cx("flex-1 rounded-[10px] border py-2 text-[13px]", on ? "border-ink bg-ink font-semibold text-white" : "border-line bg-surface font-medium hover:bg-app");
+  const size = b.data.hsize || "m", align = b.data.align || "left";
+  return (
+    <div className="space-y-5">
+      <div className="space-y-2.5">
+        <p className="text-xs font-semibold">Colour <span className="font-normal text-muted">leave empty to follow your theme</span></p>
+        <Swatches label="Text" value={b.data.fg} options={[...QUICK_FG, "#1ED760", "#3B82F6"]} onPick={(c) => onPatch({ data: { fg: c } })} />
+        {b.data.fg && <button type="button" onClick={() => onPatch({ data: { fg: "" } })} className="text-xs font-semibold text-accent">Reset to theme</button>}
+      </div>
+      <CardFont b={b} onPatch={onPatch} />
+      <div>
+        <p className="mb-2 text-xs font-semibold">Size</p>
+        <div className="flex gap-2">{([["s", "Small"], ["m", "Medium"], ["l", "Large"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => onPatch({ data: { hsize: k } })} className={seg(size === k)}>{l}</button>)}</div>
+      </div>
+      <div>
+        <p className="mb-2 text-xs font-semibold">Align</p>
+        <div className="flex gap-2">{([["left", "Left"], ["centre", "Centre"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => onPatch({ data: { align: k } })} className={seg(align === k)}>{l}</button>)}</div>
       </div>
     </div>
   );
