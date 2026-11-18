@@ -6,11 +6,12 @@ _Last updated: 2026-11-18._
 
 ## What Rink is
 
-A link-in-bio product for creators and small businesses in Africa, at **rinkbio.com**. Three things in one:
+A link-in-bio product for creators and small businesses in Africa, at **rinkbio.com**. Four things in one:
 
 1. **A page that looks like you:** `rinkbio.com/username`, with List, Bento or Featured layouts, themes, fonts, cards, social icons, YouTube and Spotify players, countdowns.
 2. **Short links that count:** `rinkbio.com/l/slug` logs country, device, source and time (no IP addresses stored). Password, end date and pause on paid plans. The landing page also makes **free short links with no account**.
 3. **Insights and Smart page:** plain-words analytics, "bio links" (a different link per place you share), and Smart rules (greet, pin or hide a card by source, country, returning visitor or date).
+4. **Invoices:** make an invoice in four steps, send the link (`rinkbio.com/i/slug`) on WhatsApp or email, tick it off when the money lands, and see what you have earned and who still owes you. Rink records payments; it never moves money.
 
 The owner is a non-developer creator. Talk to them in plain words and show designs before building.
 
@@ -22,7 +23,7 @@ The owner is a non-developer creator. Talk to them in plain words and show desig
 - **Resend** sends all email through Supabase SMTP, sender `dev@rinkbio.com`.
 - Env vars (`.env.example`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SITE_URL`.
 - Country (for clicks and for prices) comes from Vercel's `x-vercel-ip-country`, so it is empty locally.
-- Design: Figma file `JFx6xfToTFkVaLvJ6dDMJt` (LINK-IN-BIO), page **"V2 · UX redesign"** — this is the live design flow: `B1–B8` editor, `C1–C3` editor on a phone, `D1–D6` dashboard plus four `Phone · …` screens, `E0–E5` sign-up and onboarding, `L1`/`L2` landing. "Archive · not in code" holds superseded designs.
+- Design: Figma file `JFx6xfToTFkVaLvJ6dDMJt` (LINK-IN-BIO), page **"V2 · UX redesign"** — this is the live design flow: `B1–B8` editor, `C1–C3` editor on a phone, `D1–D6` dashboard plus four `Phone · …` screens, `E0–E5` sign-up and onboarding, `L1`/`L2` landing, and the section **"F · Invoicing"** below the landing (`F1–F12` plus three `Phone · …` screens; `F0` holds the shared Sidebar and Status pill components). "Archive · not in code" (its own page) holds superseded designs.
 
 ## Things only the owner can do (features already coded, waiting on these)
 
@@ -33,7 +34,8 @@ The owner is a non-developer creator. Talk to them in plain words and show desig
    - Supabase → Authentication → Providers → **Google**: enable, paste the Client ID and Client Secret.
    - Supabase → Authentication → URL Configuration: Site URL `https://rinkbio.com`, Redirect URLs include `https://rinkbio.com/auth/callback`.
    - For the **Connect Google** row in Settings, also switch on **manual linking** in Supabase Auth settings.
-3. A `support@rinkbio.com` alias in Zoho; a final logo (then refresh the email templates); Paystack when paid plans start.
+3. **Run `supabase/migrations/0006_invoicing.sql`** before the invoicing branch is merged and deployed. Until then the Invoices screen says *"Invoicing isn’t switched on yet."*
+4. A `support@rinkbio.com` alias in Zoho; a final logo (then refresh the email templates); Paystack when paid plans start.
 
 ## Database
 
@@ -46,6 +48,7 @@ Migrations in `supabase/migrations/` are run by hand in the Supabase SQL editor,
 | `0003_smart_rules.sql` | `pages.smart_rules` | applied |
 | `0004_plans_and_protection.sql` | accounts and plans, limit functions and triggers, link rate limits and lock flags, reports, blocked domains | applied |
 | `0005_free_short_links.sql` | free short links with no account (nullable `links.owner`, `maker_hash`, 10 a day per person) | **not run yet** |
+| `0006_invoicing.sql` | `invoice_clients`, `invoices`, `invoice_payments`, `pages.billing` (ways to pay + invoice look), RLS, 200 invoices a day cap | **not run yet** |
 
 A new migration must be a new numbered file, and the owner must run it before the code that needs it ships.
 
@@ -82,10 +85,14 @@ src/app/l/[slug]/route.ts             short link redirect + click logging (servi
 src/components/editor/PageEditor.tsx  the editor: canvas = the real page; Content / Design / Smart
 src/components/public/PublicPage.tsx  renders a page (public, preview and edit modes)
 src/components/smart/SmartEditor.tsx  Smart panel, rule modal, "Viewing as" preview
+src/app/dashboard/invoices/           Invoices list, clients, one invoice ([id]), the editor ([id]/edit), server actions
+src/app/i/[slug]                      the invoice link a client opens (service role, like a public page)
+src/components/invoices/              InvoicePaper (the invoice itself), InvoiceEditor, switcher, send sheet, mark as paid
+src/lib/invoices.ts                   invoice types, totals, status, cleaning input; invoice-summary.ts for the money numbers
 src/lib/                              plan-limits, plans, currency, safe-url, site-preview, track, analytics, smart, demo
 ```
 
-Local-only routes that work without Supabase: `/demo/editor` (`?mode=design` or `?mode=smart`), `/demo/onboarding`, `/demo/list|bento|featured`.
+Local-only routes that work without Supabase: `/demo/editor` (`?mode=design` or `?mode=smart`), `/demo/onboarding`, `/demo/list|bento|featured`, and for invoicing `/demo/invoices` (`?empty=1`), `/demo/invoices/clients`, `/demo/invoices/inv11` (one invoice), `/demo/invoices/inv13/edit` (`?step=1..4`), `/demo/i?id=inv11` (what the client sees).
 
 ## Current state
 
@@ -98,6 +105,14 @@ Built and live:
 - **Google** — sign-in on login and sign-up, and "Connect Google" in Settings for email accounts. Waiting on the provider being enabled (above).
 - **Smart rules work.** Verified live: `rinkbio.com/<name>?ref=whatsapp` fired the greeting, and the editor's "Viewing as" preview fires too. The weak point is **detecting the source for real traffic** — many apps send no referrer. `detectSource` in `src/lib/smart.ts` reads `?ref=`, the bio-link tag, the referrer and the in-app browser user-agent. iPhone WhatsApp cannot be detected; for those the owner should share the tagged link from Links → Where you share.
 - Abuse protection on short links: per-owner rate limits, blocked domains, reports, SSRF-safe picture fetching.
+- **Invoicing** (branch `claude/invoicing`, needs migration 0006). How it works:
+  - Invoices live under a new **Invoices** item in the sidebar, with two tabs: **Invoices** (earnings tiles, the list with filters, money in over 6 months, who still owes you) and **Clients** (your regulars: what each paid and still owes, their invoices, "New invoice for …").
+  - **New invoice** makes a draft with your usual currency, due days and ways to pay, then opens the editor: four steps, **Who → What → Pay → Look**, with "Next" at the bottom and the invoice on the left (click a part of it to jump to its step). Saves on its own.
+  - **Ways to pay** (mobile money, bank, payment link, cash, other) are saved once on the page (`pages.billing.pay`) and switched on per invoice (`invoices.pay_ids`). **Look** (Clean / Bold / Classic, colour, font, logo, PAID stamp, PDF) is one look for every invoice (`pages.billing.look`).
+  - **Send** gives the link, WhatsApp, email and PDF (the browser's print to PDF). Sending marks a draft as sent. The switcher at the top jumps to any invoice; the arrows step through the list.
+  - **Mark as paid** records a payment (all of it or part). An invoice turns Paid when payments reach the total, and back if one is removed. Overdue is worked out from the due date, not stored.
+  - The client's page has **"I have paid this"**, which only tells the owner (`client_says_paid_at`); it never marks it paid. Views are counted, not the owner's own.
+  - Totals on the Invoices screen add up only the currency the owner bills in most; other currencies are listed under the tiles. A new invoice uses the currency of the last one (the first one follows the visitor's country, like prices do).
 
 ## Still to do
 
@@ -106,7 +121,8 @@ Built and live:
 3. Fix the insights-history mismatch above.
 4. Settings (D6) and Bio links (D3) are only loosely aligned with the Figma.
 5. `src/components/editor/Playground.tsx` is unused — delete it or leave it.
-6. Not built: custom domains, own fonts, scheduling cards, CSV export, team seats, multiple pages, invoicing, social-platform connections, automated tests.
+6. Not built: custom domains, own fonts, scheduling cards, CSV export, team seats, multiple pages, social-platform connections, automated tests.
+7. Invoicing next steps: decide whether invoices count against plans (they are unlimited on every plan for now and not in `plan-limits.ts`); a Settings place for the default due days (14 for now; each invoice can change it); real online payment through Paystack once it is set up; automatic reminder emails.
 
 ## How the owner wants to work (please keep to this)
 

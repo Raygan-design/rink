@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Home, Link2, LogOut, Settings, Smartphone } from "lucide-react";
+import { BarChart3, Home, Link2, LogOut, ReceiptText, Settings, Smartphone } from "lucide-react";
 import { signOut } from "@/app/(auth)/actions";
 import { Logo } from "@/components/Logo";
 import { CopyButton } from "@/components/CopyButton";
 import { cx } from "@/lib/utils";
 
-/** Four places. Smart page lives inside Page; bio links live inside Links. */
+/** Five places. Smart page lives inside Page; bio links live inside Links; clients live inside Invoices. */
 const NAV = [
   { href: "/dashboard", label: "Home", icon: Home, also: [] as string[], exact: true },
   { href: "/dashboard/editor", label: "Page", icon: Smartphone, also: ["/dashboard/smart"] },
   { href: "/dashboard/links", label: "Links", icon: Link2, also: ["/dashboard/bio-links"] },
+  { href: "/dashboard/invoices", label: "Invoices", icon: ReceiptText, also: [] as string[] },
   { href: "/dashboard/analytics", label: "Insights", icon: BarChart3, also: [] as string[] },
 ];
 

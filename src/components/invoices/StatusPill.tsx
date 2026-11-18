@@ -1,0 +1,15 @@
+import { STATUS_LABEL, type ShownStatus } from "@/lib/invoices";
+import { cx } from "@/lib/utils";
+
+const TONE: Record<ShownStatus, string> = {
+  draft: "bg-subtle text-muted",
+  sent: "bg-accent-soft text-accent",
+  paid: "bg-ok-soft text-ok",
+  overdue: "bg-[#FEF3F2] text-danger",
+  cancelled: "bg-subtle text-muted line-through",
+};
+
+/** Where an invoice stands: Draft, Sent, Paid, Overdue or Cancelled. */
+export function StatusPill({ status, className }: { status: ShownStatus; className?: string }) {
+  return <span className={cx("inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold", TONE[status], className)}>{STATUS_LABEL[status]}</span>;
+}

@@ -1,0 +1,166 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { CopyButton } from "@/components/CopyButton";
+import { FONTS } from "@/lib/font-stacks";
+import {
+  money, niceDate, PAY_KINDS, totals, type InvoiceItem, type InvoiceLook, type InvoiceStatus, type PayMethod,
+} from "@/lib/invoices";
+import type { Currency } from "@/lib/currency";
+import { cx, readableOn } from "@/lib/utils";
+
+export type PaperPart = "who" | "what" | "pay";
+
+export interface PaperInvoice {
+  number: string;
+  currency: Currency;
+  issue_date: string;
+  due_date: string | null;
+  items: InvoiceItem[];
+  discount: number;
+  tax_percent: number;
+  deposit_percent: number;
+  note: string;
+  status: InvoiceStatus;
+}
+export interface PaperOwner { name: string; tagline: string; avatar: string | null }
+export interface PaperClient { name: string; email: string; phone: string }
+
+/**
+ * The invoice itself, as the client sees it. The editor passes onPick so each
+ * part can be clicked to change it, the same way the page editor works.
+ */
+export function InvoicePaper({
+  inv, client, owner, pay, look, paid = 0, highlight = null, onPick, copyable = false, className,
+}: {
+  inv: PaperInvoice; client: PaperClient | null; owner: PaperOwner; pay: PayMethod[]; look: InvoiceLook;
+  paid?: number; highlight?: PaperPart | null; onPick?: (part: PaperPart) => void; copyable?: boolean; className?: string;
+}) {
+  const t = totals(inv);
+  const m = (n: number) => money(inv.currency, n);
+  const display = { fontFamily: FONTS[look.font]?.stack };
+  const band = look.template === "bold" ? look.colour : look.template === "classic" ? "#14130F" : "#FFFFFF";
+  const onBand = look.template === "clean" ? "#14130F" : readableOn(band);
+  const accent = look.template === "classic" ? look.colour : look.template === "clean" ? look.colour : onBand;
+  const picture = look.logo || owner.avatar;
+  const left = Math.max(0, t.total - paid);
+  const lines = inv.items.filter((i) => i.title.trim() || i.price > 0);
+  const editing = Boolean(onPick);
+
+  const part = (key: PaperPart, children: ReactNode, extra?: string) => editing ? (
+    <div role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); onPick?.(key); }}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick?.(key); } }}
+      className={cx("-mx-2 cursor-pointer rounded-xl px-2 py-2 outline-none transition",
+        highlight === key ? "ring-2 ring-accent" : "hover:ring-2 hover:ring-accent/30 focus-visible:ring-2 focus-visible:ring-accent/60", extra)}>
+      {children}
+    </div>
+  ) : <div className={extra}>{children}</div>;
+
+  return (
+    <article className={cx("relative overflow-hidden rounded-2xl bg-white text-ink shadow-[0_10px_28px_rgba(0,0,0,0.12)]", className)}>
+      {/* header */}
+      <header className="flex items-center gap-3 px-6 py-5 sm:px-7" style={{ background: band, color: onBand, borderTop: look.template === "clean" ? `5px solid ${look.colour}` : undefined }}>
+        {picture
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={picture} alt="" className="h-10 w-10 shrink-0 rounded-full bg-white object-cover" />
+          : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-base font-bold"
+              style={{ ...display, background: look.template === "clean" ? look.colour : "#FFFFFF", color: look.template === "clean" ? readableOn(look.colour) : look.template === "classic" ? "#14130F" : look.colour }}>
+              {(owner.name || "?").slice(0, 1).toUpperCase()}
+            </span>}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[17px] font-bold leading-tight tracking-tight" style={display}>{owner.name}</p>
+          {owner.tagline && <p className="truncate text-[11px] opacity-80">{owner.tagline}</p>}
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.08em] opacity-80">Invoice</p>
+          <p className="text-[15px] font-bold" style={{ ...display, color: accent }}>{inv.number}</p>
+        </div>
+      </header>
+
+      <div className="space-y-4 px-6 py-5 sm:px-7">
+        {part("who", (
+          <div className="flex flex-wrap items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-muted">Billed to</p>
+              {client
+                ? <><p className="mt-0.5 truncate text-sm font-semibold">{client.name}</p>
+                    {(client.email || client.phone) && <p className="truncate text-[11px] text-muted">{client.email || client.phone}</p>}</>
+                : <p className="mt-0.5 text-sm font-semibold text-muted">{editing ? "Pick who it is for" : "—"}</p>}
+            </div>
+            <div className="text-right">
+              <p className="text-[11px] text-muted">{inv.status === "draft" ? "Dated" : "Sent"} {niceDate(inv.issue_date)}</p>
+              {inv.due_date && <p className="text-xs font-semibold">Due {niceDate(inv.due_date)}</p>}
+            </div>
+          </div>
+        ))}
+
+        {part("what", (
+          <div>
+            <div className="grid grid-cols-[minmax(0,1fr)_26px_62px_70px] sm:grid-cols-[minmax(0,1fr)_40px_76px_84px] gap-2 border-b border-line pb-2 text-[10px] font-semibold uppercase tracking-[0.04em] text-muted">
+              <span>What you did</span><span className="text-right">Qty</span><span className="text-right">Price</span><span className="text-right">Amount</span>
+            </div>
+            {lines.length === 0 ? (
+              <p className="py-3 text-xs text-muted">{editing ? "Add what you did in step 2." : "No lines yet."}</p>
+            ) : lines.map((i) => (
+              <div key={i.id} className="grid grid-cols-[minmax(0,1fr)_26px_62px_70px] sm:grid-cols-[minmax(0,1fr)_40px_76px_84px] items-baseline gap-2 border-b border-subtle py-2 text-xs last:border-0">
+                <span className="min-w-0 break-words">{i.title || "Untitled"}</span>
+                <span className="text-right">{i.qty}</span>
+                <span className="text-right">{m(i.price)}</span>
+                <span className="text-right font-semibold">{m(i.qty * i.price)}</span>
+              </div>
+            ))}
+          </div>
+        ))}
+
+        <div className="ml-auto w-full max-w-[260px] space-y-1 text-xs">
+          <Row label="Subtotal" value={m(t.subtotal)} />
+          {t.discount > 0 && <Row label="Discount" value={`-${m(t.discount)}`} />}
+          {t.tax > 0 && <Row label={`Tax ${inv.tax_percent}%`} value={m(t.tax)} />}
+          <div className="flex items-baseline justify-between gap-4 pt-1.5">
+            <span className="text-[13px] font-semibold">Total</span>
+            <span className="text-2xl font-bold tracking-tight" style={display}>{m(t.total)}</span>
+          </div>
+          {t.deposit > 0 && t.deposit < t.total && paid < t.deposit && <Row label={`Deposit to pay now (${inv.deposit_percent}%)`} value={m(t.deposit)} strong />}
+          {paid > 0 && inv.status !== "paid" && <><Row label="Paid so far" value={m(paid)} /><Row label="Left to pay" value={m(left)} strong /></>}
+        </div>
+
+        {part("pay", (
+          <div className="rounded-xl bg-app px-4 py-3">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-muted">How to pay</p>
+            {pay.length === 0 ? (
+              <p className="mt-1 text-xs text-muted">{editing ? "Add a way to pay in step 3." : "Ask for payment details."}</p>
+            ) : (
+              <ul className={cx("mt-1.5", copyable ? "space-y-2" : "space-y-1")}>
+                {pay.map((p) => (
+                  <li key={p.id} className={cx("flex items-center gap-3", copyable && "rounded-lg bg-white px-3 py-2")}>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[11px] text-muted">{p.label || PAY_KINDS.find((k) => k.value === p.kind)?.label}</span>
+                      <span className="block break-words text-xs font-semibold">{p.details}</span>
+                    </span>
+                    {copyable && p.details && <CopyButton text={p.details} label="Copy" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-app px-2.5 py-1.5 text-ink hover:bg-subtle" />}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ))}
+
+        {inv.note && <p className="whitespace-pre-line text-[11px] leading-relaxed text-muted">{inv.note}</p>}
+        <p className="pt-1 text-center text-[10px] text-muted">Made with Rink</p>
+      </div>
+
+      {inv.status === "paid" && look.stamp && (
+        <span aria-label="Paid" className="pointer-events-none absolute right-8 top-28 -rotate-12 rounded-lg border-4 border-ok px-3 py-1 text-2xl font-black tracking-widest text-ok opacity-80">PAID</span>
+      )}
+    </article>
+  );
+}
+
+function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4">
+      <span className={strong ? "font-semibold" : "text-muted"}>{label}</span>
+      <span className={strong ? "font-semibold" : ""}>{value}</span>
+    </div>
+  );
+}

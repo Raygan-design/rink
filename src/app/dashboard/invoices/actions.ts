@@ -1,0 +1,302 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { CURRENCY_LIST, currencyForCountry, type Currency } from "@/lib/currency";
+import {
+  addDays, cleanBilling, cleanItems, cleanLook, cleanPay, missingTables, nextNumber, paidSoFar, PAID_BY,
+  round2, shapeInvoice, slugFor, todayISO, totals, type Billing, type ClientRow, type InvoiceItem, type InvoiceStatus, type PaidBy,
+} from "@/lib/invoices";
+import { requirePage } from "@/lib/session";
+import { randomSlug } from "@/lib/utils";
+
+// A "use server" file may only export async functions. Constants live in src/lib/invoices.ts.
+
+type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+type Supa = Awaited<ReturnType<typeof requirePage>>["supabase"];
+
+const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
+const touch = () => revalidatePath("/dashboard/invoices", "layout");
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function friendly(message: string) {
+  if (missingTables(message)) return "Invoicing isn’t switched on yet. Run migration 0006 in Supabase.";
+  if (message.includes("rate_limit:invoices")) return "You’re making invoices very quickly. Please wait a little and try again.";
+  if (message.includes("invoices_owner_number_key")) return "You already have an invoice with that number.";
+  return message;
+}
+
+/** A sent invoice becomes paid when the money recorded reaches the total, and goes back if it drops. */
+async function settle(supabase: Supa, id: string) {
+  const { data } = await supabase.from("invoices").select("*, payments:invoice_payments(amount,paid_on)").eq("id", id).maybeSingle();
+  if (!data) return;
+  const inv = shapeInvoice(data);
+  if (inv.status === "cancelled") return;
+  const total = totals(inv).total;
+  const paid = paidSoFar(inv);
+  const now = new Date().toISOString();
+  if (total > 0 && paid >= total) {
+    if (inv.status !== "paid") {
+      const last = inv.payments?.[0]?.paid_on;
+      await supabase.from("invoices").update({ status: "paid", paid_at: last ? `${last}T12:00:00Z` : now, sent_at: inv.sent_at ?? now }).eq("id", id);
+    }
+  } else if (inv.status === "paid") {
+    await supabase.from("invoices").update({ status: "sent", paid_at: null }).eq("id", id);
+  } else if (inv.status === "draft" && paid > 0) {
+    // money came in before it was sent, e.g. a deposit on the day
+    await supabase.from("invoices").update({ status: "sent", sent_at: now }).eq("id", id);
+  }
+}
+
+async function ownClient(supabase: Supa, id: string | null | undefined) {
+  if (!id) return null;
+  const { data } = await supabase.from("invoice_clients").select("id").eq("id", id).maybeSingle();
+  return data ? id : null;
+}
+
+// ───────────────────────── invoices
+/** Makes a draft with your usual settings and opens it. Form field: client_id (optional). */
+export async function createInvoice(formData: FormData) {
+  const { supabase, user, page } = await requirePage();
+  const billing = cleanBilling(page.billing);
+  const clientId = await ownClient(supabase, String(formData.get("client_id") ?? "") || null);
+  const { data: rows, error: readErr } = await supabase.from("invoices").select("number,currency").eq("owner", user.id).order("created_at", { ascending: false });
+  if (readErr) redirect(`/dashboard/invoices?error=${encodeURIComponent(friendly(readErr.message))}`);
+  const used = (rows ?? []).map((r) => r.number as string);
+  // the money you used last time; on a first invoice, the one saved on the page or your country's
+  const country = (await headers()).get("x-vercel-ip-country");
+  const currency = (rows?.[0]?.currency as Currency | undefined) ?? ((page.billing as Billing | undefined)?.currency ? billing.currency : currencyForCountry(country));
+  const today = todayISO();
+  let id: string | null = null;
+  let lastError = "Couldn’t make the invoice.";
+  for (let i = 0; i < 6 && !id; i++) {
+    const number = nextNumber(used);
+    const slug = i === 0 ? slugFor(page.username, number) : `${slugFor(page.username, number)}-${randomSlug(4)}`;
+    const { data, error } = await supabase.from("invoices").insert({
+      owner: user.id, client_id: clientId, number, slug,
+      currency, issue_date: today, due_date: addDays(today, billing.dueDays),
+      items: [{ id: randomSlug(8), title: "", qty: 1, price: 0 }],
+      pay_ids: billing.pay.map((m) => m.id),
+    }).select("id").single();
+    if (data) { id = data.id as string; break; }
+    lastError = friendly(error?.message ?? lastError);
+    if (error?.code !== "23505") break;
+    if (error.message.includes("number")) used.push(number);
+  }
+  if (!id) redirect(`/dashboard/invoices?error=${encodeURIComponent(lastError)}`);
+  touch();
+  redirect(`/dashboard/invoices/${id}/edit`);
+}
+
+export interface InvoicePatch {
+  client_id?: string | null;
+  number?: string;
+  currency?: Currency;
+  issue_date?: string;
+  due_date?: string | null;
+  items?: InvoiceItem[];
+  discount?: number;
+  tax_percent?: number;
+  deposit_percent?: number;
+  note?: string;
+  pay_ids?: string[];
+}
+
+export async function saveInvoice(id: string, patch: InvoicePatch): Promise<Result> {
+  const { supabase } = await requirePage();
+  const update: Record<string, unknown> = {};
+  if (patch.client_id !== undefined) update.client_id = await ownClient(supabase, patch.client_id);
+  if (patch.number !== undefined) {
+    const n = patch.number.trim().slice(0, 30);
+    if (!n) return fail("Give the invoice a number.");
+    update.number = n;
+  }
+  if (patch.currency !== undefined) {
+    if (!(CURRENCY_LIST as string[]).includes(patch.currency)) return fail("Pick a currency.");
+    update.currency = patch.currency;
+  }
+  if (patch.issue_date !== undefined) {
+    if (!DATE.test(patch.issue_date)) return fail("That date isn’t valid.");
+    update.issue_date = patch.issue_date;
+  }
+  if (patch.due_date !== undefined) {
+    if (patch.due_date !== null && !DATE.test(patch.due_date)) return fail("That due date isn’t valid.");
+    update.due_date = patch.due_date;
+  }
+  if (patch.items !== undefined) update.items = cleanItems(patch.items);
+  if (patch.discount !== undefined) update.discount = Math.max(0, round2(patch.discount));
+  if (patch.tax_percent !== undefined) update.tax_percent = Math.min(100, Math.max(0, round2(patch.tax_percent)));
+  if (patch.deposit_percent !== undefined) update.deposit_percent = Math.min(100, Math.max(0, round2(patch.deposit_percent)));
+  if (patch.note !== undefined) update.note = patch.note.slice(0, 500);
+  if (patch.pay_ids !== undefined) update.pay_ids = patch.pay_ids.map(String).slice(0, 12);
+  if (!Object.keys(update).length) return { ok: true };
+  const { error } = await supabase.from("invoices").update(update).eq("id", id);
+  if (error) return fail(friendly(error.message));
+  if (update.items || "discount" in update || "tax_percent" in update) await settle(supabase, id);
+  touch();
+  return { ok: true };
+}
+
+/** Marks a draft as sent. Sending it again changes nothing. */
+export async function markSent(id: string): Promise<Result> {
+  const { supabase } = await requirePage();
+  const { error } = await supabase.from("invoices").update({ status: "sent", sent_at: new Date().toISOString() }).eq("id", id).eq("status", "draft");
+  if (error) return fail(friendly(error.message));
+  touch();
+  return { ok: true };
+}
+
+export async function cancelInvoice(formData: FormData) {
+  const { supabase } = await requirePage();
+  const id = String(formData.get("id"));
+  await supabase.from("invoices").update({ status: "cancelled", cancelled_at: new Date().toISOString() }).eq("id", id);
+  touch();
+  redirect(`/dashboard/invoices/${id}`);
+}
+
+export async function reopenInvoice(formData: FormData) {
+  const { supabase } = await requirePage();
+  const id = String(formData.get("id"));
+  const { data } = await supabase.from("invoices").select("sent_at").eq("id", id).maybeSingle();
+  await supabase.from("invoices").update({ status: data?.sent_at ? "sent" : "draft", cancelled_at: null }).eq("id", id);
+  await settle(supabase, id);
+  touch();
+  redirect(`/dashboard/invoices/${id}`);
+}
+
+/** Only drafts and cancelled invoices can be deleted; anything that was sent keeps its history. */
+export async function deleteInvoice(formData: FormData) {
+  const { supabase } = await requirePage();
+  const id = String(formData.get("id"));
+  await supabase.from("invoices").delete().eq("id", id).in("status", ["draft", "cancelled"]);
+  touch();
+  redirect("/dashboard/invoices");
+}
+
+/** A fresh draft with the same client, lines and ways to pay. */
+export async function duplicateInvoice(formData: FormData) {
+  const { supabase, user, page } = await requirePage();
+  const id = String(formData.get("id"));
+  const { data: src } = await supabase.from("invoices").select("*").eq("id", id).maybeSingle();
+  if (!src) redirect("/dashboard/invoices");
+  const { data: rows } = await supabase.from("invoices").select("number").eq("owner", user.id);
+  const billing = cleanBilling(page.billing);
+  const number = nextNumber((rows ?? []).map((r) => r.number as string));
+  const today = todayISO();
+  const { data, error } = await supabase.from("invoices").insert({
+    owner: user.id, client_id: src.client_id, number, slug: `${slugFor(page.username, number)}-${randomSlug(4)}`,
+    currency: src.currency, issue_date: today, due_date: addDays(today, billing.dueDays),
+    items: cleanItems(src.items).map((i) => ({ ...i, id: randomSlug(8) })),
+    discount: src.discount, tax_percent: src.tax_percent, deposit_percent: src.deposit_percent,
+    note: src.note, pay_ids: src.pay_ids,
+  }).select("id").single();
+  if (!data) redirect(`/dashboard/invoices?error=${encodeURIComponent(friendly(error?.message ?? "Couldn’t copy it."))}`);
+  touch();
+  redirect(`/dashboard/invoices/${data.id}/edit`);
+}
+
+// ───────────────────────── money that landed
+export interface NewPayment { invoice_id: string; amount: number; paid_on: string; method: PaidBy; note?: string }
+
+export async function recordPayment(input: NewPayment): Promise<Result<{ status: InvoiceStatus }>> {
+  const { supabase } = await requirePage();
+  const amount = round2(input.amount);
+  if (!(amount > 0)) return fail("Enter how much came in.");
+  if (!DATE.test(input.paid_on)) return fail("That date isn’t valid.");
+  if (input.paid_on > addDays(todayISO(), 1)) return fail("That date is in the future.");
+  const method = PAID_BY.some((m) => m.value === input.method) ? input.method : "other";
+  const { data: inv } = await supabase.from("invoices").select("id,status").eq("id", input.invoice_id).maybeSingle();
+  if (!inv) return fail("That invoice is gone. Refresh the page.");
+  if (inv.status === "cancelled") return fail("This invoice was cancelled. Open it again first.");
+  const { error } = await supabase.from("invoice_payments").insert({
+    invoice_id: input.invoice_id, amount, paid_on: input.paid_on, method, note: (input.note ?? "").slice(0, 200),
+  });
+  if (error) return fail(friendly(error.message));
+  await settle(supabase, input.invoice_id);
+  const { data: after } = await supabase.from("invoices").select("status").eq("id", input.invoice_id).maybeSingle();
+  touch();
+  return { ok: true, status: (after?.status ?? inv.status) as InvoiceStatus };
+}
+
+export async function deletePayment(formData: FormData) {
+  const { supabase } = await requirePage();
+  const id = String(formData.get("id"));
+  const invoiceId = String(formData.get("invoice_id"));
+  await supabase.from("invoice_payments").delete().eq("id", id);
+  await settle(supabase, invoiceId);
+  touch();
+  redirect(`/dashboard/invoices/${invoiceId}`);
+}
+
+// ───────────────────────── clients
+export async function addClient(input: { name: string; email?: string; phone?: string }): Promise<Result<{ client: ClientRow }>> {
+  const { supabase, user } = await requirePage();
+  const name = input.name.trim().slice(0, 80);
+  if (!name) return fail("Add their name.");
+  const { data, error } = await supabase.from("invoice_clients").insert({
+    owner: user.id, name, email: (input.email ?? "").trim().slice(0, 120), phone: (input.phone ?? "").trim().slice(0, 40),
+  }).select("*").single();
+  if (error || !data) return fail(friendly(error?.message ?? "Couldn’t save them."));
+  touch();
+  return { ok: true, client: data as ClientRow };
+}
+
+/** Form version for the Clients screen. */
+export async function addClientForm(formData: FormData) {
+  const res = await addClient({ name: String(formData.get("name") ?? ""), email: String(formData.get("email") ?? ""), phone: String(formData.get("phone") ?? "") });
+  if (!res.ok) redirect(`/dashboard/invoices/clients?add=1&error=${encodeURIComponent(res.error)}`);
+  redirect(`/dashboard/invoices/clients?c=${res.client.id}`);
+}
+
+export async function updateClient(formData: FormData) {
+  const { supabase } = await requirePage();
+  const id = String(formData.get("id"));
+  const name = String(formData.get("name") ?? "").trim().slice(0, 80);
+  if (!name) redirect(`/dashboard/invoices/clients?c=${id}&error=${encodeURIComponent("Add their name.")}`);
+  const { error } = await supabase.from("invoice_clients").update({
+    name, email: String(formData.get("email") ?? "").trim().slice(0, 120), phone: String(formData.get("phone") ?? "").trim().slice(0, 40),
+  }).eq("id", id);
+  if (error) redirect(`/dashboard/invoices/clients?c=${id}&error=${encodeURIComponent(friendly(error.message))}`);
+  touch();
+  redirect(`/dashboard/invoices/clients?c=${id}`);
+}
+
+/** Removes a client from the list. Their invoices stay. */
+export async function deleteClient(formData: FormData) {
+  const { supabase } = await requirePage();
+  await supabase.from("invoice_clients").delete().eq("id", String(formData.get("id")));
+  touch();
+  redirect("/dashboard/invoices/clients");
+}
+
+// ───────────────────────── ways to pay and look (saved on the page)
+export async function saveBilling(patch: Partial<Billing>): Promise<Result> {
+  const { supabase, page } = await requirePage();
+  const current = cleanBilling(page.billing);
+  const next = cleanBilling({
+    ...current,
+    ...patch,
+    pay: patch.pay !== undefined ? cleanPay(patch.pay) : current.pay,
+    look: patch.look !== undefined ? cleanLook(patch.look) : current.look,
+  });
+  const { error } = await supabase.from("pages").update({ billing: next }).eq("id", page.id);
+  if (error) return fail(friendly(error.message));
+  touch();
+  return { ok: true };
+}
+
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
+
+export async function uploadInvoiceLogo(formData: FormData): Promise<Result<{ url: string }>> {
+  const { supabase, user } = await requirePage();
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return fail("Choose a picture first.");
+  if (file.size > 3_000_000) return fail("That picture is over 3 MB.");
+  if (!IMAGE_TYPES.includes(file.type)) return fail("Use a PNG, JPG or WebP.");
+  const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+  const path = `${user.id}/invoice-logo-${Date.now()}.${ext}`;
+  const { error } = await supabase.storage.from("avatars").upload(path, file, { contentType: file.type, upsert: true });
+  if (error) return fail(error.message);
+  return { ok: true, url: supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl };
+}
