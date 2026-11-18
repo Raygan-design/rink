@@ -5,7 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: `${BRAND.displayName} · ${BRAND.tagline}`, template: `%s · ${BRAND.displayName}` },
-  description: "A link in bio you can make your own, with analytics and smart rules, plus invoices you can design, send and track. Made for creators and small businesses across Africa.",
+  description: "One app to run your business: a link in bio that looks like you and invoices you can create, share and track. More tools on the way.",
 };
 
 export const viewport: Viewport = { themeColor: "#F6F5F1", width: "device-width", initialScale: 1 };

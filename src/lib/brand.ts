@@ -12,7 +12,7 @@ export const BRAND = {
   /** the name inside sentences */
   displayName: "Rink",
   host: "rinkbio.com",
-  tagline: "Link in bio and invoices for creators",
+  tagline: "One app to run your business",
   siteUrl: siteUrl(),
 };
 

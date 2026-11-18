@@ -56,8 +56,15 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
           <span className="inline-flex items-center gap-2 rounded-full bg-accent-soft px-3.5 py-1.5 text-xs font-semibold text-[#C2371A] md:text-[13px]">
             <span className="h-2 w-2 rounded-full bg-accent" /> For creators and small businesses across Africa
           </span>
-          <h1 className="font-display text-[42px] font-bold leading-[1.02] tracking-[-0.02em] md:text-[60px] md:leading-[1.02]">One link for your audience. Proper invoices for your clients.</h1>
-          <p className="max-w-[560px] text-base leading-relaxed text-muted md:text-xl">Build a link in bio that looks exactly like your brand and shows you what people tap. Then create, send and track professional invoices from the same app. Free to start, made for your phone.</p>
+          <h1 className="font-display text-[42px] font-bold leading-[1.02] tracking-[-0.02em] md:text-[76px] md:leading-[1]">One app to run your business.</h1>
+          <p className="max-w-[560px] text-base leading-relaxed text-muted md:text-xl">Start with a link in bio that looks like you and invoices you can create, share and track. More tools are on the way, all in the same app.</p>
+          <ul aria-label="Tools in Rink" className="flex flex-wrap gap-2 text-sm font-semibold">
+            {([["Link in bio", true], ["Invoices", true], ["More coming soon", false]] as const).map(([t, live]) => (
+              <li key={t} className={cx("inline-flex items-center gap-1.5 rounded-full px-3 py-1.5", live ? "border border-line bg-surface" : "bg-subtle text-muted")}>
+                <i className={cx("block h-[7px] w-[7px] rounded-full", live ? "bg-ok" : "bg-muted/60")} />{t}
+              </li>
+            ))}
+          </ul>
           <ClaimForm />
           <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[13px] font-medium text-muted md:text-sm">
             {["Free forever plan", "No card needed", "Set up in 2 minutes"].map((t) => (
