@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react";
+import { MeButton } from "@/components/dashboard/MeButton";
 import { Notifications } from "@/components/dashboard/Notifications";
 import { cx } from "@/lib/utils";
 
@@ -37,6 +38,7 @@ export function DashPage({
             ? <h1 className="min-w-0 flex-1 truncate font-display text-xl font-bold md:text-[22px]">{title}</h1>
             : <h1 className="flex min-w-0 flex-1 items-center font-display text-xl font-bold md:text-[22px]">{title}</h1>}
           <Suspense fallback={null}><Notifications /></Suspense>
+          <Suspense fallback={null}><MeButton /></Suspense>
         </div>
         {actions}
       </header>

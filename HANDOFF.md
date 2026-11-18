@@ -27,7 +27,7 @@ The owner is a non-developer creator. Talk to them in plain words and show desig
 
 ## Things only the owner can do (features already coded, waiting on these)
 
-1. **Run `supabase/migrations/0005_free_short_links.sql`** in the Supabase SQL editor. Until then the landing page's "Just need a quick short link?" box answers *"Free short links aren't switched on yet."*
+1. **Run `supabase/migrations/0005_free_short_links.sql`** in the Supabase SQL editor. Until then the free link shortener page (`/shorten`, the "Link shortener" tab in the landing menu) answers *"Free short links aren't switched on yet."*
 2. **Turn on Google sign-in.** The code is complete; the provider is **not enabled** (`/auth/v1/authorize?provider=google` returns "provider is not enabled"). Steps:
    - Google Cloud Console → APIs & Services → Credentials → **Create OAuth client ID** → *Web application*.
    - Authorised redirect URI: `https://<supabase-project-ref>.supabase.co/auth/v1/callback`.
@@ -96,6 +96,10 @@ src/lib/                              plan-limits, plans, currency, safe-url, si
 Local-only routes that work without Supabase: `/demo/editor` (`?mode=design` or `?mode=smart`), `/demo/onboarding`, `/demo/list|bento|featured`, and for invoicing `/demo/invoices` (`?empty=1`), `/demo/invoices/clients`, `/demo/invoices/inv11` (one invoice), `/demo/invoices/inv13/edit` (`?step=1..4`), `/demo/i?id=inv11` (what the client sees).
 
 ## Current state
+
+- **Sign up flow:** landing "Claim your link" (blocks taken names) → `/signup?claim=name` (Create account | Log in switch keeps the name) → email sign-up shows "Check your email" in place (with an Open Gmail/Outlook button and resend); the name is saved on the account (`user_metadata.claim`) so it survives confirming on another phone. Google sign-up carries it as `/onboarding?claim=`. Onboarding step 1 is prefilled from either.
+- **Phones:** bottom tab bar has five tabs (Home, Page, Links, Invoices, Insights); your picture in the top bar (`MeButton`) opens Settings. Invoice editor on a phone is a full-screen step form with Preview toggle and the total in the bottom bar. Onboarding has a pinned Continue bar and a "See my page so far" sheet. Figma has a phone frame beside every web screen, and a "How the phone version works" note in Shared parts.
+- **Landing:** shared header/footer in `components/landing/SiteChrome.tsx`; invoices section added; free shortener moved to `/shorten`.
 
 Built and live:
 

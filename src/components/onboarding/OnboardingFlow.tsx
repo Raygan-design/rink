@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { ArrowLeft, ArrowRight, Check, Loader2, Plus, Sparkles, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Eye, Loader2, Plus, Sparkles, X } from "lucide-react";
 import { checkUsername, completeOnboarding } from "@/app/onboarding/actions";
 import { BrandTile } from "@/components/BrandIcon";
 import { AddPicker } from "@/components/editor/AddPicker";
@@ -29,13 +29,14 @@ function suggestions(name: string, wanted: string) {
   return [...new Set([base, `${base}hq`, `its${base}`, `${base}.official`, `the${base}`])].filter((x) => x !== wanted).slice(0, 4);
 }
 
-export function OnboardingFlow({ defaultName }: { defaultName: string }) {
+export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName: string; defaultClaim?: string }) {
   const [step, setStep] = useState(0);
   const [name, setName] = useState(defaultName);
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState(defaultClaim);
+  const [peek, setPeek] = useState(false);
   const [bio, setBio] = useState("");
   const [vibe, setVibe] = useState("soft");
-  const [layout, setLayout] = useState<Layout>("bento");
+  const [layout, setLayout] = useState<Layout>("list");
   const [picked, setPicked] = useState<string[]>(["instagram"]);
   const [handles, setHandles] = useState<Record<string, string>>({});
   const [asIcons, setAsIcons] = useState(false);
@@ -113,7 +114,7 @@ export function OnboardingFlow({ defaultName }: { defaultName: string }) {
     <main className="grid min-h-dvh grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_520px]">
       <AddPicker open={picking} onClose={() => setPicking(false)} linksOnly
         api={{ addLink: async (url, title) => { setExtra((l) => (l.length >= 6 ? l : [...l, { title, url }])); return null; }, addBlock: async () => "You can add that once your page is live." }} />
-      <div className="flex min-w-0 flex-col px-6 py-7 sm:px-12 lg:px-16">
+      <div className="flex min-w-0 flex-col px-5 pb-44 pt-5 sm:px-12 sm:py-7 lg:px-16">
         <div className="flex items-center gap-4">
           <Logo />
           <div className="ml-auto flex items-center gap-1.5">
@@ -220,9 +221,10 @@ export function OnboardingFlow({ defaultName }: { defaultName: string }) {
               </div>
               <div>
                 <p className="mb-2 text-[13px] font-semibold">Layout</p>
-                <div className="inline-flex rounded-xl bg-subtle p-1">
-                  {([["bento", "Bento tiles"], ["list", "Simple list"], ["featured", "One big highlight"]] as const).map(([k, n]) => (
-                    <button key={k} type="button" onClick={() => setLayout(k)} className={cx("rounded-[9px] px-3.5 py-2 text-[13px]", layout === k ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted")}>{n}</button>
+                <div className="inline-flex flex-wrap rounded-xl bg-subtle p-1">
+                  <button type="button" onClick={() => setLayout("list")} className={cx("rounded-[9px] px-3.5 py-2 text-[13px]", layout === "list" ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted")}>List</button>
+                  {["Bento", "Featured"].map((n) => (
+                    <span key={n} className="rounded-[9px] px-3.5 py-2 text-[13px] font-medium text-muted/60">{n} · soon</span>
                   ))}
                 </div>
               </div>
@@ -231,15 +233,34 @@ export function OnboardingFlow({ defaultName }: { defaultName: string }) {
 
           {error && <p role="alert" className="mt-5 rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{error}</p>}
 
-          <div className="mt-8 flex items-center gap-4">
+          {/* on a phone the main button sits in a bar pinned to the bottom, always in reach */}
+          <div className="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line bg-surface px-4 pb-[max(env(safe-area-inset-bottom),14px)] pt-3 sm:static sm:mt-8 sm:border-0 sm:bg-transparent sm:p-0">
             <button type="button" onClick={next} disabled={pending}
-              className={cx("inline-flex items-center gap-2 rounded-xl px-5 py-3 text-[15px] font-semibold text-white disabled:opacity-60", last ? "bg-accent" : "bg-ink")}>
+              className={cx("inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-[15px] font-semibold text-white disabled:opacity-60 sm:flex-none sm:py-3", last ? "bg-accent" : "bg-ink")}>
               {last ? (pending ? <><Loader2 size={16} className="animate-spin" /> Publishing…</> : <><Sparkles size={16} /> Finish and go live</>) : <>Continue <ArrowRight size={16} /></>}
             </button>
             {step === 1 && <button type="button" onClick={() => setStep(2)} className="text-sm font-medium text-muted hover:text-ink">Skip for now</button>}
+            <button type="button" onClick={() => setPeek(true)} className="inline-flex w-full items-center justify-center gap-1.5 text-[13px] font-semibold text-muted lg:hidden sm:w-auto">
+              <Eye size={15} /> See my page so far
+            </button>
           </div>
         </div>
       </div>
+
+      {peek && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Your page so far">
+          <button aria-label="Close" className="absolute inset-0 bg-ink/45" onClick={() => setPeek(false)} />
+          <div className="absolute inset-x-0 bottom-0 max-h-[88dvh] overflow-y-auto rounded-t-[26px] bg-surface pb-[max(env(safe-area-inset-bottom),16px)]">
+            <div className="sticky top-0 z-10 flex items-center bg-surface px-5 pb-2 pt-3">
+              <p className="flex-1 font-display text-lg font-bold">Your page so far</p>
+              <button onClick={() => setPeek(false)} aria-label="Close" className="rounded-full bg-subtle p-1.5"><X size={18} /></button>
+            </div>
+            <div className="mx-4 overflow-hidden rounded-[22px] border border-line">
+              <PublicPage page={previewPage} blocks={previewBlocks} preview />
+            </div>
+          </div>
+        </div>
+      )}
 
       <aside className="hidden items-start justify-center bg-subtle pt-9 lg:flex">
         <div>
@@ -258,7 +279,7 @@ export function OnboardingFlow({ defaultName }: { defaultName: string }) {
 function Heading({ title, sub }: { title: string; sub: string }) {
   return (
     <div>
-      <h1 className="font-display text-4xl font-bold leading-tight md:text-5xl">{title}</h1>
+      <h1 className="font-display text-[30px] font-bold leading-tight sm:text-4xl md:text-5xl">{title}</h1>
       <p className="mt-2 text-[15px] text-muted">{sub}</p>
     </div>
   );

@@ -5,7 +5,13 @@ import { BRAND } from "@/lib/brand";
 import { createClient, hasSupabase } from "@/lib/supabase/server";
 
 /** `resend` is set when the email still needs confirming, so the form can offer a new link. */
-export interface FormState { error?: string; message?: string; resend?: string }
+export interface FormState { error?: string; message?: string; resend?: string; sent?: string }
+
+/** A link name picked on the landing page. Only plain names get through. */
+const cleanClaim = (v: FormDataEntryValue | null) => {
+  const s = String(v ?? "").toLowerCase();
+  return /^[a-z0-9._-]{3,30}$/.test(s) ? s : "";
+};
 
 const NOT_CONFIGURED: FormState = {
   error: "Supabase isn't set up yet. Add your keys to .env.local (see README).",
@@ -53,14 +59,22 @@ export async function signup(_: FormState, formData: FormData): Promise<FormStat
   const password = String(formData.get("password") ?? "");
   if (password.length < 8) return { error: "Use at least 8 characters for your password." };
   const supabase = await createClient();
+  const email = String(formData.get("email") ?? "").trim();
+  const claim = cleanClaim(formData.get("claim"));
   const { data, error } = await supabase.auth.signUp({
-    email: String(formData.get("email") ?? "").trim(),
+    email,
     password,
-    options: { emailRedirectTo: `${BRAND.siteUrl}/auth/callback?next=/onboarding` },
+    // the picked name is kept on the account, so it is still there if they confirm on another phone
+    options: { emailRedirectTo: `${BRAND.siteUrl}/auth/callback?next=/onboarding`, data: claim ? { claim } : undefined },
   });
-  if (error) return { error: error.message };
+  if (error) {
+    if (/already registered/i.test(error.message)) return { error: "There is already an account with that email. Log in instead." };
+    return { error: error.message };
+  }
   if (data.session) redirect("/onboarding");
-  return { message: "Check your inbox. We sent you a link to confirm your email." };
+  // Supabase hides whether an email is taken; an empty identities list means it already exists
+  if (data.user && data.user.identities?.length === 0) return { error: "There is already an account with that email. Log in instead." };
+  return { sent: email };
 }
 
 export async function requestReset(_: FormState, formData: FormData): Promise<FormState> {
@@ -84,12 +98,15 @@ export async function updatePassword(_: FormState, formData: FormData): Promise<
   redirect("/dashboard");
 }
 
-export async function signInWithGoogle() {
+export async function signInWithGoogle(formData: FormData) {
   if (!hasSupabase()) redirect("/login");
   const supabase = await createClient();
+  // new accounts go to setup with the picked name; existing ones are sent on to the dashboard from there
+  const claim = cleanClaim(formData.get("claim"));
+  const next = claim ? `/onboarding?claim=${claim}` : "/dashboard";
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
-    options: { redirectTo: `${BRAND.siteUrl}/auth/callback?next=/dashboard` },
+    options: { redirectTo: `${BRAND.siteUrl}/auth/callback?next=${encodeURIComponent(next)}` },
   });
   if (error || !data.url) redirect("/login?error=google");
   redirect(data.url);

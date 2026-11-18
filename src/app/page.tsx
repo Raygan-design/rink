@@ -1,11 +1,10 @@
 import { headers } from "next/headers";
 import Link from "next/link";
-import { ArrowUpRight, Check, Copy, Eye, Menu, Minus, Plus, Sparkles, Trash2, Undo2 } from "lucide-react";
+import { ArrowUpRight, Check, Copy, Eye, Minus, Plus, Sparkles, Trash2, Undo2 } from "lucide-react";
 import { PublicPage } from "@/components/public/PublicPage";
 import { BrandTile } from "@/components/BrandIcon";
-import { Logo } from "@/components/Logo";
 import { ClaimForm } from "@/components/landing/ClaimForm";
-import { Shortener } from "@/components/landing/Shortener";
+import { SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
 import { LinkButton } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
 import { currencyForCountry, parseCurrency } from "@/lib/currency";
@@ -14,7 +13,7 @@ import { BillingPlans } from "@/components/settings/BillingPlans";
 import { cx } from "@/lib/utils";
 
 const FAQ: [string, string][] = [
-  ["Is it really free?", "Yes. The Free plan has unlimited links, every layout, short links with click tracking and a QR code. No card needed."],
+  ["Is it really free?", "Yes. The Free plan has unlimited links, themes, invoices, short links with click tracking and a QR code. No card needed."],
   ["When do paid plans start?", "Soon. Until then everything is free, and we will tell you before anything changes."],
   ["How will I pay?", "Mobile money, card or bank transfer, in your own currency. Cancel any time."],
   ["What is a tracked click?", "Each time someone taps one of your short links we count it, with where, when and on what phone. Visits to your page itself are not counted."],
@@ -47,28 +46,11 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
   // Prices follow the visitor's country. ?cur= only works locally, for testing.
   const dev = process.env.NODE_ENV !== "production";
   const currency = (dev && parseCurrency((await searchParams).cur)) || currencyForCountry((await headers()).get("x-vercel-ip-country"));
-  const sample = demoPage("bento");
+  const sample = demoPage("list");
 
   return (
     <main className="overflow-x-clip">
-      <header className="mx-auto flex max-w-[1440px] items-center gap-4 px-5 py-4 md:gap-8 md:px-20 md:py-6">
-        <Logo />
-        <nav className="ml-auto flex items-center gap-4 md:gap-8">
-          {[["#features", "Features"], ["#how", "How it works"], ["#pricing", "Pricing"], ["#faq", "Questions"]].map(([h, l]) => (
-            <Link key={h} href={h} className="hidden text-[15px] font-medium text-muted hover:text-ink lg:block">{l}</Link>
-          ))}
-          <Link href="/login" className="text-sm font-semibold md:text-[15px]">Log in</Link>
-          <LinkButton href="/signup" kind="accent"><span className="md:hidden">Start free</span><span className="hidden md:inline">Create your page</span></LinkButton>
-          <details className="relative lg:hidden">
-            <summary className="grid h-9 w-9 cursor-pointer list-none place-items-center rounded-lg hover:bg-subtle [&::-webkit-details-marker]:hidden" aria-label="Menu"><Menu size={20} /></summary>
-            <div className="absolute right-0 top-11 z-30 w-48 rounded-2xl border border-line bg-surface p-2 shadow-xl">
-              {[["#features", "Features"], ["#how", "How it works"], ["#pricing", "Pricing"], ["#faq", "Questions"]].map(([h, l]) => (
-                <a key={h} href={h} className="block rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-subtle">{l}</a>
-              ))}
-            </div>
-          </details>
-        </nav>
-      </header>
+      <SiteHeader />
 
       {/* Hero */}
       <section className="mx-auto grid max-w-[1440px] items-center gap-10 px-5 pb-12 pt-4 md:px-20 md:pb-16 md:pt-10 lg:grid-cols-[1fr_600px]">
@@ -106,20 +88,6 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
         </div>
       </section>
 
-      {/* Free short link — no account */}
-      <section className="bg-ink py-14 md:py-20">
-        <div className="mx-auto flex max-w-[1440px] flex-col items-center gap-5 px-5 text-center md:px-20 md:gap-6">
-          <span className="inline-flex items-center gap-2 rounded-full bg-[#24231F] px-3.5 py-1.5 text-[13px] font-semibold text-[#A9A79E]">
-            <span className="h-[7px] w-[7px] rounded-full bg-ok" /> No account needed
-          </span>
-          <h2 className="font-display text-[32px] font-bold leading-[1.08] tracking-[-0.02em] text-white md:text-[46px]">Just need a quick short link?</h2>
-          <p className="max-w-[660px] text-base leading-relaxed text-[#A9A79E] md:text-[18px]">
-            Paste any link and get a short {BRAND.host} link in one tap. Nothing to set up. Make a free account only if you want to see the clicks.
-          </p>
-          <Shortener />
-          <p className="max-w-[620px] text-[13px] text-[#A9A79E]">Free short links keep working. We check every link and block scams.</p>
-        </div>
-      </section>
 
       {/* How it works */}
       <section id="how" className="mx-auto max-w-[1440px] scroll-mt-4 px-5 py-14 md:px-20 md:py-24">
@@ -240,6 +208,46 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
         </div>
       </section>
 
+      {/* Invoices */}
+      <section id="invoices" className="mx-auto grid max-w-[1440px] scroll-mt-4 items-center gap-10 px-5 py-14 md:px-20 md:py-24 lg:grid-cols-2 lg:gap-16">
+        <div className="flex flex-col items-start gap-5">
+          <span className={tag}>Invoices</span>
+          <h2 className="font-display text-[34px] font-bold leading-[1.08] tracking-[-0.02em] md:text-[52px]">Send an invoice. Get paid on mobile money.</h2>
+          <p className="max-w-[560px] text-base leading-relaxed text-muted md:text-[19px]">Make it on your phone in a minute, send the link on WhatsApp, and tick it off when the money lands. Rink keeps the running total.</p>
+          <ul className="space-y-3 text-[15px] font-medium">
+            {["Mobile money, bank or a payment link: your client sees every way to pay", "Know when they open it, and send a friendly reminder in one tap", "Your clients need no account. It opens like any link"].map((t) => (
+              <li key={t} className="flex items-start gap-2.5"><span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-ok-soft text-ok"><Check size={12} strokeWidth={3} /></span>{t}</li>
+            ))}
+          </ul>
+          <LinkButton href="/signup" kind="accent" className="mt-1">Start free</LinkButton>
+        </div>
+        <div className="relative mx-auto w-full max-w-[460px]">
+          <div className="rounded-[28px] border border-line bg-surface p-6 shadow-[0_24px_60px_rgba(0,0,0,0.10)] md:p-8">
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 place-items-center rounded-full bg-accent font-bold text-white">A</span>
+              <div className="min-w-0 flex-1"><p className="font-semibold">Ayo Rivers</p><p className="text-xs text-muted">Photographer · Accra</p></div>
+              <span className="text-xs font-bold tracking-[0.08em] text-muted">INVOICE</span>
+            </div>
+            <p className="mt-6 text-xs text-muted">Billed to</p>
+            <p className="font-semibold">Serwaa Events</p>
+            <div className="mt-5 space-y-2.5 border-y border-line py-4 text-sm">
+              {[["Birthday shoot · full day", "GH₵500"], ["Edited photos × 20", "GH₵200"], ["Printed album", "GH₵200"]].map(([a, b]) => (
+                <p key={a} className="flex justify-between gap-4"><span className="text-muted">{a}</span><span className="font-semibold">{b}</span></p>
+              ))}
+            </div>
+            <p className="mt-4 flex items-baseline justify-between"><span className="font-semibold">Total</span><span className="font-display text-3xl font-bold">GH₵900</span></p>
+            <div className="mt-5 rounded-2xl bg-app p-3.5 text-sm">
+              <p className="text-xs font-semibold text-muted">How to pay</p>
+              <p className="mt-1 font-semibold">MTN Mobile Money · 024 123 4567</p>
+            </div>
+          </div>
+          <div className="absolute -right-2 -top-4 rotate-6 rounded-xl border-2 border-ok bg-surface px-3 py-1.5 font-display text-lg font-bold text-ok md:-right-6">PAID</div>
+          <div className="absolute -bottom-5 left-4 flex items-center gap-2.5 rounded-[14px] bg-ink px-4 py-3 text-[13px] font-semibold text-white shadow-[0_12px_32px_rgba(0,0,0,0.15)]">
+            <Eye size={16} className="text-accent" /> Serwaa opened it · 2 min ago
+          </div>
+        </div>
+      </section>
+
       {/* Pricing */}
       <section id="pricing" className="mx-auto max-w-[1440px] scroll-mt-4 px-5 pb-6 pt-14 md:px-20 md:pt-24">
         <Heading title="Simple prices. Start free." sub="Everything you need to share your links and count the clicks is free. Upgrade only when you grow." />
@@ -300,19 +308,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
         </div>
       </section>
 
-      <footer className="mx-auto flex max-w-[1440px] flex-col gap-6 px-5 py-10 md:flex-row md:items-center md:px-20 md:py-12">
-        <div>
-          <Logo />
-          <p className="mt-2 text-[13px] text-muted">© {new Date().getFullYear()} Rink · {BRAND.host}</p>
-        </div>
-        <nav className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium text-muted md:ml-auto md:gap-7">
-          <Link href="#pricing" className="hover:text-ink">Pricing</Link>
-          <Link href="/terms" className="hover:text-ink">Terms</Link>
-          <Link href="/privacy" className="hover:text-ink">Privacy</Link>
-          <Link href="/report" className="hover:text-ink">Report a link</Link>
-          <a href={`mailto:support@${BRAND.host}`} className="hover:text-ink">Support</a>
-        </nav>
-      </footer>
+      <SiteFooter />
     </main>
   );
 }

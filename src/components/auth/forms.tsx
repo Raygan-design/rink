@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
-import { Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Lock, Mail, MailCheck } from "lucide-react";
 import { useState } from "react";
 import { login, requestReset, resendConfirmation, signInWithGoogle, signup, updatePassword, type FormState } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui";
@@ -48,9 +48,10 @@ function PasswordField({ label = "Password", name = "password", autoComplete = "
   );
 }
 
-export function GoogleButton() {
+export function GoogleButton({ claim }: { claim?: string }) {
   return (
     <form action={signInWithGoogle}>
+      {claim && <input type="hidden" name="claim" value={claim} />}
       <button className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-line bg-surface px-5 py-3 text-sm font-semibold hover:bg-subtle">
         <GoogleIcon /> Continue with Google
       </button>
@@ -93,19 +94,81 @@ export function LoginForm({ next }: { next?: string }) {
   );
 }
 
-export function SignupForm() {
-  const [state, action, pending] = useActionState(signup, {});
+/** Opens the inbox they most likely use, when we can tell from the address. */
+function inboxFor(email: string): { label: string; href: string } | null {
+  const d = email.split("@")[1]?.toLowerCase() ?? "";
+  if (/^(gmail|googlemail)\.com$/.test(d)) return { label: "Open Gmail", href: "https://mail.google.com/mail/u/0/#inbox" };
+  if (/^(outlook|hotmail|live|msn)\./.test(d)) return { label: "Open Outlook", href: "https://outlook.live.com/mail/0/" };
+  if (/^(yahoo|ymail)\./.test(d)) return { label: "Open Yahoo Mail", href: "https://mail.yahoo.com" };
+  if (/^(icloud|me|mac)\.com$/.test(d)) return { label: "Open iCloud Mail", href: "https://www.icloud.com/mail" };
+  return null;
+}
+
+function CheckEmail({ email, onBack }: { email: string; onBack: () => void }) {
+  const [state, action, pending] = useActionState(resendConfirmation, {});
+  const inbox = inboxFor(email);
   return (
-    <form action={action} className="space-y-4">
-      <Notice state={state} />
-      <EmailField />
-      <PasswordField autoComplete="new-password" />
-      <Button kind="accent" className="w-full" disabled={pending}>{pending ? "Creating…" : "Create my page"}</Button>
-      {state.message && (
-        <p className="text-center text-sm">After you confirm, <Link href="/login" className="font-semibold text-accent">log in here</Link>.</p>
+    <div className="space-y-5">
+      <span className="grid h-14 w-14 place-items-center rounded-2xl bg-accent-soft text-accent"><MailCheck size={26} /></span>
+      <div>
+        <h1 className="font-display text-[30px] font-bold leading-[1.15] sm:text-4xl">Check your email</h1>
+        <p className="mt-2 text-[15px] text-muted">We sent a link to <b className="font-semibold text-ink">{email}</b>. Tap it to finish making your page. It can take a minute.</p>
+      </div>
+      {inbox && (
+        <a href={inbox.href} target="_blank" rel="noopener noreferrer"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-ink px-5 py-3.5 text-[15px] font-semibold text-white hover:brightness-110">
+          <Mail size={18} /> {inbox.label}
+        </a>
       )}
-      <p className="text-center text-xs text-muted">By continuing you agree to our Terms and Privacy Policy.</p>
-    </form>
+      <Notice state={state} />
+      <form action={action} className="flex flex-wrap items-center gap-1.5 text-sm">
+        <input type="hidden" name="email" value={email} />
+        <span className="text-muted">Did not get it?</span>
+        <button disabled={pending} className="font-semibold text-accent disabled:opacity-60">{pending ? "Sending…" : "Send it again"}</button>
+      </form>
+      <div className="h-px bg-line" />
+      <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-sm font-semibold"><ArrowLeft size={15} /> Wrong email? Go back</button>
+      <p className="text-xs text-muted">Tip: check your spam or promotions folder too.</p>
+    </div>
+  );
+}
+
+/** Everything on the sign up screen, so it can swap to “Check your email” once the form is sent. */
+export function SignupPanel({ claim, host, children }: { claim?: string; host: string; children?: React.ReactNode }) {
+  const [round, setRound] = useState(0);
+  return <SignupInner key={round} claim={claim} host={host} onReset={() => setRound((r) => r + 1)}>{children}</SignupInner>;
+}
+
+function SignupInner({ claim, host, onReset, children }: { claim?: string; host: string; onReset: () => void; children?: React.ReactNode }) {
+  const [state, action, pending] = useActionState(signup, {});
+  if (state.sent) return <CheckEmail email={state.sent} onBack={onReset} />;
+  return (
+    <>
+      <h1 className="font-display text-[30px] font-bold leading-[1.15] sm:text-4xl">{claim ? "Your link is waiting" : "Make a page that feels like you"}</h1>
+      <p className="mb-6 mt-2 text-[15px] text-muted">{claim ? "Create your account to keep it. It takes a minute." : "Free forever. Links, short links and click tracking."}</p>
+      <div className="space-y-4">
+        {claim && (
+          <p className="flex items-center gap-2 rounded-xl bg-accent-soft px-4 py-3 text-sm">
+            <b className="min-w-0 flex-1 truncate font-semibold">{host}/{claim}</b>
+            <span className="shrink-0 text-xs font-semibold text-accent">held for you</span>
+          </p>
+        )}
+        {children}
+        <GoogleButton claim={claim} />
+        <Divider>or with email</Divider>
+        <form action={action} className="space-y-4">
+          {claim && <input type="hidden" name="claim" value={claim} />}
+          <Notice state={state} />
+          {state.error?.startsWith("There is already an account") && (
+            <Link href={`/login${claim ? `?claim=${claim}` : ""}`} className="block text-center text-sm font-semibold text-accent">Log in instead</Link>
+          )}
+          <EmailField />
+          <PasswordField autoComplete="new-password" />
+          <Button kind="accent" className="w-full" disabled={pending}>{pending ? "Creating…" : "Create my page"}</Button>
+          <p className="text-center text-xs text-muted">By continuing you agree to our Terms and Privacy Policy.</p>
+        </form>
+      </div>
+    </>
   );
 }
 

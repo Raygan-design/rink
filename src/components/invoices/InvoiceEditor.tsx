@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowDown, ArrowRight, ArrowUp, Banknote, Check, Eye, ImageIcon, Landmark, Link2, Loader2, Plus, Search, Send, Smartphone, Trash2, Wallet, X,
+  ArrowDown, ArrowRight, ArrowUp, Banknote, Check, Eye, ImageIcon, Landmark, Link2, Loader2, Pencil, Plus, Search, Send, Smartphone, Trash2, Wallet, X,
 } from "lucide-react";
 import { addClient, saveBilling, saveInvoice, uploadInvoiceLogo, type InvoicePatch } from "@/app/dashboard/invoices/actions";
 import { InvoicePaper, type PaperOwner, type PaperPart } from "@/components/invoices/InvoicePaper";
@@ -57,8 +57,8 @@ export function InvoiceEditor({
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
-  /** phones: a short peek at the invoice so the steps are right below it */
-  const [peek, setPeek] = useState(true);
+  // on a phone the form fills the screen; Preview swaps it for the invoice itself
+  const [showPaper, setShowPaper] = useState(false);
 
   // ───── saving: typing waits for a pause, like the page editor
   const inflight = useRef(0);
@@ -155,11 +155,15 @@ export function InvoiceEditor({
         <InvoiceSwitcher current={initial.id} items={switchItems} demo={demo} />
         <SaveStatus status={status} error={error} />
         <span className="flex-1" />
-        <StatusPill status={shown} className="hidden sm:inline-flex" />
+        <span className="hidden sm:flex"><StatusPill status={shown} /></span>
         <a href={publicUrl} target="_blank" rel="noopener noreferrer" aria-label="Preview"
-          className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold hover:bg-subtle md:px-4">
-          <Eye size={16} /> <span className="hidden md:inline">Preview</span>
+          className="hidden items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold hover:bg-subtle lg:inline-flex">
+          <Eye size={16} /> Preview
         </a>
+        <button type="button" onClick={() => setShowPaper((v) => !v)} aria-pressed={showPaper} aria-label={showPaper ? "Back to editing" : "Preview the invoice"}
+          className={cx("inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-semibold lg:hidden", showPaper ? "border-ink bg-ink text-white" : "border-line bg-surface")}>
+          {showPaper ? <><Pencil size={15} /> <span className="hidden min-[400px]:inline">Edit</span></> : <><Eye size={16} /> <span className="hidden min-[400px]:inline">Preview</span></>}
+        </button>
         <button type="button" onClick={() => setSending(true)} className="inline-flex items-center gap-2 rounded-xl bg-accent px-3 py-2 text-sm font-semibold text-white hover:brightness-95 md:px-4">
           <Send size={16} /> Send
         </button>
@@ -167,25 +171,18 @@ export function InvoiceEditor({
 
       <div className="flex flex-col lg:min-h-0 lg:flex-1 lg:flex-row">
         {/* canvas: the invoice itself */}
-        <div className="bg-[#ECEAE3] px-4 pb-8 pt-5 lg:flex-1 lg:overflow-y-auto lg:pb-10">
-          <p className="mb-3.5 text-center text-xs text-muted">{STEPS[step - 1].hint}</p>
-          <div className={cx("relative mx-auto w-full max-w-[520px]", peek && "max-lg:max-h-[340px] max-lg:overflow-hidden max-lg:rounded-2xl")}>
-            {paper}
-            {peek && (
-              <div className="absolute inset-x-0 bottom-0 flex h-28 items-end justify-center bg-gradient-to-t from-[#ECEAE3] via-[#ECEAE3]/85 to-transparent pb-3 lg:hidden">
-                <button type="button" onClick={() => setPeek(false)} className="rounded-full bg-surface px-4 py-2 text-xs font-semibold shadow-sm">See the whole invoice</button>
-              </div>
-            )}
-          </div>
-          {!peek && <button type="button" onClick={() => setPeek(true)} className="mx-auto mt-3 block rounded-full bg-surface px-4 py-2 text-xs font-semibold shadow-sm lg:hidden">Show less</button>}
+        <div className={cx("bg-[#ECEAE3] px-4 pb-8 pt-5 lg:flex-1 lg:overflow-y-auto lg:pb-10", !showPaper && "max-lg:hidden", showPaper && "max-lg:min-h-[calc(100dvh-61px)]")}>
+          <p className="mb-3.5 text-center text-xs text-muted"><span className="hidden lg:inline">{STEPS[step - 1].hint}</span><span className="lg:hidden">This is what your client will see</span></p>
+          <div className="relative mx-auto w-full max-w-[520px]">{paper}</div>
+          <button type="button" onClick={() => setShowPaper(false)} className="mx-auto mt-4 flex items-center gap-1.5 rounded-full bg-ink px-5 py-3 text-sm font-semibold text-white lg:hidden"><Pencil size={15} /> Back to editing</button>
         </div>
 
         {/* inspector */}
-        <aside className="flex flex-col rounded-t-[26px] bg-surface lg:w-[420px] lg:shrink-0 lg:rounded-none lg:border-l lg:border-line">
-          <div className="sticky top-[61px] z-20 rounded-t-[26px] bg-surface px-5 pb-3.5 pt-4 lg:static lg:pt-[18px]">
+        <aside className={cx("flex min-h-[calc(100dvh-61px)] flex-col bg-surface lg:min-h-0 lg:w-[420px] lg:shrink-0 lg:border-l lg:border-line", showPaper && "max-lg:hidden")}>
+          <div className="sticky top-[61px] z-20 bg-surface px-5 pb-3.5 pt-4 lg:static lg:pt-[18px]">
             <StepTabs step={step} onStep={setStep} />
           </div>
-          <div className="min-w-0 space-y-4 overflow-x-hidden px-5 pb-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+          <div className="min-w-0 flex-1 space-y-4 overflow-x-hidden px-5 pb-6 lg:min-h-0 lg:overflow-y-auto">
             {step === 1 && <WhoStep inv={inv} patch={patch} clients={clients} client={client} demo={demo}
               onClientAdded={(c) => { setClients((cs) => [...cs, c]); patch({ client_id: c.id }, 0); }} />}
             {step === 2 && <WhatStep inv={inv} patch={patch} total={t.total} deposit={t.deposit} />}
@@ -193,7 +190,7 @@ export function InvoiceEditor({
             {step === 4 && <LookStep look={look} setLook={(l, ms) => patchBilling({ look: l }, ms)} tagline={tagline} setTagline={(v) => patchBilling({ tagline: v }, 700)} avatar={owner.avatar} demo={demo} track={track} />}
           </div>
           <div className="sticky bottom-0 flex items-center gap-2.5 border-t border-line bg-surface px-5 pb-[max(env(safe-area-inset-bottom),18px)] pt-3.5 lg:static">
-            <span className="text-xs text-muted">Step {step} of 4</span>
+            <span className="min-w-0 leading-tight"><span className="block text-xs text-muted">Total</span><b className="font-display text-lg">{money(inv.currency, t.total)}</b></span>
             <span className="flex-1" />
             {step > 1 && <button type="button" onClick={() => setStep((s) => (s - 1) as Step)} className="rounded-[11px] border border-line px-3.5 py-2 text-[13px] font-semibold hover:bg-subtle">Back</button>}
             <button type="button" onClick={goNext}

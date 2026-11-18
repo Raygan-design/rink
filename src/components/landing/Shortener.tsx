@@ -2,21 +2,22 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowRight, BarChart3, Loader2 } from "lucide-react";
+import { ArrowRight, BarChart3, Check, Loader2 } from "lucide-react";
+import { cx } from "@/lib/utils";
 import { shortenPublic, type ShortenResult } from "@/app/shorten/actions";
 import { CopyButton } from "@/components/CopyButton";
 
 /** Shorten a link with no account. The upsell is the only thing we ask for. */
-export function Shortener() {
+export function Shortener({ className }: { className?: string }) {
   const [url, setUrl] = useState("");
   const [res, setRes] = useState<ShortenResult | null>(null);
   const [pending, start] = useTransition();
 
   return (
-    <div className="w-full max-w-[720px]">
+    <div className={cx("w-full max-w-[720px] text-left", className)}>
       <form
         onSubmit={(e) => { e.preventDefault(); start(async () => setRes(await shortenPublic(url))); }}
-        className="flex flex-col gap-2 rounded-[18px] bg-surface p-2 shadow-[0_10px_28px_rgba(0,0,0,0.18)] sm:flex-row sm:items-center sm:pl-5"
+        className="flex flex-col gap-2 rounded-[18px] border-2 border-line bg-surface p-2 shadow-[0_10px_28px_rgba(0,0,0,0.08)] focus-within:border-ink sm:flex-row sm:items-center sm:pl-5"
       >
         <input
           value={url}
@@ -33,15 +34,15 @@ export function Shortener() {
       </form>
 
       {res && !res.ok && (
-        <p role="alert" className="mt-3 rounded-xl bg-[#3a1f1a] px-4 py-3 text-sm font-medium text-[#FFB4A3]">{res.error}</p>
+        <p role="alert" className="mt-3 rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{res.error}</p>
       )}
 
       {res && res.ok && (
-        <div className="mt-4 space-y-3 rounded-[18px] bg-[#24231F] p-4">
+        <div className="mt-4 space-y-3 rounded-[18px] border border-line bg-surface p-4">
+          <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ok"><Check size={15} strokeWidth={3} /> Your short link is ready</p>
           <div className="flex flex-wrap items-center gap-3">
-            <span className="h-2 w-2 shrink-0 rounded-full bg-[#1ed760]" />
-            <span className="min-w-0 flex-1 truncate font-display text-lg font-bold text-white">{res.url.replace(/^https?:\/\//, "")}</span>
-            <CopyButton text={res.url} label="Copy" className="inline-flex items-center gap-1.5 rounded-xl bg-[#33312C] px-3.5 py-2 text-sm font-semibold text-white" />
+            <span className="min-w-0 flex-1 truncate font-display text-xl font-bold">{res.url.replace(/^https?:\/\//, "")}</span>
+            <CopyButton text={res.url} label="Copy" className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-4 py-2.5 text-sm font-semibold text-white" />
           </div>
           <div className="flex flex-wrap items-center gap-3 rounded-xl bg-accent px-4 py-3">
             <BarChart3 size={18} className="shrink-0 text-white" />

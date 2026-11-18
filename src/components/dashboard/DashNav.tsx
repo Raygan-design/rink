@@ -74,12 +74,14 @@ export function Sidebar({ pageUrl, display, user, counts = {} }: { pageUrl: stri
   );
 }
 
+/** The bottom bar on a phone. Settings is left out: your picture in the top bar opens it. */
 export function TabBar({ counts = {} }: { counts?: NavCounts }) {
   const active = useActive();
+  const tabs = NAV.filter((n) => n.href !== "/dashboard/settings");
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-between border-t border-line bg-surface px-3 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 md:hidden">
-      {NAV.map((n) => (
-        <Link key={n.href} href={n.href} className={cx("flex flex-1 flex-col items-center gap-1 py-1 text-[11px]", active(n) ? "font-semibold text-ink" : "font-medium text-muted")}>
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex justify-between border-t border-line bg-surface px-2 pb-[max(env(safe-area-inset-bottom),10px)] pt-1.5 md:hidden">
+      {tabs.map((n) => (
+        <Link key={n.href} href={n.href} aria-current={active(n) ? "page" : undefined} className={cx("flex min-w-0 flex-1 flex-col items-center gap-1 py-1.5 text-[11px]", active(n) ? "font-semibold text-ink" : "font-medium text-muted")}>
           <span className="relative">
             <n.icon size={22} strokeWidth={active(n) ? 2.2 : 1.8} />
             {(counts[n.href] ?? 0) > 0 && <i aria-hidden className="absolute -right-1.5 -top-0.5 block h-2.5 w-2.5 rounded-full border-2 border-surface bg-ok" />}

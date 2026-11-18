@@ -49,8 +49,11 @@ export function ClaimForm({ dark, className }: { dark?: boolean; className?: str
     return () => { stop = true; clearTimeout(t); };
   }, [name]);
 
+  const [nudge, setNudge] = useState(false);
   const go = () => {
     const n = clean(name);
+    // a taken name would only fail again later, so stop here and point at the free ones
+    if (n && state.k === "bad") { setNudge(true); return; }
     try { if (n) localStorage.setItem(CLAIM_KEY, n); } catch {}
     router.push(n ? `/signup?claim=${encodeURIComponent(n)}` : "/signup");
   };
@@ -67,7 +70,7 @@ export function ClaimForm({ dark, className }: { dark?: boolean; className?: str
           <span className="shrink-0 font-medium text-muted">{BRAND.host}/</span>
           <input
             value={name}
-            onChange={(e) => setName(clean(e.target.value))}
+            onChange={(e) => { setName(clean(e.target.value)); setNudge(false); }}
             placeholder="yourname"
             aria-label="Your name for your link"
             autoCapitalize="none" autoCorrect="off" spellCheck={false}
@@ -87,7 +90,7 @@ export function ClaimForm({ dark, className }: { dark?: boolean; className?: str
       )}
       {state.k === "bad" && (
         <div className="mt-2">
-          <p className="text-sm font-medium text-danger">{state.reason ?? "That name isn't available."}</p>
+          <p className={cx("text-sm font-medium text-danger", nudge && "font-bold")}>{state.reason ?? "That name isn't available."}{nudge && " Pick another to continue."}</p>
           {state.ideas.length > 0 && (
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
               <span className="text-sm text-muted">Try:</span>
