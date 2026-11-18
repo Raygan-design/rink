@@ -145,12 +145,12 @@ function SignupInner({ claim, host, onReset, children }: { claim?: string; host:
   return (
     <>
       <h1 className="font-display text-[30px] font-bold leading-[1.15] sm:text-4xl">{claim ? "Your link is waiting" : "Make a page that feels like you"}</h1>
-      <p className="mb-6 mt-2 text-[15px] text-muted">{claim ? "Create your account to keep it. It takes a minute." : "Free forever. Links, short links and click tracking."}</p>
+      <p className="mb-6 mt-2 text-[15px] text-muted">{claim ? "Create your account, then lock it in on the next step. It takes a minute." : "Free forever. Links, short links and click tracking."}</p>
       <div className="space-y-4">
         {claim && (
           <p className="flex items-center gap-2 rounded-xl bg-accent-soft px-4 py-3 text-sm">
             <b className="min-w-0 flex-1 truncate font-semibold">{host}/{claim}</b>
-            <span className="shrink-0 text-xs font-semibold text-accent">held for you</span>
+            <span className="shrink-0 text-xs font-semibold text-ok">free right now</span>
           </p>
         )}
         {children}

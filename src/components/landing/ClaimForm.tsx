@@ -50,12 +50,22 @@ export function ClaimForm({ dark, className }: { dark?: boolean; className?: str
   }, [name]);
 
   const [nudge, setNudge] = useState(false);
-  const go = () => {
+  const [going, setGoing] = useState(false);
+  const go = async () => {
     const n = clean(name);
-    // a taken name would only fail again later, so stop here and point at the free ones
-    if (n && state.k === "bad") { setNudge(true); return; }
-    try { if (n) localStorage.setItem(CLAIM_KEY, n); } catch {}
-    router.push(n ? `/signup?claim=${encodeURIComponent(n)}` : "/signup");
+    if (!n) { router.push("/signup"); return; }
+    // always ask the server on submit, so pressing Enter before the live check finishes can't let a taken name through
+    setGoing(true);
+    const r = await checkUsername(n);
+    if (!r.ok) {
+      setGoing(false); setNudge(true);
+      const ideas: string[] = [];
+      for (const s of ideasFor(n)) { if ((await checkUsername(s)).ok) ideas.push(s); if (ideas.length === 3) break; }
+      setState({ k: "bad", reason: r.reason, ideas });
+      return;
+    }
+    try { localStorage.setItem(CLAIM_KEY, n); } catch {}
+    router.push(`/signup?claim=${encodeURIComponent(n)}`);
   };
 
   const ring = state.k === "ok" ? "border-ok" : state.k === "bad" ? "border-danger" : "border-line";
@@ -80,8 +90,8 @@ export function ClaimForm({ dark, className }: { dark?: boolean; className?: str
           {state.k === "ok" && <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ok-soft text-ok"><Check size={14} strokeWidth={3} /></span>}
           {state.k === "bad" && <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#FDE7E6] text-danger"><X size={14} strokeWidth={3} /></span>}
         </label>
-        <button type="submit" className={cx("inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-base font-semibold text-white hover:brightness-95", dark ? "bg-ink" : "bg-accent")}>
-          Claim your link <ArrowRight size={18} />
+        <button type="submit" disabled={going} className={cx("inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-base font-semibold text-white hover:brightness-95 disabled:opacity-70", dark ? "bg-ink" : "bg-accent")}>
+          {going ? <><Loader2 size={18} className="animate-spin" /> Checking…</> : <>Claim your link <ArrowRight size={18} /></>}
         </button>
       </form>
 
