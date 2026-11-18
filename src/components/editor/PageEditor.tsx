@@ -787,7 +787,9 @@ function StylePanel({ block: b, layout, onPatch, track, finding = false, onFind 
     setUploading(false);
     if (r.ok && "url" in r) onPatch({ data: { image: (r as { url: string }).url, thumb: "image" } });
   };
-  const canEmbed = (b.kind === "video" || b.kind === "music") && !!embedFor(b.data.url);
+  // A pasted link that points at a video or song can play on the page too,
+  // not only cards added with "Add video".
+  const canEmbed = ["video", "music", "link"].includes(b.kind) && !!embedFor(target);
   const looks = (LOOKS[b.kind] ?? []).filter((l) => l.value !== "player" || canEmbed);
   // Unset follows the layout: slim rows in a list, big tiles in bento.
   const auto = (b.kind === "video" || b.kind === "music") && canEmbed ? "player" : b.kind === "photo" ? "wide" : layout === "bento" ? "card" : "classic";
@@ -826,6 +828,9 @@ function StylePanel({ block: b, layout, onPatch, track, finding = false, onFind 
               </button>
             ))}
           </div>
+          {current === "player" && b.link && (
+            <p className="mt-2 text-[11px] text-muted">It plays on your page, so taps on it aren&apos;t counted as clicks. Pick Slim row or Picture card to count them.</p>
+          )}
         </div>
       )}
       {canPicture && (

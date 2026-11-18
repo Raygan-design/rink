@@ -91,7 +91,7 @@ export interface LookDef { value: string; label: string; hint: string }
 
 /** How each kind of block can be shown. The first option that matches the layout is the default. */
 export const LOOKS: Partial<Record<BlockKind, LookDef[]>> = {
-  link: [{ value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Big picture, title below" }, { value: "bold", label: "Colour block", hint: "Solid colour, big text" }],
+  link: [{ value: "player", label: "Video player", hint: "Plays right on your page" }, { value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Big picture, title below" }, { value: "bold", label: "Colour block", hint: "Solid colour, big text" }],
   whatsapp: [{ value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Big picture, title below" }, { value: "bold", label: "Colour block", hint: "Solid colour, big text" }],
   tip: [{ value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Big picture, title below" }, { value: "bold", label: "Colour block", hint: "Solid colour, big text" }],
   map: [{ value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Big picture, title below" }, { value: "bold", label: "Colour block", hint: "Solid colour, big text" }],

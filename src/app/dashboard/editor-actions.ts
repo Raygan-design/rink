@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { DEFAULT_DATA, DEFAULT_SIZE, guessTitle } from "@/lib/blocks";
+import { embedFor } from "@/lib/embeds";
 import { FONTS } from "@/lib/font-stacks";
 import { insertShortLink } from "@/lib/links";
 import { assertDestination } from "@/lib/safe-url";
@@ -124,7 +125,9 @@ export async function addLink(input: { url: string; title?: string; size?: Block
   if (!link) return fail(error ?? "Couldn't add that link.");
   const { data, error: e2 } = await supabase.from("blocks").insert({
     page_id: page.id, kind: "link", size: input.size ?? "w",
-    position: await nextPosition(supabase, page.id), link_id: link.id, data: { title },
+    position: await nextPosition(supabase, page.id), link_id: link.id,
+    // Paste a YouTube or Spotify link and it plays, exactly like an "Add video" card.
+    data: embedFor(destination) ? { title, look: "player" } : { title },
   }).select(BLOCK_SELECT).single();
   if (e2 || !data) return fail(e2?.message ?? "Couldn't add that link.");
   touch();

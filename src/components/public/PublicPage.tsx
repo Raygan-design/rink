@@ -85,7 +85,11 @@ export function Tile({ b, variant, page, tag, preview, edit }: { b: BlockRow; va
     ? <span className="absolute left-2 top-2 z-10 rounded-full bg-ink px-2 py-0.5 text-[10px] font-semibold text-white">{b.visible ? "Scheduled" : "Hidden · only you see it"}</span>
     : null;
   const tools = edit && sel && edit.toolbar ? <div className="absolute right-2 top-2 z-20" onClick={(e) => e.stopPropagation()}>{edit.toolbar(b)}</div> : null;
-  const embed = (b.kind === "video" || b.kind === "music") && (!b.data.look || b.data.look === "player") ? embedFor(b.data.url) : null;
+  // Video and music cards play by default. A pasted link plays only when its style is "Video player".
+  const playable = b.kind === "video" || b.kind === "music"
+    ? !b.data.look || b.data.look === "player"
+    : b.kind === "link" && b.data.look === "player";
+  const embed = playable ? embedFor(b.link?.destination ?? b.data.url) : null;
   if (embed) {
     return (
       <div className={[variant === "bento" ? "col-span-2" : "", "relative rounded-2xl", editCls].join(" ")} {...editProps}>
