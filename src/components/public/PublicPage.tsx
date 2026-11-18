@@ -92,7 +92,12 @@ export function Tile({ b, variant, page, tag, preview, edit }: { b: BlockRow; va
   const embed = playable ? embedFor(b.link?.destination ?? b.data.url) : null;
   if (embed) {
     return (
-      <div className={[variant === "bento" ? "col-span-2" : "", "relative rounded-2xl", editCls].join(" ")} {...editProps}>
+      <div className={[
+        variant === "bento" ? "col-span-2" : "",
+        // a List page is a two-column grid too, so a player needs its span as well
+        variant === "list" ? (isHalfWidth(b.size) ? "col-span-1" : "col-span-2") : "",
+        "relative rounded-2xl", editCls,
+      ].join(" ")} {...editProps}>
         {badge}{tools}
         {b.data.title && <p className="mb-1.5 text-sm font-semibold">{b.data.title}</p>}
         <iframe

@@ -53,9 +53,13 @@ export const FIELDS: Record<BlockKind, FieldDef[]> = {
 
 export const ADDABLE: BlockKind[] = ["note", "heading", "now", "countdown", "whatsapp", "tip", "map", "video", "music", "photo"];
 
+/**
+ * How wide a new card starts. "s" and "t" read as half a row, the rest as a
+ * whole one. Players and the badge-and-arrow cards need the whole row.
+ */
 export const DEFAULT_SIZE: Record<BlockKind, "s" | "w" | "t" | "l" | "full"> = {
   link: "w", heading: "full", note: "w", now: "s", countdown: "w",
-  whatsapp: "s", tip: "s", map: "s", video: "w", music: "s", photo: "t",
+  whatsapp: "s", tip: "w", map: "w", video: "w", music: "w", photo: "t",
 };
 
 export const DEFAULT_DATA: Partial<Record<BlockKind, Record<string, string>>> = {
