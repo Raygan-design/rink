@@ -67,7 +67,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
               {card.when}
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <div style={{ width: 34, height: 34, borderRadius: 10, background: "#FF5A36", color: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, fontWeight: 700 }}>r</div>
+              <svg width="34" height="34" viewBox="16 16 70 70"><rect x="16" y="16" width="32" height="32" rx="10" fill="#FF5A36" /><rect x="16" y="54" width="32" height="32" rx="10" fill="#FF5A36" /><path d="M64 48a10 10 0 0 1-10-10V16a32 32 0 0 1 32 32z" fill="#14130F" /></svg>
               <div style={{ fontSize: 24, color: MUTED }}>Made with {BRAND.displayName}</div>
             </div>
           </div>
