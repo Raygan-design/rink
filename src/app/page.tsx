@@ -56,15 +56,8 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
           <span className="inline-flex items-center gap-2 rounded-full bg-accent-soft px-3.5 py-1.5 text-xs font-semibold text-[#C2371A] md:text-[13px]">
             <span className="h-2 w-2 rounded-full bg-accent" /> For creators and small businesses across Africa
           </span>
-          <h1 className="font-display text-[42px] font-bold leading-[1.02] tracking-[-0.02em] md:text-[76px] md:leading-[1]">One app to run your business.</h1>
-          <p className="max-w-[560px] text-base leading-relaxed text-muted md:text-xl">Start with a link in bio that looks like you and invoices you can create, share and track. More tools are on the way, all in the same app.</p>
-          <ul aria-label="Tools in Rink" className="flex flex-wrap gap-2 text-sm font-semibold">
-            {([["Link in bio", true], ["Invoices", true], ["More coming soon", false]] as const).map(([t, live]) => (
-              <li key={t} className={cx("inline-flex items-center gap-1.5 rounded-full px-3 py-1.5", live ? "border border-line bg-surface" : "bg-subtle text-muted")}>
-                <i className={cx("block h-[7px] w-[7px] rounded-full", live ? "bg-ok" : "bg-muted/60")} />{t}
-              </li>
-            ))}
-          </ul>
+          <h1 className="font-display text-[38px] font-bold leading-[1.04] tracking-[-0.02em] md:text-[56px] md:leading-[1.04]">One link for everything you do. <span className="text-accent">Invoices for everyone you work with.</span></h1>
+          <p className="max-w-[560px] text-base leading-relaxed text-muted md:text-xl">Put your links, work, socials and bookings on one page that looks like you. Then create, send and track invoices for your clients from the same app.</p>
           <ClaimForm />
           <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[13px] font-medium text-muted md:text-sm">
             {["Free forever plan", "No card needed", "Set up in 2 minutes"].map((t) => (
