@@ -1,3 +1,4 @@
+import type { Billing } from "@/lib/invoices";
 import type { SmartRule } from "@/lib/smart";
 
 export type Layout = "list" | "bento" | "featured";
@@ -60,6 +61,8 @@ export interface PageRow {
   theme: Theme;
   socials?: Social[];
   smart_rules?: SmartRule[];
+  /** how people pay you and how invoices look (migration 0006) */
+  billing?: Billing;
   published: boolean;
   created_at: string;
 }

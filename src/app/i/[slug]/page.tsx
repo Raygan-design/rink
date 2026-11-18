@@ -1,0 +1,64 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { PublicInvoice } from "@/components/invoices/PublicInvoice";
+import { cleanBilling, INVOICE_SELECT, paidSoFar, payFor, shapeInvoice, shownStatus, type InvoiceRow } from "@/lib/invoices";
+import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
+import { createClient, hasSupabase } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
+
+async function load(slug: string) {
+  if (!hasAdmin() || !/^[a-z0-9-]{3,60}$/.test(slug)) return null;
+  const admin = createAdmin();
+  const { data } = await admin.from("invoices").select(INVOICE_SELECT).eq("slug", slug).maybeSingle();
+  if (!data) return null;
+  const inv = shapeInvoice(data as Record<string, unknown>);
+  const { data: page } = await admin.from("pages").select("username,display_name,avatar_url,billing").eq("owner", inv.owner).maybeSingle();
+  if (!page) return null;
+  return { admin, inv, page };
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const found = await load(slug);
+  const title = found ? `Invoice ${found.inv.number} from ${found.page.display_name || found.page.username}` : "Invoice";
+  return { title, robots: { index: false, follow: false } };
+}
+
+/** The invoice link a client opens. No account needed. Drafts are only visible to their owner. */
+export default async function InvoiceLink({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ print?: string }> }) {
+  const [{ slug }, { print }] = await Promise.all([params, searchParams]);
+  const found = await load(slug);
+  if (!found) notFound();
+  const { admin, inv, page } = found;
+
+  let isOwner = false;
+  if (hasSupabase()) {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getUser();
+    isOwner = data.user?.id === inv.owner;
+  }
+  if (inv.status === "draft" && !isOwner) notFound();
+
+  // count the client's visits, not the owner's own checks
+  if (!isOwner && inv.status !== "draft") {
+    await admin.from("invoices").update({ views: inv.views + 1, ...(inv.first_seen_at ? {} : { first_seen_at: new Date().toISOString() }) }).eq("id", inv.id);
+  }
+
+  const billing = cleanBilling(page.billing);
+  return <PublicView inv={inv} billing={billing} owner={{ name: page.display_name || page.username, tagline: billing.tagline, avatar: page.avatar_url }} preview={isOwner} autoPrint={print === "1"} />;
+}
+
+function PublicView({ inv, billing, owner, preview, autoPrint }: {
+  inv: InvoiceRow; billing: ReturnType<typeof cleanBilling>; owner: { name: string; tagline: string; avatar: string | null }; preview: boolean; autoPrint: boolean;
+}) {
+  return (
+    <PublicInvoice
+      slug={inv.slug}
+      inv={{ number: inv.number, currency: inv.currency, issue_date: inv.issue_date, due_date: inv.due_date, items: inv.items, discount: inv.discount, tax_percent: inv.tax_percent, deposit_percent: inv.deposit_percent, note: inv.note, status: inv.status }}
+      status={shownStatus(inv)} client={inv.client ? { name: inv.client.name, email: inv.client.email, phone: inv.client.phone } : null} owner={owner}
+      pay={payFor(inv, billing.pay)} look={billing.look} paid={paidSoFar(inv)} saidPaid={Boolean(inv.client_says_paid_at)}
+      preview={preview} autoPrint={autoPrint} paidAt={inv.paid_at} cancelledAt={inv.cancelled_at}
+    />
+  );
+}

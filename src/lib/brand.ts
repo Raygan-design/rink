@@ -19,7 +19,7 @@ export const BRAND = {
 /** Paths that can never be a username (they are real routes). */
 export const RESERVED_USERNAMES = new Set([
   "dashboard", "onboarding", "login", "signup", "forgot-password", "reset-password",
-  "auth", "api", "l", "link", "demo", "settings", "admin", "static", "_next",
+  "auth", "api", "l", "link", "i", "invoice", "invoices", "demo", "settings", "admin", "static", "_next",
   "help", "support", "terms", "privacy", "about", "pricing", "blog", "app",
 ]);
 

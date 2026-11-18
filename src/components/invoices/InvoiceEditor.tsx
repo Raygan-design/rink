@@ -1,0 +1,618 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowDown, ArrowRight, ArrowUp, Banknote, Check, Eye, ImageIcon, Landmark, Link2, Loader2, Plus, Search, Send, Smartphone, Trash2, Wallet, X,
+} from "lucide-react";
+import { addClient, saveBilling, saveInvoice, uploadInvoiceLogo, type InvoicePatch } from "@/app/dashboard/invoices/actions";
+import { InvoicePaper, type PaperOwner, type PaperPart } from "@/components/invoices/InvoicePaper";
+import { InvoiceSwitcher, type SwitchItem } from "@/components/invoices/InvoiceSwitcher";
+import { SendSheet, Toggle } from "@/components/invoices/SendSheet";
+import { StatusPill } from "@/components/invoices/StatusPill";
+import { CURRENCIES, CURRENCY_LIST, type Currency } from "@/lib/currency";
+import { FONTS } from "@/lib/font-stacks";
+import {
+  addDays, daysBetween, DUE_CHOICES, dueText, LOOK_COLOURS, LOOK_FONTS, money, newId, PAY_KINDS, payFor, round2, shownStatus, TEMPLATES, totals,
+  type Billing, type InvoiceItem, type InvoiceLook, type InvoiceRow, type InvoiceStatus, type PayKind, type PayMethod,
+} from "@/lib/invoices";
+import { cx } from "@/lib/utils";
+
+export interface ClientLite { id: string; name: string; email: string; phone: string; invoices: number }
+
+type Step = 1 | 2 | 3 | 4;
+type Status = "idle" | "saving" | "saved" | "error";
+type Edit = Pick<InvoiceRow, "client_id" | "number" | "currency" | "issue_date" | "due_date" | "items" | "discount" | "tax_percent" | "deposit_percent" | "note" | "pay_ids">;
+
+const STEPS: { n: Step; label: string; hint: string }[] = [
+  { n: 1, label: "Who", hint: "Click any part of the invoice to change it" },
+  { n: 2, label: "What", hint: "Add as many lines as you need. The invoice grows with them." },
+  { n: 3, label: "Pay", hint: "Your client sees every way to pay that is switched on" },
+  { n: 4, label: "Look", hint: "This is what your client will see" },
+];
+const NEXT_LABEL: Record<Step, string> = { 1: "Next: what you did", 2: "Next: how to pay", 3: "Next: how it looks", 4: "Send it" };
+const PART_STEP: Record<PaperPart, Step> = { who: 1, what: 2, pay: 3 };
+const KIND_ICON: Record<PayKind, React.ComponentType<{ size?: number }>> = { mobile_money: Smartphone, bank: Landmark, link: Link2, cash: Banknote, other: Wallet };
+
+const field = "rounded-[11px] border border-line bg-surface px-3 py-2.5 text-[13px] placeholder:text-muted/70 focus:border-ink";
+const input = `w-full ${field}`;
+const label = "mb-1.5 block text-[13px] font-semibold";
+
+export function InvoiceEditor({
+  initial, clients: initialClients, billing, owner, switchItems, publicUrl, demo, startStep = 1,
+}: {
+  initial: InvoiceRow; clients: ClientLite[]; billing: Required<Billing>; owner: PaperOwner;
+  switchItems: SwitchItem[]; publicUrl: string; demo?: boolean; startStep?: Step;
+}) {
+  const [inv, setInv] = useState<Edit>({
+    client_id: initial.client_id, number: initial.number, currency: initial.currency, issue_date: initial.issue_date,
+    due_date: initial.due_date, items: initial.items.length ? initial.items : [{ id: newId(), title: "", qty: 1, price: 0 }],
+    discount: initial.discount, tax_percent: initial.tax_percent, deposit_percent: initial.deposit_percent, note: initial.note, pay_ids: initial.pay_ids,
+  });
+  const [invStatus, setInvStatus] = useState<InvoiceStatus>(initial.status);
+  const [pay, setPay] = useState<PayMethod[]>(billing.pay);
+  const [look, setLook] = useState<InvoiceLook>(billing.look);
+  const [tagline, setTagline] = useState(billing.tagline);
+  const [clients, setClients] = useState<ClientLite[]>(initialClients);
+  const [step, setStep] = useState<Step>(startStep);
+  const [status, setStatus] = useState<Status>("idle");
+  const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
+  /** phones: a short peek at the invoice so the steps are right below it */
+  const [peek, setPeek] = useState(true);
+
+  // ───── saving: typing waits for a pause, like the page editor
+  const inflight = useRef(0);
+  const pending = useRef<InvoicePatch>({});
+  const pendingBilling = useRef<Partial<Billing>>({});
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+
+  const track = useCallback(async <T extends { ok: boolean; error?: string }>(p: Promise<T>) => {
+    inflight.current++;
+    setStatus("saving");
+    let r: T;
+    try { r = await p; } catch { r = { ok: false, error: "Couldn’t reach the server. Check your connection." } as unknown as T; }
+    inflight.current--;
+    if (!r.ok) { setStatus("error"); setError(r.error ?? "Something went wrong."); }
+    else if (inflight.current === 0) { setStatus("saved"); setError(""); }
+    return r;
+  }, []);
+
+  const flushInvoice = useCallback(() => {
+    timers.current.delete("inv");
+    const p = pending.current;
+    pending.current = {};
+    if (demo || !Object.keys(p).length) { if (demo) setStatus("saved"); return; }
+    track(saveInvoice(initial.id, p));
+  }, [demo, initial.id, track]);
+  const flushBilling = useCallback(() => {
+    timers.current.delete("billing");
+    const p = pendingBilling.current;
+    pendingBilling.current = {};
+    if (demo || !Object.keys(p).length) { if (demo) setStatus("saved"); return; }
+    track(saveBilling(p));
+  }, [demo, track]);
+
+  const later = (key: "inv" | "billing", fn: () => void, ms: number) => {
+    const t = timers.current.get(key);
+    if (t) clearTimeout(t);
+    timers.current.set(key, setTimeout(fn, ms));
+  };
+
+  const patch = (p: Partial<Edit>, ms = 650) => {
+    setInv((cur) => ({ ...cur, ...p }));
+    pending.current = { ...pending.current, ...(p as InvoicePatch) };
+    later("inv", flushInvoice, ms);
+  };
+  const patchBilling = (p: Partial<Billing>, ms = 500) => {
+    if (p.pay) setPay(p.pay);
+    if (p.look) setLook(p.look);
+    if (p.tagline !== undefined) setTagline(p.tagline);
+    pendingBilling.current = { ...pendingBilling.current, ...p };
+    later("billing", flushBilling, ms);
+  };
+
+  // never lose an edit when leaving
+  useEffect(() => {
+    const map = timers.current;
+    const warn = (e: BeforeUnloadEvent) => { if (map.size || inflight.current) e.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      if (map.has("inv")) { clearTimeout(map.get("inv")); flushInvoice(); }
+      if (map.has("billing")) { clearTimeout(map.get("billing")); flushBilling(); }
+    };
+  }, [flushInvoice, flushBilling]);
+
+  const client = clients.find((c) => c.id === inv.client_id) ?? null;
+  const t = totals(inv);
+  const shown = shownStatus({ status: invStatus, due_date: inv.due_date });
+  const payOn = payFor(inv, pay);
+  const paid = (initial.payments ?? []).reduce((s, p) => s + p.amount, 0);
+
+  const warnings = [
+    !client && "Pick who it is for (step 1).",
+    !inv.items.some((i) => i.title.trim() && i.price > 0) && "Add what you did and a price (step 2).",
+    payOn.length === 0 && "Switch on at least one way to pay (step 3).",
+  ].filter(Boolean) as string[];
+
+  const goNext = () => {
+    if (step === 4) { setSending(true); return; }
+    setStep((s) => (s + 1) as Step);
+  };
+
+  const paper = (
+    <InvoicePaper
+      inv={{ ...inv, status: invStatus }} client={client} owner={{ ...owner, tagline }} pay={payOn} look={look} paid={paid}
+      highlight={step === 1 ? "who" : step === 2 ? "what" : step === 3 ? "pay" : null}
+      onPick={(p) => setStep(PART_STEP[p])}
+    />
+  );
+
+  return (
+    <div className="-mx-5 -mb-28 -mt-8 md:-mx-10 md:-mb-12 md:-mt-11 lg:flex lg:h-dvh lg:flex-col">
+      {/* top bar */}
+      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-surface px-3 py-3 md:px-5 lg:static">
+        <InvoiceSwitcher current={initial.id} items={switchItems} demo={demo} />
+        <SaveStatus status={status} error={error} />
+        <span className="flex-1" />
+        <StatusPill status={shown} className="hidden sm:inline-flex" />
+        <a href={publicUrl} target="_blank" rel="noopener noreferrer" aria-label="Preview"
+          className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold hover:bg-subtle md:px-4">
+          <Eye size={16} /> <span className="hidden md:inline">Preview</span>
+        </a>
+        <button type="button" onClick={() => setSending(true)} className="inline-flex items-center gap-2 rounded-xl bg-accent px-3 py-2 text-sm font-semibold text-white hover:brightness-95 md:px-4">
+          <Send size={16} /> Send
+        </button>
+      </header>
+
+      <div className="flex flex-col lg:min-h-0 lg:flex-1 lg:flex-row">
+        {/* canvas: the invoice itself */}
+        <div className="bg-[#ECEAE3] px-4 pb-8 pt-5 lg:flex-1 lg:overflow-y-auto lg:pb-10">
+          <p className="mb-3.5 text-center text-xs text-muted">{STEPS[step - 1].hint}</p>
+          <div className={cx("relative mx-auto w-full max-w-[520px]", peek && "max-lg:max-h-[340px] max-lg:overflow-hidden max-lg:rounded-2xl")}>
+            {paper}
+            {peek && (
+              <div className="absolute inset-x-0 bottom-0 flex h-28 items-end justify-center bg-gradient-to-t from-[#ECEAE3] via-[#ECEAE3]/85 to-transparent pb-3 lg:hidden">
+                <button type="button" onClick={() => setPeek(false)} className="rounded-full bg-surface px-4 py-2 text-xs font-semibold shadow-sm">See the whole invoice</button>
+              </div>
+            )}
+          </div>
+          {!peek && <button type="button" onClick={() => setPeek(true)} className="mx-auto mt-3 block rounded-full bg-surface px-4 py-2 text-xs font-semibold shadow-sm lg:hidden">Show less</button>}
+        </div>
+
+        {/* inspector */}
+        <aside className="flex flex-col rounded-t-[26px] bg-surface lg:w-[420px] lg:shrink-0 lg:rounded-none lg:border-l lg:border-line">
+          <div className="sticky top-[61px] z-20 rounded-t-[26px] bg-surface px-5 pb-3.5 pt-4 lg:static lg:pt-[18px]">
+            <StepTabs step={step} onStep={setStep} />
+          </div>
+          <div className="min-w-0 space-y-4 overflow-x-hidden px-5 pb-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+            {step === 1 && <WhoStep inv={inv} patch={patch} clients={clients} client={client} demo={demo}
+              onClientAdded={(c) => { setClients((cs) => [...cs, c]); patch({ client_id: c.id }, 0); }} />}
+            {step === 2 && <WhatStep inv={inv} patch={patch} total={t.total} deposit={t.deposit} />}
+            {step === 3 && <PayStep inv={inv} patch={patch} pay={pay} setPay={(p) => patchBilling({ pay: p })} />}
+            {step === 4 && <LookStep look={look} setLook={(l, ms) => patchBilling({ look: l }, ms)} tagline={tagline} setTagline={(v) => patchBilling({ tagline: v }, 700)} avatar={owner.avatar} demo={demo} track={track} />}
+          </div>
+          <div className="sticky bottom-0 flex items-center gap-2.5 border-t border-line bg-surface px-5 pb-[max(env(safe-area-inset-bottom),18px)] pt-3.5 lg:static">
+            <span className="text-xs text-muted">Step {step} of 4</span>
+            <span className="flex-1" />
+            {step > 1 && <button type="button" onClick={() => setStep((s) => (s - 1) as Step)} className="rounded-[11px] border border-line px-3.5 py-2 text-[13px] font-semibold hover:bg-subtle">Back</button>}
+            <button type="button" onClick={goNext}
+              className={cx("inline-flex items-center gap-1.5 rounded-[11px] px-3.5 py-2 text-[13px] font-semibold text-white", step === 4 ? "bg-accent hover:brightness-95" : "bg-ink hover:bg-ink/90")}>
+              {step === 4 ? <><Send size={15} /> {NEXT_LABEL[4]}</> : <>{NEXT_LABEL[step]} <ArrowRight size={15} /></>}
+            </button>
+          </div>
+        </aside>
+      </div>
+
+      {sending && (
+        <SendSheet demo={demo} onClose={() => setSending(false)} onSent={() => setInvStatus("sent")}
+          info={{
+            id: initial.id, number: inv.number, url: publicUrl, total: money(inv.currency, t.total),
+            due: dueText({ status: invStatus === "draft" ? "sent" : invStatus, due_date: inv.due_date, paid_at: initial.paid_at, cancelled_at: initial.cancelled_at }),
+            status: invStatus, ownerName: owner.name, client, warnings,
+          }} />
+      )}
+    </div>
+  );
+}
+
+function SaveStatus({ status, error }: { status: Status; error: string }) {
+  if (status === "saving") return <span className="hidden items-center gap-1.5 text-xs font-medium text-muted sm:inline-flex"><Loader2 size={14} className="animate-spin" /> Saving…</span>;
+  if (status === "saved") return <span className="hidden items-center gap-1.5 text-xs font-medium text-ok sm:inline-flex"><Check size={14} /> Saved</span>;
+  if (status === "error") return <span role="alert" className="max-w-[40vw] truncate text-xs font-medium text-danger">Couldn’t save: {error}</span>;
+  return null;
+}
+
+function StepTabs({ step, onStep }: { step: Step; onStep: (s: Step) => void }) {
+  return (
+    <div className="flex rounded-xl bg-subtle p-1" role="tablist">
+      {STEPS.map((s) => {
+        const on = s.n === step, done = s.n < step;
+        return (
+          <button key={s.n} type="button" role="tab" aria-selected={on} onClick={() => onStep(s.n)}
+            className={cx("flex flex-1 items-center justify-center gap-1.5 rounded-[9px] py-[7px] text-[13px]", on ? "bg-surface font-semibold shadow-sm" : done ? "font-medium text-ink" : "font-medium text-muted hover:text-ink")}>
+            <span className={cx("grid h-[18px] w-[18px] place-items-center rounded-full text-[10px] font-bold", done ? "bg-ok text-white" : on ? "bg-ink text-white" : "bg-line text-muted")}>
+              {done ? <Check size={11} strokeWidth={3} /> : s.n}
+            </span>
+            {s.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// ───────────────────────── 1 · who and when
+function WhoStep({ inv, patch, clients, client, onClientAdded, demo }: {
+  inv: Edit; patch: (p: Partial<Edit>, ms?: number) => void; clients: ClientLite[]; client: ClientLite | null;
+  onClientAdded: (c: ClientLite) => void; demo?: boolean;
+}) {
+  const [picking, setPicking] = useState(!client);
+  const [q, setQ] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const found = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return (s ? clients.filter((c) => `${c.name} ${c.email}`.toLowerCase().includes(s)) : clients).slice(0, 6);
+  }, [clients, q]);
+  const exact = clients.some((c) => c.name.toLowerCase() === q.trim().toLowerCase());
+  const days = inv.due_date ? daysBetween(inv.issue_date, inv.due_date) : null;
+
+  const save = async () => {
+    const name = q.trim();
+    if (!name) return;
+    setBusy(true); setErr("");
+    if (demo) { onClientAdded({ id: newId(), name, email, phone, invoices: 0 }); setBusy(false); setPicking(false); setAdding(false); return; }
+    const r = await addClient({ name, email, phone });
+    setBusy(false);
+    if (!r.ok) { setErr(r.error); return; }
+    onClientAdded({ id: r.client.id, name: r.client.name, email: r.client.email, phone: r.client.phone, invoices: 0 });
+    setPicking(false); setAdding(false); setQ(""); setEmail(""); setPhone("");
+  };
+
+  return (
+    <>
+      <div>
+        <span className={label}>Who is this for?</span>
+        {!picking && client ? (
+          <div className="flex items-center gap-2.5 rounded-xl bg-app p-3">
+            <Avatar name={client.name} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold">{client.name}</span>
+              <span className="block truncate text-[11px] text-muted">{client.email || client.phone || "No email or phone yet"}</span>
+            </span>
+            <button type="button" onClick={() => { setPicking(true); setQ(""); }} className="rounded-[9px] border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold hover:bg-subtle">Change</button>
+          </div>
+        ) : (
+          <div>
+            <label className="flex items-center gap-2 rounded-[11px] border border-ink bg-surface px-3 py-2.5">
+              <Search size={15} className="text-muted" />
+              <input autoFocus value={q} onChange={(e) => { setQ(e.target.value); setAdding(false); }} placeholder="Type a name"
+                className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted/70" aria-label="Who is this for?" />
+              {client && <button type="button" aria-label="Keep the current client" onClick={() => setPicking(false)} className="text-muted hover:text-ink"><X size={15} /></button>}
+            </label>
+            <div className="mt-1.5 rounded-xl border border-line bg-surface p-1.5 shadow-[0_6px_16px_rgba(0,0,0,0.06)]">
+              {found.length > 0 && <p className="px-2 pb-1 pt-1.5 text-[11px] font-medium text-muted">Your clients</p>}
+              {found.map((c) => (
+                <button key={c.id} type="button" onClick={() => { patch({ client_id: c.id }, 0); setPicking(false); }}
+                  className={cx("flex w-full items-center gap-2.5 rounded-[9px] p-2 text-left", c.id === inv.client_id ? "bg-subtle" : "hover:bg-app")}>
+                  <Avatar name={c.name} size={30} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-semibold">{c.name}</span>
+                    <span className="block truncate text-[11px] text-muted">{c.email || c.phone}</span>
+                  </span>
+                  <span className="shrink-0 text-[11px] text-muted">{c.invoices === 1 ? "1 invoice" : `${c.invoices} invoices`}</span>
+                </button>
+              ))}
+              {found.length === 0 && !q.trim() && <p className="px-2 py-2 text-xs text-muted">Type their name. You only do this once: next time you just pick them.</p>}
+              {q.trim() && !exact && !adding && (
+                <button type="button" onClick={() => setAdding(true)} className="flex w-full items-center gap-2 rounded-[9px] border-t border-subtle px-2.5 py-2.5 text-left text-[13px] font-semibold text-accent hover:bg-accent-soft">
+                  <Plus size={15} /> Add “{q.trim()}” as a new client
+                </button>
+              )}
+              {adding && (
+                <div className="space-y-2 border-t border-subtle p-2">
+                  <p className="text-xs font-semibold">New client: {q.trim()}</p>
+                  <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email (optional)" type="email" className={input} />
+                  <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="WhatsApp number with country code (optional)" inputMode="tel" className={input} />
+                  {err && <p className="text-xs font-medium text-danger">{err}</p>}
+                  <button type="button" disabled={busy} onClick={save} className="inline-flex items-center gap-1.5 rounded-[10px] bg-ink px-3 py-2 text-xs font-semibold text-white disabled:opacity-60">
+                    {busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Save client
+                  </button>
+                </div>
+              )}
+            </div>
+            <p className="mt-1.5 text-[11px] text-muted">New clients are saved, so next time you just pick them.</p>
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-2.5">
+        <label className="block"><span className={label}>Invoice number</span>
+          <input value={inv.number} onChange={(e) => patch({ number: e.target.value })} className={cx(input, "font-semibold")} /></label>
+        <label className="block"><span className={label}>Money</span>
+          <select value={inv.currency} onChange={(e) => patch({ currency: e.target.value as Currency }, 0)} className={input}>
+            {CURRENCY_LIST.map((c) => <option key={c} value={c}>{CURRENCIES[c].symbol} {CURRENCIES[c].label}</option>)}
+          </select></label>
+      </div>
+      <div className="grid grid-cols-2 gap-2.5">
+        <label className="block"><span className={label}>Date</span>
+          <input type="date" value={inv.issue_date} onChange={(e) => e.target.value && patch({ issue_date: e.target.value, ...(days !== null ? { due_date: addDays(e.target.value, days) } : {}) }, 0)} className={input} /></label>
+        <label className="block"><span className={label}>Due</span>
+          <input type="date" value={inv.due_date ?? ""} min={inv.issue_date} onChange={(e) => patch({ due_date: e.target.value || null }, 0)} className={input} /></label>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {DUE_CHOICES.map((d) => (
+          <button key={d.days} type="button" onClick={() => patch({ due_date: addDays(inv.issue_date, d.days) }, 0)}
+            className={cx("rounded-full px-3 py-1.5 text-xs font-semibold", days === d.days ? "bg-ink text-white" : "border border-line bg-surface hover:bg-subtle")}>{d.label}</button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+// ───────────────────────── 2 · what you did
+function WhatStep({ inv, patch, total, deposit }: { inv: Edit; patch: (p: Partial<Edit>, ms?: number) => void; total: number; deposit: number }) {
+  const [discountOn, setDiscountOn] = useState(inv.discount > 0);
+  const [taxOn, setTaxOn] = useState(inv.tax_percent > 0);
+  const sym = CURRENCIES[inv.currency].symbol;
+  const setItems = (items: InvoiceItem[], ms?: number) => patch({ items }, ms);
+  const edit = (id: string, p: Partial<InvoiceItem>) => setItems(inv.items.map((i) => (i.id === id ? { ...i, ...p } : i)));
+  const move = (i: number, d: -1 | 1) => {
+    const j = i + d;
+    if (j < 0 || j >= inv.items.length) return;
+    const next = [...inv.items];
+    [next[i], next[j]] = [next[j], next[i]];
+    setItems(next, 0);
+  };
+  const numIn = (v: string) => v.replace(/[^\d.]/g, "");
+
+  return (
+    <>
+      <ul className="space-y-2.5">
+        {inv.items.map((it, i) => (
+          <li key={it.id} className="space-y-2 rounded-xl bg-app p-3">
+            <div className="flex items-center gap-1.5">
+              <input value={it.title} onChange={(e) => edit(it.id, { title: e.target.value })} placeholder="What did you do?" aria-label="What you did"
+                className="min-w-0 flex-1 rounded-lg bg-transparent px-1 py-1 text-[13px] font-semibold outline-none placeholder:font-medium placeholder:text-muted/70 focus:bg-surface" />
+              <span className="shrink-0 font-display text-sm font-bold">{money(inv.currency, it.qty * it.price)}</span>
+              <span className="flex shrink-0">
+                <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:opacity-25"><ArrowUp size={14} /></button>
+                <button type="button" aria-label="Move down" disabled={i === inv.items.length - 1} onClick={() => move(i, 1)} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:opacity-25"><ArrowDown size={14} /></button>
+                <button type="button" aria-label="Remove line" onClick={() => setItems(inv.items.filter((x) => x.id !== it.id), 0)} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-danger"><Trash2 size={14} /></button>
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <input inputMode="decimal" value={it.qty || ""} onChange={(e) => edit(it.id, { qty: Number(numIn(e.target.value)) || 0 })} aria-label="How many" placeholder="1"
+                className={cx(field, "w-16 shrink-0 text-center")} />
+              <span className="text-[13px] text-muted">×</span>
+              <span className="flex min-w-0 flex-1 items-center rounded-[11px] border border-line bg-surface px-3 py-2.5 text-[13px] focus-within:border-ink">
+                <span className="mr-1 text-muted">{sym}</span>
+                <input inputMode="decimal" value={it.price || ""} onChange={(e) => edit(it.id, { price: Number(numIn(e.target.value)) || 0 })} aria-label="Price" placeholder="0"
+                  className="min-w-0 flex-1 bg-transparent outline-none" />
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <button type="button" onClick={() => setItems([...inv.items, { id: newId(), title: "", qty: 1, price: 0 }], 0)}
+        className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-line py-2.5 text-[13px] font-semibold hover:bg-app">
+        <Plus size={15} /> Add a line
+      </button>
+
+      <div className="space-y-3 pt-1">
+        <Switch title="Take something off" sub={discountOn ? "Discount, as an amount" : "Discount"} on={discountOn}
+          onChange={(v) => { setDiscountOn(v); if (!v) patch({ discount: 0 }, 0); }}>
+          {discountOn && <span className="flex items-center rounded-[11px] border border-line bg-surface px-3 py-2 text-[13px] focus-within:border-ink">
+            <span className="mr-1 text-muted">{sym}</span>
+            <input inputMode="decimal" autoFocus value={inv.discount || ""} onChange={(e) => patch({ discount: Number(numIn(e.target.value)) || 0 })} aria-label="Discount" className="min-w-0 flex-1 bg-transparent outline-none" />
+          </span>}
+        </Switch>
+        <Switch title="Add tax or VAT" sub="A percentage on top" on={taxOn}
+          onChange={(v) => { setTaxOn(v); patch({ tax_percent: v ? 15 : 0 }, 0); }}>
+          {taxOn && <span className="flex items-center rounded-[11px] border border-line bg-surface px-3 py-2 text-[13px] focus-within:border-ink">
+            <input inputMode="decimal" value={inv.tax_percent || ""} onChange={(e) => patch({ tax_percent: Math.min(100, Number(numIn(e.target.value)) || 0) })} aria-label="Tax percent" className="min-w-0 flex-1 bg-transparent outline-none" />
+            <span className="ml-1 text-muted">%</span>
+          </span>}
+        </Switch>
+        <Switch title="Ask for a deposit first" sub={inv.deposit_percent > 0 ? `${round2(inv.deposit_percent)}% now: ${money(inv.currency, deposit)}` : "Some now, the rest later"} on={inv.deposit_percent > 0}
+          onChange={(v) => patch({ deposit_percent: v ? 50 : 0 }, 0)}>
+          {inv.deposit_percent > 0 && <div className="flex gap-1.5">
+            {[25, 50, 75].map((p) => <button key={p} type="button" onClick={() => patch({ deposit_percent: p }, 0)}
+              className={cx("rounded-full px-3 py-1.5 text-xs font-semibold", inv.deposit_percent === p ? "bg-ink text-white" : "border border-line bg-surface hover:bg-subtle")}>{p}%</button>)}
+          </div>}
+        </Switch>
+      </div>
+
+      <div className="flex items-center rounded-xl bg-ink px-3.5 py-3 text-white">
+        <span className="text-[13px] font-semibold">Total</span>
+        <span className="ml-auto font-display text-[22px] font-bold">{money(inv.currency, total)}</span>
+      </div>
+    </>
+  );
+}
+
+function Switch({ title, sub, on, onChange, children }: { title: string; sub: string; on: boolean; onChange: (v: boolean) => void; children?: React.ReactNode }) {
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-2.5">
+        <span className="min-w-0 flex-1"><span className="block text-[13px] font-semibold">{title}</span><span className="block text-[11px] text-muted">{sub}</span></span>
+        <Toggle on={on} onChange={onChange} label={title} />
+      </div>
+      {children}
+    </div>
+  );
+}
+
+// ───────────────────────── 3 · how to pay
+function PayStep({ inv, patch, pay, setPay }: { inv: Edit; patch: (p: Partial<Edit>, ms?: number) => void; pay: PayMethod[]; setPay: (p: PayMethod[]) => void }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(pay.length === 0);
+
+  const add = (kind: PayKind) => {
+    const k = PAY_KINDS.find((x) => x.value === kind)!;
+    const m: PayMethod = { id: newId(), kind, label: kind === "other" ? "" : k.label, details: "" };
+    setPay([...pay, m]);
+    patch({ pay_ids: [...inv.pay_ids, m.id] }, 0);
+    setOpen(m.id);
+    setChoosing(false);
+  };
+  const edit = (id: string, p: Partial<PayMethod>) => setPay(pay.map((m) => (m.id === id ? { ...m, ...p } : m)));
+  const remove = (id: string) => { setPay(pay.filter((m) => m.id !== id)); patch({ pay_ids: inv.pay_ids.filter((x) => x !== id) }, 0); };
+  const toggle = (id: string, on: boolean) => patch({ pay_ids: on ? [...inv.pay_ids, id] : inv.pay_ids.filter((x) => x !== id) }, 0);
+
+  return (
+    <>
+      <div>
+        <p className="text-[13px] font-semibold">Ways to pay you</p>
+        <p className="text-[11px] text-muted">Add as many as you like. Switch on the ones for this invoice.</p>
+      </div>
+      <ul className="space-y-2">
+        {pay.map((m) => {
+          const on = inv.pay_ids.includes(m.id);
+          const Icon = KIND_ICON[m.kind];
+          return (
+            <li key={m.id} className={cx("rounded-xl p-3", on ? "border border-line bg-surface" : "bg-app")}>
+              <div className="flex items-center gap-2.5">
+                <span className={cx("grid h-8 w-8 shrink-0 place-items-center rounded-[9px]", on ? "bg-accent-soft text-accent" : "bg-subtle text-muted")}><Icon size={16} /></span>
+                <button type="button" onClick={() => setOpen(open === m.id ? null : m.id)} className="min-w-0 flex-1 text-left">
+                  <span className={cx("block truncate text-[13px] font-semibold", !on && "text-muted")}>{m.label || "Untitled"}</span>
+                  <span className="block truncate text-[11px] text-muted">{m.details || "Tap to add the details"}</span>
+                </button>
+                <Toggle on={on} onChange={(v) => toggle(m.id, v)} label={`Show ${m.label} on this invoice`} />
+              </div>
+              {open === m.id && (
+                <div className="mt-3 space-y-2">
+                  <input value={m.label} onChange={(e) => edit(m.id, { label: e.target.value })} placeholder="Name, e.g. MTN Mobile Money" aria-label="Name" className={input} />
+                  <input value={m.details} onChange={(e) => edit(m.id, { details: e.target.value })} aria-label="Details"
+                    placeholder={PAY_KINDS.find((k) => k.value === m.kind)?.example || "Details your client needs"} className={input} />
+                  <div className="flex items-center">
+                    <button type="button" onClick={() => remove(m.id)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-danger hover:bg-[#FEF3F2]"><Trash2 size={13} /> Remove</button>
+                    <button type="button" onClick={() => setOpen(null)} className="ml-auto rounded-lg bg-subtle px-3 py-1.5 text-xs font-semibold">Done</button>
+                  </div>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {choosing ? (
+        <div className="rounded-xl border border-dashed border-line p-3">
+          <p className="mb-2 text-xs font-semibold">What kind?</p>
+          <div className="flex flex-wrap gap-1.5">
+            {PAY_KINDS.map((k) => <button key={k.value} type="button" onClick={() => add(k.value)} className="rounded-full bg-app px-3 py-1.5 text-xs font-semibold hover:bg-subtle">{k.label}</button>)}
+          </div>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setChoosing(true)} className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-line py-2.5 text-[13px] font-semibold hover:bg-app">
+          <Plus size={15} /> Add a way to pay
+        </button>
+      )}
+      <p className="text-[11px] text-muted">Saved once and used on every invoice you make.</p>
+      <label className="block pt-1"><span className={label}>Note at the bottom</span>
+        <textarea value={inv.note} onChange={(e) => patch({ note: e.target.value })} maxLength={500} rows={3} placeholder="Thank you! Please use the invoice number as the reference."
+          className={cx(input, "resize-y")} /></label>
+    </>
+  );
+}
+
+// ───────────────────────── 4 · how it looks
+function LookStep({ look, setLook, tagline, setTagline, avatar, demo, track }: {
+  look: InvoiceLook; setLook: (l: InvoiceLook, ms?: number) => void; tagline: string; setTagline: (v: string) => void; avatar: string | null; demo?: boolean;
+  track: <T extends { ok: boolean; error?: string }>(p: Promise<T>) => Promise<T>;
+}) {
+  const file = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const set = (p: Partial<InvoiceLook>, ms = 250) => setLook({ ...look, ...p }, ms);
+  const upload = async (f: File) => {
+    if (demo) return;
+    const fd = new FormData();
+    fd.append("file", f);
+    setBusy(true);
+    const r = await track(uploadInvoiceLogo(fd));
+    setBusy(false);
+    if (r.ok && "url" in r) set({ logo: r.url }, 0);
+  };
+  const thumbBand: Record<InvoiceLook["template"], string> = { clean: "#FFFFFF", bold: look.colour, classic: "#14130F" };
+
+  return (
+    <>
+      <div>
+        <span className={label}>Look</span>
+        <div className="grid grid-cols-3 gap-2.5">
+          {TEMPLATES.map((tp) => (
+            <button key={tp.value} type="button" onClick={() => set({ template: tp.value })} className="text-center">
+              <span className={cx("block h-[68px] overflow-hidden rounded-[10px] bg-white", look.template === tp.value ? "ring-2 ring-accent" : "ring-1 ring-line")}>
+                <span className="block" style={{ background: thumbBand[tp.value], height: tp.value === "clean" ? 6 : 18, borderTop: tp.value === "clean" ? `3px solid ${look.colour}` : undefined }} />
+                <span className="block space-y-1.5 p-2.5">{[60, 45, 32].map((w) => <i key={w} className="block h-1 rounded bg-line" style={{ width: `${w}%` }} />)}</span>
+              </span>
+              <span className={cx("mt-1.5 block text-xs", look.template === tp.value ? "font-semibold" : "text-muted")}>{tp.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <label className="block">
+        <span className={label}>Under your name</span>
+        <input value={tagline} onChange={(e) => setTagline(e.target.value)} maxLength={80} placeholder="Photographer · Accra" className={input} />
+      </label>
+
+      <div>
+        <span className={label}>Your logo</span>
+        <div className="flex items-center gap-3">
+          <span className="grid h-[52px] w-[52px] shrink-0 place-items-center overflow-hidden rounded-xl border border-dashed border-line bg-app text-muted">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {look.logo || avatar ? <img src={look.logo || avatar!} alt="" className="h-full w-full object-cover" /> : <ImageIcon size={20} />}
+          </span>
+          <span className="space-y-1">
+            <span className="flex gap-1.5">
+              <button type="button" onClick={() => file.current?.click()} disabled={busy} className="inline-flex items-center gap-1.5 rounded-[10px] border border-line px-3 py-2 text-xs font-semibold hover:bg-subtle disabled:opacity-60">
+                {busy && <Loader2 size={13} className="animate-spin" />} Upload a logo
+              </button>
+              {look.logo && <button type="button" onClick={() => set({ logo: "" }, 0)} className="rounded-[10px] px-2.5 py-2 text-xs font-semibold text-muted hover:text-ink">Remove</button>}
+            </span>
+            <span className="block text-[11px] text-muted">{look.logo ? "Shown at the top of every invoice." : "Or we use your page picture."}</span>
+          </span>
+          <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />
+        </div>
+      </div>
+
+      <div>
+        <span className={label}>Colour</span>
+        <div className="flex flex-wrap gap-2">
+          {LOOK_COLOURS.map((c) => (
+            <button key={c} type="button" aria-label={`Colour ${c}`} onClick={() => set({ colour: c })}
+              className={cx("grid h-8 w-8 place-items-center rounded-full", look.colour === c && "ring-2 ring-ink ring-offset-2")} style={{ background: c }}>
+              {look.colour === c && <Check size={14} className="text-white" strokeWidth={3} />}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <span className={label}>Font</span>
+        <div className="grid grid-cols-3 gap-2">
+          {LOOK_FONTS.map((f) => (
+            <button key={f} type="button" onClick={() => set({ font: f })} style={{ fontFamily: FONTS[f].stack }}
+              className={cx("truncate rounded-[10px] px-2 py-2 text-xs font-semibold", look.font === f ? "bg-ink text-white" : "border border-line hover:bg-subtle")}>
+              {FONTS[f].label.replace(" Display", "")}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <div className="flex items-center gap-2.5"><span className="flex-1 text-[13px] font-semibold">Show a PAID stamp once it is paid</span><Toggle on={look.stamp} onChange={(v) => set({ stamp: v }, 0)} label="Show a paid stamp" /></div>
+        <div className="flex items-center gap-2.5"><span className="flex-1 text-[13px] font-semibold">Let them download a PDF</span><Toggle on={look.pdf} onChange={(v) => set({ pdf: v }, 0)} label="Let them download a PDF" /></div>
+      </div>
+      <p className="text-[11px] text-muted">This look is kept for every invoice you make.</p>
+    </>
+  );
+}
+
+function Avatar({ name, size = 34 }: { name: string; size?: number }) {
+  return <span className="grid shrink-0 place-items-center rounded-full bg-ink font-display font-bold text-white" style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }}>{(name || "?").slice(0, 1).toUpperCase()}</span>;
+}
