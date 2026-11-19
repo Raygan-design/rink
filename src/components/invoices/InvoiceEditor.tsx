@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { addClient, saveBilling, saveInvoice, uploadInvoiceLogo, type InvoicePatch } from "@/app/dashboard/invoices/actions";
 import { InvoicePaper, type PaperOwner, type PaperPart } from "@/components/invoices/InvoicePaper";
+import { useCrop } from "@/components/PhotoCrop";
 import { InvoiceSwitcher, type SwitchItem } from "@/components/invoices/InvoiceSwitcher";
 import { SendSheet, Toggle } from "@/components/invoices/SendSheet";
 import { StatusPill } from "@/components/invoices/StatusPill";
@@ -526,8 +527,10 @@ function LookStep({ look, setLook, tagline, setTagline, avatar, demo, track }: {
   const file = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const set = (p: Partial<InvoiceLook>, ms = 250) => setLook({ ...look, ...p }, ms);
-  const upload = async (f: File) => {
-    if (demo) return;
+  const [cropDialog, crop] = useCrop();
+  const upload = async (picked: File) => {
+    const f = await crop(picked, { shape: "square", shapes: ["square", "wide"], title: "Crop your logo", max: 800 });
+    if (!f || demo) return;
     const fd = new FormData();
     fd.append("file", f);
     setBusy(true);
@@ -539,6 +542,7 @@ function LookStep({ look, setLook, tagline, setTagline, avatar, demo, track }: {
 
   return (
     <>
+      {cropDialog}
       <div>
         <span className={label}>Look</span>
         <div className="grid grid-cols-3 gap-2.5">

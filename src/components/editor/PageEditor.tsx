@@ -14,6 +14,7 @@ import { BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
 import { CopyButton } from "@/components/CopyButton";
 import { AddPicker } from "@/components/editor/AddPicker";
 import { ShareModal, SocialsEditor } from "@/components/editor/extras";
+import { useCrop, type CropShape } from "@/components/PhotoCrop";
 import { PublicPage } from "@/components/public/PublicPage";
 import { PreviewAs, previewFor, SmartPanel, type Visitor } from "@/components/smart/SmartEditor";
 import { saveRules } from "@/app/dashboard/smart/actions";
@@ -46,6 +47,9 @@ const KIND_ICON: Record<BlockKind, React.ComponentType<{ size?: number }>> = {
   link: Link2, heading: Type, note: AlignLeft, now: Clock, countdown: Hourglass, whatsapp: MessageCircle,
   tip: Heart, map: MapPin, video: Play, music: Music, photo: ImageIcon,
 };
+
+/** The crop shape that matches a card: tall cards tall, wide cards wide. */
+const shapeFor = (size: BlockSize): CropShape => (size === "t" ? "tall" : size === "w" ? "wide" : "square");
 
 const toLocalInput = (iso?: string) => {
   if (!iso) return "";
@@ -534,8 +538,10 @@ function AvatarUpload({
 }: { url: string | null; name: string; accent: string; onUploaded: (u: string) => void; track: Track }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [cropDialog, crop] = useCrop();
   return (
     <div className="flex items-center gap-4">
+      {cropDialog}
       <button type="button" onClick={() => input.current?.click()} aria-label="Change profile photo"
         className="group relative grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full text-2xl font-bold text-white" style={{ background: accent }}>
         {url
@@ -551,7 +557,10 @@ function AvatarUpload({
       </button>
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only"
         onChange={async (e) => {
-          const file = e.target.files?.[0];
+          const picked = e.target.files?.[0];
+          e.target.value = "";
+          if (!picked) return;
+          const file = await crop(picked, { shape: "circle" });
           if (!file) return;
           setBusy(true);
           const fd = new FormData(); fd.set("file", file);
@@ -803,13 +812,16 @@ function Swatches({ label, value, options, onPick }: { label: string; value?: st
 function StylePanel({ block: b, layout, onPatch, track, finding = false, onFind }: { block: BlockRow; layout: Layout; onPatch: (p: BlockPatch) => void; track: <T extends { ok: boolean }>(p: Promise<T>) => Promise<T>; finding?: boolean; onFind?: () => Promise<"found" | "none" | "error"> }) {
   const [uploading, setUploading] = useState(false);
   const [findNote, setFindNote] = useState("");
+  const [cropDialog, crop] = useCrop();
   const target = b.link?.destination ?? b.data.url;
   const thumb = videoThumb(target);
   const canPicture = ["link", "video", "music", "whatsapp", "tip", "map"].includes(b.kind);
   const pictureNow = b.data.thumb || (b.kind === "video" && thumb ? "video" : "icon");
   const canSite = b.kind === "link" && wantsSitePreview(target);
   const sitePic = b.data.preview || "";
-  const upload = async (file: File | undefined) => {
+  const upload = async (picked: File | undefined) => {
+    if (!picked) return;
+    const file = await crop(picked, { shape: shapeFor(b.size), shapes: ["square", "tall", "wide"] });
     if (!file) return;
     setUploading(true);
     const fd = new FormData(); fd.set("file", file);
@@ -830,6 +842,7 @@ function StylePanel({ block: b, layout, onPatch, track, finding = false, onFind 
   if (b.kind === "heading") return <HeadingStyle b={b} onPatch={onPatch} />;
   return (
     <div className="space-y-5">
+      {cropDialog}
       {(
         <div>
           <p className="mb-2 text-xs font-semibold">Width <span className="font-normal text-muted">how much room this card takes</span></p>
@@ -991,8 +1004,10 @@ function FieldInput({
 }: { def: (typeof FIELDS)[BlockKind][number]; value: string; onChange: (v: string) => void; track: <T extends { ok: boolean }>(p: Promise<T>) => Promise<T> }) {
   const cls = "w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm focus:border-ink";
   const [busy, setBusy] = useState(false);
+  const [cropDialog, crop] = useCrop();
   return (
     <label className="block">
+      {cropDialog}
       <span className="mb-1.5 block text-xs font-semibold">{def.label}</span>
       {def.type === "textarea" ? (
         <textarea value={value} rows={3} maxLength={300} placeholder={def.placeholder} onChange={(e) => onChange(e.target.value)} className={cx(cls, "resize-none")} />
@@ -1012,14 +1027,16 @@ function FieldInput({
           <span className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm font-semibold hover:bg-subtle">
             {busy ? <Loader2 size={15} className="animate-spin" /> : <Camera size={15} />} {value ? "Change photo" : "Upload a photo"}
             <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={async (e) => {
-              const file = e.target.files?.[0];
+              const picked = e.target.files?.[0];
+              e.target.value = "";
+              if (!picked) return;
+              const file = await crop(picked, { shape: "tall", shapes: ["square", "tall", "wide"] });
               if (!file) return;
               setBusy(true);
               const fd = new FormData(); fd.set("file", file);
               const r = await track(uploadBlockImage(fd));
               setBusy(false);
               if (r.ok && "url" in r) onChange((r as { url: string }).url);
-              e.target.value = "";
             }} />
           </span>
         </span>
@@ -1049,6 +1066,7 @@ function DesignPanel({
 }: { page: PageState; onLayout: (l: Layout) => void; onTheme: (t: Partial<Theme>) => void; track: Track }) {
   const t = page.theme;
   const [busyBg, setBusyBg] = useState(false);
+  const [cropDialog, crop] = useCrop();
   const [colours, setColours] = useState(false);
   const segBtn = (on: boolean) => cx("flex-1 rounded-[9px] px-2 py-2 text-xs", on ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted");
   return (
@@ -1125,6 +1143,7 @@ function DesignPanel({
       </section>
 
       <section>
+        {cropDialog}
         <PanelTitle title="Background" />
         <div className="flex rounded-xl bg-subtle p-1">
           {([["solid", "Colour"], ["gradient", "Gradient"], ["image", "Photo"]] as const).map(([k, n]) => (
@@ -1157,14 +1176,16 @@ function DesignPanel({
             <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm font-semibold hover:bg-subtle">
               {busyBg ? <Loader2 size={15} className="animate-spin" /> : <Camera size={15} />} {t.bgImage ? "Change photo" : "Upload a photo"}
               <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={async (e) => {
-                const file = e.target.files?.[0];
+                const picked = e.target.files?.[0];
+                e.target.value = "";
+                if (!picked) return;
+                const file = await crop(picked, { shape: "tall", shapes: ["tall", "square", "wide"], title: "Crop the background" });
                 if (!file) return;
                 setBusyBg(true);
                 const fd = new FormData(); fd.set("file", file);
                 const r = await track(uploadBlockImage(fd));
                 setBusyBg(false);
                 if (r.ok && "url" in r) onTheme({ bgImage: (r as { url: string }).url, bgMode: "image" });
-                e.target.value = "";
               }} />
             </label>
           </div>
