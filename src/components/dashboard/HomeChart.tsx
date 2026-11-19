@@ -30,12 +30,13 @@ export function HomeChart({ days }: { days: DayPoint[] }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
-      <div className="flex items-center gap-2">
+      {/* on a phone the title sits on its own line and the switch fills the width under it */}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-2">
         <h2 className="text-sm font-semibold">Visits and taps</h2>
-        <div className="ml-auto inline-flex gap-0.5 rounded-[10px] bg-subtle p-[3px]" role="group" aria-label="How many days">
+        <div className="flex gap-0.5 rounded-[10px] bg-subtle p-[3px] sm:ml-auto sm:inline-flex" role="group" aria-label="How many days">
           {RANGES.map((r) => (
             <button key={r} type="button" onClick={() => setRange(r)} aria-pressed={range === r}
-              className={cx("rounded-lg px-2.5 py-[5px] text-xs", range === r ? "bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>{r} days</button>
+              className={cx("flex-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-xs sm:flex-none sm:py-[5px]", range === r ? "bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>{r} days</button>
           ))}
         </div>
       </div>

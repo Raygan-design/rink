@@ -96,7 +96,7 @@ export function PublicInvoice({
                 )}
               </div>
               {canSay && !said && <p className="text-center text-[11px] text-muted print:hidden">Tapping “I have paid this” lets {first} know to check. It does not move any money.</p>}
-              <p className="pt-3 text-center text-[11px] text-muted">Made with Rink<span className="print:hidden"> · <a href="/" className="font-semibold text-accent hover:underline">Make your own invoice</a></span></p>
+              <p className="pt-3 text-center text-[11px] text-muted">Made with Rink<span className="print:hidden"> · <a href="/" className="-my-3 inline-block py-3 font-semibold text-accent hover:underline">Make your own invoice</a></span></p>
             </div>
           } />
       </div>

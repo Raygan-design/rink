@@ -23,7 +23,7 @@ export function DayChart({ title, days, show = "visits", switchable, height = 15
   const step = days.length > 31 ? 14 : 5;
   const pill = switchable && (
     <button type="button" onClick={() => setWhat(what === "visits" ? "taps" : "visits")} title="Switch between visits and taps"
-      className="inline-flex items-center rounded-full bg-accent-soft px-2 py-[3px] text-[11px] font-semibold leading-[13px] text-[#C2371A] hover:brightness-95">
+      className="relative inline-flex items-center rounded-full bg-accent-soft px-2 py-[3px] text-[11px] font-semibold leading-[13px] text-[#C2371A] before:absolute before:-inset-2.5 before:content-[''] hover:brightness-95">
       {what === "visits" ? "Visits" : "Taps"}
     </button>
   );

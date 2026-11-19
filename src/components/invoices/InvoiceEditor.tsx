@@ -294,7 +294,7 @@ function WhoStep({ inv, patch, clients, client, onClientAdded, demo }: {
               <span className="block truncate text-sm font-semibold">{client.name}</span>
               <span className="block truncate text-[11px] text-muted">{client.email || client.phone || "No email or phone yet"}</span>
             </span>
-            <button type="button" onClick={() => { setPicking(true); setQ(""); }} className="rounded-[9px] border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold hover:bg-subtle">Change</button>
+            <button type="button" onClick={() => { setPicking(true); setQ(""); }} className="rounded-[9px] border border-line bg-surface px-3 py-2.5 text-xs font-semibold hover:bg-subtle sm:px-2.5 sm:py-1.5">Change</button>
           </div>
         ) : (
           <div>
@@ -357,7 +357,7 @@ function WhoStep({ inv, patch, clients, client, onClientAdded, demo }: {
       <div className="flex flex-wrap gap-1.5">
         {DUE_CHOICES.map((d) => (
           <button key={d.days} type="button" onClick={() => patch({ due_date: addDays(inv.issue_date, d.days) }, 0)}
-            className={cx("rounded-full px-3 py-1.5 text-xs font-semibold", days === d.days ? "bg-ink text-white" : "border border-line bg-surface hover:bg-subtle")}>{d.label}</button>
+            className={cx("rounded-full px-3.5 py-2.5 text-xs font-semibold sm:px-3 sm:py-1.5", days === d.days ? "bg-ink text-white" : "border border-line bg-surface hover:bg-subtle")}>{d.label}</button>
         ))}
       </div>
     </>
@@ -436,7 +436,7 @@ function WhatStep({ inv, patch, total, deposit }: { inv: Edit; patch: (p: Partia
           onChange={(v) => patch({ deposit_percent: v ? 50 : 0 }, 0)}>
           {inv.deposit_percent > 0 && <div className="flex gap-1.5">
             {[25, 50, 75].map((p) => <button key={p} type="button" onClick={() => patch({ deposit_percent: p }, 0)}
-              className={cx("rounded-full px-3 py-1.5 text-xs font-semibold", inv.deposit_percent === p ? "bg-ink text-white" : "border border-line bg-surface hover:bg-subtle")}>{p}%</button>)}
+              className={cx("rounded-full px-3.5 py-2.5 text-xs font-semibold sm:px-3 sm:py-1.5", inv.deposit_percent === p ? "bg-ink text-white" : "border border-line bg-surface hover:bg-subtle")}>{p}%</button>)}
           </div>}
         </Switch>
       </div>

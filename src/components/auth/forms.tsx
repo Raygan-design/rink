@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { ArrowLeft, Eye, EyeOff, Link2, Mail, MailCheck } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { login, requestReset, resendConfirmation, signInWithGoogle, signup, updatePassword, type FormState } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui";
 import { GoogleIcon } from "@/components/GoogleIcon";
 import { maskEmail } from "@/lib/mask";
 
-const input = "w-full rounded-xl border border-line bg-surface px-3.5 py-3 text-sm placeholder:text-muted/70 focus:border-ink";
+// 48px tall, and 16px text on a phone so iPhones don't zoom in when you tap a box
+const input = "h-12 w-full rounded-xl border border-line bg-surface px-3.5 text-base placeholder:text-muted/70 focus:border-ink sm:text-sm";
 
 function Notice({ state }: { state: FormState }) {
   if (state.error) return <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{state.error}</p>;
@@ -36,22 +37,38 @@ function PasswordField({ label = "Password", name = "password", autoComplete = "
       <span className="relative block">
         <input
           name={name} type={show ? "text" : "password"} required minLength={8} autoComplete={autoComplete}
-          placeholder="At least 8 characters" className={`${input} pr-10`}
+          placeholder="At least 8 characters" className={`${input} pr-12`}
         />
         <button type="button" aria-label={show ? "Hide password" : "Show password"} onClick={() => setShow(!show)}
-          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-ink">
-          {show ? <EyeOff size={17} /> : <Eye size={17} />}
+          className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-xl text-muted hover:text-ink">
+          {show ? <EyeOff size={18} /> : <Eye size={18} />}
         </button>
       </span>
     </label>
   );
 }
 
+/** Instagram, TikTok, Facebook, Snapchat and similar apps open links in their own browser, where Google blocks sign-in. */
+const IN_APP = /Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|BytedanceWebview|Snapchat|Line\/|Twitter|LinkedInApp/i;
+
 export function GoogleButton({ claim }: { claim?: string }) {
+  const [inApp, setInApp] = useState(false);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { setInApp(IN_APP.test(navigator.userAgent)); }, []);
+  if (inApp) return (
+    <div className="rounded-xl border border-line bg-surface p-3.5 text-[13px]">
+      <p className="font-semibold">Google sign-in needs your phone&apos;s browser</p>
+      <p className="mt-1 text-muted">This app&apos;s browser blocks it. Use your email below, or copy this page&apos;s link and open it in Chrome or Safari.</p>
+      <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(location.href); setCopied(true); } catch { /* blocked */ } }}
+        className="mt-2.5 inline-flex min-h-10 items-center gap-2 rounded-lg bg-subtle px-3 text-[13px] font-semibold">
+        <Link2 size={14} /> {copied ? "Link copied" : "Copy link"}
+      </button>
+    </div>
+  );
   return (
     <form action={signInWithGoogle}>
       {claim && <input type="hidden" name="claim" value={claim} />}
-      <button className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-line bg-surface px-5 py-3 text-sm font-semibold hover:bg-subtle">
+      <button className="flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-line bg-surface px-5 text-[15px] font-semibold hover:bg-subtle sm:text-sm">
         <GoogleIcon /> Continue with Google
       </button>
     </form>
@@ -85,7 +102,11 @@ export function LoginForm({ next }: { next?: string }) {
         <input type="hidden" name="next" value={next ?? "/dashboard"} />
         <Notice state={state} />
         <EmailField />
-        <PasswordField extra={<Link href="/forgot-password" className="text-xs font-semibold text-accent">Forgot password?</Link>} />
+        <PasswordField extra={<Link href="/forgot-password" className="-my-3 hidden py-3 pl-3 text-xs font-semibold text-accent sm:inline-block">Forgot password?</Link>} />
+        {/* on a phone it gets its own row under the box (Figma E · Phone · Log in) */}
+        <div className="-my-2 flex justify-end sm:hidden">
+          <Link href="/forgot-password" className="inline-flex min-h-11 items-center pl-4 text-[13px] font-semibold text-accent">Forgot password?</Link>
+        </div>
         <Button kind="accent" className="w-full" disabled={pending}>{pending ? "Logging in…" : "Log in"}</Button>
       </form>
       {state.resend && <ResendConfirmation email={state.resend} />}
@@ -165,7 +186,7 @@ function SignupInner({ claim, host, onReset, children }: { claim?: string; host:
           <EmailField />
           <PasswordField autoComplete="new-password" />
           <Button kind="accent" className="w-full" disabled={pending}>{pending ? "Creating…" : "Create my page"}</Button>
-          <p className="text-center text-xs text-muted">By continuing you agree to our Terms and Privacy Policy.</p>
+          <p className="text-center text-xs text-muted">By continuing you agree to our <Link href="/terms" className="underline underline-offset-2">Terms</Link> and <Link href="/privacy" className="underline underline-offset-2">Privacy Policy</Link>.</p>
         </form>
       </div>
     </>

@@ -123,8 +123,9 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
           <span className="whitespace-nowrap text-[13px] font-medium text-muted">Step {step + 1} of {STEPS.length}</span>
         </div>
 
-        <div className="my-auto w-full max-w-[560px] py-10">
-          {step > 0 && <button type="button" onClick={() => { setError(""); setStep(step - 1); }} className="mb-5 inline-flex items-center gap-1 text-[13px] font-medium text-muted hover:text-ink"><ArrowLeft size={15} /> Back</button>}
+        {/* top-aligned on a phone, so the keyboard doesn't push it around */}
+        <div className="w-full max-w-[560px] pb-10 pt-7 sm:my-auto sm:py-10">
+          {step > 0 && <button type="button" onClick={() => { setError(""); setStep(step - 1); }} className="-my-2 mb-3 inline-flex min-h-11 items-center gap-1 text-[13px] font-medium text-muted hover:text-ink"><ArrowLeft size={15} /> Back</button>}
 
           {step === 0 && (
             <section className="space-y-5">
@@ -237,8 +238,8 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
               {last ? (pending ? <><Loader2 size={16} className="animate-spin" /> Publishing…</> : <><Sparkles size={16} /> Finish and go live</>) : <><ChevronRight size={16} /> Continue</>}
             </button>
             {last && <span className="hidden text-[13px] text-muted sm:inline">Layout: List · more layouts coming soon</span>}
-            {step === 1 && <button type="button" onClick={() => setStep(2)} className="text-sm font-medium text-muted hover:text-ink">Skip for now</button>}
-            <button type="button" onClick={() => setPeek(true)} className="inline-flex w-full items-center justify-center gap-1.5 text-[13px] font-semibold text-muted lg:hidden sm:w-auto">
+            {step === 1 && <button type="button" onClick={() => setStep(2)} className="min-h-11 px-1 text-sm font-medium text-muted hover:text-ink">Skip for now</button>}
+            <button type="button" onClick={() => setPeek(true)} className="-mb-1.5 inline-flex min-h-9 w-full items-center justify-center gap-1.5 text-[13px] font-semibold text-muted lg:hidden sm:mb-0 sm:w-auto">
               <Eye size={15} /> See my page so far
             </button>
           </div>

@@ -30,6 +30,23 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
   }
 }
 
+/* ───────────────────────── phones: no zoom when you tap a box
+   iPhones zoom the whole page in when you tap a box whose text is under 16px,
+   and the screen then looks broken until you pinch out. On phones every box
+   uses at least 16px. (Not in a layer, so it wins over text-sm and friends.) */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+  textarea, select { font-size: max(16px, 1em); }
+}
+
+/* a row that swipes sideways on a phone, without a scrollbar
+   (in the components layer, so md:hidden and friends still win) */
+@layer components {
+  .swipe-row { display: flex; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .swipe-row::-webkit-scrollbar { display: none; }
+  .swipe-row > * { flex-shrink: 0; }
+}
+
 /* ───────────────────────── hover and pressed (Figma "States · cards")
    .card-tap  cards on someone's page: lift 2px with a deeper shadow on hover,
               shrink to 97% with the shadow tucked in while pressed.

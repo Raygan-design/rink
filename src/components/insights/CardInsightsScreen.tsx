@@ -21,7 +21,7 @@ export function CardInsightsScreen({ d, slug, base = "/dashboard", error, demo }
   return (
     <DashPage demo={demo}
       title={<span className="flex min-w-0 items-center gap-3">
-        <Link href={`${base}/analytics${q}`} className="flex shrink-0 items-center gap-1 font-sans text-[13px] font-medium text-muted hover:text-ink">
+        <Link href={`${base}/analytics${q}`} className="-my-3 flex shrink-0 items-center gap-1 py-3 pr-1 font-sans text-[13px] font-medium text-muted hover:text-ink">
           <ChevronLeft size={16} /> Insights
         </Link>
         <span className="truncate">{d.title}</span>

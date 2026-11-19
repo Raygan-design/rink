@@ -117,7 +117,10 @@ function UserMenu({ user, demo }: { user: NavUser; demo: boolean }) {
 /** The bottom bar on a phone. Settings is left out: your picture in the top bar opens it. */
 export function TabBar({ counts = {}, demo = false }: { counts?: NavCounts; demo?: boolean }) {
   const active = useActive(demo);
+  const path = usePathname();
   const tabs = NAV.filter((n) => n.href !== "/dashboard/settings");
+  // the invoice editor fills the screen on a phone and has its own bar at the bottom
+  if (/\/invoices\/[^/]+\/edit$/.test(path)) return null;
   return (
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface px-2 pb-[max(env(safe-area-inset-bottom),24px)] pt-2 md:hidden">
       {tabs.map((n) => {

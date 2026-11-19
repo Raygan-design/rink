@@ -26,11 +26,12 @@ export function AuthShell({
           <Logo />
           {topLink && (
             <p className="ml-auto text-right text-[13px] text-muted">
-              {topLink.text} <Link href={topLink.href} className="font-semibold text-accent">{topLink.label}</Link>
+              {topLink.text} <Link href={topLink.href} className="-my-3 inline-block py-3 font-semibold text-accent">{topLink.label}</Link>
             </p>
           )}
         </div>
-        <div className="mx-auto my-auto w-full max-w-[420px] pb-6 pt-8 sm:py-10">
+        {/* top-aligned on a phone, so the form doesn't jump when the keyboard opens */}
+        <div className="mx-auto w-full max-w-[420px] pb-6 pt-7 sm:my-auto sm:py-10">
           {mode && <AuthSwitch mode={mode} claim={claim} />}
           {title && <h1 className="font-display text-[30px] font-bold leading-[1.15] sm:text-4xl">{title}</h1>}
           {sub && <p className="mb-7 mt-2 text-[15px] text-muted">{sub}</p>}

@@ -13,7 +13,7 @@ export type ButtonKind = keyof typeof KINDS;
 
 export function buttonClass(kind: ButtonKind = "primary", extra?: string) {
   return cx(
-    "inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition disabled:opacity-50",
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition disabled:opacity-50",
     KINDS[kind],
     extra,
   );

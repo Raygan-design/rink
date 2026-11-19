@@ -19,7 +19,7 @@ import { cx } from "@/lib/utils";
 import { ClientDot } from "@/components/invoices/ClientDot";
 
 const card = "rounded-[20px] border border-line bg-surface";
-const ghost = "inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-2 text-[13px] font-semibold hover:bg-subtle";
+const ghost = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-2 text-[13px] font-semibold hover:bg-subtle md:min-h-0";
 
 type Tone = "ok" | "bad" | "todo" | "info";
 interface Event { at: string; title: string; sub: string; tone: Tone }
@@ -92,6 +92,16 @@ export function InvoiceDetail({
             <Check size={15} /> Mark as paid
           </MarkPaidButton>
         )}
+      </>}
+      phoneActions={<>
+        {open && left > 0 && (
+          <MarkPaidButton demo={demo} info={markInfo} startOpen={record} className="inline-flex items-center gap-2 rounded-xl bg-accent px-3.5 py-2 text-[13px] font-semibold text-white hover:brightness-95">
+            <Check size={15} /> Mark as paid
+          </MarkPaidButton>
+        )}
+        <Link href={`${base}/${inv.id}/edit`} className={ghost}><Pencil size={15} /> Edit</Link>
+        {open && <a href={wa} target="_blank" rel="noopener noreferrer" className={ghost}><BellRing size={15} /> WhatsApp reminder</a>}
+        {open && <a href={mail} className={ghost}><Mail size={15} /> Email reminder</a>}
       </>}
     >
 

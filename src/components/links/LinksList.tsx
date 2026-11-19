@@ -109,7 +109,7 @@ function MoreMenu({ l, base, demo, onQr }: { l: LinkItem; base: string; demo?: b
     : <form action={action}><input type="hidden" name="id" value={l.id} />{Object.entries(extra ?? {}).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}<button className={cx(item, cls)}>{children}</button></form>;
   return (
     <div ref={box} className="relative">
-      <button type="button" aria-label={`More for ${l.title}`} aria-expanded={open} onClick={() => setOpen((o) => !o)} className="grid h-7 w-7 place-items-center rounded-lg text-ink hover:bg-subtle"><MoreHorizontal size={17} /></button>
+      <button type="button" aria-label={`More for ${l.title}`} aria-expanded={open} onClick={() => setOpen((o) => !o)} className="grid h-9 w-9 place-items-center rounded-lg text-ink hover:bg-subtle md:h-7 md:w-7"><MoreHorizontal size={17} /></button>
       {open && (
         <div role="menu" className="absolute right-0 top-full z-30 mt-1 w-52 rounded-[14px] border border-line bg-surface p-1.5 shadow-xl">
           {renaming ? (
@@ -145,17 +145,20 @@ export function LinksList({ links, base = "/dashboard", demo }: { links: LinkIte
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
+      {/* on a phone the filters swipe sideways in one row, search sits under them */}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
+        <div className="swipe-row -mx-5 gap-2 px-5 sm:mx-0 sm:px-0">
         {([["all", "All"], ["page", "On your page"], ["own", "Your own"], ["paused", "Paused"]] as const).map(([k, n]) => (
           <button key={k} type="button" onClick={() => setFilter(k)}
-            className={cx("inline-flex items-center gap-1.5 rounded-full px-3 py-[7px] text-[13px] font-semibold", filter === k ? "bg-ink text-white" : "border border-line bg-surface hover:bg-app")}>
+            className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-semibold sm:py-[7px]", filter === k ? "bg-ink text-white" : "border border-line bg-surface hover:bg-app")}>
             {n} <span className={cx("text-xs font-normal", filter === k ? "text-[#C9C7BE]" : "text-muted")}>{counts[k]}</span>
           </button>
         ))}
+        </div>
         <label className="relative w-full sm:ml-auto sm:w-60">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search links" aria-label="Search links"
-            className={cx("h-[34px] w-full rounded-full border border-line bg-surface pl-9 pr-3 text-[13px] focus:border-ink", placeholder)} />
+            className={cx("h-10 w-full rounded-full border border-line bg-surface pl-9 pr-3 text-[13px] focus:border-ink sm:h-[34px]", placeholder)} />
         </label>
       </div>
 
@@ -164,7 +167,7 @@ export function LinksList({ links, base = "/dashboard", demo }: { links: LinkIte
         {shown.map((l, i) => (
           <Fragment key={l.id}>
             {filter === "all" && (i === 0 || shown[i - 1].onPage !== l.onPage) && (
-              <div className={cx("flex items-center gap-2 bg-app px-5 py-2.5 text-xs", i > 0 && "border-t border-line")}>
+              <div className={cx("flex flex-col gap-0.5 bg-app px-5 py-2.5 text-xs sm:flex-row sm:items-center sm:gap-2", i > 0 && "border-t border-line")}>
                 <b className="font-semibold">{l.onPage ? "On your page" : "Your own short links"}</b>
                 <span className="text-muted">{l.onPage ? "One for each card. Change them from Page." : "For flyers, stories and anywhere else."}</span>
               </div>
@@ -174,14 +177,14 @@ export function LinksList({ links, base = "/dashboard", demo }: { links: LinkIte
               <span className="pointer-events-none"><LinkIcon l={l} /></span>
               <div className="pointer-events-none flex min-w-0 flex-1 flex-col gap-0.5 lg:w-[330px] lg:flex-none">
                 <span className="truncate text-sm font-semibold">{l.title}</span>
-                <span className="pointer-events-auto relative z-10 flex w-fit items-center gap-1.5">
+                <span className="pointer-events-auto relative z-10 flex w-fit min-w-0 max-w-full items-center gap-1.5">
                   <span className="truncate text-xs font-medium text-accent">{l.short.replace(/^https?:\/\//, "")}</span>
-                  <button type="button" aria-label="Copy short link" onClick={async () => { try { await navigator.clipboard.writeText(l.short); } catch { /* blocked */ } }} className="text-muted hover:text-ink"><Copy size={12} /></button>
+                  <button type="button" aria-label="Copy short link" onClick={async () => { try { await navigator.clipboard.writeText(l.short); } catch { /* blocked */ } }} className="-m-2 shrink-0 p-2 text-muted hover:text-ink"><Copy size={13} /></button>
                   {l.locked && <Lock size={12} className="text-muted" aria-label="Password protected" />}
                 </span>
               </div>
               <span className="pointer-events-none hidden w-[200px] truncate text-[13px] text-muted lg:block">{l.dest}</span>
-              <span className="pointer-events-none flex shrink-0 items-center gap-2.5 md:w-[170px]">
+              <span className="pointer-events-none flex shrink-0 items-center justify-end gap-2.5 pl-1 md:w-[170px] md:justify-start">
                 <span className="text-sm font-semibold">{fmtNumber(l.clicks)}</span>
                 <span className="hidden md:block"><RowSpark values={l.spark} /></span>
               </span>
