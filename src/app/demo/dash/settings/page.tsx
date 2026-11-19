@@ -6,7 +6,7 @@ export default async function DemoSettings({ searchParams }: { searchParams: Pro
   const { plans, tab } = await searchParams;
   return (
     <SettingsScreen demo base="/demo/dash" tab={plans === "1" || tab === "billing" ? "billing" : tab === "domain" ? "domain" : "account"} d={{
-      user: DEMO_USER, name: "Reagan’s Babe", email: "reagansbabe@example.com", username: "reagansbabe", host: "rinkbio.com/",
+      user: DEMO_USER, name: "Zuri Bloom", email: "zuri@example.com", username: "zuribloom", host: "rinkbio.com/",
       lastChanged: "3 weeks ago", hasPassword: true, hasGoogle: false,
       plan: "Free", planLine: "Unlimited links, short links and 1,000 tracked clicks a month. Paid plans are coming soon.",
       usage: [
@@ -14,7 +14,7 @@ export default async function DemoSettings({ searchParams }: { searchParams: Pro
         { label: "Bio links", used: 3, of: 3 },
         { label: "Smart page rules", used: 1, of: 1 },
       ],
-      domainIdea: "reagansbabe.com", currency: "GHS",
+      domainIdea: "zuribloom.com", currency: "GHS",
     }} />
   );
 }

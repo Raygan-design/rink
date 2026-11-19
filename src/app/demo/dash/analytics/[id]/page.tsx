@@ -5,9 +5,9 @@ import { DEMO_BASE } from "@/lib/demo-dash";
 export default function DemoCardInsights() {
   const taps = [8, 12, 15, 19, 22, 21, 31];
   return (
-    <CardInsightsScreen demo base={DEMO_BASE} slug="reagansbabe-video" d={{
+    <CardInsightsScreen demo base={DEMO_BASE} slug="zuribloom-video" d={{
       id: "l1", title: "Watch the new video", tile: "youtube",
-      short: "https://rinkbio.com/l/reagansbabe-video",
+      short: "https://rinkbio.com/l/zuribloom-video",
       line: "Goes to youtube.com/watch?v=9bZkp7q19f0 · On your page · made 12 Nov",
       status: "Active", range: 7,
       taps: 128, people: 97, bestDay: "Monday · 31", topPlace: "TikTok bio",

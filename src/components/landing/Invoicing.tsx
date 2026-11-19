@@ -25,8 +25,8 @@ const CLIENTS = [
   { name: "Serwaa Events", email: "hello@serwaaevents.com", color: "#8B5CF6" },
 ];
 const METHODS = [
-  { key: "mtn", name: "MTN Mobile Money", detail: "024 *** 4567 · Reagan’s Babe", short: "024 *** 4567", mark: (s: number) => <MtnMark size={s} /> },
-  { key: "absa", name: "Absa bank transfer", detail: "0123 **** 89 · Reagan’s Babe", short: "0123 **** 89", mark: (s: number) => <AbsaMark size={s} /> },
+  { key: "mtn", name: "MTN Mobile Money", detail: "024 *** 4567 · Zuri Bloom", short: "024 *** 4567", mark: (s: number) => <MtnMark size={s} /> },
+  { key: "absa", name: "Absa bank transfer", detail: "0123 **** 89 · Zuri Bloom", short: "0123 **** 89", mark: (s: number) => <AbsaMark size={s} /> },
 ];
 
 type Line = { id: number; title: string; q: number; base: number };
@@ -83,8 +83,8 @@ export function Invoicing() {
   const paper = (
     <div className="w-full overflow-hidden rounded-[18px] bg-surface shadow-[0_14px_36px_rgba(20,19,15,0.12)] lg:w-[400px]">
       <div className="flex items-center gap-2.5 px-[22px] py-[18px] transition-colors duration-300" style={band}>
-        <span className="grid h-[34px] w-[34px] place-items-center rounded-full font-display text-[15px] font-bold" style={{ background: template === "Clean" ? colour : "#FFFFFF", color: template === "Clean" ? "#FFFFFF" : template === "Classic" ? "#14130F" : colour }}>R</span>
-        <span><span className="block font-display text-[15px] font-bold">Reagan’s Babe</span><span className="block text-[10px] opacity-85">Photographer · Accra</span></span>
+        <span className="grid h-[34px] w-[34px] place-items-center rounded-full font-display text-[15px] font-bold" style={{ background: template === "Clean" ? colour : "#FFFFFF", color: template === "Clean" ? "#FFFFFF" : template === "Classic" ? "#14130F" : colour }}>Z</span>
+        <span><span className="block font-display text-[15px] font-bold">Zuri Bloom</span><span className="block text-[10px] opacity-85">Photographer · Accra</span></span>
         <span className="ml-auto text-right"><span className="block text-[9px] font-semibold tracking-[0.08em] opacity-85">INVOICE</span><span className="block font-display text-sm font-bold" style={{ color: numColour }}>INV-0012</span></span>
       </div>
       <div className="flex flex-col gap-3 px-[22px] pb-5 pt-[18px]">
@@ -101,7 +101,7 @@ export function Invoicing() {
         ))}
         <div className="flex items-center justify-end gap-3.5 pt-2"><span className="text-[13px] font-semibold">Total to pay</span><span className="font-display text-[28px] font-bold tracking-[-0.01em]"><Tween value={total} format={c.fmt} /></span></div>
         <div className="flex flex-col gap-1.5 rounded-xl bg-app px-3.5 py-3">
-          <p className="text-[10px] font-semibold text-muted">How to pay Reagan’s Babe</p>
+          <p className="text-[10px] font-semibold text-muted">How to pay Zuri</p>
           {METHODS.filter((m) => on[m.key]).map((m) => <p key={m.key} className="rk-pop flex flex-col text-[11px] min-[400px]:flex-row"><span className="text-muted">{m.name}</span><span className="font-semibold min-[400px]:ml-auto">{m.detail}</span></p>)}
           {!METHODS.some((m) => on[m.key]) && <p className="text-[11px] text-muted">Switch on a payment method.</p>}
         </div>
@@ -290,7 +290,7 @@ export function Invoicing() {
           <p className="text-base font-semibold lg:text-lg">Friendly reminders</p>
           <p className="text-[13px] leading-[19px] text-muted lg:text-sm lg:leading-[21px]">One tap writes a polite WhatsApp or email about a late invoice.<span className="hidden lg:inline"> No awkward chasing.</span></p>
           <div className="hidden flex-col gap-1.5 rounded-[14px] bg-[#DCF8C6] px-3.5 py-3 lg:flex">
-            <p className="text-xs leading-[17px]">Hi Zenith Media, a friendly reminder about invoice INV-0011 for GH₵600. You can see it here: rinkbio.com/i/reagansbabe-0011</p>
+            <p className="text-xs leading-[17px]">Hi Zenith Media, a friendly reminder about invoice INV-0011 for GH₵600. You can see it here: rinkbio.com/i/zuribloom-0011</p>
             <p className="text-right text-[10px] text-[#4F7A58]">10:24 ✓✓</p>
           </div>
         </div>
