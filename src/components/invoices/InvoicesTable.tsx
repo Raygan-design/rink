@@ -91,7 +91,7 @@ export function InvoicesTable({ rows, currency, base, demo }: { rows: InvoiceLis
         {shown.length === 0 && <p className="px-5 py-10 text-center text-sm text-muted">{rows.length ? "No invoices match." : "No invoices yet."}</p>}
         <ul>
           {shown.map((r, i) => (
-            <li key={r.id} className={cx("group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-3.5 hover:bg-app lg:min-h-16 lg:px-[18px] lg:py-[15px]", COLS, i > 0 && "border-t border-line", i === 0 && "max-lg:rounded-t-[20px]")}>
+            <li key={r.id} className={cx("group relative has-[[aria-expanded=true]]:z-30 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-3.5 hover:bg-app lg:min-h-16 lg:px-[18px] lg:py-[15px]", COLS, i > 0 && "border-t border-line", i === 0 && "max-lg:rounded-t-[20px]")}>
               <Link href={r.href} aria-label={`Open ${r.number}`} className="absolute inset-0" />
               <div className="pointer-events-none flex min-w-0 items-center gap-2.5">
                 <ClientDot name={r.client} size={34} />

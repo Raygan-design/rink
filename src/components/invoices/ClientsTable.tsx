@@ -64,7 +64,7 @@ export function ClientsTable({ clients, selected, base, demo }: { clients: Clien
         {shown.length === 0 && <p className="px-5 py-10 text-center text-sm text-muted">No clients match.</p>}
         <ul>
           {shown.map((c, i) => (
-            <li key={c.id} className={cx("relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-3.5 md:grid-cols-[minmax(0,1fr)_70px_100px_100px_28px] md:px-[18px] md:py-3",
+            <li key={c.id} className={cx("relative has-[[aria-expanded=true]]:z-30 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-3.5 md:grid-cols-[minmax(0,1fr)_70px_100px_100px_28px] md:px-[18px] md:py-3",
               i > 0 && "border-t border-line", i === shown.length - 1 && "rounded-b-[20px]", i === 0 && "max-md:rounded-t-[20px]", c.id === selected ? "bg-app" : "hover:bg-app")}>
               <Link href={`${base}/clients?c=${c.id}`} scroll={false} aria-label={`Open ${c.name}`} className="absolute inset-0" />
               <span className="pointer-events-none flex min-w-0 items-center gap-2.5">
