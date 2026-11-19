@@ -2,10 +2,10 @@ import { BioLinksScreen } from "@/components/links/BioLinksScreen";
 import { DEMO_BASE } from "@/lib/demo-dash";
 import { PLATFORMS } from "@/lib/presets";
 
-/** Local only: Where you share with the rows from Figma D3. */
+/** Local only: Link tracking with the rows from Figma D3. */
 export default function DemoBioLinks() {
   return (
-    <BioLinksScreen demo base={DEMO_BASE} platforms={PLATFORMS}
+    <BioLinksScreen demo base={DEMO_BASE} pageHost="rinkbio.com/zuribloom" platforms={PLATFORMS}
       limit="3 of 3 places used on Free. Starter gives you 10."
       insight="TikTok brings fewer visits than Instagram, but TikTok visitors tap 24% more. Try pinning your video for them."
       places={[

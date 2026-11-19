@@ -24,5 +24,5 @@ export const PAGE_TABS = (on: "content" | "design" | "smart", base = "/dashboard
 
 export const LINK_TABS = (on: "short" | "places", base = "/dashboard") => [
   { href: `${base}/links`, label: "Short links", on: on === "short" },
-  { href: `${base}/bio-links`, label: "Where you share", on: on === "places" },
+  { href: `${base}/bio-links`, label: "Link tracking", on: on === "places" },
 ];

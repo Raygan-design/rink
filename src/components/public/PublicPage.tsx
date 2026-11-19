@@ -267,7 +267,7 @@ export function Tile({ b, variant, page, tag, preview, edit }: { b: BlockRow; va
   if (shadow) style.boxShadow = shadow;
   const cls = [
     editCls,
-    "relative block overflow-hidden p-4 transition active:scale-[0.99]",
+    "relative block overflow-hidden p-4",
     variant === "bento" ? `${SPAN[b.size]} min-h-[148px]` : "",
     variant === "list" ? (isHalfWidth(b.size) ? "col-span-1" : "col-span-2") : "",
     compact ? "flex flex-col justify-center py-4 text-center" : "",
@@ -281,7 +281,7 @@ export function Tile({ b, variant, page, tag, preview, edit }: { b: BlockRow; va
 
   if (edit) return <div className={cls} style={style} {...editProps}>{badge}{tools}{inner}</div>;
   if (!href || preview) return <div className={cls} style={style}>{inner}</div>;
-  return <a href={href} className={cls} style={style} target="_blank" rel="noopener noreferrer">{inner}</a>;
+  return <a href={href} className={cls + " card-tap"} style={style} target="_blank" rel="noopener noreferrer">{inner}</a>;
 }
 
 /**

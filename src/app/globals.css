@@ -30,6 +30,48 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
   }
 }
 
+/* ───────────────────────── hover and pressed (Figma "States · cards")
+   .card-tap  cards on someone's page: lift 2px with a deeper shadow on hover,
+              shrink to 97% with the shadow tucked in while pressed.
+   .row-tap   rows and cards in the dashboard: warm tint and a darker edge on
+              hover (a .row-chev arrow slides 2px), deeper tint at 99% pressed.
+   Hover only on devices with a pointer, so a tap on a phone never sticks.
+   Keyboard focus is a 2px ink ring. With reduced motion only colours change.
+   (Not inside a layer, so these win over the Tailwind classes on the same card.) */
+.card-tap {
+  transition: transform 160ms cubic-bezier(0.2, 0.7, 0.3, 1), box-shadow 160ms ease, filter 160ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) {
+  .card-tap:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(20, 19, 15, 0.12); }
+}
+.card-tap:active {
+  transform: scale(0.97); box-shadow: 0 1px 4px rgba(20, 19, 15, 0.06);
+  transition-duration: 90ms;
+}
+
+.row-tap {
+  transition: background-color 160ms ease, border-color 160ms ease, transform 90ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.row-chev { transition: transform 160ms ease, color 160ms ease; }
+@media (hover: hover) {
+  .row-tap:hover { background-color: #faf9f6; border-color: #d2cfc4; }
+  .row-tap:hover .row-chev { transform: translateX(2px); color: var(--color-ink); }
+}
+/* pressing a button inside the row (its menu, copy) doesn't press the whole row */
+.row-tap:active:not(:has(button:active, input:active, select:active)) {
+  background-color: #f1efe9; border-color: #d2cfc4; transform: scale(0.99);
+}
+
+.card-tap:focus-visible, .row-tap:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .card-tap, .card-tap:hover, .card-tap:active,
+  .row-tap:active, .row-tap:hover .row-chev { transform: none !important; }
+  .card-tap:active { filter: brightness(0.96); }
+}
+
 /* ───────────────────────── dashboard text spacing
    Figma sets text at its "auto" line height (about 1.2 times the size), tighter
    than the web's usual 1.5. Inside the dashboard (.dash, on the shell) the text

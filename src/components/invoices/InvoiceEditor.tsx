@@ -18,6 +18,7 @@ import {
 } from "@/lib/invoices";
 import { cx } from "@/lib/utils";
 import { ClientDot } from "@/components/invoices/ClientDot";
+import { DeleteInvoice } from "@/components/invoices/DeleteInvoice";
 
 export interface ClientLite { id: string; name: string; email: string; phone: string; invoices: number }
 
@@ -159,6 +160,12 @@ export function InvoiceEditor({
         <SaveStatus status={status} error={error} />
         <span className="flex-1" />
         <span className="hidden sm:flex"><StatusPill status={shown} /></span>
+        {invStatus === "draft" && (
+          <DeleteInvoice id={initial.id} number={inv.number} demo={demo} aria-label="Delete draft"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-line bg-surface text-muted transition hover:border-[#F4C7C3] hover:bg-[#FEF3F2] hover:text-danger active:scale-95">
+            <Trash2 size={16} />
+          </DeleteInvoice>
+        )}
         <a href={publicUrl} target="_blank" rel="noopener noreferrer" aria-label="Preview"
           className="hidden items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold hover:bg-subtle lg:inline-flex">
           <Eye size={16} /> Preview
@@ -301,7 +308,7 @@ function WhoStep({ inv, patch, clients, client, onClientAdded, demo }: {
               {found.length > 0 && <p className="px-2 pb-1 pt-1.5 text-[11px] font-medium text-muted">Your clients</p>}
               {found.map((c) => (
                 <button key={c.id} type="button" onClick={() => { patch({ client_id: c.id }, 0); setPicking(false); }}
-                  className={cx("flex w-full items-center gap-2.5 rounded-[9px] p-2 text-left", c.id === inv.client_id ? "bg-subtle" : "hover:bg-app")}>
+                  className={cx("flex w-full items-center gap-2.5 rounded-[9px] p-2 text-left", c.id === inv.client_id ? "bg-subtle" : "row-tap")}>
                   <Avatar name={c.name} size={30} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-semibold">{c.name}</span>

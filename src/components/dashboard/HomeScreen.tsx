@@ -206,7 +206,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
                 {d.money.owing.length === 0
                   ? <p className="text-xs text-muted">Nobody owes you right now.</p>
                   : d.money.owing.map((o) => (
-                    <Link key={o.id} href={`${inv}/${o.id}`} className="flex items-center gap-2.5">
+                    <Link key={o.id} href={`${inv}/${o.id}`} className="row-tap -mx-2 flex items-center gap-2.5 rounded-[10px] px-2 py-1">
                       <ClientDot name={o.name} size={28} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] font-semibold">{o.name}</span>

@@ -626,7 +626,7 @@ function PagePanel({
               <li key={b.id} draggable={armed === b.id}
                 onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; onDragStart(b.id); }}
                 onDragEnter={() => onDragEnter(b.id)} onDragOver={(e) => e.preventDefault()} onDragEnd={onDragEnd}
-                className="flex items-center gap-2.5 rounded-xl border border-line bg-surface py-2 pl-1.5 pr-2.5 hover:border-ink/30">
+                className="row-tap flex items-center gap-2.5 rounded-xl border border-line bg-surface py-2 pl-1.5 pr-2.5">
                 <button type="button" aria-label="Drag to reorder" onMouseDown={() => onArm(b.id)} onMouseUp={() => onArm(null)} onTouchStart={() => onArm(null)}
                   className="cursor-grab rounded-md p-1 text-muted/60 hover:text-ink active:cursor-grabbing"><GripVertical size={16} /></button>
                 <button type="button" onClick={() => onSelect(b.id)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
@@ -851,7 +851,7 @@ function StylePanel({ block: b, layout, onPatch, track, finding = false, onFind 
               const on = isHalfWidth(b.size) === (o.value === "s");
               return (
                 <button key={o.value} type="button" onClick={() => onPatch({ size: o.value })} aria-pressed={on}
-                  className={cx("flex flex-col items-center gap-2 rounded-2xl border bg-surface px-2.5 py-3 text-center", on ? "border-2 border-ink" : "border-line hover:bg-app")}>
+                  className={cx("flex flex-col items-center gap-2 rounded-2xl border bg-surface px-2.5 py-3 text-center", on ? "border-2 border-ink" : "row-tap border-line")}>
                   <WidthDiagram half={o.value === "s"} />
                   <span className={cx("text-[13px]", on ? "font-semibold" : "font-medium")}>{o.label}</span>
                   <span className="text-[11px] leading-snug text-muted">{o.hint}</span>
@@ -965,7 +965,7 @@ function CardShadow({ b, onPatch }: { b: BlockRow; onPatch: (p: BlockPatch) => v
       <div className="grid grid-cols-4 gap-2">
         {opts.map(([k, label, sh]) => (
           <button key={k || "theme"} type="button" onClick={() => onPatch({ data: { shadow: k } })} aria-pressed={now === k}
-            className={cx("flex flex-col items-center gap-2 rounded-xl border bg-surface px-1 pb-2 pt-3 text-xs", now === k ? "border-2 border-ink font-semibold" : "border-line font-medium hover:bg-app")}>
+            className={cx("flex flex-col items-center gap-2 rounded-xl border bg-surface px-1 pb-2 pt-3 text-xs", now === k ? "border-2 border-ink font-semibold" : "row-tap border-line font-medium")}>
             <span className={cx("h-5 w-10 rounded-md border border-line bg-surface", k === "" && "border-dashed")} style={sh && sh !== "none" ? { boxShadow: sh } : undefined} />
             {label}
           </button>
@@ -1058,7 +1058,7 @@ function ColourField({ label, value, onChange }: { label: string; value: string;
   );
 }
 
-const choice = (on: boolean) => cx("flex flex-col items-center gap-1.5 rounded-2xl border bg-surface p-2.5 text-center", on ? "border-2 border-ink" : "border-line hover:border-ink/30");
+const choice = (on: boolean) => cx("flex flex-col items-center gap-1.5 rounded-2xl border bg-surface p-2.5 text-center", on ? "border-2 border-ink" : "row-tap border-line");
 
 /** Design: ready-made themes first, then fine-tuning. */
 function DesignPanel({
@@ -1096,7 +1096,7 @@ function DesignPanel({
             <div className="flex gap-2">
               {([["circle", "Circle"], ["rounded", "Rounded"], ["none", "No picture"]] as const).map(([k, label]) => (
                 <button key={k} type="button" aria-label={label} title={label} onClick={() => onTheme({ avatar: k })}
-                  className={cx("grid h-10 flex-1 place-items-center rounded-xl border bg-surface", (t.avatar ?? "circle") === k ? "border-2 border-ink" : "border-line hover:border-ink/30")}>
+                  className={cx("grid h-10 flex-1 place-items-center rounded-xl border bg-surface", (t.avatar ?? "circle") === k ? "border-2 border-ink" : "row-tap border-line")}>
                   {k === "none" ? <span className="text-xs font-medium text-muted">None</span> : <i className={cx("block h-4 w-4 bg-line", k === "circle" ? "rounded-full" : "rounded-md")} />}
                 </button>
               ))}
@@ -1245,7 +1245,7 @@ function DesignPanel({
             const on = t.bg === v.theme.bg && t.button === v.theme.button && t.font === v.theme.font;
             return (
               <button key={v.key} type="button" onClick={() => onTheme(v.theme)}
-                className={cx("flex flex-col items-center gap-1 rounded-xl border bg-surface p-1.5 text-center", on ? "border-2 border-ink" : "border-line hover:border-ink/30")}>
+                className={cx("flex flex-col items-center gap-1 rounded-xl border bg-surface p-1.5 text-center", on ? "border-2 border-ink" : "row-tap border-line")}>
                 <span className="flex h-[46px] w-full flex-col items-center gap-1 rounded-lg p-1.5" style={{ background: v.theme.bg }}>
                   <i className="block h-2.5 w-2.5 rounded-full" style={{ background: v.theme.accent }} />
                   {[0, 1].map((i) => <i key={i} className="block h-2 w-full" style={{ background: v.theme.button, borderRadius: Math.min(v.theme.radius, 6) }} />)}

@@ -1,4 +1,5 @@
 import { DashPage } from "@/components/dashboard/DashPage";
+import { LinksExplainer } from "@/components/links/LinksExplainer";
 import { LINK_TABS, SectionTabs } from "@/components/dashboard/SectionTabs";
 import { CreateLinkForm, LinksList, type LinkItem } from "@/components/links/LinksList";
 import { PlanNotice } from "@/components/PlanNotice";
@@ -28,6 +29,7 @@ export function LinksScreen({
             Your links keep working for everyone. New clicks are not counted until next month, or until you move to a bigger plan.
           </PlanNotice>
         )}
+        <LinksExplainer kind="short" base={base} />
         <CreateLinkForm host={host} protection={protection} demo={demo} />
         {links.length === 0
           ? <Empty title="No short links yet" body="Paste a web address above. Every link on your page also shows up here." />

@@ -6,7 +6,7 @@ import { PLATFORMS } from "@/lib/presets";
 import { loadEvents } from "@/lib/queries";
 import { requirePage } from "@/lib/session";
 
-export const metadata = { title: "Where you share" };
+export const metadata = { title: "Link tracking" };
 
 interface Bio { id: string; platform: string; label: string; tag: string }
 
@@ -35,7 +35,7 @@ export default async function BioLinks({ searchParams }: { searchParams: Promise
     };
   });
 
-  return <BioLinksScreen places={places} limit={limit} insight={placeTip(places)} error={error} platforms={PLATFORMS} />;
+  return <BioLinksScreen pageHost={pageUrl(page.username).replace(/^https?:\/\//, "")} places={places} limit={limit} insight={placeTip(places)} error={error} platforms={PLATFORMS} />;
 }
 
 /** One plain sentence comparing the places, as in Figma D3's dark bar. */

@@ -150,7 +150,7 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
                 <div className="grid grid-cols-2 gap-2.5">
                   {([true, false] as const).map((v) => (
                     <button key={String(v)} type="button" onClick={() => setAsIcon(v)} aria-pressed={asIcon === v}
-                      className={"rounded-2xl p-3.5 text-left " + (asIcon === v ? "border-2 border-ink" : "border border-line hover:bg-app")}>
+                      className={"rounded-2xl p-3.5 text-left " + (asIcon === v ? "border-2 border-ink" : "row-tap border border-line")}>
                       <span className="flex h-[86px] flex-col justify-center gap-2.5 rounded-xl bg-accent-soft px-2.5">
                         {v ? (
                           <>
@@ -230,7 +230,7 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
                     {platforms.map((o) => (
                       <li key={o.id}>
                         <button type="button" onClick={() => choose(o)} disabled={busy}
-                          className="group flex w-full flex-col items-center gap-2 rounded-2xl bg-app px-1 py-3 transition hover:-translate-y-0.5 hover:bg-subtle hover:shadow-md">
+                          className="group flex w-full flex-col items-center gap-2 card-tap rounded-2xl bg-app px-1 py-3 hover:bg-subtle">
                           <BrandTile k={o.platform!.key} size={44} />
                           <span className="max-w-full truncate px-1 text-[11px] font-semibold">{o.label}</span>
                         </button>
@@ -252,7 +252,7 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
                       return (
                         <li key={o.id} className={o.wide ? "col-span-2" : ""}>
                           <button type="button" onClick={() => choose(o)} disabled={busy} style={{ background: o.tint }}
-                            className="flex h-full min-h-[88px] w-full flex-col justify-between rounded-2xl p-3.5 text-left transition hover:-translate-y-0.5 hover:shadow-md">
+                            className="flex h-full min-h-[88px] w-full flex-col justify-between card-tap rounded-2xl p-3.5 text-left">
                             <span className="grid h-8 w-8 place-items-center rounded-full bg-white/80 text-ink">{Icon && <Icon size={16} />}</span>
                             <span className="mt-3 block">
                               <span className="block text-[14px] font-bold leading-tight">{o.label}</span>

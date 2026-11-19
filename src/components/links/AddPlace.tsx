@@ -8,7 +8,7 @@ import { PlaceTile } from "@/components/BrandIcon";
 import { cx } from "@/lib/utils";
 
 /**
- * "Add a place" on Where you share: pick where the link goes, optionally name
+ * "Add a place" on Link tracking: pick where the link goes, optionally name
  * it, and it gets its own tagged link. Styled like Figma's "Add to your page"
  * sheet (B4): a white rounded box, big title, a grid of brand tiles.
  */

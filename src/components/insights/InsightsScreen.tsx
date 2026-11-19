@@ -43,12 +43,12 @@ export function InsightsScreen({ d, base = "/dashboard", demo }: { d: InsightsDa
             {d.top.length === 0 ? (
               <p className="border-t border-line py-3 text-[13px] text-muted">No taps yet. When people tap your cards, the most tapped show here.</p>
             ) : d.top.map((l) => (
-              <Link key={l.id} href={`${base}/analytics/${l.id}${q}`} className="group flex items-center gap-2.5 border-t border-line py-[9px]">
+              <Link key={l.id} href={`${base}/analytics/${l.id}${q}`} className="row-tap group -mx-2 flex items-center gap-2.5 border-t border-line px-2 py-[9px]">
                 {l.tile ? <BrandTile k={l.tile} size={26} radius={7} />
                   : <span className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-[7px] bg-accent-soft text-xs font-bold text-accent">{(l.title || "?").slice(0, 1).toUpperCase()}</span>}
                 <span className="min-w-0 flex-1 truncate text-[13px] font-medium group-hover:underline">{l.title}</span>
                 <span className="text-[13px] font-semibold">{fmtNumber(l.taps)}</span>
-                <ChevronRight size={14} className="shrink-0 text-[#A3A198]" />
+                <ChevronRight size={14} className="row-chev shrink-0 text-[#A3A198]" />
               </Link>
             ))}
           </Panel>

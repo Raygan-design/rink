@@ -21,6 +21,7 @@ const COLS = "lg:grid-cols-[minmax(0,1fr)_112px_136px_96px_150px]";
 /** The ••• on each row: open, change, copy or remove it. */
 function RowMenu({ r, base, demo }: { r: InvoiceListRow; base: string; demo?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [del, setDel] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -39,6 +40,8 @@ function RowMenu({ r, base, demo }: { r: InvoiceListRow; base: string; demo?: bo
     <div ref={box} className="relative">
       <button type="button" onClick={() => setOpen(!open)} aria-label={`More for ${r.number}`} aria-expanded={open}
         className="grid h-7 w-7 place-items-center rounded-lg text-ink hover:bg-subtle"><MoreHorizontal size={17} /></button>
+      <DeleteInvoice open={del} onClose={() => setDel(false)} id={r.id} number={r.number} client={r.client || undefined} demo={demo}
+        paidLabel={r.paid > 0 ? money(r.currency, r.paid) : undefined} />
       {open && (
         <div className="absolute right-0 top-8 z-20 w-48 rounded-xl border border-line bg-surface p-1 shadow-lg">
           <Link href={r.href} className={item}><ExternalLink size={15} className="text-muted" /> Open</Link>
@@ -46,10 +49,9 @@ function RowMenu({ r, base, demo }: { r: InvoiceListRow; base: string; demo?: bo
           {act(duplicateInvoice, <><Copy size={15} className="text-muted" /> Make a copy</>)}
           {(r.status === "sent" || r.status === "overdue") && act(cancelInvoice, <><Ban size={15} /> Cancel invoice</>, `Cancel ${r.number}? Your client will see it is cancelled.`, true)}
           {(r.status === "draft" || r.status === "cancelled") && (
-            <DeleteInvoice id={r.id} number={r.number} client={r.client || undefined} demo={demo}
-              paidLabel={r.paid > 0 ? money(r.currency, r.paid) : undefined} className={cx(item, "text-danger")}>
+            <button type="button" onClick={() => { setOpen(false); setDel(true); }} className={cx(item, "text-danger")}>
               <Trash2 size={15} /> {r.status === "draft" ? "Delete draft" : "Delete invoice"}
-            </DeleteInvoice>
+            </button>
           )}
         </div>
       )}
@@ -94,7 +96,7 @@ export function InvoicesTable({ rows, currency, base, demo }: { rows: InvoiceLis
         {shown.length === 0 && <p className="px-5 py-10 text-center text-sm text-muted">{rows.length ? "No invoices match." : "No invoices yet."}</p>}
         <ul>
           {shown.map((r, i) => (
-            <li key={r.id} className={cx("group relative has-[[aria-expanded=true]]:z-30 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-3.5 hover:bg-app lg:min-h-16 lg:px-[18px] lg:py-[15px]", COLS, i > 0 && "border-t border-line", i === 0 && "max-lg:rounded-t-[20px]")}>
+            <li key={r.id} className={cx("group relative has-[[aria-expanded=true]]:z-30 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-3.5 row-tap lg:min-h-16 lg:px-[18px] lg:py-[15px]", COLS, i > 0 && "border-t border-line", i === 0 && "max-lg:rounded-t-[20px]")}>
               <Link href={r.href} aria-label={`Open ${r.number}`} className="absolute inset-0" />
               <div className="pointer-events-none flex min-w-0 items-center gap-2.5">
                 <ClientDot name={r.client} size={34} />

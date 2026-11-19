@@ -169,7 +169,7 @@ export function LinksList({ links, base = "/dashboard", demo }: { links: LinkIte
                 <span className="text-muted">{l.onPage ? "One for each card. Change them from Page." : "For flyers, stories and anywhere else."}</span>
               </div>
             )}
-            <div className="group relative flex items-center gap-3.5 border-t border-line px-5 py-3 first:border-t-0 hover:bg-app">
+            <div className="row-tap group relative flex items-center gap-3.5 border-t border-line px-5 py-3 first:border-t-0">
               <Link href={`${base}/analytics/${l.id}`} aria-label={`See insights for ${l.title}`} className="absolute inset-0" />
               <span className="pointer-events-none"><LinkIcon l={l} /></span>
               <div className="pointer-events-none flex min-w-0 flex-1 flex-col gap-0.5 lg:w-[330px] lg:flex-none">

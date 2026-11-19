@@ -6,9 +6,10 @@ import { DashPage } from "@/components/dashboard/DashPage";
 import { LINK_TABS, SectionTabs } from "@/components/dashboard/SectionTabs";
 import { CopyBtn } from "@/components/dashboard/CopyBtn";
 import { AddPlaceButton } from "@/components/links/AddPlace";
+import { LinksExplainer } from "@/components/links/LinksExplainer";
 import { cx, fmtNumber } from "@/lib/utils";
 
-/** Links · Where you share (Figma D3). */
+/** Links · Link tracking (Figma D3). */
 
 export interface PlaceRow {
   id: string;
@@ -37,7 +38,7 @@ function Spark({ values }: { values: number[] }) {
 }
 
 export function BioLinksScreen({
-  places, limit, insight, platforms, error, base = "/dashboard", demo,
+  places, limit, insight, platforms, error, base = "/dashboard", demo, pageHost,
 }: {
   places: PlaceRow[];
   /** when the plan's places are all used: "3 of 3 places used on Free. Starter gives you 10." */
@@ -45,6 +46,8 @@ export function BioLinksScreen({
   insight: string;
   platforms: { key: string; label: string; abbr: string; color: string }[];
   error?: string; base?: string; demo?: boolean;
+  /** "rinkbio.com/name", for the how-it-works example */
+  pageHost?: string;
 }) {
   const rated = places.filter((p) => p.visits >= 5);
   const best = rated.length >= 2 ? rated.reduce((a, b) => (b.taps / b.visits > a.taps / a.visits ? b : a)) : null;
@@ -53,11 +56,8 @@ export function BioLinksScreen({
       <div className="flex flex-col gap-4">
         {error && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{error}</p>}
 
-        <div className="flex flex-col gap-3.5 rounded-[20px] bg-accent-soft p-[18px] sm:flex-row sm:items-center">
-          <Sparkles size={20} className="hidden shrink-0 text-accent sm:block" />
-          <p className="flex-1 text-sm text-[#5A4A45]">Put a different link in each place you share your page, and see which place brings people in. Visitors still land on the same page.</p>
-          <AddPlaceButton platforms={platforms} disabled={!!limit} plansHref={`${base}/settings?tab=billing`} demo={demo} />
-        </div>
+        <LinksExplainer kind="track" base={base} pageHost={pageHost}
+          action={<AddPlaceButton platforms={platforms} disabled={!!limit} plansHref={`${base}/settings?tab=billing`} demo={demo} />} />
 
         {limit && (
           <div className="flex items-center gap-2.5 rounded-xl bg-[#FFF4D6] px-4 py-2.5 text-[13px] text-[#7A5A00]">
