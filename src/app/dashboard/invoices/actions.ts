@@ -166,11 +166,19 @@ export async function reopenInvoice(formData: FormData) {
   redirect(`/dashboard/invoices/${id}`);
 }
 
-/** Only drafts and cancelled invoices can be deleted; anything that was sent keeps its history. */
+/**
+ * Deletes an invoice and any money recorded on it. Drafts and cancelled ones
+ * can go from the list; a sent or paid one only from inside it, after a warning
+ * that its money comes off the totals (the form then sends sure=yes).
+ */
 export async function deleteInvoice(formData: FormData) {
   const { supabase } = await requirePage();
   const id = String(formData.get("id"));
-  await supabase.from("invoices").delete().eq("id", id).in("status", ["draft", "cancelled"]);
+  const sure = formData.get("sure") === "yes";
+  let q = supabase.from("invoices").delete().eq("id", id);
+  if (!sure) q = q.in("status", ["draft", "cancelled"]);
+  const { error } = await q;
+  if (error) redirect(`/dashboard/invoices/${id}?error=${encodeURIComponent(friendly(error.message))}`);
   touch();
   redirect("/dashboard/invoices");
 }

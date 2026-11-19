@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Check, ChevronDown, Copy, Home, Link2, LogOut, ReceiptText, Settings, Smartphone } from "lucide-react";
+import { BarChart3, Check, Copy, Home, Link2, LogOut, ReceiptText, Settings, Smartphone } from "lucide-react";
 import { signOut } from "@/app/(auth)/actions";
 import { Logo } from "@/components/Logo";
 import { ShareModal } from "@/components/editor/extras";
@@ -99,38 +99,17 @@ function LiveCard({ pageUrl, display, name }: { pageUrl: string; display: string
   );
 }
 
-/** Your name and plan at the bottom. The chevron opens Settings and Log out. */
+/** You at the bottom of the sidebar, with a log out button (Settings is already in the list above). */
 function UserMenu({ user, demo }: { user: NavUser; demo: boolean }) {
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", away);
-    document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
-  }, [open]);
-  const item = "flex w-full items-center gap-2.5 rounded-[9px] px-3 py-2 text-left text-[13px] font-medium hover:bg-app";
+  const out = "ml-auto grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-muted hover:bg-app hover:text-danger";
   return (
-    <div ref={box} className="relative">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu"
-        className="flex w-full items-center gap-2.5 rounded-[10px] px-2 pt-3 text-left">
-        <Avatar user={user} />
-        <span className="min-w-0 truncate text-[13px] font-semibold">{user.name}</span>
-        <span className="shrink-0 rounded-full bg-app px-2 py-[3px] text-[10px] font-semibold text-muted">{user.plan}</span>
-        <ChevronDown size={16} className={cx("ml-auto shrink-0 text-muted transition", open && "rotate-180")} />
-      </button>
-      {open && (
-        <div role="menu" className="absolute inset-x-0 bottom-full z-50 mb-2 rounded-[14px] border border-line bg-surface p-1.5 shadow-xl">
-          <Link role="menuitem" href={demo ? toDemo("/dashboard/settings") : "/dashboard/settings"} onClick={() => setOpen(false)} className={item}><Settings size={16} className="text-muted" /> Settings</Link>
-          {demo ? (
-            <span role="menuitem" className={cx(item, "text-danger")}><LogOut size={16} /> Log out</span>
-          ) : (
-            <form action={signOut}><button role="menuitem" type="submit" className={cx(item, "text-danger")}><LogOut size={16} /> Log out</button></form>
-          )}
-        </div>
-      )}
+    <div className="flex w-full items-center gap-2.5 px-2 pt-3">
+      <Avatar user={user} />
+      <span className="min-w-0 truncate text-[13px] font-semibold">{user.name}</span>
+      <span className="shrink-0 rounded-full bg-app px-2 py-[3px] text-[10px] font-semibold text-muted">{user.plan}</span>
+      {demo
+        ? <span aria-label="Log out" title="Log out" className={out}><LogOut size={16} /></span>
+        : <form action={signOut} className="ml-auto"><button type="submit" aria-label="Log out" title="Log out" className={out}><LogOut size={16} /></button></form>}
     </div>
   );
 }

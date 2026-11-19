@@ -43,9 +43,9 @@ function RowMenu({ r, base, demo }: { r: InvoiceListRow; base: string; demo?: bo
           <Link href={r.href} className={item}><ExternalLink size={15} className="text-muted" /> Open</Link>
           {r.status !== "cancelled" && <Link href={`${base}/${r.id}/edit`} className={item}><Pencil size={15} className="text-muted" /> Edit</Link>}
           {act(duplicateInvoice, <><Copy size={15} className="text-muted" /> Make a copy</>)}
-          {r.status === "draft"
-            ? act(deleteInvoice, <><Trash2 size={15} /> Delete draft</>, `Delete ${r.number}? This can't be undone.`, true)
-            : (r.status === "sent" || r.status === "overdue") && act(cancelInvoice, <><Ban size={15} /> Cancel invoice</>, `Cancel ${r.number}? Your client will see it is cancelled.`, true)}
+          {(r.status === "sent" || r.status === "overdue") && act(cancelInvoice, <><Ban size={15} /> Cancel invoice</>, `Cancel ${r.number}? Your client will see it is cancelled.`, true)}
+          {(r.status === "draft" || r.status === "cancelled") && act(deleteInvoice, <><Trash2 size={15} /> {r.status === "draft" ? "Delete draft" : "Delete invoice"}</>,
+            r.paid > 0 ? `Delete ${r.number}? The ${money(r.currency, r.paid)} you recorded on it comes off your total earnings. This can't be undone.` : `Delete ${r.number}? This can't be undone.`, true)}
         </div>
       )}
     </div>
@@ -79,14 +79,14 @@ export function InvoicesTable({ rows, currency, base, demo }: { rows: InvoiceLis
         </label>
       </div>
 
-      <div className="overflow-hidden rounded-[20px] border border-line bg-surface">
-        <div className={cx("hidden h-[38px] items-center gap-3 bg-app px-[18px] text-xs font-medium text-muted lg:grid", COLS)}>
+      <div className="rounded-[20px] border border-line bg-surface">
+        <div className={cx("hidden h-[38px] items-center gap-3 rounded-t-[20px] bg-app px-[18px] text-xs font-medium text-muted lg:grid", COLS)}>
           <span>Invoice</span><span>Amount</span><span>Due</span><span>Status</span><span />
         </div>
         {shown.length === 0 && <p className="px-5 py-10 text-center text-sm text-muted">{rows.length ? "No invoices match." : "No invoices yet."}</p>}
         <ul>
           {shown.map((r, i) => (
-            <li key={r.id} className={cx("group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-3.5 hover:bg-app lg:min-h-16 lg:px-[18px] lg:py-[15px]", COLS, i > 0 && "border-t border-line")}>
+            <li key={r.id} className={cx("group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-3.5 hover:bg-app lg:min-h-16 lg:px-[18px] lg:py-[15px]", COLS, i > 0 && "border-t border-line", i === 0 && "max-lg:rounded-t-[20px]")}>
               <Link href={r.href} aria-label={`Open ${r.number}`} className="absolute inset-0" />
               <div className="pointer-events-none flex min-w-0 items-center gap-2.5">
                 <ClientDot name={r.client} size={34} />
@@ -114,7 +114,7 @@ export function InvoicesTable({ rows, currency, base, demo }: { rows: InvoiceLis
           ))}
         </ul>
         {shown.length > 0 && (
-          <p className="flex h-11 items-center border-t border-line bg-app px-[18px] text-xs text-muted">
+          <p className="flex h-11 items-center rounded-b-[20px] border-t border-line bg-app px-[18px] text-xs text-muted">
             {shown.length === 1 ? "1 invoice" : `${shown.length} invoices`} · {money(currency, collected)} collected, {money(currency, out)} still out
           </p>
         )}

@@ -57,15 +57,15 @@ export function ClientsTable({ clients, selected, base, demo }: { clients: Clien
             className="w-full rounded-full border border-line bg-surface py-2 pl-9 pr-4 text-[13px] focus:border-ink" />
         </label>
       </div>
-      <div className="overflow-hidden rounded-[20px] border border-line bg-surface">
-        <div className="hidden grid-cols-[minmax(0,1fr)_70px_100px_100px_28px] gap-3 bg-app px-[18px] py-3 text-xs font-medium text-muted md:grid">
+      <div className="rounded-[20px] border border-line bg-surface">
+        <div className="hidden grid-cols-[minmax(0,1fr)_70px_100px_100px_28px] gap-3 rounded-t-[20px] bg-app px-[18px] py-3 text-xs font-medium text-muted md:grid">
           <span>Client</span><span>Invoices</span><span>Paid all time</span><span>Still waiting</span><span />
         </div>
         {shown.length === 0 && <p className="px-5 py-10 text-center text-sm text-muted">No clients match.</p>}
         <ul>
           {shown.map((c, i) => (
             <li key={c.id} className={cx("relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-3.5 md:grid-cols-[minmax(0,1fr)_70px_100px_100px_28px] md:px-[18px] md:py-3",
-              i > 0 && "border-t border-line", c.id === selected ? "bg-app" : "hover:bg-app")}>
+              i > 0 && "border-t border-line", i === shown.length - 1 && "rounded-b-[20px]", i === 0 && "max-md:rounded-t-[20px]", c.id === selected ? "bg-app" : "hover:bg-app")}>
               <Link href={`${base}/clients?c=${c.id}`} scroll={false} aria-label={`Open ${c.name}`} className="absolute inset-0" />
               <span className="pointer-events-none flex min-w-0 items-center gap-2.5">
                 <ClientDot name={c.name} size={30} />

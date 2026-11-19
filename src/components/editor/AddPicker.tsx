@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlignLeft, ArrowLeft, Clock, Heart, Hourglass, Image as ImageIcon, Link2, Loader2, MapPin, MessageCircle, Music, Play, Search, Type, X,
+  AlignLeft, ArrowLeft, Clock, Heart, Hourglass, Image as ImageIcon, Link2, Loader2, MapPin, MessageCircle, Music, Play, Plus, Search, Type, X,
 } from "lucide-react";
 import { BrandTile } from "@/components/BrandIcon";
 import { HandleInput } from "@/components/HandleInput";
@@ -71,7 +71,7 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
 
   useEffect(() => {
     if (!open) return;
-    setQuery(""); setStep(null); setValue(""); setError(""); setBusy(false); setAsIcon(false); setAllPlatforms(false);
+    setQuery(""); setStep(null); setValue(""); setError(""); setBusy(false); setAsIcon(true); setAllPlatforms(false);
     setTimeout(() => input.current?.focus(), 30);
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", esc);
@@ -140,6 +140,42 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
 
         {step ? (
           <form onSubmit={(e) => { e.preventDefault(); submitStep(); }} className="space-y-3 pb-2">
+            {/* a profile that can also be an icon (Figma B4b): the box, two pictures to pick from, then one wide button */}
+            {step.type === "platform" && api.addIcon && ICONABLE.has(step.p.key) ? (
+              <>
+                <HandleInput ref={input} size="lg" platform={step.p} value={value}
+                  left={<BrandTile k={step.p.key} size={26} />}
+                  onValue={(v) => { setValue(v); setError(""); const hit = detectPlatform(v); if (hit && hit.key !== step.p.key) setStep({ type: "platform", p: hit }); }} />
+                <p className="pt-2 text-[13px] font-semibold">Where should it show?</p>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {([true, false] as const).map((v) => (
+                    <button key={String(v)} type="button" onClick={() => setAsIcon(v)} aria-pressed={asIcon === v}
+                      className={"rounded-2xl p-3.5 text-left " + (asIcon === v ? "border-2 border-ink" : "border border-line hover:bg-app")}>
+                      <span className="flex h-[86px] flex-col justify-center gap-2.5 rounded-xl bg-accent-soft px-2.5">
+                        {v ? (
+                          <>
+                            <span className="flex items-center gap-2"><i className="grid h-[18px] w-[18px] place-items-center rounded-full bg-accent text-[8px] font-bold not-italic text-white">A</i><i className="block h-1.5 w-12 rounded-full bg-ink/15" /></span>
+                            <span className="flex items-center gap-1.5">
+                              <span className="grid h-[22px] w-[22px] place-items-center rounded-full bg-white ring-2 ring-accent"><BrandTile k={step.p.key} size={13} radius={4} /></span>
+                              {["tiktok", "youtube"].filter((k) => k !== step.p.key).map((k) => <span key={k} className="grid h-[22px] w-[22px] place-items-center rounded-full bg-white"><BrandTile k={k} size={13} radius={4} /></span>)}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="flex items-center gap-2 rounded-lg bg-white px-2.5 py-2 text-[11px] font-semibold"><BrandTile k={step.p.key} size={18} radius={5} /> Follow me on {step.p.label}</span>
+                        )}
+                      </span>
+                      <span className="mt-3 block text-[13px] font-semibold">{v ? "Icon under your name" : "A card on the page"}</span>
+                      <span className="mt-1 block text-xs text-muted">{v ? "Small and tidy. Best for profiles." : "Bigger. Shows clicks in Insights."}</span>
+                    </button>
+                  ))}
+                </div>
+                {error && <p role="alert" className="text-xs font-medium text-danger">{error}</p>}
+                <button disabled={busy || !value.trim()} className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent py-3 text-sm font-semibold text-white disabled:opacity-50">
+                  {busy ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />} Add {step.p.label}
+                </button>
+              </>
+            ) : (
+            <>
             <div className="flex items-center gap-2">
               {step.type === "platform" ? (
                 <HandleInput ref={input} className="flex-1" size="lg" platform={step.p} value={value}
@@ -160,21 +196,9 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
                 : step.p.key === "whatsapp" ? "Your number with the country code, like 2348012345678."
                 : step.p.key === "website" ? "Paste any web address." : "Just type your handle. You can also paste the full link."}
             </p>
-            {step.type === "platform" && api.addIcon && ICONABLE.has(step.p.key) && (
-              <div className="pt-1">
-                <p className="mb-2 text-[13px] font-semibold">Where should it show?</p>
-                <div className="grid grid-cols-2 gap-2.5">
-                  {([[false, "A card on the page", "Bigger, and shows clicks in Insights"], [true, "Icon under your name", "Small and tidy, best for profiles"]] as const).map(([v, t, d]) => (
-                    <button key={t} type="button" onClick={() => setAsIcon(v)}
-                      className={"rounded-2xl border p-3 text-left " + (asIcon === v ? "border-2 border-ink" : "border-line hover:bg-app")}>
-                      <span className="block text-[13px] font-semibold">{t}</span>
-                      <span className="mt-0.5 block text-[11.5px] text-muted">{d}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
             {error && <p role="alert" className="text-xs font-medium text-danger">{error}</p>}
+            </>
+            )}
           </form>
         ) : (
           <>

@@ -25,12 +25,13 @@ interface Event { at: string; title: string; sub: string; tone: Tone }
 
 /** One invoice after it is sent: how much is still owed, what has happened, and the money that came in. */
 export function InvoiceDetail({
-  inv, owner, pay, look, switchItems, publicUrl, clientStat, demo, base = "/dashboard/invoices", record,
+  inv, owner, pay, look, switchItems, publicUrl, clientStat, demo, base = "/dashboard/invoices", record, error,
 }: {
   inv: InvoiceRow; owner: PaperOwner; pay: PayMethod[]; look: InvoiceLook; switchItems: SwitchItem[];
   publicUrl: string; clientStat: ClientStat | null; demo?: boolean; base?: string;
   /** open "Mark as paid" straight away (from a notification) */
   record?: boolean;
+  error?: string;
 }) {
   const today = todayISO();
   const status = shownStatus(inv, today);
@@ -89,6 +90,7 @@ export function InvoiceDetail({
       </>}
     >
 
+      {error && <p role="alert" className="mb-4 rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{error}</p>}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_336px]">
         <div className="min-w-0 space-y-4">
           {/* how much */}
@@ -205,7 +207,17 @@ export function InvoiceDetail({
             {inv.status === "cancelled"
               ? act(reopenInvoice, <><RotateCcw size={14} /> Open it again</>, cx(ghost, "text-xs"))
               : inv.status !== "paid" && act(cancelInvoice, <>Cancel this invoice</>, "inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-[13px] font-semibold text-danger hover:brightness-95", `Cancel ${inv.number}? Your client will see it was cancelled. You can open it again later.`)}
-            {(inv.status === "cancelled" || inv.status === "draft") && act(deleteInvoice, <><Trash2 size={14} /> Delete</>, "inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-danger hover:bg-[#FEF3F2]", `Delete ${inv.number} for good? This can’t be undone.`)}
+            {demo
+              ? <button type="button" className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-danger hover:bg-[#FEF3F2]"><Trash2 size={14} /> Delete this invoice</button>
+              : <form action={deleteInvoice}>
+                  <input type="hidden" name="id" value={inv.id} /><input type="hidden" name="sure" value="yes" />
+                  <ConfirmButton className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-danger hover:bg-[#FEF3F2]"
+                    question={paid > 0
+                      ? `Delete ${inv.number} for good? The ${m(paid)} you recorded on it comes off your total earnings, and your client's link stops working. This can't be undone.`
+                      : `Delete ${inv.number} for good? ${inv.status === "draft" ? "" : "Your client's link stops working. "}This can't be undone.`}>
+                    <Trash2 size={14} /> Delete this invoice
+                  </ConfirmButton>
+                </form>}
           </section>
         </div>
       </div>
