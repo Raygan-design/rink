@@ -6,7 +6,6 @@ import { CreditCard, Globe, LogOut, User } from "lucide-react";
 import { connectGoogle, signOut } from "@/app/(auth)/actions";
 import { deleteAccount, sendPasswordLink, type SettingsState } from "@/app/dashboard/settings/actions";
 import { GoogleIcon } from "@/components/GoogleIcon";
-import { BillingPlans } from "@/components/settings/BillingPlans";
 import type { Currency } from "@/lib/currency";
 import { bestSavingFor, PLANS, priceLabel } from "@/lib/plans";
 import { cx } from "@/lib/utils";
@@ -216,7 +215,7 @@ export function PhonePlan({ plan, line, open: first, currency }: { plan: string;
         </span>
         <span className="mt-2.5 block text-[13px] text-[#A9A79E]">{line}</span>
       </button>
-      {open && <div className="mt-3.5"><BillingPlans narrow currency={currency} /></div>}
+      {open && <div className="mt-3.5"><PlansGrid currency={currency} current={plan} /></div>}
     </div>
   );
 }

@@ -70,14 +70,17 @@ export function InvoicesTable({ rows, currency, base, demo }: { rows: InvoiceLis
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
+        {/* on a phone the chips are one row you can swipe */}
+        <div className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
         {FILTERS.filter(([f]) => f !== "cancelled" || count(f) > 0).map(([f, label]) => (
           <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f}
-            className={cx("inline-flex h-[34px] items-center gap-1.5 rounded-full border px-3.5 text-[13px]", filter === f ? "border-ink bg-ink text-white" : "border-line bg-surface hover:bg-app")}>
+            className={cx("inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px]", filter === f ? "border-ink bg-ink text-white" : "border-line bg-surface hover:bg-app")}>
             <span className="font-semibold">{label}</span><span className={filter === f ? "text-white" : "text-muted"}>{count(f)}</span>
           </button>
         ))}
-        <label className="relative ml-auto w-full sm:w-[217px]">
+        </div>
+        <label className="relative w-full sm:ml-auto sm:w-[217px]">
           <Search size={15} className="pointer-events-none absolute left-[13px] top-1/2 -translate-y-1/2 text-muted" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or number" aria-label="Search invoices"
             className="h-[34px] w-full rounded-full border border-line bg-surface pl-9 pr-3.5 text-[13px] placeholder:text-muted focus:border-ink" />

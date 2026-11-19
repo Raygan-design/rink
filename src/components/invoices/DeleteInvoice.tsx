@@ -36,8 +36,8 @@ export function DeleteInvoice({ id, number, client, paidLabel, changes = [], dem
               <h2 className="font-display text-[22px] font-bold">Delete {number}?</h2>
               <p className="text-sm text-muted">
                 {careful
-                  ? <>This removes the invoice and the {paidLabel} you recorded on it. Your total earnings go down by {paidLabel}{client ? <>, and the link {client} has stops working</> : null}.</>
-                  : <>This removes the invoice for good{client ? <> and the link {client} has stops working</> : null}. It can&apos;t be undone.</>}
+                  ? <>This removes the invoice and the {paidLabel} you recorded on it. Your total earnings go down by {paidLabel}{client ? <>, and the link you sent {client} stops working</> : null}.</>
+                  : <>This removes the invoice for good{client ? <>, and the link you sent {client} stops working</> : null}. It can&apos;t be undone.</>}
               </p>
             </div>
             {careful && changes.length > 0 && (
