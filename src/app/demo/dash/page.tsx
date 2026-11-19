@@ -8,7 +8,7 @@ export default function DemoHome() {
   const url = DEMO_PAGE_URL;
   return (
     <HomeScreen demo base={DEMO_BASE} d={{
-      title: "Good afternoon, Zuri", url, name: "Zuri Bloom",
+      title: "Good afternoon, Reagan’s Babe", url, name: "Reagan’s Babe",
       planChip: "Free · 312 of 1,000 clicks this month",
       page, blocks: demoBlocks(), cardsLine: "6 cards · Sunrise look",
       steps: [

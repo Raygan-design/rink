@@ -39,7 +39,8 @@ export function PublicInvoice({
   const left = Math.max(0, total - paid);
   const due = dueText({ status: inv.status, due_date: inv.due_date, paid_at: paidAt, cancelled_at: cancelledAt });
   const canSay = inv.status === "sent" && !preview;
-  const first = owner.name.split(" ")[0] || owner.name;
+  // "How to pay Ama"; a name like "Reagan’s Babe" stays whole
+  const first = /['’]s$/.test(owner.name.split(" ")[0] ?? "") ? owner.name : owner.name.split(" ")[0] || owner.name;
 
   const tell = async () => {
     if (demo) { setSaid(true); return; }

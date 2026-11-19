@@ -4,7 +4,7 @@ import { DEFAULT_THEME } from "@/lib/types";
 /** Sample content so the product can be previewed without a database. */
 export function demoPage(layout: Layout): PageRow {
   return {
-    id: "demo", owner: "demo", username: "reagansbabe", display_name: "Zuri Bloom",
+    id: "demo", owner: "demo", username: "reagansbabe", display_name: "Reagan’s Babe",
     bio: "Afrosoul singer in Lagos. New single out Friday.", avatar_url: null,
     layout, use_case: "musician", theme: DEFAULT_THEME, published: true,
     socials: [

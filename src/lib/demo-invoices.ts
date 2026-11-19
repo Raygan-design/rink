@@ -11,14 +11,14 @@ export const DEMO_BILLING: Required<Billing> = cleanBilling({
   currency: "GHS",
   dueDays: 14,
   pay: [
-    { id: "mtn", kind: "mobile_money", label: "MTN Mobile Money", details: "024 123 4567 · Zuri Bloom" },
-    { id: "absa", kind: "bank", label: "Absa bank transfer", details: "0123456789 · Zuri Bloom" },
+    { id: "mtn", kind: "mobile_money", label: "MTN Mobile Money", details: "024 123 4567 · Reagan’s Babe" },
+    { id: "absa", kind: "bank", label: "Absa bank transfer", details: "0123456789 · Reagan’s Babe" },
     { id: "telecel", kind: "mobile_money", label: "Telecel Cash", details: "020 765 4321" },
     { id: "link", kind: "link", label: "Pay online", details: "paystack.com/pay/reagansbabe" },
   ],
 });
 
-export const DEMO_OWNER = { name: "Zuri Bloom", tagline: "Photographer · Accra", avatar: null };
+export const DEMO_OWNER = { name: "Reagan’s Babe", tagline: "Photographer · Accra", avatar: null };
 
 const client = (id: string, name: string, email: string, phone: string, since: number): ClientRow =>
   ({ id, owner: "demo", name, email, phone, note: "", created_at: at(ago(since)) });

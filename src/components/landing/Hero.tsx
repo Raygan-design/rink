@@ -75,8 +75,8 @@ export function Hero({ sample }: { sample: { page: PageRow; blocks: BlockRow[]; 
           <div className={cx("absolute w-[290px] rounded-[18px] border border-line bg-surface shadow-[0_14px_36px_rgba(20,19,15,0.12)] transition-all duration-[400ms] ease-in-out",
             inv ? "left-[11px] top-[40px] z-30 rotate-0 min-[390px]:left-[26px] lg:left-[157px] lg:top-[60px]" : "left-[11px] top-[60px] z-0 -rotate-[5deg] opacity-0 min-[390px]:left-[40px] lg:left-[318px] lg:top-[70px] lg:opacity-100")}>
             <div className="flex items-center gap-2 rounded-t-[18px] bg-accent px-4 py-3.5 text-white">
-              <span className="grid h-[26px] w-[26px] place-items-center rounded-full bg-surface font-display text-xs font-bold text-accent">Z</span>
-              <span className="font-display text-[13px] font-bold">Zuri Bloom</span><span className="ml-auto text-[11px] font-semibold">INV-0012</span>
+              <span className="grid h-[26px] w-[26px] place-items-center rounded-full bg-surface font-display text-xs font-bold text-accent">R</span>
+              <span className="font-display text-[13px] font-bold">Reagan’s Babe</span><span className="ml-auto text-[11px] font-semibold">INV-0012</span>
             </div>
             <div className="flex flex-col gap-2.5 px-4 pb-4 pt-3.5">
               <div className="flex items-start">
