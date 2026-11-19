@@ -9,9 +9,9 @@ export default function DemoBioLinks() {
       limit="3 of 3 places used on Free. Starter gives you 10."
       insight="TikTok brings fewer visits than Instagram, but TikTok visitors tap 24% more. Try pinning your video for them."
       places={[
-        { id: "1", key: "instagram", label: "Instagram bio", abbr: "IG", color: "#E1306C", url: "https://rinkbio.com/ayo/ig", visits: 742, taps: 188, spark: [8, 10, 9, 14, 15, 18, 22] },
-        { id: "2", key: "tiktok", label: "TikTok bio", abbr: "TT", color: "#14130F", url: "https://rinkbio.com/ayo/tt", visits: 318, taps: 97, spark: [5, 8, 10, 12, 14, 19, 22] },
-        { id: "3", key: "youtube", label: "YouTube description", abbr: "YT", color: "#FF0033", url: "https://rinkbio.com/ayo/yt", visits: 96, taps: 14, spark: [9, 13, 8, 12, 19, 13, 12] },
+        { id: "1", key: "instagram", label: "Instagram bio", abbr: "IG", color: "#E1306C", url: "https://rinkbio.com/reagansbabe/ig", visits: 742, taps: 188, spark: [8, 10, 9, 14, 15, 18, 22] },
+        { id: "2", key: "tiktok", label: "TikTok bio", abbr: "TT", color: "#14130F", url: "https://rinkbio.com/reagansbabe/tt", visits: 318, taps: 97, spark: [5, 8, 10, 12, 14, 19, 22] },
+        { id: "3", key: "youtube", label: "YouTube description", abbr: "YT", color: "#FF0033", url: "https://rinkbio.com/reagansbabe/yt", visits: 96, taps: 14, spark: [9, 13, 8, 12, 19, 13, 12] },
       ]} />
   );
 }

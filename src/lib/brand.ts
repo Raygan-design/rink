@@ -21,6 +21,8 @@ export const RESERVED_USERNAMES = new Set([
   "dashboard", "onboarding", "login", "signup", "forgot-password", "reset-password",
   "auth", "api", "l", "link", "i", "invoice", "invoices", "demo", "settings", "admin", "static", "_next",
   "help", "support", "terms", "privacy", "about", "pricing", "blog", "app",
+  // the made-up person in every example on the site (src/app/reagansbabe)
+  "reagansbabe",
 ]);
 
 export function pageUrl(username: string, tag?: string) {

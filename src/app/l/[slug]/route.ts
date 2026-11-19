@@ -11,6 +11,8 @@ import type { LinkRow } from "@/lib/types";
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  // the made-up short links in the examples (rinkbio.com/l/reagansbabe-video)
+  if (slug.toLowerCase().startsWith("reagansbabe-")) return NextResponse.redirect(new URL("/reagansbabe", req.url));
   const go = (state: string) => NextResponse.redirect(new URL(`/link/${state}`, req.url));
   if (!hasAdmin()) return go("not-found");
 

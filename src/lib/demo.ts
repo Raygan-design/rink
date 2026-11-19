@@ -4,13 +4,13 @@ import { DEFAULT_THEME } from "@/lib/types";
 /** Sample content so the product can be previewed without a database. */
 export function demoPage(layout: Layout): PageRow {
   return {
-    id: "demo", owner: "demo", username: "ayorivers", display_name: "Ayo Rivers",
+    id: "demo", owner: "demo", username: "reagansbabe", display_name: "Zuri Bloom",
     bio: "Afrosoul singer in Lagos. New single out Friday.", avatar_url: null,
     layout, use_case: "musician", theme: DEFAULT_THEME, published: true,
     socials: [
-      { platform: "instagram", url: "https://instagram.com/ayorivers" },
-      { platform: "tiktok", url: "https://tiktok.com/@ayorivers" },
-      { platform: "youtube", url: "https://youtube.com/@ayorivers" },
+      { platform: "instagram", url: "https://instagram.com/reagansbabe" },
+      { platform: "tiktok", url: "https://tiktok.com/@reagansbabe" },
+      { platform: "youtube", url: "https://youtube.com/@reagansbabe" },
     ], created_at: new Date().toISOString(),
   };
 }

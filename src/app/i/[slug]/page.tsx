@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { BRAND } from "@/lib/brand";
 import { shareText } from "@/lib/invoice-share";
 import { PublicInvoice } from "@/components/invoices/PublicInvoice";
@@ -50,6 +50,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 /** The invoice link a client opens. No account needed. Drafts are only visible to their owner. */
 export default async function InvoiceLink({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ print?: string }> }) {
   const [{ slug }, { print }] = await Promise.all([params, searchParams]);
+  // the made-up invoices on the landing page (rinkbio.com/i/reagansbabe-0011)
+  if (slug.toLowerCase().startsWith("reagansbabe-")) redirect("/reagansbabe");
   const found = await load(slug);
   if (!found) notFound();
   const { admin, inv, page } = found;

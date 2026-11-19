@@ -11,14 +11,14 @@ export const DEMO_BILLING: Required<Billing> = cleanBilling({
   currency: "GHS",
   dueDays: 14,
   pay: [
-    { id: "mtn", kind: "mobile_money", label: "MTN Mobile Money", details: "024 123 4567 · Ayo Rivers" },
-    { id: "absa", kind: "bank", label: "Absa bank transfer", details: "0123456789 · Ayo Rivers" },
+    { id: "mtn", kind: "mobile_money", label: "MTN Mobile Money", details: "024 123 4567 · Zuri Bloom" },
+    { id: "absa", kind: "bank", label: "Absa bank transfer", details: "0123456789 · Zuri Bloom" },
     { id: "telecel", kind: "mobile_money", label: "Telecel Cash", details: "020 765 4321" },
-    { id: "link", kind: "link", label: "Pay online", details: "paystack.com/pay/ayorivers" },
+    { id: "link", kind: "link", label: "Pay online", details: "paystack.com/pay/reagansbabe" },
   ],
 });
 
-export const DEMO_OWNER = { name: "Ayo Rivers", tagline: "Photographer · Accra", avatar: null };
+export const DEMO_OWNER = { name: "Zuri Bloom", tagline: "Photographer · Accra", avatar: null };
 
 const client = (id: string, name: string, email: string, phone: string, since: number): ClientRow =>
   ({ id, owner: "demo", name, email, phone, note: "", created_at: at(ago(since)) });
@@ -39,7 +39,7 @@ const pay = (invoice_id: string, amount: number, daysAgo: number, method: PaidBy
 function inv(o: Partial<InvoiceRow> & { id: string; number: string; client_id: string; items: InvoiceItem[]; made: number }): InvoiceRow {
   const c = DEMO_CLIENTS.find((x) => x.id === o.client_id)!;
   return {
-    owner: "demo", slug: `ayo-${o.number.slice(-4)}`, status: "sent", currency: "GHS",
+    owner: "demo", slug: `reagansbabe-${o.number.slice(-4)}`, status: "sent", currency: "GHS",
     issue_date: ago(o.made), due_date: addDays(ago(o.made), 14), discount: 0, tax_percent: 0, deposit_percent: 0,
     note: "Thank you! Please use the invoice number as the reference.", pay_ids: ["mtn", "absa"],
     sent_at: at(ago(o.made)), first_seen_at: null, views: 0, paid_at: null, cancelled_at: null, client_says_paid_at: null,

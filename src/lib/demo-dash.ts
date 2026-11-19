@@ -9,8 +9,8 @@ import type { ShownNote } from "@/components/dashboard/NotificationBell";
  */
 
 export const DEMO_BASE = "/demo/dash";
-export const DEMO_USER: NavUser = { name: "Ayo Rivers", avatar: null, accent: "#FF5A36", plan: "Free" };
-export const DEMO_PAGE_URL = "https://rinkbio.com/ayo";
+export const DEMO_USER: NavUser = { name: "Zuri Bloom", avatar: null, accent: "#FF5A36", plan: "Free" };
+export const DEMO_PAGE_URL = "https://rinkbio.com/reagansbabe";
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 
