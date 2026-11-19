@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  AlignLeft, ArrowDown, ArrowUp, Camera, Check, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, Eye, EyeOff, GripVertical, Heart, Hourglass,
+  AlignLeft, ArrowDown, ArrowUp, Camera, Check, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, Eye, EyeOff, GripVertical, Heart, Hourglass, Move,
   ChevronDown, Image as ImageIcon, Link2, Loader2, Lock, MapPin, MessageCircle, Music, Play, Plus, Share2, Trash2, Type, Undo2, X,
 } from "lucide-react";
 import {
@@ -13,6 +13,7 @@ import {
 import { BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
 import { CopyButton } from "@/components/CopyButton";
 import { AddPicker } from "@/components/editor/AddPicker";
+import { useCardDrag } from "@/components/editor/useCardDrag";
 import { ShareModal, SocialsEditor } from "@/components/editor/extras";
 import { useCrop, type CropShape } from "@/components/PhotoCrop";
 import { PublicPage } from "@/components/public/PublicPage";
@@ -274,6 +275,25 @@ export function PageEditor({
     });
   };
 
+  // drag cards on the page itself (Figma B · "Drag to rearrange")
+  const pageRoot = useRef<HTMLDivElement>(null);
+  const [moveHintDone, setMoveHintDone] = useState(true);
+  useEffect(() => { try { setMoveHintDone(localStorage.getItem("rink-move-hint") === "1"); } catch { setMoveHintDone(false); } }, []);
+  const moveTo = (id: string, over: string, after: boolean) => {
+    setBlocks((bs) => {
+      const a = bs.findIndex((b) => b.id === id);
+      if (a < 0) return bs;
+      const rest = bs.filter((b) => b.id !== id);
+      const t = rest.findIndex((b) => b.id === over);
+      if (t < 0) return bs;
+      const at = t + (after ? 1 : 0);
+      if (at === a) return bs;  // already there
+      const next = [...rest];
+      next.splice(at, 0, bs[a]);
+      return next;
+    });
+  };
+
   // ───── website picture: looked up after a link is added; the server saves it, this just shows it
   const [finding, setFinding] = useState<string | null>(null);
   const findPreview = async (id: string, choose = false): Promise<"found" | "none" | "error"> => {
@@ -355,8 +375,19 @@ export function PageEditor({
     );
   };
 
+  const dragging = useCardDrag({
+    root: pageRoot, scroller: canvasRef, enabled: mode === "content" && blocks.length > 1,
+    onMove: moveTo,
+    onDrop: () => {
+      persistOrder(blocksRef.current);
+      say("Saved");
+      setMoveHintDone(true);
+      try { localStorage.setItem("rink-move-hint", "1"); } catch { /* private mode */ }
+    },
+  });
+
   const edit = {
-    selected, flash,
+    selected, flash, dragging,
     onSelect: (id: string) => { setSelected(id); setMode("content"); setProfileSheet(false); },
     onProfile: () => { setSelected(null); setMode("content"); setProfileSheet(true); document.getElementById("panel-profile")?.scrollIntoView({ behavior: "smooth", block: "start" }); },
     toolbar,
@@ -427,12 +458,18 @@ export function PageEditor({
             </div>
           ) : <div className="hidden items-center justify-center gap-2 pt-9 text-xs text-muted lg:flex" onClick={(e) => e.stopPropagation()}>
             <ViewingAs onPick={(v) => { setVisitor(v); setSelected(null); setMode("smart"); }} />
-            {sel ? <span>Editing: {titleOf(sel)}</span> : "Tap any card on the page to edit it"}
+            {sel ? <span>Editing: {titleOf(sel)}</span> : <span className="inline-flex items-center gap-1.5"><Move size={13} /> Click a card to edit it. Drag to move it.</span>}
           </div>}
+          {/* phones: how to move a card, until they've done it once */}
+          {!smartView && !sel && !dragging && !moveHintDone && blocks.length > 1 && (
+            <span className="pointer-events-none absolute left-4 top-1.5 z-10 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-surface px-3 py-1 text-xs font-semibold text-ink shadow-[0_2px_8px_rgba(20,19,15,0.12)] lg:hidden">
+              <Move size={13} /> Hold a card to move it
+            </span>
+          )}
           <div className={cx("mx-auto lg:mb-5 lg:mt-3.5 lg:w-[340px] lg:overflow-hidden lg:rounded-[44px] lg:border-8 lg:border-ink lg:bg-ink lg:shadow-xl",
             smartView && "my-4 w-[min(380px,calc(100%-32px))] overflow-hidden rounded-[34px] border-[7px] border-ink bg-ink shadow-xl")}>
             {/* the page is laid out at real phone width (390) and shrunk to fit the 340 frame, as in Figma B1 */}
-            <div className={cx("grid lg:min-h-[847px] lg:w-[390px] lg:overflow-hidden lg:rounded-[43px] lg:[zoom:0.8308]", smartView ? "min-h-[560px] overflow-hidden rounded-[27px]" : "min-h-[calc(100dvh-170px)]")} onClick={(e) => e.stopPropagation()}>
+            <div ref={pageRoot} className={cx("edit-canvas grid lg:min-h-[847px] lg:w-[390px] lg:overflow-hidden lg:rounded-[43px] lg:[zoom:0.8308]", smartView ? "min-h-[560px] overflow-hidden rounded-[27px]" : "min-h-[calc(100dvh-170px)]")} onClick={(e) => e.stopPropagation()}>
               {smartView
                 ? <PublicPage page={page} blocks={smartView.blocks} greeting={smartView.greeting} preview />
                 : <PublicPage page={page} blocks={blocks} preview edit={edit} />}

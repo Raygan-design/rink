@@ -1,8 +1,8 @@
 import { changeEmail, changeUsername, saveName } from "@/app/dashboard/settings/actions";
-import { Avatar, type NavUser } from "@/components/dashboard/DashNav";
+import type { NavUser } from "@/components/dashboard/DashNav";
 import { DashPage } from "@/components/dashboard/DashPage";
 import {
-  DeleteAccount, FieldItem, FieldRow, GoogleField, LogOutItem, PasswordField, PhonePlan, PlanCard, PlansGrid, SettingsNav,
+  DeleteAccount, FieldRow, GoogleField, LogOutItem, PasswordField, PlanCard, PlansGrid, SettingsNav,
   type FieldProps, type SettingsTab, type Usage,
 } from "@/components/settings/SettingsParts";
 import { CURRENCIES } from "@/lib/currency";
@@ -37,12 +37,11 @@ export function SettingsScreen({ d, tab = "account", base = "/dashboard", demo }
     link: { label: "Your link", value: link, name: "username", prefix: d.host, maxLength: 30, action: changeUsername, demo,
       warn: `Your old link, ${link}, stops working once you change it.` },
   };
-  const group = "overflow-hidden rounded-[18px] border border-line bg-surface [&>*+*]:border-t [&>*+*]:border-line";
-  const label = "mb-2 text-[11px] font-bold text-muted";
   return (
     <DashPage demo={demo} title="Settings" max="max-w-none">
-      {/* computer: the list on the left opens one page at a time (Figma D6, D6b, D6c) */}
-      <div className="hidden gap-6 md:flex">
+      {/* one layout on every screen (Figma D6, D6b, D6c and Phone · Settings): the three
+          pages are a list on the left on a computer and a row of tabs on a phone */}
+      <div className="flex flex-col gap-4 md:flex-row md:gap-6">
         <SettingsNav tab={tab} base={base} demo={demo} />
         <div className="flex w-full max-w-[700px] min-w-0 flex-col gap-4">
           {tab === "account" && (
@@ -56,6 +55,8 @@ export function SettingsScreen({ d, tab = "account", base = "/dashboard", demo }
                 <GoogleField connected={d.hasGoogle} demo={demo} />
               </section>
               <DeleteAccount username={d.username} demo={demo} />
+              {/* phones: Log out lives here, the computer has it in the list on the left */}
+              <div className="overflow-hidden rounded-[20px] border border-line bg-surface text-danger md:hidden"><LogOutItem demo={demo} /></div>
             </>
           )}
           {tab === "billing" && (
@@ -106,43 +107,6 @@ export function SettingsScreen({ d, tab = "account", base = "/dashboard", demo }
         </div>
       </div>
 
-      {/* phone */}
-      <div className="-mx-1 flex flex-col gap-3.5 md:hidden">
-        <section className="flex items-center gap-[13px] rounded-[18px] border border-line bg-surface p-4">
-          <Avatar user={d.user} size={52} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-display text-base font-bold">{d.name}</p>
-            <p className="mt-[3px] truncate text-xs text-muted">{d.email}</p>
-          </div>
-        </section>
-        <PhonePlan plan={d.plan} line={d.planLine} open={tab === "billing"} currency={d.currency} />
-        <div>
-          <p className={label}>YOUR PAGE</p>
-          <div className={group}>
-            <FieldItem {...fields.link} />
-            <FieldItem {...fields.name} />
-            <div className="flex items-center gap-2.5 px-4 py-3.5">
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold">Custom domain</span>
-                <span className="mt-0.5 block text-xs text-muted">Coming to Pro</span>
-              </span>
-              <span className="text-[11px] font-bold text-muted">SOON</span>
-            </div>
-          </div>
-        </div>
-        <div>
-          <p className={label}>ACCOUNT</p>
-          <div className={group}>
-            <FieldItem {...fields.email} />
-            <PasswordField phone lastChanged={d.lastChanged} hasPassword={d.hasPassword} demo={demo} />
-            <GoogleField phone connected={d.hasGoogle} demo={demo} />
-          </div>
-        </div>
-        <div className={group}>
-          <LogOutItem demo={demo} />
-          <DeleteAccount phone username={d.username} demo={demo} />
-        </div>
-      </div>
     </DashPage>
   );
 }

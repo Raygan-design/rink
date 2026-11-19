@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { createClient, hasSupabase } from "@/lib/supabase/server";
+import { hasSupabase } from "@/lib/supabase/server";
+import { requirePage } from "@/lib/session";
 
 /**
  * Your picture at the top right on a phone. It opens Settings, which has no
@@ -7,14 +8,11 @@ import { createClient, hasSupabase } from "@/lib/supabase/server";
  */
 export async function MeButton() {
   if (!hasSupabase()) return null;
-  const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return null;
-  const { data: page } = await supabase.from("pages").select("display_name, username, avatar_url, theme").eq("owner", auth.user.id).maybeSingle();
-  if (!page) return null;
+  // the same check the screen already did on this request, not a new trip
+  const { page } = await requirePage();
   const name = page.display_name || page.username || "?";
   return (
-    <Link href="/dashboard/settings" aria-label="Settings and your account" className="shrink-0 md:hidden">
+    <Link href="/dashboard/settings" aria-label="Settings and your account" className="-m-1.5 shrink-0 p-1.5 md:hidden">
       {page.avatar_url
         // eslint-disable-next-line @next/next/no-img-element
         ? <img src={page.avatar_url} alt="" className="h-8 w-8 rounded-full object-cover" />

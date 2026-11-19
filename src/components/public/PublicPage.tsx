@@ -35,6 +35,8 @@ export interface EditMode {
   onProfile?: () => void;
   /** small toolbar shown on the selected card */
   toolbar?: (b: BlockRow) => ReactNode;
+  /** the card being dragged to a new place: its spot shows a dashed outline */
+  dragging?: string | null;
 }
 
 export function isLive(b: BlockRow, now = Date.now()) {
@@ -78,6 +80,7 @@ export function Tile({ b, variant, page, tag, preview, edit }: { b: BlockRow; va
   const sel = edit?.selected === b.id;
   const editProps = edit ? {
     "data-card": b.id,
+    ...(edit.dragging === b.id ? { "data-dragging": "" } : {}),
     onClick: (e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); edit.onSelect(b.id); },
     role: "button" as const, tabIndex: 0,
     onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); edit.onSelect(b.id); } },
@@ -86,7 +89,7 @@ export function Tile({ b, variant, page, tag, preview, edit }: { b: BlockRow; va
   const badge = edit && !isLive(b)
     ? <span className="absolute left-2 top-2 z-10 rounded-full bg-ink px-2 py-0.5 text-[10px] font-semibold text-white">{b.visible ? "Scheduled" : "Hidden · only you see it"}</span>
     : null;
-  const tools = edit && sel && edit.toolbar ? <div className="absolute right-2 top-2 z-20" onClick={(e) => e.stopPropagation()}>{edit.toolbar(b)}</div> : null;
+  const tools = edit && sel && edit.toolbar && !edit.dragging ? <div data-no-drag className="absolute right-2 top-2 z-20" onClick={(e) => e.stopPropagation()}>{edit.toolbar(b)}</div> : null;
   // Video and music cards play by default. A pasted link plays only when its style is "Video player".
   const playable = b.kind === "video" || b.kind === "music"
     ? !b.data.look || b.data.look === "player"
@@ -339,7 +342,8 @@ export function PublicPage({ page, blocks, tag, preview, greeting, edit }: Props
 
   const renderHeading = (b: BlockRow) => (
     <h2 key={b.id} className={["col-span-2 mt-3 rounded-lg font-bold leading-tight", HEADING_SIZE[b.data.hsize] ?? "text-lg", b.data.align === "centre" ? "text-center" : "", edit ? "cursor-pointer outline-offset-4 " + (edit.selected === b.id ? "outline outline-[3px] outline-accent" : "hover:outline hover:outline-2 hover:outline-ink/25") : ""].join(" ")}
-      style={{ letterSpacing: "-0.02em", color: safeColour(b.data.fg), fontFamily: cardFont(b) }} onClick={edit ? () => edit.onSelect(b.id) : undefined}>{b.data.title || b.data.text}</h2>
+      style={{ letterSpacing: "-0.02em", color: safeColour(b.data.fg), fontFamily: cardFont(b) }} onClick={edit ? () => edit.onSelect(b.id) : undefined}
+      {...(edit ? { "data-card": b.id, ...(edit.dragging === b.id ? { "data-dragging": "" } : {}) } : {})}>{b.data.title || b.data.text}</h2>
   );
 
   let content: ReactNode;

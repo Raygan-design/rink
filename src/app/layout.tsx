@@ -13,7 +13,11 @@ export const viewport: Viewport = { themeColor: "#F6F5F1", width: "device-width"
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={fontClasses}>
-      <body className="min-h-dvh">{children}</body>
+      <body className="min-h-dvh">
+        {children}
+        {/* iPhones only show pressed styles when the page listens for touches */}
+        <script dangerouslySetInnerHTML={{ __html: "document.addEventListener('touchstart',function(){},{passive:true})" }} />
+      </body>
     </html>
   );
 }

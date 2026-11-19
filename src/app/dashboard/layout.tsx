@@ -11,10 +11,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (!hasSupabase()) return <SetupNotice />;
   const { page, supabase, user } = await requirePage();
   const url = pageUrl(page.username);
-  const plan = await getPlan(supabase, user.id);
-  // clients who tapped "I have paid this" and are still waiting to be recorded
-  const { count } = await supabase.from("invoices").select("id", { count: "exact", head: true })
-    .eq("status", "sent").not("client_says_paid_at", "is", null);
+  // both at once rather than one after the other
+  const [plan, { count }] = await Promise.all([
+    getPlan(supabase, user.id),
+    // clients who tapped "I have paid this" and are still waiting to be recorded
+    supabase.from("invoices").select("id", { count: "exact", head: true })
+      .eq("status", "sent").not("client_says_paid_at", "is", null),
+  ]);
   const counts = { "/dashboard/invoices": count ?? 0 };
   const navUser = { name: page.display_name || page.username, avatar: page.avatar_url, accent: page.theme.accent, plan: PLAN_NAME[plan] };
   return <DashShell pageUrl={url} user={navUser} counts={counts}>{children}</DashShell>;

@@ -53,15 +53,20 @@ export function Avatar({ user, size = 30 }: { user: Pick<NavUser, "name" | "avat
 
 export function Sidebar({ pageUrl, display, user, counts = {}, demo = false }: { pageUrl: string; display: string; user: NavUser; counts?: NavCounts; demo?: boolean }) {
   const active = useActive(demo);
+  const path = usePathname();
+  // the item you click lights up straight away, before its screen has loaded
+  const [tapped, setTapped] = useState<{ href: string; from: string } | null>(null);
+  const tappedHref = tapped && tapped.from === path ? tapped.href : null;
   return (
     <aside className="sticky top-0 hidden h-dvh flex-col gap-1 border-r border-line bg-surface px-3.5 pb-4 pt-5 md:flex">
       <div className="flex px-2 pb-[18px]"><Logo href={demo ? DEMO_BASE : "/dashboard"} size="sm" /></div>
       <nav className="flex flex-col gap-1">
         {NAV.map((n) => {
-          const on = active(n);
+          const href = demo ? toDemo(n.href) : n.href;
+          const on = tappedHref ? tappedHref === href : active(n);
           const count = counts[n.href] ?? 0;
           return (
-            <Link key={n.href} href={demo ? toDemo(n.href) : n.href} aria-current={on ? "page" : undefined}
+            <Link key={n.href} href={href} aria-current={on ? "page" : undefined} onClick={() => setTapped({ href, from: path })}
               className={cx("flex h-9 items-center gap-2.5 rounded-[10px] px-2.5 text-sm", on ? "bg-subtle font-semibold text-ink" : "font-medium text-muted hover:bg-app hover:text-ink")}>
               <n.icon size={18} strokeWidth={on ? 2.1 : 1.8} /> {n.label}
               {count > 0 && (
@@ -118,15 +123,19 @@ function UserMenu({ user, demo }: { user: NavUser; demo: boolean }) {
 export function TabBar({ counts = {}, demo = false }: { counts?: NavCounts; demo?: boolean }) {
   const active = useActive(demo);
   const path = usePathname();
+  // the tab you tap lights up straight away, before its screen has loaded
+  const [tapped, setTapped] = useState<{ href: string; from: string } | null>(null);
+  const tappedHref = tapped && tapped.from === path ? tapped.href : null;
   const tabs = NAV.filter((n) => n.href !== "/dashboard/settings");
   // the invoice editor fills the screen on a phone and has its own bar at the bottom
   if (/\/invoices\/[^/]+\/edit$/.test(path)) return null;
   return (
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface px-2 pb-[max(env(safe-area-inset-bottom),24px)] pt-2 md:hidden">
       {tabs.map((n) => {
-        const on = active(n);
+        const href = demo ? toDemo(n.href) : n.href;
+        const on = tappedHref ? tappedHref === href : active(n);
         return (
-          <Link key={n.href} href={demo ? toDemo(n.href) : n.href} aria-current={on ? "page" : undefined}
+          <Link key={n.href} href={href} aria-current={on ? "page" : undefined} onClick={() => setTapped({ href, from: path })}
             className={cx("flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-[11px]", on ? "font-semibold text-ink" : "font-medium text-muted")}>
             <span className="relative">
               <n.icon size={24} strokeWidth={on ? 2.1 : 1.8} />

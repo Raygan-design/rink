@@ -71,34 +71,16 @@ export function FieldRow(f: FieldProps) {
   const e = useEdit(f.demo ? noop : f.action);
   return (
     <div>
-      <div className="flex items-center gap-3 py-1">
-        <span className="w-[120px] shrink-0 text-[13px] font-semibold">{f.label}</span>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-1 sm:flex-nowrap">
+        <span className="w-full shrink-0 text-[13px] font-semibold sm:w-[120px]">{f.label}</span>
         {e.open ? <EditForm f={f} e={e} /> : (
           <>
             <span className="min-w-0 flex-1 truncate rounded-xl border border-line bg-app px-3 py-2.5 text-sm">{f.value}</span>
-            <button type="button" onClick={() => e.setOpen(true)} className="w-[49px] shrink-0 text-left text-[13px] font-semibold text-accent hover:underline">Change</button>
+            <button type="button" onClick={() => e.setOpen(true)} className="-my-2 min-h-11 w-[52px] shrink-0 text-left text-[13px] font-semibold text-accent hover:underline sm:min-h-0">Change</button>
           </>
         )}
       </div>
-      <Note s={e.state} className="pl-[132px] pt-1" />
-    </div>
-  );
-}
-
-/** Phone: a row in a list, "Your link / rinkbio.com/ayo  ›", opening the same form underneath. */
-export function FieldItem(f: FieldProps) {
-  const e = useEdit(f.demo ? noop : f.action);
-  return (
-    <div>
-      <button type="button" onClick={() => e.setOpen(!e.open)} aria-expanded={e.open} className="flex w-full items-center gap-2.5 px-4 py-3.5 text-left">
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold">{f.phoneLabel ?? f.label}</span>
-          <span className="mt-0.5 block truncate text-xs text-muted">{f.value}</span>
-        </span>
-        <span aria-hidden className="text-base text-muted">›</span>
-      </button>
-      {e.open && <EditForm f={f} e={e} phone />}
-      <Note s={e.state} className="px-4 pb-3" />
+      <Note s={e.state} className="pt-1 sm:pl-[132px]" />
     </div>
   );
 }
@@ -129,12 +111,12 @@ export function PasswordField({ lastChanged, hasPassword, phone, demo }: { lastC
   }
   return (
     <div>
-      <div className="flex items-center gap-3 py-1">
-        <span className="w-[120px] shrink-0 text-[13px] font-semibold">Password</span>
-        <span className="min-w-0 flex-1 truncate text-[13px] text-muted">{hasPassword ? (lastChanged ? `Last changed ${lastChanged}` : "Set") : "You sign in with Google"}</span>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-1 sm:flex-nowrap">
+        <span className="w-full shrink-0 text-[13px] font-semibold sm:w-[120px]">Password</span>
+        <span className="min-w-0 flex-1 text-[13px] text-muted sm:truncate">{hasPassword ? (lastChanged ? `Last changed ${lastChanged}` : "Set") : "You sign in with Google"}</span>
         <button type="button" disabled={pending} onClick={send} className={btn}>{pending ? "Sending…" : label}</button>
       </div>
-      <Note s={state} className="pl-[132px] pt-1" />
+      <Note s={state} className="pt-1 sm:pl-[132px]" />
     </div>
   );
 }
@@ -160,9 +142,9 @@ export function GoogleField({ connected, phone, demo }: { connected: boolean; ph
     );
   }
   return (
-    <div className="flex items-center gap-3 py-1">
-      <span className="w-[120px] shrink-0 text-[13px] font-semibold">Google</span>
-      <span className="flex min-w-0 flex-1 items-center gap-2 truncate text-[13px] text-muted"><GoogleIcon size={16} /> {sub}</span>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-1 sm:flex-nowrap">
+      <span className="w-full shrink-0 text-[13px] font-semibold sm:w-[120px]">Google</span>
+      <span className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-muted sm:truncate"><GoogleIcon size={16} /> {sub}</span>
       {action}
     </div>
   );
@@ -203,22 +185,6 @@ export function PlanCard({ plan, usage }: { plan: string; usage: Usage[] }) {
   );
 }
 
-/** Phone: the dark plan card. Tap it to see the plans. */
-export function PhonePlan({ plan, line, open: first, currency }: { plan: string; line: string; open: boolean; currency: Currency }) {
-  const [open, setOpen] = useState(first);
-  return (
-    <div>
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="block w-full rounded-[18px] bg-ink p-[18px] text-left text-white">
-        <span className="flex items-center">
-          <span className="flex-1 font-display text-base font-bold">{plan} plan</span>
-          <span className="rounded-full bg-[#33312C] px-[11px] py-[5px] text-[11px] font-bold leading-[13px] text-[#A9A79E]">Current</span>
-        </span>
-        <span className="mt-2.5 block text-[13px] text-[#A9A79E]">{line}</span>
-      </button>
-      {open && <div className="mt-3.5"><PlansGrid currency={currency} current={plan} /></div>}
-    </div>
-  );
-}
 
 /** Computer: the list on the left. Each item opens its own page of Settings (Figma D6, D6b, D6c). */
 export type SettingsTab = "account" | "billing" | "domain";
@@ -228,16 +194,17 @@ export function SettingsNav({ tab, base, demo }: { tab: SettingsTab; base: strin
     { id: "billing", label: "Plan and billing", Icon: CreditCard },
     { id: "domain", label: "Your domain", Icon: Globe },
   ];
-  const item = "flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-left text-sm";
+  const item = "flex items-center gap-2.5 whitespace-nowrap rounded-[10px] px-3 py-2.5 text-left text-sm md:w-full";
   return (
-    <nav className="sticky top-[92px] flex w-[200px] shrink-0 flex-col gap-1 self-start">
+    // phone: the same three, as a row that swipes; computer: the list on the left
+    <nav className="swipe-row -mx-5 gap-2 px-5 md:sticky md:top-[92px] md:mx-0 md:w-[200px] md:shrink-0 md:flex-col md:gap-1 md:self-start md:overflow-visible md:px-0">
       {items.map(({ id, label, Icon }) => (
         <Link key={id} href={`${base}/settings${id === "account" ? "" : `?tab=${id}`}`} aria-current={tab === id ? "page" : undefined} scroll={false}
-          className={cx(item, tab === id ? "border border-line bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>
+          className={cx(item, tab === id ? "border border-line bg-surface font-semibold" : "border border-transparent font-medium text-muted hover:text-ink max-md:border-line/70 max-md:bg-surface/60")}>
           <Icon size={17} strokeWidth={1.9} className={tab === id ? "text-ink" : "text-muted"} /> {label}
         </Link>
       ))}
-      <form action={demo ? undefined : signOut}>
+      <form action={demo ? undefined : signOut} className="hidden md:block">
         <button type={demo ? "button" : "submit"} className={cx(item, "font-medium text-danger hover:bg-[#FEF3F2]")}>
           <LogOut size={17} strokeWidth={1.9} /> Log out
         </button>

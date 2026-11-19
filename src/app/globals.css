@@ -47,6 +47,39 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
   .swipe-row > * { flex-shrink: 0; }
 }
 
+/* ───────────────────────── loading placeholders (Figma Z · "Loading")
+   A soft light sweeps across the grey bars while a screen loads. */
+.skeleton-shimmer { position: relative; overflow: hidden; }
+.skeleton-shimmer::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,0.55) 50%, transparent 70%);
+  transform: translateX(-100%); animation: rink-shimmer 1.3s ease-in-out infinite;
+}
+@keyframes rink-shimmer { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .skeleton-shimmer::after { animation: none; } }
+
+/* ───────────────────────── taps feel instant on phones
+   No double-tap-to-zoom wait on buttons and links, no grey flash, and a quick
+   dip while a finger is down so every tap answers straight away. */
+:where(a, button, [role="button"], label, summary, input, select, textarea) { touch-action: manipulation; }
+:where(a, button, [role="button"], summary) { -webkit-tap-highlight-color: transparent; }
+@media (hover: none) {
+  :where(a, button, [role="button"]):not(.card-tap, .row-tap, [disabled]):active { opacity: 0.72; transition: opacity 0s; }
+}
+
+/* ───────────────────────── moving cards in the page editor (Figma B · "Drag to rearrange") */
+.edit-canvas [data-card] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+@media (hover: hover) { .edit-canvas [data-card] { cursor: grab; } }
+.cards-dragging, .cards-dragging * { cursor: grabbing !important; }
+/* a phone finger holding a card: it sinks a little until it lifts */
+.card-holding { transform: scale(0.97); transition: transform 350ms ease; }
+/* the lifted copy under the pointer */
+.card-ghost > * { transform: rotate(-1deg) scale(1.03); box-shadow: 0 18px 40px rgba(20, 19, 15, 0.22); transition: transform 120ms ease, box-shadow 120ms ease; }
+.card-ghost-drop > * { transform: none; box-shadow: 0 2px 6px rgba(20, 19, 15, 0.06); }
+/* the card's own spot while it's being moved */
+.edit-canvas [data-dragging] { opacity: 0.45; outline: 2px dashed var(--color-accent) !important; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .card-ghost > *, .card-holding { transform: none; } }
+
 /* ───────────────────────── hover and pressed (Figma "States · cards")
    .card-tap  cards on someone's page: lift 2px with a deeper shadow on hover,
               shrink to 97% with the shadow tucked in while pressed.
