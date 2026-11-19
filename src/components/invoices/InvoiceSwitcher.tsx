@@ -7,6 +7,7 @@ import { createInvoice } from "@/app/dashboard/invoices/actions";
 import { StatusPill } from "@/components/invoices/StatusPill";
 import type { ShownStatus } from "@/lib/invoices";
 import { cx } from "@/lib/utils";
+import { ClientDot } from "@/components/invoices/ClientDot";
 
 export interface SwitchItem { id: string; number: string; client: string; amount: string; status: ShownStatus; href: string }
 
@@ -75,7 +76,7 @@ export function InvoiceSwitcher({ current, items, demo }: { current: string; ite
                   {rows.map((i) => (
                     <Link key={i.id} href={i.href} onClick={() => setOpen(false)} role="option" aria-selected={i.id === current}
                       className={cx("flex items-center gap-2.5 rounded-[10px] px-2.5 py-2", i.id === current ? "bg-subtle" : "hover:bg-app")}>
-                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ink font-display text-xs font-bold text-white">{(i.client || "?").slice(0, 1).toUpperCase()}</span>
+                      <ClientDot name={i.client} size={28} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] font-semibold">{i.client || "No client yet"}</span>
                         <span className="block text-[11px] text-muted">{i.number}{i.id === current ? " · you are here" : ""}</span>

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlignLeft, ArrowDown, ArrowUp, Camera, Check, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, Eye, EyeOff, GripVertical, Heart, Hourglass,
-  Image as ImageIcon, Link2, Loader2, Lock, MapPin, MessageCircle, Music, Play, Plus, Share2, Sparkles, Trash2, Type, Undo2, X,
+  ChevronDown, Image as ImageIcon, Link2, Loader2, Lock, MapPin, MessageCircle, Music, Play, Plus, Share2, Trash2, Type, Undo2, X,
 } from "lucide-react";
 import {
   addBlock, addLink, deleteBlock, duplicateBlock, loadSitePreview, reorderBlocks, saveDesign, saveProfile, saveSocials, updateBlock, uploadAvatar, uploadBlockImage,
@@ -90,7 +90,7 @@ export function PageEditor({
   const [page, setPage] = useState<PageState>(initialPage);
   const [blocks, setBlocks] = useState<BlockRow[]>(initialBlocks);
   const [mode, setMode] = useState<Mode>(initialMode);
-  const [status, setStatus] = useState<Status>("idle");
+  const [status, setStatus] = useState<Status>("saved"); // the page is saved as it stands (Figma B1 "Saved")
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [profileSheet, setProfileSheet] = useState(false);
@@ -382,11 +382,11 @@ export function PageEditor({
   const designPanel = <DesignPanel page={page} onLayout={(l) => patchPage({ layout: l }, "design")} onTheme={patchTheme} track={track} />;
 
   return (
-    <div className="-mx-5 -mb-28 -mt-8 md:-mx-10 md:-mb-12 md:-mt-11 lg:flex lg:h-dvh lg:flex-col">
+    <div className="-mb-24 md:mb-0 lg:flex lg:h-dvh lg:flex-col">
       <AddPicker open={picking} onClose={closePicker} api={pickerApi} />
 
       {/* top bar */}
-      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-surface px-4 py-3 md:px-6 lg:static">
+      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-surface px-4 py-3 md:px-6 lg:static lg:h-16 lg:gap-3 lg:py-0">
         <h1 className="font-display text-xl font-bold">Page</h1>
         <SaveStatus status={status} error={error} />
         <span className="flex-1" />
@@ -421,12 +421,14 @@ export function PageEditor({
             <div className="px-4 pt-5 lg:pt-6" onClick={(e) => e.stopPropagation()}>
               <PreviewAs v={visitor} onChange={setVisitor} matched={smartView.matched} />
             </div>
-          ) : <div className="hidden items-center justify-center gap-2 pt-6 text-xs text-muted lg:flex">
-            {sel ? <>Editing <b className="font-semibold text-ink">{titleOf(sel)}</b> · click empty space to stop</> : "Click any card on the page to edit it"}
+          ) : <div className="hidden items-center justify-center gap-2 pt-9 text-xs text-muted lg:flex" onClick={(e) => e.stopPropagation()}>
+            <ViewingAs onPick={(v) => { setVisitor(v); setSelected(null); setMode("smart"); }} />
+            {sel ? <span>Editing: {titleOf(sel)}</span> : "Tap any card on the page to edit it"}
           </div>}
-          <div className={cx("mx-auto lg:my-5 lg:w-[380px] lg:overflow-hidden lg:rounded-[46px] lg:border-[9px] lg:border-ink lg:bg-ink lg:shadow-xl",
+          <div className={cx("mx-auto lg:mb-5 lg:mt-3.5 lg:w-[340px] lg:overflow-hidden lg:rounded-[44px] lg:border-8 lg:border-ink lg:bg-ink lg:shadow-xl",
             smartView && "my-4 w-[min(380px,calc(100%-32px))] overflow-hidden rounded-[34px] border-[7px] border-ink bg-ink shadow-xl")}>
-            <div className={cx("grid lg:min-h-[720px] lg:overflow-hidden lg:rounded-[37px]", smartView ? "min-h-[560px] overflow-hidden rounded-[27px]" : "min-h-[calc(100dvh-170px)]")} onClick={(e) => e.stopPropagation()}>
+            {/* the page is laid out at real phone width (390) and shrunk to fit the 340 frame, as in Figma B1 */}
+            <div className={cx("grid lg:min-h-[847px] lg:w-[390px] lg:overflow-hidden lg:rounded-[43px] lg:[zoom:0.8308]", smartView ? "min-h-[560px] overflow-hidden rounded-[27px]" : "min-h-[calc(100dvh-170px)]")} onClick={(e) => e.stopPropagation()}>
               {smartView
                 ? <PublicPage page={page} blocks={smartView.blocks} greeting={smartView.greeting} preview />
                 : <PublicPage page={page} blocks={blocks} preview edit={edit} />}
@@ -487,13 +489,35 @@ export function PageEditor({
   );
 }
 
+/**
+ * "Viewing as: Everyone" above the phone (Figma B1). Picking someone else
+ * opens Smart, where the page is shown as that visitor sees it.
+ */
+function ViewingAs({ onPick }: { onPick: (v: Visitor) => void }) {
+  const opts: [string, Visitor][] = [
+    ["Everyone", { source: "", country: "", returning: false }],
+    ["Someone from Instagram", { source: "Instagram", country: "", returning: false }],
+    ["Someone from TikTok", { source: "TikTok", country: "", returning: false }],
+    ["Someone coming back", { source: "", country: "", returning: true }],
+  ];
+  return (
+    <label className="relative inline-flex items-center gap-1.5 rounded-full border border-line bg-surface py-1.5 pl-3 pr-2.5 text-xs font-semibold text-ink">
+      <Eye size={14} /> Viewing as: Everyone <ChevronDown size={13} className="text-muted" />
+      <select aria-label="Viewing as" value="0" onChange={(e) => { const o = opts[Number(e.target.value)]; if (o) onPick(o[1]); }}
+        className="absolute inset-0 cursor-pointer opacity-0">
+        {opts.map(([l], i) => <option key={l} value={i}>{l}</option>)}
+      </select>
+    </label>
+  );
+}
+
 function ModeTabs({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => void }) {
   const tab = (on: boolean) => cx("flex flex-1 items-center justify-center gap-1.5 rounded-[9px] py-2 text-[13px]", on ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted hover:text-ink");
   return (
     <div className="flex rounded-xl bg-subtle p-1">
       <button type="button" onClick={() => onMode("content")} className={tab(mode === "content")}>Content</button>
       <button type="button" onClick={() => onMode("design")} className={tab(mode === "design")}>Design</button>
-      <button type="button" onClick={() => onMode("smart")} className={tab(mode === "smart")}><Sparkles size={13} /> Smart</button>
+      <button type="button" onClick={() => onMode("smart")} className={tab(mode === "smart")}>Smart</button>
     </div>
   );
 }
@@ -579,7 +603,7 @@ function PagePanel({
       </section>
 
       <section>
-        <PanelTitle title="Icons under your name" sub="small round links" />
+        <PanelTitle title="Icons under your name" />
         <SocialsEditor socials={page.socials} onChange={onSocials} bare />
       </section>
 
@@ -610,9 +634,12 @@ function PagePanel({
             ))}
           </ul>
         )}
-        <button type="button" onClick={onAdd} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-accent py-3 text-sm font-semibold text-white hover:brightness-95">
-          <Plus size={17} /> Add a card
-        </button>
+        {/* stays at the bottom of the panel while the list scrolls (Figma B1) */}
+        <div className="sticky bottom-0 -mx-5 -mb-5 bg-surface px-5 pb-5 pt-3">
+          <button type="button" onClick={onAdd} className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent py-3 text-sm font-semibold text-white hover:brightness-95">
+            <Plus size={17} /> Add a card
+          </button>
+        </div>
       </section>
     </div>
   );
@@ -683,7 +710,9 @@ function CardInspector({
                   <CopyButton text={shortUrl(b.link.slug)} label="Copy" className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2" />
                 </div>
                 <a href={`/dashboard/analytics/${b.link_id}`} className="flex items-center text-[13px] font-semibold">
-                  {fmtNumber(b.clicks ?? 0)} {(b.clicks ?? 0) === 1 ? "click" : "clicks"} so far
+                  {b.week === undefined
+                    ? <>{fmtNumber(b.clicks ?? 0)} {(b.clicks ?? 0) === 1 ? "click" : "clicks"} so far</>
+                    : <>{fmtNumber(b.week)} {b.week === 1 ? "click" : "clicks"} this week</>}
                   <span className="ml-auto inline-flex items-center gap-0.5 text-xs text-muted">See insights <ChevronRight size={14} /></span>
                 </a>
               </div>
@@ -1045,7 +1074,7 @@ function DesignPanel({
         </div>
         <div className="mt-3 grid grid-cols-2 gap-3">
           <div>
-            <p className="mb-1.5 text-xs text-muted">Picture</p>
+            <p className="mb-1.5 text-xs text-muted">Avatar</p>
             <div className="flex gap-2">
               {([["circle", "Circle"], ["rounded", "Rounded"], ["none", "No picture"]] as const).map(([k, label]) => (
                 <button key={k} type="button" aria-label={label} title={label} onClick={() => onTheme({ avatar: k })}

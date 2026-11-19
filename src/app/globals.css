@@ -30,6 +30,34 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
   }
 }
 
+/* ───────────────────────── dashboard text spacing
+   Figma sets text at its "auto" line height (about 1.2 times the size), tighter
+   than the web's usual 1.5. Inside the dashboard (.dash, on the shell) the text
+   sizes follow Figma; an explicit leading-* class still wins. A page preview
+   inside the dashboard keeps the public page's own spacing. */
+.dash {
+  line-height: 1.22;
+  --text-xs--line-height: 1.25;
+  --text-sm--line-height: 1.2143;
+  --text-base--line-height: 1.25;
+  --text-lg--line-height: 1.28;
+  --text-xl--line-height: 1.3;
+  --text-2xl--line-height: 1.29;
+  --text-3xl--line-height: 1.25;
+  --text-4xl--line-height: 1.2;
+}
+.dash .page-preview {
+  line-height: 1.5;
+  --text-xs--line-height: calc(1 / 0.75);
+  --text-sm--line-height: calc(1.25 / 0.875);
+  --text-base--line-height: 1.5;
+  --text-lg--line-height: calc(1.75 / 1.125);
+  --text-xl--line-height: calc(1.75 / 1.25);
+  --text-2xl--line-height: calc(2 / 1.5);
+  --text-3xl--line-height: calc(2.25 / 1.875);
+  --text-4xl--line-height: calc(2.5 / 2.25);
+}
+
 /* ───────────────────────── saving an invoice as a PDF
    The browser's print box is what saves the PDF, so the invoice has to keep
    its colours and lose the app around it. */

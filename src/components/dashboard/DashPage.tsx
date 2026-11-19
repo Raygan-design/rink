@@ -1,51 +1,57 @@
 import { Suspense, type ReactNode } from "react";
+import { Avatar } from "@/components/dashboard/DashNav";
 import { MeButton } from "@/components/dashboard/MeButton";
+import { NotificationBell } from "@/components/dashboard/NotificationBell";
 import { Notifications } from "@/components/dashboard/Notifications";
+import { DEMO_USER, demoNotes } from "@/lib/demo-dash";
 import { cx } from "@/lib/utils";
 
 /**
- * The shell every dashboard screen sits in: the white bar across the top with
- * the screen's name and its buttons, then the screen itself underneath.
+ * The shell every dashboard screen sits in (Figma "Top bar"): a white bar with
+ * the screen's name, its buttons and the bell, then the screen underneath.
  *
- * The bar is full width, so it cancels the padding the dashboard layout puts
- * around the page. Keep it a direct child of that layout's <main>.
+ * Computer: 64px tall, 28px in from the sides; buttons on the right, the bell last.
+ * Phone: 56px tall; name, bell and your picture on one line, buttons wrap below.
+ * The screen below gets the same 28px margins (20px on a phone).
  */
 export function DashPage({
-  title, sub, actions, lead, max = "max-w-6xl", children,
+  title, sub, actions, actionsOnPhone = true, lead, max = "max-w-6xl", demo, children,
 }: {
   title: ReactNode;
-  /** one line under the bar saying what the screen is for */
+  /** a line under the bar, only where the Figma screen has one */
   sub?: string;
-  /** buttons and tabs, pinned to the right of the bar */
+  /** buttons and tabs, on the right of the bar */
   actions?: ReactNode;
-  /** anything extra between the bar and the screen, e.g. a plan notice */
+  /** false when the screen shows its own version of the buttons on a phone */
+  actionsOnPhone?: boolean;
+  /** anything between the bar and the screen, e.g. a plan notice */
   lead?: ReactNode;
   max?: string;
+  /** the sample-data dashboard: shows sample notifications and picture */
+  demo?: boolean;
   children: ReactNode;
 }) {
+  const bell = demo
+    ? <NotificationBell notes={demoNotes()} newCount={demoNotes().filter((n) => n.isNew).length} />
+    : <Suspense fallback={null}><Notifications /></Suspense>;
+  const me = demo
+    ? <span className="shrink-0 md:hidden"><Avatar user={DEMO_USER} size={32} /></span>
+    : <Suspense fallback={null}><MeButton /></Suspense>;
   return (
     <>
-      <header className="sticky top-0 z-30 -mx-5 -mt-8 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-surface px-5 py-3 md:-mx-10 md:-mt-11 md:px-10 md:py-3.5">
-        {/*
-          On a phone the name takes the whole first line and the buttons wrap
-          underneath, so a long name is never squeezed to nothing. From md up
-          it all sits on one line again.
-          A plain name truncates; a node (a switcher, a back arrow) keeps its
-          own overflow so menus can open.
-        */}
-        <div className="flex min-w-0 basis-full items-center gap-3 md:flex-1 md:basis-auto">
-          {typeof title === "string"
-            ? <h1 className="min-w-0 flex-1 truncate font-display text-xl font-bold md:text-[22px]">{title}</h1>
-            : <h1 className="flex min-w-0 flex-1 items-center font-display text-xl font-bold md:text-[22px]">{title}</h1>}
-          <Suspense fallback={null}><Notifications /></Suspense>
-          <Suspense fallback={null}><MeButton /></Suspense>
-        </div>
-        {actions}
+      <header className="sticky top-0 z-30 flex min-h-14 flex-wrap items-center gap-x-2 gap-y-2 border-b border-line bg-surface py-2 pl-5 pr-4 md:h-16 md:flex-nowrap md:gap-x-3 md:px-7 md:py-0">
+        {typeof title === "string"
+          ? <h1 className="order-1 min-w-0 flex-1 truncate font-display text-xl font-bold">{title}</h1>
+          : <h1 className="order-1 flex min-w-0 flex-1 items-center font-display text-xl font-bold">{title}</h1>}
+        <div className="order-2 flex shrink-0 items-center gap-2 md:order-3">{bell}{me}</div>
+        {actions && <div className={cx("order-3 basis-full flex-wrap items-center gap-2 pb-1 md:order-2 md:flex md:basis-auto md:flex-nowrap md:gap-3 md:pb-0", actionsOnPhone ? "flex" : "hidden")}>{actions}</div>}
       </header>
-      <div className={cx("mx-auto pt-5 md:pt-7", max)}>
-        {sub && <p className="mb-5 -mt-1 text-sm text-muted">{sub}</p>}
-        {lead}
-        {children}
+      <div className="px-5 pb-12 pt-5 md:px-7 md:pt-7">
+        <div className={cx("mx-auto", max)}>
+          {sub && <p className="-mt-1 mb-5 text-sm text-muted">{sub}</p>}
+          {lead}
+          {children}
+        </div>
       </div>
     </>
   );

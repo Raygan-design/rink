@@ -16,13 +16,13 @@ export function SectionTabs({ items, className }: { items: { href: string; label
   );
 }
 
-export const PAGE_TABS = (on: "content" | "design" | "smart") => [
-  { href: "/dashboard/editor", label: "Content", on: on === "content" },
-  { href: "/dashboard/editor?mode=design", label: "Design", on: on === "design" },
-  { href: "/dashboard/editor?mode=smart", label: "Smart", on: on === "smart" },
+export const PAGE_TABS = (on: "content" | "design" | "smart", base = "/dashboard") => [
+  { href: `${base}/editor`, label: "Content", on: on === "content" },
+  { href: `${base}/editor?mode=design`, label: "Design", on: on === "design" },
+  { href: `${base}/editor?mode=smart`, label: "Smart", on: on === "smart" },
 ];
 
-export const LINK_TABS = (on: "short" | "places") => [
-  { href: "/dashboard/links", label: "Short links", on: on === "short" },
-  { href: "/dashboard/bio-links", label: "Where you share", on: on === "places" },
+export const LINK_TABS = (on: "short" | "places", base = "/dashboard") => [
+  { href: `${base}/links`, label: "Short links", on: on === "short" },
+  { href: `${base}/bio-links`, label: "Where you share", on: on === "places" },
 ];

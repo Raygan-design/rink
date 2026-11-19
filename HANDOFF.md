@@ -34,7 +34,7 @@ The owner is a non-developer creator. Talk to them in plain words and show desig
    - Supabase → Authentication → Providers → **Google**: enable, paste the Client ID and Client Secret.
    - Supabase → Authentication → URL Configuration: Site URL `https://rinkbio.com`, Redirect URLs include `https://rinkbio.com/auth/callback`.
    - For the **Connect Google** row in Settings, also switch on **manual linking** in Supabase Auth settings.
-3. Migration 0006 (invoicing) has been run. Invoicing goes live when `claude/invoicing` is merged into `main`.
+3. Migration 0006 (invoicing) has been run, and invoicing is live on `main`.
 4. A `support@rinkbio.com` alias in Zoho; a final logo (then refresh the email templates); Paystack when paid plans start.
 
 ## Database
@@ -93,7 +93,14 @@ src/lib/invoices.ts                   invoice types, totals, status, cleaning in
 src/lib/                              plan-limits, plans, currency, safe-url, site-preview, track, analytics, smart, demo
 ```
 
-Local-only routes that work without Supabase: `/demo/editor` (`?mode=design` or `?mode=smart`), `/demo/onboarding`, `/demo/list|bento|featured`, and for invoicing `/demo/invoices` (`?empty=1`), `/demo/invoices/clients`, `/demo/invoices/inv11` (one invoice), `/demo/invoices/inv13/edit` (`?step=1..4`), `/demo/i?id=inv11` (what the client sees).
+Local-only routes that work without Supabase (sample data with the numbers and words from the Figma frames, so the two can be compared side by side):
+- The dashboard, inside the real sidebar and top bar (`DashShell`): `/demo/dash` (Home, D1), `/demo/dash/links` (D2), `/demo/dash/bio-links` (D3), `/demo/dash/analytics` (D4), `/demo/dash/analytics/l1` (D5), `/demo/dash/settings` (D6, `?plans=1` opens the plans), `/demo/dash/editor` (B1, `?mode=design` or `?mode=smart`).
+- Invoicing: `/demo/dash/invoices` (`?empty=1` for F1), `/demo/dash/invoices/clients`, `/demo/dash/invoices/inv11` (one invoice, `?record=1` opens Mark as paid), `/demo/dash/invoices/inv13/edit` (`?step=1..4`), `/demo/i?id=inv11` (what the client sees).
+- `/demo/onboarding`, `/demo/list|bento|featured`.
+
+`/i/example` is a real, public sample invoice ("Look at an example" on the first Invoices screen).
+
+How the dashboard matches Figma: every dashboard screen sits in `DashShell` (232px sidebar) and starts with `DashPage` (the 64px top bar). The `.dash` class in `globals.css` sets text line heights to Figma's "auto"; `.dash .page-preview` puts them back for the page preview. The page preview in the editor, onboarding and sign up is laid out at 390px (a real phone) and shrunk with CSS `zoom` to the frame size, the way Figma draws it.
 
 ## Current state
 
@@ -114,7 +121,7 @@ Built and live:
 - **Google** — sign-in on login and sign-up, and "Connect Google" in Settings for email accounts. Waiting on the provider being enabled (above).
 - **Smart rules work.** Verified live: `rinkbio.com/<name>?ref=whatsapp` fired the greeting, and the editor's "Viewing as" preview fires too. The weak point is **detecting the source for real traffic** — many apps send no referrer. `detectSource` in `src/lib/smart.ts` reads `?ref=`, the bio-link tag, the referrer and the in-app browser user-agent. iPhone WhatsApp cannot be detected; for those the owner should share the tagged link from Links → Where you share.
 - Abuse protection on short links: per-owner rate limits, blocked domains, reports, SSRF-safe picture fetching.
-- **Invoicing** (branch `claude/invoicing`; migration 0006 is applied). How it works:
+- **Invoicing** (live; migration 0006 is applied). How it works:
   - Invoices live under a new **Invoices** item in the sidebar, with two tabs: **Invoices** (earnings tiles, the list with filters, money in over 6 months, who still owes you) and **Clients** (your regulars: what each paid and still owes, their invoices, "New invoice for …").
   - **New invoice** makes a draft with your usual currency, due days and ways to pay, then opens the editor: four steps, **Who → What → Pay → Look**, with "Next" at the bottom and the invoice on the left (click a part of it to jump to its step). Saves on its own.
   - **Ways to pay** (mobile money, bank, payment link, cash, other) are saved once on the page (`pages.billing.pay`) and switched on per invoice (`invoices.pay_ids`). **Look** (Clean / Bold / Classic, colour, font, logo, PAID stamp, PDF) is one look for every invoice (`pages.billing.look`).

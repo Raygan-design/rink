@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, Loader2, X } from "lucide-react";
 import { recordPayment } from "@/app/dashboard/invoices/actions";
 import { CURRENCIES, type Currency } from "@/lib/currency";
-import { money, PAID_BY, round2, todayISO, type PaidBy } from "@/lib/invoices";
+import { money, niceDate, PAID_BY, round2, todayISO, type PaidBy } from "@/lib/invoices";
 import { cx } from "@/lib/utils";
 
 export interface MarkPaidInfo { id: string; number: string; client: string; currency: Currency; left: number }
@@ -48,7 +48,7 @@ export function MarkPaid({ info, onClose, demo }: { info: MarkPaidInfo; onClose:
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <h2 className="font-display text-[22px] font-bold">Mark {info.number} as paid</h2>
-            <p className="mt-0.5 text-[13px] text-muted">{[info.client, `${money(info.currency, info.left)} left to pay`].filter(Boolean).join(" · ")}</p>
+            <p className="mt-0.5 text-[13px] text-muted">{[info.client, money(info.currency, info.left)].filter(Boolean).join(" · ")}</p>
           </div>
           <button type="button" aria-label="Close" onClick={onClose} className="rounded-[10px] bg-app p-2 hover:bg-subtle"><X size={16} /></button>
         </div>
@@ -69,8 +69,13 @@ export function MarkPaid({ info, onClose, demo }: { info: MarkPaidInfo; onClose:
         <fieldset>
           <legend className="mb-2 text-[13px] font-semibold">When did it land?</legend>
           <div className="flex items-center gap-2">
-            <input type="date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)} aria-label="Date"
-              className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm focus:border-ink" />
+            {/* reads "18 Nov 2026" (Figma F9); tapping it opens the calendar */}
+            <span className="relative flex min-w-0 flex-1 items-center rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm focus-within:border-ink">
+              {date ? niceDate(date) : "Pick a date"}
+              <input type="date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)} aria-label="Date"
+                onClick={(e) => { try { e.currentTarget.showPicker(); } catch { /* opens by itself */ } }}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+            </span>
             <button type="button" className={chip(date === todayISO())} onClick={() => setDate(todayISO())}>Today</button>
           </div>
         </fieldset>
@@ -103,8 +108,8 @@ export function MarkPaid({ info, onClose, demo }: { info: MarkPaidInfo; onClose:
 }
 
 /** A button that opens the Mark as paid box. Works inside server-rendered screens. */
-export function MarkPaidButton({ info, className, children, demo }: { info: MarkPaidInfo; className?: string; children: ReactNode; demo?: boolean }) {
-  const [open, setOpen] = useState(false);
+export function MarkPaidButton({ info, className, children, demo, startOpen }: { info: MarkPaidInfo; className?: string; children: ReactNode; demo?: boolean; /** "Confirm payment" in a notification opens it straight away */ startOpen?: boolean }) {
+  const [open, setOpen] = useState(!!startOpen);
   return (
     <>
       <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(true); }} className={className}>{children}</button>

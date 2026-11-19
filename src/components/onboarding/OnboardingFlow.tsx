@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { ArrowLeft, ArrowRight, Check, Eye, Loader2, Plus, Sparkles, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Eye, Loader2, Plus, Sparkles, X } from "lucide-react";
 import { checkUsername, completeOnboarding } from "@/app/onboarding/actions";
 import { BrandTile } from "@/components/BrandIcon";
 import { AddPicker } from "@/components/editor/AddPicker";
@@ -10,9 +10,8 @@ import { Logo } from "@/components/Logo";
 import { CLAIM_KEY } from "@/components/landing/ClaimForm";
 import { PublicPage } from "@/components/public/PublicPage";
 import { BRAND } from "@/lib/brand";
-import { FONTS } from "@/lib/font-stacks";
 import { buildUrl, platformByKey, titleFor } from "@/lib/platforms";
-import { VIBES, vibeTheme } from "@/lib/presets";
+import { FIRST_LOOKS } from "@/lib/presets";
 import type { BlockRow, Layout, PageRow, Social } from "@/lib/types";
 import { cx, hostOf } from "@/lib/utils";
 
@@ -35,8 +34,8 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
   const [username, setUsername] = useState(defaultClaim);
   const [peek, setPeek] = useState(false);
   const [bio, setBio] = useState("");
-  const [vibe, setVibe] = useState("soft");
-  const [layout, setLayout] = useState<Layout>("list");
+  const [vibe, setVibe] = useState("soft"); // one of FIRST_LOOKS
+  const [layout] = useState<Layout>("list"); // more layouts are coming
   const [picked, setPicked] = useState<string[]>(["instagram"]);
   const [handles, setHandles] = useState<Record<string, string>>({});
   const [asIcons, setAsIcons] = useState(false);
@@ -63,7 +62,7 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
     const t = setTimeout(async () => {
       const r = await checkUsername(v);
       setAvail(r.ok ? { state: "ok" } : { state: "bad", reason: r.reason });
-      if (r.ok) { setFree([]); return; }
+      // a few other free names, shown either way ("Also free:" in Figma E1)
       const ideas = suggestions(name, v);
       const ok: string[] = [];
       for (const s of ideas) { if ((await checkUsername(s)).ok) ok.push(s); if (ok.length === 3) break; }
@@ -72,7 +71,7 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
     return () => clearTimeout(t);
   }, [username, name]);
 
-  const theme = useMemo(() => vibeTheme(vibe), [vibe]);
+  const theme = useMemo(() => (FIRST_LOOKS.find((l) => l.key === vibe) ?? FIRST_LOOKS[1]).theme, [vibe]);
   const filled = picked.filter((k) => (handles[k] ?? "").trim());
   const profileLinks = filled.map((k) => ({ title: titleFor(platformByKey(k), handles[k]), url: buildUrl(platformByKey(k), handles[k]), key: k }));
 
@@ -84,7 +83,8 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
 
   const previewBlocks = useMemo<BlockRow[]>(() => {
     const cards = [...(asIcons ? [] : profileLinks), ...extra];
-    const src = cards.length ? cards : [{ title: "Your first link", url: "" }, { title: "Your second link", url: "" }, { title: "Your third link", url: "" }];
+    // blank cards until there is something to show (Figma E1)
+    const src = cards.length ? cards : [{ title: "\u00a0", url: "" }, { title: "\u00a0", url: "" }, { title: "\u00a0", url: "" }];
     return src.map((c, i) => ({
       id: `d${i}`, page_id: "draft", kind: "link" as const, size: layout === "bento" ? (i % 3 === 0 ? "w" : "s") : "w",
       position: i, data: { title: c.title }, link_id: null, visible: true, starts_at: null, ends_at: null,
@@ -111,10 +111,10 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
   const last = step === STEPS.length - 1;
 
   return (
-    <main className="grid min-h-dvh grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_520px]">
+    <main className={cx("grid min-h-dvh grid-cols-[minmax(0,1fr)]", step === 2 ? "lg:grid-cols-[minmax(0,1fr)_520px]" : "lg:grid-cols-[minmax(0,1fr)_560px]")}>
       <AddPicker open={picking} onClose={() => setPicking(false)} linksOnly
         api={{ addLink: async (url, title) => { setExtra((l) => (l.length >= 6 ? l : [...l, { title, url }])); return null; }, addBlock: async () => "You can add that once your page is live." }} />
-      <div className="flex min-w-0 flex-col px-5 pb-44 pt-5 sm:px-12 sm:py-7 lg:px-16">
+      <div className="flex min-w-0 flex-col px-5 pb-44 pt-5 sm:px-12 sm:py-7 lg:px-24 lg:pt-9">
         <div className="flex items-center gap-4">
           <Logo />
           <div className="ml-auto flex items-center gap-1.5">
@@ -130,20 +130,19 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
             <section className="space-y-5">
               <Heading title="Claim your link" sub="This is the one link you will share everywhere." />
               <div>
-                <div className={cx("flex items-center rounded-2xl border-2 bg-surface px-4 py-3.5 text-[17px]",
-                  avail.state === "ok" ? "border-ok" : avail.state === "bad" ? "border-danger" : "border-ink")}>
+                <div className={cx("flex items-center rounded-xl border-2 bg-surface px-4 py-3 text-[17px]",
+                  avail.state === "bad" ? "border-danger" : "border-ink")}>
                   <span className="text-muted">{BRAND.host}/</span>
                   <input autoFocus value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g, ""))} aria-label="Your link"
                     placeholder="yourname" className="min-w-0 flex-1 bg-transparent font-semibold outline-none" maxLength={30} />
                   {avail.state === "checking" && <Loader2 size={16} className="animate-spin text-muted" />}
-                  {avail.state === "ok" && <Check size={18} className="text-ok" />}
                 </div>
-                {avail.state === "ok" && <p className="mt-2 text-[13px] font-medium text-ok">{BRAND.host}/{username} is yours</p>}
+                {avail.state === "ok" && <p className="mt-2 flex items-center gap-1 text-xs font-medium text-ok"><Check size={14} /> {BRAND.host}/{username} is yours</p>}
                 {avail.state === "bad" && <p className="mt-2 text-[13px] font-medium text-danger">{avail.reason}</p>}
                 {free.length > 0 && (
                   <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs text-muted">Free:</span>
-                    {free.map((s) => <button key={s} type="button" onClick={() => setUsername(s)} className="rounded-full border border-line bg-surface px-3 py-1 text-xs font-semibold hover:border-ink">{s}</button>)}
+                    <span className="text-xs text-muted">{avail.state === "ok" ? "Also free:" : "Free:"}</span>
+                    {free.map((s) => <button key={s} type="button" onClick={() => setUsername(s)} className="rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium hover:border-ink">{s}</button>)}
                   </div>
                 )}
               </div>
@@ -152,7 +151,7 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
                 <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name or brand" className="w-full rounded-xl border border-line bg-surface px-3.5 py-3 text-[15px] focus:border-ink" />
               </label>
               <label className="block">
-                <span className="mb-1.5 flex text-[13px] font-semibold">One line about you <span className="ml-auto font-normal text-muted">optional · {bio.length}/160</span></span>
+                <span className="mb-1.5 block text-[13px] font-semibold">One line about you (optional)</span>
                 <input value={bio} onChange={(e) => setBio(e.target.value.slice(0, 160))} placeholder="Afrosoul singer in Lagos" className="w-full rounded-xl border border-line bg-surface px-3.5 py-3 text-[15px] focus:border-ink" />
               </label>
             </section>
@@ -193,7 +192,7 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
               </div>
               {filled.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-accent-soft p-3">
-                  <span className="text-[13px] font-semibold">Show your profiles as</span>
+                  <span className="text-[13px] font-semibold">Show them as</span>
                   {([[false, "Cards"], [true, "Icons under my name"]] as const).map(([v, l]) => (
                     <button key={l} type="button" onClick={() => setAsIcons(v)} className={cx("rounded-full px-3 py-1.5 text-xs font-semibold", asIcons === v ? "bg-ink text-white" : "bg-surface")}>{l}</button>
                   ))}
@@ -204,29 +203,27 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
 
           {step === 2 && (
             <section className="space-y-6">
-              <Heading title="Pick a look" sub="Tap one to try it on. You can change everything later." />
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {VIBES.map((v) => (
-                  <button key={v.key} type="button" onClick={() => setVibe(v.key)}
-                    className={cx("rounded-2xl border bg-surface p-2.5 text-left", vibe === v.key ? "border-2 border-ink" : "border-line hover:border-ink/30")}>
-                    <span className="flex h-[110px] flex-col items-center gap-2 rounded-xl p-3" style={{ background: v.theme.bg }}>
-                      <i className="block h-5 w-5 rounded-full" style={{ background: v.theme.accent }} />
-                      {[0, 1, 2].map((k) => <i key={k} className="block h-3.5 w-full" style={{ background: v.theme.button, borderRadius: Math.min(v.theme.radius, 8) }} />)}
-                    </span>
-                    <span className="mt-2 flex items-center gap-1.5 px-0.5 text-sm font-semibold" style={{ fontFamily: FONTS[v.theme.font]?.stack }}>
-                      {vibe === v.key && <span className="grid h-4 w-4 place-items-center rounded-full bg-ok text-white"><Check size={10} strokeWidth={3} /></span>}{v.name}
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <div>
-                <p className="mb-2 text-[13px] font-semibold">Layout</p>
-                <div className="inline-flex flex-wrap rounded-xl bg-subtle p-1">
-                  <button type="button" onClick={() => setLayout("list")} className={cx("rounded-[9px] px-3.5 py-2 text-[13px]", layout === "list" ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted")}>List</button>
-                  {["Bento", "Featured"].map((n) => (
-                    <span key={n} className="rounded-[9px] px-3.5 py-2 text-[13px] font-medium text-muted/60">{n} · soon</span>
-                  ))}
-                </div>
+              <Heading title="Pick a look" sub="You can change everything later. Tap one to try it on." />
+              <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3">
+                {FIRST_LOOKS.map((v) => {
+                  const on = vibe === v.key;
+                  const dark = v.theme.text === "#FFFFFF";
+                  return (
+                    <button key={v.key} type="button" onClick={() => setVibe(v.key)} aria-pressed={on} className="flex flex-col items-center gap-2 text-left">
+                      <span className={cx("flex aspect-[172/220] w-full flex-col items-center gap-2 rounded-[18px] p-3.5", on ? "border-[3px] border-ink" : "border border-line hover:border-ink/30")} style={{ background: v.theme.bg }}>
+                        <span className="grid h-8 w-8 place-items-center rounded-full font-display text-[13px] font-bold text-white" style={{ background: v.theme.accent }}>{(name || "A").slice(0, 1).toUpperCase()}</span>
+                        {[0, 1, 2].map((k) => (
+                          <span key={k} className="flex h-[30px] w-full items-center rounded-[10px] px-2" style={{ background: v.theme.button }}>
+                            <i className={cx("block h-1.5 w-[60px] rounded-[3px]", dark ? "bg-white/35" : "bg-ink/35")} />
+                          </span>
+                        ))}
+                      </span>
+                      <span className={cx("flex items-center gap-1.5 text-sm", on ? "font-semibold" : "font-medium")}>
+                        {on && <span className="grid h-[18px] w-[18px] place-items-center rounded-full bg-ok text-white"><Check size={11} strokeWidth={3} /></span>}{v.name}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </section>
           )}
@@ -237,8 +234,9 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
           <div className="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line bg-surface px-4 pb-[max(env(safe-area-inset-bottom),14px)] pt-3 sm:static sm:mt-8 sm:border-0 sm:bg-transparent sm:p-0">
             <button type="button" onClick={next} disabled={pending}
               className={cx("inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-[15px] font-semibold text-white disabled:opacity-60 sm:flex-none sm:py-3", last ? "bg-accent" : "bg-ink")}>
-              {last ? (pending ? <><Loader2 size={16} className="animate-spin" /> Publishing…</> : <><Sparkles size={16} /> Finish and go live</>) : <>Continue <ArrowRight size={16} /></>}
+              {last ? (pending ? <><Loader2 size={16} className="animate-spin" /> Publishing…</> : <><Sparkles size={16} /> Finish and go live</>) : <><ChevronRight size={16} /> Continue</>}
             </button>
+            {last && <span className="hidden text-[13px] text-muted sm:inline">Layout: List · more layouts coming soon</span>}
             {step === 1 && <button type="button" onClick={() => setStep(2)} className="text-sm font-medium text-muted hover:text-ink">Skip for now</button>}
             <button type="button" onClick={() => setPeek(true)} className="inline-flex w-full items-center justify-center gap-1.5 text-[13px] font-semibold text-muted lg:hidden sm:w-auto">
               <Eye size={15} /> See my page so far
@@ -262,11 +260,12 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
         </div>
       )}
 
-      <aside className="hidden items-start justify-center bg-subtle pt-9 lg:flex">
+      <aside className="hidden items-center justify-center bg-[#ECEAE3] lg:flex">
         <div>
-          <p className="mx-auto mb-3 w-fit rounded-full bg-surface px-3.5 py-1.5 text-xs font-semibold"><span className="mr-2 inline-block h-2 w-2 rounded-full bg-ok" />Live preview</p>
-          <div className="w-[360px] overflow-hidden rounded-[44px] border-8 border-ink bg-ink">
-            <div className="h-[740px] overflow-y-auto rounded-[36px]">
+          <p className="mx-auto mb-3 w-fit rounded-full bg-surface px-3 py-1 text-[11px] font-semibold"><span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-ok align-middle" />Live preview</p>
+          {/* a 390-wide page in a 320 phone, as in Figma E1 */}
+          <div className="w-[320px] overflow-hidden rounded-[40px] border-8 border-ink bg-ink">
+            <div className="h-[800px] w-[390px] overflow-y-auto rounded-[41px] [zoom:0.7795]">
               <PublicPage page={previewPage} blocks={previewBlocks} preview />
             </div>
           </div>
@@ -279,8 +278,8 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
 function Heading({ title, sub }: { title: string; sub: string }) {
   return (
     <div>
-      <h1 className="font-display text-[30px] font-bold leading-tight sm:text-4xl md:text-5xl">{title}</h1>
-      <p className="mt-2 text-[15px] text-muted">{sub}</p>
+      <h1 className="font-display text-[30px] font-bold leading-tight sm:text-4xl md:text-[40px]">{title}</h1>
+      <p className="mt-3 text-[15px] text-muted md:text-base">{sub}</p>
     </div>
   );
 }

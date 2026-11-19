@@ -86,7 +86,8 @@ export async function createInvoice(formData: FormData) {
   }
   if (!id) redirect(`/dashboard/invoices?error=${encodeURIComponent(lastError)}`);
   touch();
-  redirect(`/dashboard/invoices/${id}/edit`);
+  // "Add it once" on the Invoices tip opens straight on How to pay
+  redirect(`/dashboard/invoices/${id}/edit${formData.get("step") === "3" ? "?step=3" : ""}`);
 }
 
 export interface InvoicePatch {

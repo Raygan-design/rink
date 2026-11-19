@@ -31,7 +31,7 @@ export interface Summary {
   since: string | null;
   months: { label: string; total: number }[];
   best: { label: string; total: number } | null;
-  owing: { id: string; name: string; amount: number; when: string; late: boolean }[];
+  owing: { id: string; name: string; amount: number; when: string; late: boolean; draft?: boolean }[];
   /** other currencies with money in them, already formatted */
   others: string[];
 }
@@ -84,6 +84,13 @@ export function summarize(invoices: InvoiceRow[], currency: Currency, today = to
     });
   }
 
+  // drafts with a client come last: "Still a draft", so they get sent (Figma F2)
+  for (const inv of mine) {
+    if (inv.status !== "draft" || !inv.client_id || owingBy.has(inv.client_id)) continue;
+    const total = totals(inv).total;
+    if (total > 0) owingBy.set(inv.client_id, { id: inv.id, name: inv.client?.name ?? "No client", amount: total, when: "Still a draft", late: false, draft: true });
+  }
+
   const others = new Map<string, number>();
   for (const inv of invoices) if (inv.currency !== currency && inv.status !== "cancelled") others.set(inv.currency, round2((others.get(inv.currency) ?? 0) + paidSoFar(inv)));
   const since = payments.length ? payments.reduce((a, p) => (p.paid_on < a ? p.paid_on : a), payments[0].paid_on) : null;
@@ -94,7 +101,7 @@ export function summarize(invoices: InvoiceRow[], currency: Currency, today = to
     waiting: round2(waiting), waitingCount, overdue: round2(overdue), overdueCount, oldestLate,
     allTime: round2(payments.reduce((s, p) => s + p.amount, 0)), since,
     months, best: best && best.total > 0 ? best : null,
-    owing: [...owingBy.values()].sort((a, b) => Number(b.late) - Number(a.late) || b.amount - a.amount).slice(0, 3),
+    owing: [...owingBy.values()].sort((a, b) => Number(b.late) - Number(a.late) || Number(!!a.draft) - Number(!!b.draft) || b.amount - a.amount).slice(0, 3),
     others: [...others.entries()].filter(([, n]) => n > 0).map(([c, n]) => money(c as Currency, n)),
   };
 }
@@ -112,6 +119,8 @@ export interface InvoiceListRow {
   saysPaid: boolean;
   /** set when it can be marked paid */
   left: number;
+  /** money recorded so far */
+  paid: number;
   currency: Currency;
 }
 
@@ -125,10 +134,11 @@ export function listRows(invoices: InvoiceRow[], today = todayISO(), base?: stri
     const total = totals(inv).total;
     return {
       id: inv.id, number: inv.number, client: inv.client?.name ?? "",
-      what: lines.length ? `${lines[0].title}${lines.length > 1 ? ` + ${lines.length - 1} more` : ""}` : "Nothing added yet",
+      what: lines.length ? `${lines[0].title}${lines.length > 1 ? ` · ${lines.length} things` : ""}` : "Nothing added yet",
       amount: money(inv.currency, total), due: dueText(inv, today), status, href: invoiceHref(inv, base),
       saysPaid: Boolean(inv.client_says_paid_at) && inv.status === "sent",
       left: status === "sent" || status === "overdue" ? Math.max(0, round2(total - paidSoFar(inv))) : 0,
+      paid: status === "cancelled" ? 0 : paidSoFar(inv),
       currency: inv.currency,
     };
   });
@@ -161,7 +171,15 @@ export interface ClientStat {
   since: string;
   /** average days from sending to paid, when known */
   paysIn: number | null;
+  /** invoices that went past their due date: paid late, or late now */
+  lateCount: number;
 }
+
+/** "June", or "June 2025" when it was another year (Figma F11 "Client since June"). */
+const sinceMonth = (iso: string, today: string) => {
+  const d = new Date(iso);
+  return d.toLocaleDateString("en-GB", { month: "long", ...(iso.slice(0, 4) !== today.slice(0, 4) ? { year: "numeric" } : {}) });
+};
 
 const joinMoney = (m: Map<Currency, number>) => [...m.entries()].filter(([, n]) => n > 0).map(([c, n]) => money(c, n)).join(" + ");
 
@@ -169,20 +187,22 @@ export function clientStats(clients: ClientRow[], invoices: InvoiceRow[], curren
   return clients.map((c) => {
     const theirs = invoices.filter((i) => i.client_id === c.id && i.status !== "cancelled");
     const paid = new Map<Currency, number>(), owes = new Map<Currency, number>();
-    let late = false;
+    let late = false, lateCount = 0;
     const gaps: number[] = [];
     for (const inv of theirs) {
       paid.set(inv.currency, round2((paid.get(inv.currency) ?? 0) + paidSoFar(inv)));
       const s = shownStatus(inv, today);
       if (s === "sent" || s === "overdue") owes.set(inv.currency, round2((owes.get(inv.currency) ?? 0) + Math.max(0, totals(inv).total - paidSoFar(inv))));
-      if (s === "overdue") late = true;
+      if (s === "overdue") { late = true; lateCount++; }
+      else if (inv.status === "paid" && inv.due_date && inv.paid_at && inv.paid_at.slice(0, 10) > inv.due_date) lateCount++;
       if (inv.status === "paid" && inv.sent_at && inv.paid_at) gaps.push(Math.max(0, daysBetween(inv.sent_at.slice(0, 10), inv.paid_at.slice(0, 10))));
     }
     return {
       id: c.id, name: c.name, email: c.email, phone: c.phone, invoices: theirs.length,
       paid: joinMoney(paid) || money(currency, 0), owes: joinMoney(owes) || "—", late,
-      paidMain: paid.get(currency) ?? 0, since: niceDate(c.created_at),
+      paidMain: paid.get(currency) ?? 0, since: sinceMonth(c.created_at, today),
       paysIn: gaps.length ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : null,
+      lateCount,
     };
   }).sort((a, b) => b.paidMain - a.paidMain || a.name.localeCompare(b.name));
 }

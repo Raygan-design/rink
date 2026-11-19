@@ -12,10 +12,10 @@ export default async function DemoEditInvoice({ params, searchParams }: { params
   if (!inv) notFound();
   const s = Number(step);
   return (
-    <div className="min-h-dvh px-5 pb-28 pt-8 md:px-10 md:pb-12 md:pt-11">
+    <>
       <InvoiceEditor demo key={inv.id} initial={inv} clients={clientsLite(DEMO_CLIENTS, invoices)} billing={DEMO_BILLING} owner={DEMO_OWNER}
-        switchItems={switchItemsFor(invoices, "/demo/invoices")} publicUrl={`/demo/i?id=${inv.id}`}
+        switchItems={switchItemsFor(invoices, "/demo/dash/invoices")} publicUrl={`/demo/i?id=${inv.id}`}
         startStep={s === 2 || s === 3 || s === 4 ? s : 1} />
-    </div>
+    </>
   );
 }

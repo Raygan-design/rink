@@ -26,7 +26,7 @@ export const BRAND: Record<string, { path: string; hex: string }> = {
   github: { path: siGithub.path, hex: "#14130F" },
 };
 
-const DARK_GLYPH = new Set(["snapchat", "spotify"]);
+const DARK_GLYPH = new Set(["snapchat"]); // Spotify is white on green, as in Figma
 
 /** Just the glyph, in whatever colour you give it. */
 export function BrandGlyph({ k, size = 20, color = "currentColor" }: { k: string; size?: number; color?: string }) {

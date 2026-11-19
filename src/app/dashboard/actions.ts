@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { guessTitle } from "@/lib/blocks";
 import { insertShortLink } from "@/lib/links";
 import { hashPassword } from "@/lib/password";
 import { friendlyDbError, getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
@@ -31,7 +32,8 @@ export async function createShortLink(formData: FormData) {
     return done("/dashboard/links", "Passwords and expiry dates on short links are on the Starter plan and above.");
   }
   const { error } = await insertShortLink(supabase, user.id, {
-    title: str(formData, "title").slice(0, 80) || destination,
+    // Figma has no name box: the link is named after its website, and can be renamed from its ••• menu
+    title: (str(formData, "title") || guessTitle(destination) || destination).slice(0, 80),
     destination,
     slug: slug || undefined,
     expires_at: expires ? new Date(expires).toISOString() : null,
@@ -43,6 +45,16 @@ export async function createShortLink(formData: FormData) {
 export async function toggleLink(formData: FormData) {
   const { supabase } = await requirePage();
   const { error } = await supabase.from("links").update({ active: str(formData, "active") === "true" }).eq("id", str(formData, "id"));
+  // one card's Insights sends you back there; anything else goes to Links
+  const back = str(formData, "back");
+  done(/^\/dashboard\/analytics\/[\w-]+$/.test(back) ? back : "/dashboard/links", error ? friendlyDbError(error.message) ?? error.message : undefined);
+}
+
+export async function renameLink(formData: FormData) {
+  const { supabase } = await requirePage();
+  const title = str(formData, "title").slice(0, 80);
+  if (!title) return done("/dashboard/links", "Give the link a name.");
+  const { error } = await supabase.from("links").update({ title }).eq("id", str(formData, "id"));
   done("/dashboard/links", error ? friendlyDbError(error.message) ?? error.message : undefined);
 }
 

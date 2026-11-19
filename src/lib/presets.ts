@@ -20,6 +20,19 @@ export const VIBES: Vibe[] = [
     theme: { bg: "#F3E3C3", text: "#3B2314", accent: "#8B4A2B", button: "#8B4A2B", buttonText: "#FFFFFF", radius: 4, font: "fraunces" } },
 ];
 
+/** The six looks offered while setting up a page (Figma E3). */
+const look = (bg: string, accent: string, dark = false): Theme => ({
+  bg, text: dark ? "#FFFFFF" : "#14130F", accent, button: dark ? "#2A2926" : "#FFFFFF", buttonText: dark ? "#FFFFFF" : "#14130F", radius: 18, font: "space-grotesk",
+});
+export const FIRST_LOOKS: { key: string; name: string; theme: Theme }[] = [
+  { key: "sunrise", name: "Sunrise", theme: look("#FFF6E0", "#E1306C") },
+  { key: "soft", name: "Soft", theme: look("#FFE9E3", "#FF5A36") },
+  { key: "midnight", name: "Midnight", theme: look("#14130F", "#FF5A36", true) },
+  { key: "lime", name: "Lime", theme: look("#F1FFB8", "#14130F") },
+  { key: "ocean", name: "Ocean", theme: look("#DDEBFF", "#1D4ED8") },
+  { key: "kente", name: "Kente", theme: look("#FFD23F", "#0F7B3E") },
+];
+
 export function vibeTheme(key: string): Theme {
   return VIBES.find((v) => v.key === key)?.theme ?? DEFAULT_THEME;
 }
@@ -53,3 +66,10 @@ export const PLATFORMS: Platform[] = [
   { key: "qr", label: "QR / print", tag: "qr", color: "#7C4DFF", abbr: "QR" },
   { key: "other", label: "Other", tag: "other", color: "#B9B6A8", abbr: "+" },
 ];
+
+/** The name of the look a page uses, for "6 cards · Soft theme". */
+export function themeName(t: Theme): string {
+  const same = (a?: string, b?: string) => (a ?? "").toLowerCase() === (b ?? "").toLowerCase();
+  const hit = [...VIBES, ...FIRST_LOOKS].find((v) => same(v.theme.bg, t.bg) && same(v.theme.accent, t.accent));
+  return hit ? hit.name : "Custom";
+}

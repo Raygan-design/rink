@@ -31,10 +31,16 @@ export interface PaperClient { name: string; email: string; phone: string }
  * part can be clicked to change it, the same way the page editor works.
  */
 export function InvoicePaper({
-  inv, client, owner, pay, look, paid = 0, highlight = null, onPick, copyable = false, className,
+  inv, client, owner, pay, look, paid = 0, highlight = null, onPick, copyable = false, className, badge, totalLabel = "Total", payTitle = "How to pay", footer,
 }: {
   inv: PaperInvoice; client: PaperClient | null; owner: PaperOwner; pay: PayMethod[]; look: InvoiceLook;
   paid?: number; highlight?: PaperPart | null; onPick?: (part: PaperPart) => void; copyable?: boolean; className?: string;
+  /** the client's copy (Figma F10): a pill under the number, e.g. "Due in 6 days" */
+  badge?: ReactNode;
+  totalLabel?: string;
+  payTitle?: string;
+  /** the client's copy: the buttons and small print, inside the invoice */
+  footer?: ReactNode;
 }) {
   const t = totals(inv);
   const m = (n: number) => money(inv.currency, n);
@@ -74,6 +80,7 @@ export function InvoicePaper({
         <div className="shrink-0 text-right">
           <p className="text-[10px] font-semibold uppercase tracking-[0.08em] opacity-80">Invoice</p>
           <p className="text-[15px] font-bold" style={{ ...display, color: accent }}>{inv.number}</p>
+          {badge}
         </div>
       </header>
 
@@ -81,14 +88,14 @@ export function InvoicePaper({
         {part("who", (
           <div className="flex flex-wrap items-start gap-3">
             <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-muted">Billed to</p>
+              <p className="text-[10px] font-semibold text-muted">Billed to</p>
               {client
                 ? <><p className="mt-0.5 truncate text-sm font-semibold">{client.name}</p>
                     {(client.email || client.phone) && <p className="truncate text-[11px] text-muted">{client.email || client.phone}</p>}</>
                 : <p className="mt-0.5 text-sm font-semibold text-muted">{editing ? "Pick who it is for" : "—"}</p>}
             </div>
             <div className="text-right">
-              <p className="text-[11px] text-muted">{inv.status === "draft" ? "Dated" : "Sent"} {niceDate(inv.issue_date)}</p>
+              <p className="text-[11px] text-muted">Sent {niceDate(inv.issue_date)}</p>
               {inv.due_date && <p className="text-xs font-semibold">Due {niceDate(inv.due_date)}</p>}
             </div>
           </div>
@@ -96,7 +103,7 @@ export function InvoicePaper({
 
         {part("what", (
           <div>
-            <div className="grid grid-cols-[minmax(0,1fr)_26px_62px_70px] sm:grid-cols-[minmax(0,1fr)_40px_76px_84px] gap-2 border-b border-line pb-2 text-[10px] font-semibold uppercase tracking-[0.04em] text-muted">
+            <div className="grid grid-cols-[minmax(0,1fr)_26px_62px_70px] sm:grid-cols-[minmax(0,1fr)_40px_76px_84px] gap-2 border-b border-line pb-2 text-[10px] font-semibold text-muted">
               <span>What you did</span><span className="text-right">Qty</span><span className="text-right">Price</span><span className="text-right">Amount</span>
             </div>
             {lines.length === 0 ? (
@@ -117,7 +124,7 @@ export function InvoicePaper({
           {t.discount > 0 && <Row label="Discount" value={`-${m(t.discount)}`} />}
           {t.tax > 0 && <Row label={`Tax ${inv.tax_percent}%`} value={m(t.tax)} />}
           <div className="flex items-baseline justify-between gap-4 pt-1.5">
-            <span className="text-[13px] font-semibold">Total</span>
+            <span className="text-[13px] font-semibold">{totalLabel}</span>
             <span className="text-2xl font-bold tracking-tight" style={display}>{m(t.total)}</span>
           </div>
           {t.deposit > 0 && t.deposit < t.total && paid < t.deposit && <Row label={`Deposit to pay now (${inv.deposit_percent}%)`} value={m(t.deposit)} strong />}
@@ -126,14 +133,15 @@ export function InvoicePaper({
 
         {part("pay", (
           <div className="print-keep rounded-xl bg-app px-4 py-3">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-muted">How to pay</p>
+            <p className="text-[10px] font-semibold text-muted">{payTitle}</p>
             {pay.length === 0 ? (
               <p className="mt-1 text-xs text-muted">{editing ? "Add a way to pay in step 3." : "Ask for payment details."}</p>
             ) : (
               <ul className={cx("mt-1.5", copyable ? "space-y-2" : "space-y-1")}>
                 {pay.map((p) => (
                   <li key={p.id} className={cx("flex items-center gap-3", copyable && "rounded-lg bg-white px-3 py-2")}>
-                    <span className="min-w-0 flex-1">
+                    {/* the invoice: name on the left, number on the right (Figma F3); the client's copy: stacked, with Copy */}
+                    <span className={cx("min-w-0 flex-1", !copyable && "flex flex-wrap items-baseline justify-between gap-x-3")}>
                       <span className="block text-[11px] text-muted">{p.label || PAY_KINDS.find((k) => k.value === p.kind)?.label}</span>
                       <span className="block break-words text-xs font-semibold">{p.details}</span>
                     </span>
@@ -146,7 +154,7 @@ export function InvoicePaper({
         ))}
 
         {inv.note && <p className="whitespace-pre-line text-[11px] leading-relaxed text-muted">{inv.note}</p>}
-        <p className="pt-1 text-center text-[10px] text-muted">Made with Rink</p>
+        {footer ?? <p className="pt-1 text-center text-[10px] text-muted">Made with Rink</p>}
       </div>
 
       {inv.status === "paid" && look.stamp && (

@@ -1,77 +1,123 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { BellRing, Check, ChevronRight, Search } from "lucide-react";
+import { Ban, Check, Copy, ExternalLink, MoreHorizontal, Pencil, Search, Trash2 } from "lucide-react";
+import { cancelInvoice, deleteInvoice, duplicateInvoice } from "@/app/dashboard/invoices/actions";
+import { ClientDot } from "@/components/invoices/ClientDot";
 import { MarkPaidButton } from "@/components/invoices/MarkPaid";
 import { StatusPill } from "@/components/invoices/StatusPill";
+import type { Currency } from "@/lib/currency";
 import type { InvoiceListRow } from "@/lib/invoice-summary";
-import type { ShownStatus } from "@/lib/invoices";
+import { money, type ShownStatus } from "@/lib/invoices";
 import { cx } from "@/lib/utils";
 
 type Filter = "all" | ShownStatus;
-const FILTERS: [Filter, string][] = [["all", "All"], ["draft", "Drafts"], ["sent", "Sent"], ["overdue", "Overdue"], ["paid", "Paid"], ["cancelled", "Cancelled"]];
+const FILTERS: [Filter, string][] = [["all", "All"], ["draft", "Drafts"], ["sent", "Sent"], ["paid", "Paid"], ["overdue", "Overdue"], ["cancelled", "Cancelled"]];
+/** Invoice, Amount, Due, Status, buttons (Figma F2). */
+const COLS = "lg:grid-cols-[minmax(0,1fr)_112px_136px_96px_150px]";
 
-export function InvoicesTable({ rows, demo }: { rows: InvoiceListRow[]; demo?: boolean }) {
+/** The ••• on each row: open, change, copy or remove it. */
+function RowMenu({ r, base, demo }: { r: InvoiceListRow; base: string; demo?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+  const item = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium hover:bg-app";
+  const act = (action: (fd: FormData) => Promise<void>, children: ReactNode, ask?: string, danger?: boolean) => (
+    <form action={demo ? undefined : action} onSubmit={(e) => { if (ask && !window.confirm(ask)) e.preventDefault(); }}>
+      <input type="hidden" name="id" value={r.id} />
+      <button type={demo ? "button" : "submit"} className={cx(item, danger && "text-danger")}>{children}</button>
+    </form>
+  );
+  return (
+    <div ref={box} className="relative">
+      <button type="button" onClick={() => setOpen(!open)} aria-label={`More for ${r.number}`} aria-expanded={open}
+        className="grid h-7 w-7 place-items-center rounded-lg text-ink hover:bg-subtle"><MoreHorizontal size={17} /></button>
+      {open && (
+        <div className="absolute right-0 top-8 z-20 w-48 rounded-xl border border-line bg-surface p-1 shadow-lg">
+          <Link href={r.href} className={item}><ExternalLink size={15} className="text-muted" /> Open</Link>
+          {r.status !== "cancelled" && <Link href={`${base}/${r.id}/edit`} className={item}><Pencil size={15} className="text-muted" /> Edit</Link>}
+          {act(duplicateInvoice, <><Copy size={15} className="text-muted" /> Make a copy</>)}
+          {r.status === "draft"
+            ? act(deleteInvoice, <><Trash2 size={15} /> Delete draft</>, `Delete ${r.number}? This can't be undone.`, true)
+            : (r.status === "sent" || r.status === "overdue") && act(cancelInvoice, <><Ban size={15} /> Cancel invoice</>, `Cancel ${r.number}? Your client will see it is cancelled.`, true)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function InvoicesTable({ rows, currency, base, demo }: { rows: InvoiceListRow[]; currency: Currency; base: string; demo?: boolean }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
   const count = (f: Filter) => (f === "all" ? rows.filter((r) => r.status !== "cancelled").length : rows.filter((r) => r.status === f).length);
   const shown = useMemo(() => rows.filter((r) =>
     (filter === "all" ? r.status !== "cancelled" : r.status === filter) &&
     (!q.trim() || `${r.number} ${r.client} ${r.what}`.toLowerCase().includes(q.trim().toLowerCase()))), [rows, filter, q]);
-  const total = rows.filter((r) => r.status !== "cancelled").length;
+  const same = shown.filter((r) => r.currency === currency);
+  const collected = same.reduce((s, r) => s + r.paid, 0);
+  const out = same.reduce((s, r) => s + r.left, 0);
 
   return (
-    <div>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        {FILTERS.filter(([f]) => f === "all" || count(f) > 0 || f === "draft" || f === "sent" || f === "paid").map(([f, label]) => (
-          <button key={f} type="button" onClick={() => setFilter(f)}
-            className={cx("rounded-full border px-3.5 py-2 text-[13px] font-semibold", filter === f ? "border-ink bg-ink text-white" : "border-line bg-surface hover:bg-app")}>
-            {label} <span className={filter === f ? "text-white/60" : "text-muted"}>{count(f)}</span>
+    <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {FILTERS.filter(([f]) => f !== "cancelled" || count(f) > 0).map(([f, label]) => (
+          <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f}
+            className={cx("inline-flex h-[34px] items-center gap-1.5 rounded-full border px-3.5 text-[13px]", filter === f ? "border-ink bg-ink text-white" : "border-line bg-surface hover:bg-app")}>
+            <span className="font-semibold">{label}</span><span className={filter === f ? "text-white" : "text-muted"}>{count(f)}</span>
           </button>
         ))}
-        <label className="relative ml-auto w-full sm:w-60">
-          <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
+        <label className="relative ml-auto w-full sm:w-[217px]">
+          <Search size={15} className="pointer-events-none absolute left-[13px] top-1/2 -translate-y-1/2 text-muted" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or number" aria-label="Search invoices"
-            className="w-full rounded-full border border-line bg-surface py-2 pl-9 pr-4 text-[13px] focus:border-ink" />
+            className="h-[34px] w-full rounded-full border border-line bg-surface pl-9 pr-3.5 text-[13px] placeholder:text-muted focus:border-ink" />
         </label>
       </div>
 
       <div className="overflow-hidden rounded-[20px] border border-line bg-surface">
-        <div className="hidden grid-cols-[minmax(0,1fr)_104px_116px_152px] gap-3 border-b border-line bg-app px-5 py-3 text-xs font-medium text-muted lg:grid">
-          <span>Invoice</span><span>Amount</span><span>Status</span><span />
+        <div className={cx("hidden h-[38px] items-center gap-3 bg-app px-[18px] text-xs font-medium text-muted lg:grid", COLS)}>
+          <span>Invoice</span><span>Amount</span><span>Due</span><span>Status</span><span />
         </div>
         {shown.length === 0 && <p className="px-5 py-10 text-center text-sm text-muted">{rows.length ? "No invoices match." : "No invoices yet."}</p>}
-        <ul className="divide-y divide-line">
-          {shown.map((r) => (
-            <li key={r.id} className="group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-3.5 hover:bg-app lg:grid-cols-[minmax(0,1fr)_104px_116px_152px] lg:px-5">
+        <ul>
+          {shown.map((r, i) => (
+            <li key={r.id} className={cx("group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-3.5 hover:bg-app lg:min-h-16 lg:px-[18px] lg:py-[15px]", COLS, i > 0 && "border-t border-line")}>
               <Link href={r.href} aria-label={`Open ${r.number}`} className="absolute inset-0" />
-              <div className="pointer-events-none flex min-w-0 items-center gap-3">
-                <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full bg-ink font-display text-sm font-bold text-white">{(r.client || "?").slice(0, 1).toUpperCase()}</span>
+              <div className="pointer-events-none flex min-w-0 items-center gap-2.5">
+                <ClientDot name={r.client} size={34} />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold">{r.client || "No client yet"}</span>
-                  <span className="block truncate text-xs text-muted">{r.number} · {r.what}</span>
+                  <span className="mt-0.5 block truncate text-xs text-muted">{r.number} · {r.what}</span>
                 </span>
               </div>
               <p className="pointer-events-none text-right font-display text-[15px] font-bold lg:text-left">{r.amount}</p>
-              <span className="pointer-events-none flex items-center gap-2 lg:flex-col lg:items-start lg:gap-1">
+              <span className={cx("pointer-events-none hidden text-xs lg:block", r.status === "overdue" ? "font-semibold text-danger" : "text-muted")}>{r.due}</span>
+              <span className="pointer-events-none flex items-center gap-2">
                 <StatusPill status={r.status} />
-                <span className={cx("text-xs lg:text-[11px]", r.status === "overdue" ? "font-semibold text-danger" : "text-muted")}>{r.due}</span>
+                <span className={cx("text-xs lg:hidden", r.status === "overdue" ? "font-semibold text-danger" : "text-muted")}>{r.due}</span>
               </span>
-              <div className="relative z-10 flex items-center justify-end gap-1.5">
-                {r.saysPaid && <span title="Your client says they have paid" aria-label="Your client says they have paid" className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ok-soft text-ok"><BellRing size={13} /></span>}
+              <div className="relative z-10 flex items-center justify-end gap-2.5">
                 {r.left > 0 && (
                   <MarkPaidButton demo={demo} info={{ id: r.id, number: r.number, client: r.client, currency: r.currency, left: r.left }}
-                    className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[9px] bg-subtle px-2.5 py-1.5 text-xs font-semibold hover:bg-line">
+                    className="inline-flex shrink-0 items-center gap-[5px] whitespace-nowrap rounded-[9px] bg-subtle px-2.5 py-1.5 text-xs font-semibold leading-[15px] hover:bg-line">
                     <Check size={13} strokeWidth={2.6} /> Mark paid
                   </MarkPaidButton>
                 )}
-                <ChevronRight size={16} className="pointer-events-none hidden text-muted lg:block" />
+                <RowMenu r={r} base={base} demo={demo} />
               </div>
             </li>
           ))}
         </ul>
-        {total > 0 && <p className="border-t border-line bg-app px-5 py-3 text-xs text-muted">{total === 1 ? "1 invoice" : `${total} invoices`}</p>}
+        {shown.length > 0 && (
+          <p className="flex h-11 items-center border-t border-line bg-app px-[18px] text-xs text-muted">
+            {shown.length === 1 ? "1 invoice" : `${shown.length} invoices`} · {money(currency, collected)} collected, {money(currency, out)} still out
+          </p>
+        )}
       </div>
     </div>
   );

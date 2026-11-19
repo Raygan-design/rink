@@ -43,6 +43,26 @@ export function timeAgo(iso: string) {
   return `${Math.floor(h / 24)}d ago`;
 }
 
+/** In words, as Figma's notifications say it: "just now", "5 minutes ago", "2 hours ago", "yesterday", "3 days ago". */
+export function agoWords(iso: string) {
+  const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (m < 1) return "just now";
+  if (m < 60) return m === 1 ? "1 minute ago" : `${m} minutes ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return h === 1 ? "1 hour ago" : `${h} hours ago`;
+  const d = Math.floor(h / 24);
+  return d === 1 ? "yesterday" : `${d} days ago`;
+}
+
+/** The short form Figma uses in lists: "2 min", "1 h", "3 d". */
+export function shortAgo(iso: string) {
+  const m = Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 60_000));
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} h`;
+  return `${Math.floor(h / 24)} d`;
+}
+
 export function fmtNumber(n: number) {
   return new Intl.NumberFormat("en-US").format(n);
 }
@@ -64,4 +84,14 @@ export function countryName(code: string | null | undefined) {
 
 export function plural(n: number, one: string, many = one + "s") {
   return `${fmtNumber(n)} ${n === 1 ? one : many}`;
+}
+
+/** For things that change rarely: "today", "5 days ago", "3 weeks ago", "2 months ago". */
+export function sinceWords(iso: string) {
+  const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  if (d < 1) return "today";
+  if (d < 7) return d === 1 ? "yesterday" : `${d} days ago`;
+  if (d < 30) { const w = Math.floor(d / 7); return w === 1 ? "1 week ago" : `${w} weeks ago`; }
+  if (d < 365) { const m = Math.floor(d / 30); return m === 1 ? "1 month ago" : `${m} months ago`; }
+  const y = Math.floor(d / 365); return y === 1 ? "1 year ago" : `${y} years ago`;
 }

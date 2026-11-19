@@ -7,7 +7,7 @@ import { CURRENCIES, type Currency } from "@/lib/currency";
 import { bestSavingFor, PLANS, priceLabel } from "@/lib/plans";
 import { cx } from "@/lib/utils";
 
-export function BillingPlans({ mode = "settings", currency = "GHS" }: { mode?: "settings" | "public"; currency?: Currency }) {
+export function BillingPlans({ mode = "settings", currency = "GHS", narrow }: { mode?: "settings" | "public"; currency?: Currency; /** two across at most, for the 700px Settings column */ narrow?: boolean }) {
   const [yearly, setYearly] = useState(true);
   const pub = mode === "public";
   const best = bestSavingFor(currency);
@@ -37,7 +37,7 @@ export function BillingPlans({ mode = "settings", currency = "GHS" }: { mode?: "
         )}
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4 xl:items-stretch">
+      <div className={cx("grid gap-4", narrow ? "sm:grid-cols-2" : "md:grid-cols-2 xl:grid-cols-4 xl:items-stretch")}>
         {PLANS.map((p) => {
                     const dark = p.hot && !pub;
           return (

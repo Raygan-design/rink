@@ -1,0 +1,186 @@
+import { BRAND } from "@/components/BrandIcon";
+import { rollup } from "@/lib/analytics";
+import type { EventRow } from "@/lib/types";
+import { countryName, fmtNumber } from "@/lib/utils";
+
+/**
+ * Turns raw visits and taps into what the Insights screens show (Figma D4, D5).
+ * Kept free of server-only imports so the sample-data screens can use the types.
+ */
+
+/** One line in a "Where they came from" style list. */
+export interface BarRow {
+  label: string;
+  /** share of the total, 0–100 */
+  pct: number;
+  /** brand tile to show before the label, when there is one */
+  tile?: string | null;
+  /** small note under the bar */
+  note?: string;
+}
+
+export interface DayCount { label: string; visits: number; taps: number }
+
+/** "This week" / "In the last 30 days" and the period before it. */
+export function periodWords(range: number) {
+  return range === 7
+    ? { now: "This week", before: "last week" }
+    : { now: `In the last ${range} days`, before: `the ${range} days before` };
+}
+
+export const DIRECT = "Opened your link directly";
+export const DIRECT_NOTE = "Typed it, scanned your QR, or came from an app that hides where.";
+
+/** "Instagram" → "instagram", so the row gets the real logo. */
+export function tileFor(name: string) {
+  const k = name.toLowerCase().replace(/\s+/g, "-");
+  if (k === "twitter") return "x";
+  return BRAND[k] ? k : null;
+}
+
+/** "mobile" → "Phone", as Figma says it. */
+export function deviceWord(d: string | null | undefined) {
+  if (!d) return "Unknown";
+  const k = d.toLowerCase();
+  return k === "mobile" ? "Phone" : k === "desktop" ? "Computer" : k === "tablet" ? "Tablet" : d[0].toUpperCase() + d.slice(1);
+}
+
+/** Counts → rows with a share of the total. `keep` rows are shown; the rest go into `rest` when given. */
+export function shares(entries: [string, number][], total: number, keep: number, rest?: string): [string, number][] {
+  const sorted = [...entries].sort((a, b) => b[1] - a[1]);
+  const shown = sorted.slice(0, keep);
+  const others = sorted.slice(keep).reduce((s, [, n]) => s + n, 0);
+  if (rest && others > 0) shown.push([rest, others]);
+  return total ? shown : [];
+}
+
+export const pctOf = (n: number, total: number) => (total ? Math.round((n / total) * 100) : 0);
+
+function count<T>(rows: T[], pick: (r: T) => string) {
+  const m = new Map<string, number>();
+  for (const r of rows) { const k = pick(r); m.set(k, (m.get(k) ?? 0) + 1); }
+  return [...m.entries()];
+}
+
+const weekday = (date: string, style: "short" | "long") =>
+  new Date(date + "T12:00:00Z").toLocaleDateString("en", { weekday: style, timeZone: "UTC" });
+
+/** Bars per day: weekday names for a week, dates for longer. */
+export function perDay(views: EventRow[], clicks: EventRow[], range: number): DayCount[] {
+  const v = rollup(views, range).byDay, c = rollup(clicks, range).byDay;
+  return v.map((d, i) => ({
+    label: range <= 7 ? weekday(d.date, "short") : new Date(d.date + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }),
+    visits: d.count, taps: c[i]?.count ?? 0,
+  }));
+}
+
+export interface InsightsData {
+  range: number;
+  maxDays: number;
+  headline: string | null;
+  summary: string | null;
+  views: number;
+  taps: number;
+  people: number;
+  days: DayCount[];
+  top: { id: string; title: string; tile: string | null; taps: number }[];
+  sources: BarRow[];
+  countries: BarRow[];
+  devices: BarRow[];
+}
+
+/** Everything on Insights (D4), from this period's events and the period before. */
+export function buildInsights({ range, maxDays, views, clicks, prevViews, links }: {
+  range: number; maxDays: number;
+  views: EventRow[]; clicks: (EventRow & { link: { id: string } | null })[]; prevViews: number;
+  links: { id: string; title: string; destination: string; tile: string | null }[];
+}): InsightsData {
+  const v = rollup(views, range), c = rollup(clicks, range);
+  const perLink = new Map<string, number>();
+  for (const r of clicks) if (r.link) perLink.set(r.link.id, (perLink.get(r.link.id) ?? 0) + 1);
+  const top = links.map((l) => ({ id: l.id, title: l.title, tile: l.tile, taps: perLink.get(l.id) ?? 0 }))
+    .filter((l) => l.taps > 0).sort((a, b) => b.taps - a.taps).slice(0, 4);
+
+  // where they came from, where they are and what they use: counted over visits to the page
+  const base = views.length ? views : clicks;
+  const total = base.length;
+  const src = shares(count(base, (r) => r.referrer ?? DIRECT), total, 4);
+  const where = shares(count(base, (r) => countryName(r.country)), total, 3, "Elsewhere");
+  const used = shares(count(base, (r) => deviceWord(r.device)), total, 3);
+
+  const words = periodWords(range);
+  const has = v.total + c.total > 0;
+  let summary: string | null = null;
+  if (has) {
+    const parts: string[] = [];
+    if (prevViews > 0) {
+      const d = Math.round(((v.total - prevViews) / prevViews) * 100);
+      parts.push(d > 0 ? `Up ${d}% on ${words.before}.` : d < 0 ? `Down ${-d}% on ${words.before}.` : `The same as ${words.before}.`);
+    }
+    const most: string[] = [];
+    if (src[0]) most.push(src[0][0] === DIRECT ? "most opened your link directly" : `most came from ${src[0][0]}`);
+    if (where[0] && where[0][0] !== "Unknown" && where[0][0] !== "Elsewhere") most.push(`most are in ${where[0][0]}`);
+    if (top[0]) most.push(`“${top[0].title}” is the most tapped`);
+    if (most.length) {
+      const s = most.length > 1 ? `${most.slice(0, -1).join(", ")}, and ${most[most.length - 1]}` : most[0];
+      parts.push(s[0].toUpperCase() + s.slice(1) + ".");
+    }
+    summary = parts.join(" ") || null;
+  }
+
+  const rows = (list: [string, number][], tiles = false): BarRow[] => list.map(([label, n]) => ({
+    label, pct: pctOf(n, total), tile: tiles && label !== DIRECT ? tileFor(label) : null, note: label === DIRECT ? DIRECT_NOTE : undefined,
+  }));
+
+  return {
+    range, maxDays,
+    headline: has ? `${words.now} ${fmtNumber(v.total)} ${v.total === 1 ? "person" : "people"} opened your page and ${fmtNumber(c.total)} tapped a link.` : null,
+    summary,
+    views: v.total, taps: c.total, people: v.unique,
+    days: perDay(views, clicks, range),
+    top,
+    sources: rows(src, true), countries: rows(where), devices: rows(used),
+  };
+}
+
+export interface CardInsightsData {
+  id: string;
+  title: string;
+  tile: string | null;
+  short: string;
+  /** "Goes to youtube.com/watch?v=… · On your page · made 12 Nov" */
+  line: string;
+  status: "Active" | "Paused" | "Expired";
+  range: number;
+  taps: number;
+  people: number;
+  bestDay: string;
+  topPlace: string;
+  days: DayCount[];
+  latest: { id: string; when: string; where: string; from: string; device: string }[];
+  places: BarRow[];
+}
+
+/** The per-day numbers and lists on one card's Insights (D5). */
+export function buildCardInsights({ clicks, range, places }: {
+  clicks: EventRow[]; range: number;
+  /** bio tag → place name and logo, e.g. "tt" → TikTok bio */
+  places: Map<string, { label: string; tile: string | null }>;
+}) {
+  const c = rollup(clicks, range);
+  const days = perDay([], clicks, range);
+  // best weekday over the period
+  const byWeekday = count(clicks, (r) => weekday(r.ts.slice(0, 10), "long")).sort((a, b) => b[1] - a[1]);
+  const from = (r: EventRow) => (r.bio_tag && places.get(r.bio_tag)?.label) || r.referrer || "Direct";
+  const placeCounts = shares(count(clicks, (r) => (r.bio_tag && places.get(r.bio_tag)?.label) || "Direct"), clicks.length, 5);
+  const tiles = new Map([...places.values()].map((p) => [p.label, p.tile]));
+  return {
+    taps: c.total,
+    people: c.unique,
+    bestDay: byWeekday[0] ? `${byWeekday[0][0]} · ${fmtNumber(byWeekday[0][1])}` : "—",
+    topPlace: placeCounts[0]?.[0] ?? "—",
+    days,
+    from,
+    places: placeCounts.map(([label, n]) => ({ label, pct: pctOf(n, clicks.length), tile: tiles.get(label) ?? null })),
+  };
+}

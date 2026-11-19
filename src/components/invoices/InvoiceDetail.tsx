@@ -1,20 +1,21 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { BellRing, Check, Copy, Download, ExternalLink, Mail, Pencil, Plus, RotateCcw, Trash2, Wallet, X } from "lucide-react";
-import { cancelInvoice, deleteInvoice, deletePayment, duplicateInvoice, reopenInvoice } from "@/app/dashboard/invoices/actions";
+import { BellRing, Check, Download, ExternalLink, Mail, Pencil, Plus, RotateCcw, Trash2, Wallet, X } from "lucide-react";
+import { cancelInvoice, deleteInvoice, deletePayment, reopenInvoice } from "@/app/dashboard/invoices/actions";
 import { DashPage } from "@/components/dashboard/DashPage";
 import { CopyButton } from "@/components/CopyButton";
 import { ConfirmButton } from "@/components/invoices/ConfirmButton";
-import { InvoicePaper, type PaperOwner } from "@/components/invoices/InvoicePaper";
+import type { PaperOwner } from "@/components/invoices/InvoicePaper";
 import { InvoiceSwitcher, type SwitchItem } from "@/components/invoices/InvoiceSwitcher";
 import { MarkPaidButton } from "@/components/invoices/MarkPaid";
 import { StatusPill } from "@/components/invoices/StatusPill";
 import type { ClientStat } from "@/lib/invoice-summary";
 import {
-  dueText, money, niceDate, PAID_BY, paidSoFar, round2, shownStatus, todayISO, totals,
+  daysBetween, dueText, money, niceDate, PAID_BY, paidSoFar, round2, shownStatus, todayISO, totals,
   type InvoiceLook, type InvoiceRow, type PayMethod,
 } from "@/lib/invoices";
 import { cx } from "@/lib/utils";
+import { ClientDot } from "@/components/invoices/ClientDot";
 
 const card = "rounded-[20px] border border-line bg-surface";
 const ghost = "inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-2 text-[13px] font-semibold hover:bg-subtle";
@@ -24,10 +25,12 @@ interface Event { at: string; title: string; sub: string; tone: Tone }
 
 /** One invoice after it is sent: how much is still owed, what has happened, and the money that came in. */
 export function InvoiceDetail({
-  inv, owner, pay, look, switchItems, publicUrl, clientStat, demo, base = "/dashboard/invoices",
+  inv, owner, pay, look, switchItems, publicUrl, clientStat, demo, base = "/dashboard/invoices", record,
 }: {
   inv: InvoiceRow; owner: PaperOwner; pay: PayMethod[]; look: InvoiceLook; switchItems: SwitchItem[];
   publicUrl: string; clientStat: ClientStat | null; demo?: boolean; base?: string;
+  /** open "Mark as paid" straight away (from a notification) */
+  record?: boolean;
 }) {
   const today = todayISO();
   const status = shownStatus(inv, today);
@@ -39,18 +42,23 @@ export function InvoiceDetail({
   const markInfo = { id: inv.id, number: inv.number, client: inv.client?.name ?? "", currency: inv.currency, left };
   const name = inv.client?.name;
 
-  const events: Event[] = [{ at: inv.created_at, title: "Made", sub: niceDate(inv.created_at), tone: "ok" }];
-  if (inv.sent_at) events.push({ at: inv.sent_at, title: "Sent", sub: niceDate(inv.sent_at), tone: "ok" });
-  if (inv.first_seen_at) events.push({ at: inv.first_seen_at, title: `Opened${name ? ` by ${name}` : ""}`, sub: `${niceDate(inv.first_seen_at)} · seen ${inv.views === 1 ? "once" : `${inv.views} times`}`, tone: "ok" });
-  if (inv.client_says_paid_at) events.push({ at: inv.client_says_paid_at, title: `${name ?? "Your client"} says they have paid`, sub: `${niceDate(inv.client_says_paid_at)} · check, then record it`, tone: "info" });
-  for (const p of inv.payments ?? []) events.push({ at: `${p.paid_on}T12:00:00`, title: `${m(p.amount)} received`, sub: `${niceDate(p.paid_on)} · ${PAID_BY.find((x) => x.value === p.method)?.label ?? "Other"}`, tone: "ok" });
-  if (inv.status === "cancelled" && inv.cancelled_at) events.push({ at: inv.cancelled_at, title: "Cancelled", sub: niceDate(inv.cancelled_at), tone: "bad" });
+  // "7 Nov · 10:12" for moments, "14 Nov" for days (Figma F8)
+  const day = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const stamp = (iso: string) => `${day(iso)} · ${new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+  const ago = (d: string) => { const n = daysBetween(d, today); return n === 0 ? "today" : n > 0 ? `${n} ${n === 1 ? "day" : "days"} ago` : `in ${-n} ${n === -1 ? "day" : "days"}`; };
+
+  const events: Event[] = [{ at: inv.created_at, title: "Made", sub: stamp(inv.created_at), tone: "ok" }];
+  if (inv.sent_at) events.push({ at: inv.sent_at, title: "Sent", sub: stamp(inv.sent_at), tone: "ok" });
+  if (inv.first_seen_at) events.push({ at: inv.first_seen_at, title: `Opened${name ? ` by ${name}` : ""}`, sub: `${day(inv.first_seen_at)} · seen ${inv.views === 1 ? "once" : `${inv.views} times`}`, tone: "ok" });
+  if (inv.client_says_paid_at) events.push({ at: inv.client_says_paid_at, title: `${name ?? "Your client"} says they have paid`, sub: `${day(inv.client_says_paid_at)} · check, then record it`, tone: "info" });
+  for (const p of inv.payments ?? []) events.push({ at: `${p.paid_on}T12:00:00`, title: `${m(p.amount)} received`, sub: `${day(p.paid_on)} · ${PAID_BY.find((x) => x.value === p.method)?.label ?? "Other"}`, tone: "ok" });
+  if (inv.status === "cancelled" && inv.cancelled_at) events.push({ at: inv.cancelled_at, title: "Cancelled", sub: stamp(inv.cancelled_at), tone: "bad" });
   if (open && inv.due_date) {
     const late = inv.due_date < today;
-    events.push({ at: `${inv.due_date}T23:00:00`, title: late ? "Due date passed" : "Due", sub: `${niceDate(inv.due_date)} · ${dueText(inv, today).toLowerCase()}`, tone: late ? "bad" : "todo" });
+    events.push({ at: `${inv.due_date}T23:00:00`, title: late ? "Due date passed" : "Due", sub: `${day(inv.due_date)} · ${ago(inv.due_date)}`, tone: late ? "bad" : "todo" });
   }
   events.sort((a, b) => (a.at < b.at ? -1 : 1));
-  if (inv.status === "paid") events.push({ at: inv.paid_at ?? "", title: "Paid in full", sub: niceDate(inv.paid_at), tone: "ok" });
+  if (inv.status === "paid") events.push({ at: inv.paid_at ?? "", title: "Paid in full", sub: inv.paid_at ? day(inv.paid_at) : "", tone: "ok" });
   else if (open) events.push({ at: "", title: "Paid", sub: "not yet", tone: "todo" });
 
   const reminder = `Hi${name ? ` ${name}` : ""}, a friendly reminder about invoice ${inv.number} for ${m(left)}${inv.due_date ? `, ${dueText(inv, today).toLowerCase()}` : ""}. You can see it and pay here: ${publicUrl}\n\nThank you,\n${owner.name}`;
@@ -63,7 +71,7 @@ export function InvoiceDetail({
     : <form action={action}><input type="hidden" name="id" value={inv.id} />{ask ? <ConfirmButton question={ask} className={cls}>{children}</ConfirmButton> : <button className={cls}>{children}</button>}</form>;
 
   return (
-    <DashPage
+    <DashPage demo={demo}
       max="max-w-[1180px]"
       title={<span className="flex min-w-0 items-center gap-2.5">
         <InvoiceSwitcher current={inv.id} items={switchItems} demo={demo} />
@@ -74,7 +82,7 @@ export function InvoiceDetail({
         {open && <a href={wa} target="_blank" rel="noopener noreferrer" className={ghost}><BellRing size={15} /> WhatsApp reminder</a>}
         {open && <a href={mail} className={ghost}><Mail size={15} /> Email reminder</a>}
         {open && left > 0 && (
-          <MarkPaidButton demo={demo} info={markInfo} className="inline-flex items-center gap-2 rounded-xl bg-accent px-3.5 py-2 text-[13px] font-semibold text-white hover:brightness-95">
+          <MarkPaidButton demo={demo} info={markInfo} startOpen={record} className="inline-flex items-center gap-2 rounded-xl bg-accent px-3.5 py-2 text-[13px] font-semibold text-white hover:brightness-95">
             <Check size={15} /> Mark as paid
           </MarkPaidButton>
         )}
@@ -85,18 +93,23 @@ export function InvoiceDetail({
         <div className="min-w-0 space-y-4">
           {/* how much */}
           <section className={cx(card, "p-5 md:px-6")}>
-            <p className="text-xs font-medium text-muted">{inv.status === "paid" ? "Paid in full" : inv.status === "cancelled" ? "Cancelled" : "Still owed"}</p>
-            <p className={cx("mt-1 font-display text-4xl font-bold md:text-[40px]", inv.status === "cancelled" && "text-muted line-through")}>{m(inv.status === "paid" ? t.total : left)}</p>
-            <p className={cx("mt-1 text-[13px] font-semibold", status === "overdue" ? "text-danger" : inv.status === "paid" ? "text-ok" : "text-muted")}>
-              {status === "overdue" && inv.due_date ? `${dueText(inv, today)} · was due ${niceDate(inv.due_date)}` : dueText(inv, today)}
-            </p>
+            <div className="flex items-start gap-4">
+              <div className="min-w-0 flex-1 md:pt-6">
+                <p className="text-xs font-medium text-muted">{inv.status === "paid" ? "Paid in full" : inv.status === "cancelled" ? "Cancelled" : "Still owed"}</p>
+                <p className={cx("mt-1 font-display text-4xl font-bold md:text-[40px]", inv.status === "cancelled" && "text-muted line-through")}>{m(inv.status === "paid" ? t.total : left)}</p>
+                <p className={cx("mt-1 text-[13px] font-semibold", status === "overdue" ? "text-danger" : inv.status === "paid" ? "text-ok" : "text-muted")}>
+                  {status === "overdue" && inv.due_date ? `${dueText(inv, today)} · was due ${niceDate(inv.due_date)}` : dueText(inv, today)}
+                </p>
+              </div>
+              <a href={publicUrl} target="_blank" rel="noopener noreferrer" aria-label="Open the invoice" className="hidden shrink-0 sm:block"><MiniPaper inv={inv} owner={owner} look={look} /></a>
+            </div>
             <div className="mt-4 h-2 overflow-hidden rounded-full bg-subtle" aria-hidden>
               <i className="block h-full rounded-full bg-ok" style={{ width: `${t.total ? Math.min(100, (paid / t.total) * 100) : 0}%` }} />
             </div>
             <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-xs">
               <span className="text-muted">Paid {m(paid)}</span>
               {inv.status !== "paid" && <span className="font-semibold">Left to pay {m(left)}</span>}
-              <span className="ml-auto text-muted">Total {m(t.total)}</span>
+              <span className="ml-auto text-muted">{inv.sent_at ? `Sent ${day(inv.sent_at)}` : inv.status === "draft" ? "Not sent yet" : `Total ${m(t.total)}`}</span>
             </div>
           </section>
 
@@ -171,37 +184,55 @@ export function InvoiceDetail({
               <a href={publicUrl} target="_blank" rel="noopener noreferrer" className={cx(ghost, "flex-1")}><ExternalLink size={15} /> Open</a>
               <a href={`${publicUrl}?print=1`} target="_blank" rel="noopener noreferrer" className={cx(ghost, "flex-1")}><Download size={15} /> PDF</a>
             </div>
-            <div className="relative mt-3.5 h-[260px] overflow-hidden rounded-xl bg-[#ECEAE3]" aria-hidden>
-              <div className="pointer-events-none absolute left-1/2 top-3 w-[520px] origin-top -translate-x-1/2 scale-[0.52]">
-                <InvoicePaper inv={inv} client={inv.client ?? null} owner={owner} pay={pay} look={look} paid={paid} />
-              </div>
-            </div>
           </section>
 
           {clientStat && (
             <section className={cx(card, "space-y-3 p-[18px]")}>
               <Link href={`${base}/clients?c=${clientStat.id}`} className="flex items-center gap-2.5">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink font-display text-sm font-bold text-white">{clientStat.name.slice(0, 1).toUpperCase()}</span>
+                <ClientDot name={clientStat.name} size={36} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{clientStat.name}</span>
                   <span className="block truncate text-[11px] text-muted">{clientStat.email || clientStat.phone || "No email or phone yet"}</span>
                 </span>
               </Link>
-              {([["Invoices", String(clientStat.invoices)], ["Paid you all time", clientStat.paid], ["Still owes", clientStat.owes], ["Usually pays in", clientStat.paysIn === null ? "—" : `${clientStat.paysIn} ${clientStat.paysIn === 1 ? "day" : "days"}`]] as const).map(([k, v]) => (
+              {([["Invoices", String(clientStat.invoices)], ["Paid all time", clientStat.paid], ["Late before", clientStat.lateCount === 0 ? "Never" : clientStat.lateCount === 1 ? "1 time" : `${clientStat.lateCount} times`], ["Usually pays in", clientStat.paysIn === null ? "—" : `${clientStat.paysIn} ${clientStat.paysIn === 1 ? "day" : "days"}`]] as const).map(([k, v]) => (
                 <p key={k} className="flex items-center gap-2 text-xs"><span className="text-muted">{k}</span><span className="ml-auto font-semibold">{v}</span></p>
               ))}
             </section>
           )}
 
-          <section className="flex flex-wrap gap-2">
-            {act(duplicateInvoice, <><Copy size={14} /> Make a copy</>, cx(ghost, "text-xs"))}
+          <section className="flex flex-col gap-2 [&>form>button]:w-full">
             {inv.status === "cancelled"
               ? act(reopenInvoice, <><RotateCcw size={14} /> Open it again</>, cx(ghost, "text-xs"))
-              : inv.status !== "paid" && act(cancelInvoice, <>Cancel this invoice</>, "inline-flex items-center gap-2 rounded-xl bg-[#FEF3F2] px-3.5 py-2 text-xs font-semibold text-danger hover:brightness-95", `Cancel ${inv.number}? Your client will see it was cancelled. You can open it again later.`)}
+              : inv.status !== "paid" && act(cancelInvoice, <>Cancel this invoice</>, "inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-[13px] font-semibold text-danger hover:brightness-95", `Cancel ${inv.number}? Your client will see it was cancelled. You can open it again later.`)}
             {(inv.status === "cancelled" || inv.status === "draft") && act(deleteInvoice, <><Trash2 size={14} /> Delete</>, "inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-danger hover:bg-[#FEF3F2]", `Delete ${inv.number} for good? This can’t be undone.`)}
           </section>
         </div>
       </div>
     </DashPage>
+  );
+}
+
+/** The small invoice in the corner of "Still owed" (Figma F8). Tap it to open the real one. */
+function MiniPaper({ inv, owner, look }: { inv: InvoiceRow; owner: PaperOwner; look: InvoiceLook }) {
+  const t = totals(inv);
+  const first = inv.items.find((i) => i.title.trim());
+  const band = look.template === "bold" ? look.colour : look.template === "classic" ? "#14130F" : "#FFFFFF";
+  const on = look.template === "clean" ? "#14130F" : "#FFFFFF";
+  return (
+    <span className="block w-[160px] overflow-hidden rounded-[10px] border border-line bg-white shadow-[0_6px_16px_rgba(0,0,0,0.08)]">
+      <span className="flex items-center gap-1.5 px-2.5 py-2" style={{ background: band, color: on }}>
+        <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-white text-[8px] font-bold" style={{ color: look.colour }}>{(owner.name || "?").slice(0, 1).toUpperCase()}</span>
+        <span className="min-w-0 flex-1 truncate text-[8px] font-bold">{owner.name}</span>
+        <span className="text-[7px] font-semibold opacity-90">{inv.number}</span>
+      </span>
+      <span className="block space-y-1 px-2.5 py-2">
+        <span className="block truncate text-[7px] font-semibold">{inv.client?.name ?? "No client yet"}</span>
+        {first && <span className="flex text-[6px]"><span className="flex-1 truncate text-muted">{first.title}</span><span className="font-semibold">{money(inv.currency, first.qty * first.price)}</span></span>}
+        <i className="block h-[3px] w-4/5 rounded bg-subtle" />
+        <i className="block h-[3px] w-3/5 rounded bg-subtle" />
+        <span className="flex items-baseline border-t border-subtle pt-1.5"><span className="flex-1 text-[6px] text-muted">Total</span><span className="font-display text-[10px] font-bold">{money(inv.currency, t.total)}</span></span>
+      </span>
+    </span>
   );
 }

@@ -93,7 +93,8 @@ export async function updatePassword(_: FormState, formData: FormData): Promise<
   if (password.length < 8) return { error: "Use at least 8 characters." };
   if (password !== String(formData.get("confirm") ?? "")) return { error: "The two passwords don't match." };
   const supabase = await createClient();
-  const { error } = await supabase.auth.updateUser({ password });
+  // remember when, for "Last changed 3 weeks ago" in Settings
+  const { error } = await supabase.auth.updateUser({ password, data: { password_changed_at: new Date().toISOString() } });
   if (error) return { error: error.message };
   redirect("/dashboard");
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { PublicPage } from "@/components/public/PublicPage";
-import { demoBlocks, demoPage } from "@/lib/demo";
+import { authSample } from "@/lib/demo";
 import { cx } from "@/lib/utils";
 
 /**
@@ -18,6 +18,7 @@ export function AuthShell({
   /** a name picked on the landing page, kept when switching between the two */
   claim?: string;
 }) {
+  const sample = authSample();
   return (
     <main className="grid min-h-dvh lg:grid-cols-2">
       <div className="flex min-w-0 flex-col px-5 py-5 sm:px-12 sm:py-8">
@@ -37,9 +38,10 @@ export function AuthShell({
         </div>
       </div>
       <aside className="relative hidden items-center justify-center overflow-hidden bg-gradient-to-br from-[#FFE9E3] to-[#FFB36B] lg:flex">
-        <div className="w-[330px] overflow-hidden rounded-[44px] border-8 border-ink bg-ink shadow-2xl">
-          <div className="h-[640px] overflow-hidden rounded-[36px]">
-            <PublicPage page={demoPage("list")} blocks={demoBlocks()} preview />
+        {/* a 390-wide page shrunk into a 310 phone, as in Figma E0 */}
+        <div className="w-[310px] overflow-hidden rounded-[44px] border-8 border-ink bg-ink shadow-2xl">
+          <div className="h-[838px] w-[390px] overflow-hidden rounded-[48px] [zoom:0.7538]">
+            <PublicPage page={sample.page} blocks={sample.blocks} greeting={sample.greeting} preview />
           </div>
         </div>
       </aside>

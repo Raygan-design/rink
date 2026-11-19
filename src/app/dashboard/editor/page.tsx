@@ -19,10 +19,16 @@ export default async function PageEditorRoute({ searchParams }: { searchParams: 
     .eq("page_id", page.id)
     .order("position");
 
+  // "38 clicks this week" on a card's short link (Figma B2)
+  const { data: week } = await supabase.from("clicks").select("link_id").gte("ts", new Date(Date.now() - 7 * 86_400_000).toISOString()).limit(20000);
+  const perLink = new Map<string, number>();
+  for (const r of week ?? []) perLink.set(r.link_id as string, (perLink.get(r.link_id as string) ?? 0) + 1);
+
   const blocks = ((data ?? []) as unknown as (BlockRow & { link: { slug: string; destination: string; title: string; clicks?: { count: number }[] } | null })[]).map((b) => ({
     ...b,
     link: b.link ? { slug: b.link.slug, destination: b.link.destination, title: b.link.title } : null,
     clicks: b.link?.clicks?.[0]?.count ?? 0,
+    week: b.link_id ? perLink.get(b.link_id) ?? 0 : 0,
   })) as BlockRow[];
 
   // Smart tab: plan limit and a "most visitors come from…" idea.

@@ -11,5 +11,5 @@ const TONE: Record<ShownStatus, string> = {
 
 /** Where an invoice stands: Draft, Sent, Paid, Overdue or Cancelled. */
 export function StatusPill({ status, className }: { status: ShownStatus; className?: string }) {
-  return <span className={cx("inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold", TONE[status], className)}>{STATUS_LABEL[status]}</span>;
+  return <span className={cx("inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-semibold leading-[15px]", TONE[status], className)}>{STATUS_LABEL[status]}</span>;
 }

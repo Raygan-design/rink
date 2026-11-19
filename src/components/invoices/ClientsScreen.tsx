@@ -9,6 +9,7 @@ import { INVOICE_TABS, NewInvoiceButton } from "@/components/invoices/InvoicesSc
 import { StatusPill } from "@/components/invoices/StatusPill";
 import type { ClientStat, InvoiceListRow } from "@/lib/invoice-summary";
 import { cx } from "@/lib/utils";
+import { ClientDot } from "@/components/invoices/ClientDot";
 
 const card = "rounded-[20px] border border-line bg-surface";
 const input = "w-full rounded-[11px] border border-line bg-surface px-3 py-2.5 text-[13px] placeholder:text-muted/70 focus:border-ink";
@@ -17,14 +18,12 @@ const input = "w-full rounded-[11px] border border-line bg-surface px-3 py-2.5 t
 export function ClientsScreen({ clients, selected, adding, error, demo, notice }: {
   clients: ClientStat[]; selected: { stat: ClientStat; rows: InvoiceListRow[] } | null; adding: boolean; error?: string; demo?: boolean; notice?: string;
 }) {
-  const base = demo ? "/demo/invoices" : "/dashboard/invoices";
+  const base = demo ? "/demo/dash/invoices" : "/dashboard/invoices";
   const showForm = adding || clients.length === 0;
 
   return (
-    <DashPage
-      max="max-w-[1180px]"
+    <DashPage demo={demo}
       title="Invoices"
-      sub="Your clients: pick them when you make an invoice, and see what each one has paid you."
       actions={<>
         <SectionTabs items={INVOICE_TABS("clients", base)} />
         <Link href={`${base}/clients?add=1`} className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:brightness-95"><Plus size={16} /> Add a client</Link>
@@ -33,7 +32,7 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice }
       {notice && <p role="status" className="mb-5 rounded-2xl bg-[#FFF4D6] p-5 text-sm font-medium text-[#7A5A00]">{notice}</p>}
       {error && <p role="alert" className="mb-5 rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{error}</p>}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0">
           {clients.length === 0 ? (
             <div className={cx(card, "grid place-items-center gap-2 px-6 py-12 text-center")}>
@@ -41,7 +40,7 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice }
               <p className="text-sm font-semibold">No clients yet</p>
               <p className="max-w-sm text-xs text-muted">Clients are saved the first time you make an invoice for them. You can also add them here.</p>
             </div>
-          ) : <ClientsTable clients={clients} selected={selected?.stat.id ?? null} base={base} />}
+          ) : <ClientsTable clients={clients} selected={selected?.stat.id ?? null} base={base} demo={demo} />}
         </div>
 
         <div className="space-y-4">
@@ -63,7 +62,7 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice }
           {selected && !showForm && (
             <section className={cx(card, "space-y-4 p-5")}>
               <div className="flex items-center gap-3">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ink font-display text-lg font-bold text-white">{selected.stat.name.slice(0, 1).toUpperCase()}</span>
+                <ClientDot name={selected.stat.name} size={44} />
                 <span className="min-w-0">
                   <span className="block truncate font-display text-lg font-bold">{selected.stat.name}</span>
                   <span className="block truncate text-[11px] text-muted">{[selected.stat.email, selected.stat.phone].filter(Boolean).join(" · ") || "No email or phone yet"}</span>

@@ -79,10 +79,7 @@ export function SendSheet({ info, onClose, onSent, demo }: { info: SendInfo; onC
           </label>
         )}
 
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="min-w-0 flex-1 text-xs text-muted">Your client does not need an account. The link shows the invoice and how to pay you.</p>
-          <button type="button" onClick={() => { sent(); onClose(); }} className="rounded-xl border border-line px-4 py-2.5 text-[13px] font-semibold hover:bg-subtle">Done</button>
-        </div>
+        <p className="text-xs text-muted">Your client does not need an account. The link shows the invoice and how to pay you.</p>
       </div>
     </div>
   );

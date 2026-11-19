@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
-import { ArrowLeft, Eye, EyeOff, Lock, Mail, MailCheck } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Link2, Mail, MailCheck } from "lucide-react";
 import { useState } from "react";
 import { login, requestReset, resendConfirmation, signInWithGoogle, signup, updatePassword, type FormState } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui";
@@ -22,8 +22,7 @@ function EmailField() {
     <label className="block">
       <span className="mb-1.5 block text-[13px] font-semibold">Email</span>
       <span className="relative block">
-        <Mail size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
-        <input name="email" type="email" required autoComplete="email" placeholder="you@example.com" className={`${input} pl-10`} />
+        <input name="email" type="email" required autoComplete="email" placeholder="you@email.com" className={input} />
       </span>
     </label>
   );
@@ -35,10 +34,9 @@ function PasswordField({ label = "Password", name = "password", autoComplete = "
     <label className="block">
       <span className="mb-1.5 flex items-center text-[13px] font-semibold">{label}<span className="ml-auto">{extra}</span></span>
       <span className="relative block">
-        <Lock size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
         <input
           name={name} type={show ? "text" : "password"} required minLength={8} autoComplete={autoComplete}
-          placeholder="At least 8 characters" className={`${input} px-10`}
+          placeholder="At least 8 characters" className={`${input} pr-10`}
         />
         <button type="button" aria-label={show ? "Hide password" : "Show password"} onClick={() => setShow(!show)}
           className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-ink">
@@ -150,6 +148,7 @@ function SignupInner({ claim, host, onReset, children }: { claim?: string; host:
       <div className="space-y-4">
         {claim && (
           <p className="flex items-center gap-2 rounded-xl bg-accent-soft px-4 py-3 text-sm">
+            <Link2 size={14} className="shrink-0 text-muted" />
             <b className="min-w-0 flex-1 truncate font-semibold">{host}/{claim}</b>
             <span className="shrink-0 text-xs font-semibold text-ok">free right now</span>
           </p>

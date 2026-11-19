@@ -9,8 +9,8 @@ export default async function DemoInvoices({ searchParams }: { searchParams: Pro
   const { empty } = await searchParams;
   const invoices = empty ? [] : demoInvoices();
   return (
-    <div className="min-h-dvh px-5 pb-28 pt-8 md:px-10 md:pb-12 md:pt-11">
-      <InvoicesScreen demo summary={summarize(invoices, DEMO_BILLING.currency)} rows={listRows(invoices, undefined, "/demo/invoices")} saysPaid={saysPaidRows(invoices, "/demo/invoices")} />
-    </div>
+    <>
+      <InvoicesScreen demo summary={summarize(invoices, DEMO_BILLING.currency)} rows={listRows(invoices, undefined, "/demo/dash/invoices")} saysPaid={saysPaidRows(invoices, "/demo/dash/invoices")} />
+    </>
   );
 }

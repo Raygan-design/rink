@@ -1,12 +1,46 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Search } from "lucide-react";
+import { ExternalLink, MoreHorizontal, Plus, Search, Trash2 } from "lucide-react";
+import { createInvoice, deleteClient } from "@/app/dashboard/invoices/actions";
 import type { ClientStat } from "@/lib/invoice-summary";
 import { cx } from "@/lib/utils";
+import { ClientDot } from "@/components/invoices/ClientDot";
 
-export function ClientsTable({ clients, selected, base }: { clients: ClientStat[]; selected: string | null; base: string }) {
+/** The ••• on each client: open, bill them, or remove them. */
+function ClientMenu({ c, base, demo }: { c: ClientStat; base: string; demo?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+  const item = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium hover:bg-app";
+  return (
+    <div ref={box} className="relative">
+      <button type="button" onClick={() => setOpen(!open)} aria-label={`More for ${c.name}`} aria-expanded={open}
+        className="grid h-7 w-7 place-items-center rounded-lg hover:bg-subtle"><MoreHorizontal size={17} /></button>
+      {open && (
+        <div className="absolute right-0 top-8 z-20 w-52 rounded-xl border border-line bg-surface p-1 shadow-lg">
+          <Link href={`${base}/clients?c=${c.id}`} scroll={false} onClick={() => setOpen(false)} className={item}><ExternalLink size={15} className="text-muted" /> Open</Link>
+          <form action={demo ? undefined : createInvoice}>
+            <input type="hidden" name="client_id" value={c.id} />
+            <button type={demo ? "button" : "submit"} className={item}><Plus size={15} className="text-muted" /> New invoice for them</button>
+          </form>
+          <form action={demo ? undefined : deleteClient} onSubmit={(e) => { if (!window.confirm(`Remove ${c.name}? Their invoices stay.`)) e.preventDefault(); }}>
+            <input type="hidden" name="id" value={c.id} />
+            <button type={demo ? "button" : "submit"} className={cx(item, "text-danger")}><Trash2 size={15} /> Remove client</button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ClientsTable({ clients, selected, base, demo }: { clients: ClientStat[]; selected: string | null; base: string; demo?: boolean }) {
   const [q, setQ] = useState("");
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -24,28 +58,26 @@ export function ClientsTable({ clients, selected, base }: { clients: ClientStat[
         </label>
       </div>
       <div className="overflow-hidden rounded-[20px] border border-line bg-surface">
-        <div className="hidden grid-cols-[minmax(0,1fr)_80px_130px_130px_24px] gap-3 border-b border-line bg-app px-5 py-3 text-xs font-medium text-muted md:grid">
-          <span>Client</span><span>Invoices</span><span>Paid all time</span><span>Still owes</span><span />
+        <div className="hidden grid-cols-[minmax(0,1fr)_70px_100px_100px_28px] gap-3 bg-app px-[18px] py-3 text-xs font-medium text-muted md:grid">
+          <span>Client</span><span>Invoices</span><span>Paid all time</span><span>Still waiting</span><span />
         </div>
         {shown.length === 0 && <p className="px-5 py-10 text-center text-sm text-muted">No clients match.</p>}
-        <ul className="divide-y divide-line">
-          {shown.map((c) => (
-            <li key={c.id}>
-              <Link href={`${base}/clients?c=${c.id}`} scroll={false}
-                className={cx("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-3.5 md:grid-cols-[minmax(0,1fr)_80px_130px_130px_24px] md:px-5",
-                  c.id === selected ? "bg-app" : "hover:bg-app")}>
-                <span className="flex min-w-0 items-center gap-3">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink font-display text-xs font-bold text-white">{c.name.slice(0, 1).toUpperCase()}</span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold">{c.name}</span>
-                    <span className="block truncate text-[11px] text-muted md:hidden">{c.invoices === 1 ? "1 invoice" : `${c.invoices} invoices`}{c.owes !== "—" ? ` · owes ${c.owes}` : ""}</span>
-                  </span>
+        <ul>
+          {shown.map((c, i) => (
+            <li key={c.id} className={cx("relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-3.5 md:grid-cols-[minmax(0,1fr)_70px_100px_100px_28px] md:px-[18px] md:py-3",
+              i > 0 && "border-t border-line", c.id === selected ? "bg-app" : "hover:bg-app")}>
+              <Link href={`${base}/clients?c=${c.id}`} scroll={false} aria-label={`Open ${c.name}`} className="absolute inset-0" />
+              <span className="pointer-events-none flex min-w-0 items-center gap-2.5">
+                <ClientDot name={c.name} size={30} />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold">{c.name}</span>
+                  <span className="block truncate text-[11px] text-muted md:hidden">{c.invoices === 1 ? "1 invoice" : `${c.invoices} invoices`}{c.owes !== "—" ? ` · owes ${c.owes}` : ""}</span>
                 </span>
-                <span className="hidden text-[13px] md:block">{c.invoices}</span>
-                <span className="text-right font-display text-sm font-bold md:text-left">{c.paid}</span>
-                <span className={cx("hidden text-[13px] md:block", c.owes === "—" ? "text-muted" : c.late ? "font-semibold text-danger" : "font-semibold")}>{c.owes}</span>
-                <ChevronRight size={16} className="hidden text-muted md:block" />
-              </Link>
+              </span>
+              <span className="pointer-events-none hidden text-[13px] md:block">{c.invoices}</span>
+              <span className="pointer-events-none text-right font-display text-sm font-bold md:text-left">{c.paid}</span>
+              <span className={cx("pointer-events-none hidden text-[13px] md:block", c.owes === "—" ? "text-muted" : c.late ? "font-semibold text-danger" : "font-semibold")}>{c.owes}</span>
+              <span className="relative z-10 hidden md:block"><ClientMenu c={c} base={base} demo={demo} /></span>
             </li>
           ))}
         </ul>

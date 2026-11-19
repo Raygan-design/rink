@@ -372,7 +372,7 @@ export function PublicPage({ page, blocks, tag, preview, greeting, edit }: Props
 
   return (
     <div
-      className={preview ? "min-h-full px-5 py-9" : "min-h-dvh px-5 py-12"}
+      className={preview ? "page-preview min-h-full px-5 py-9" : "page-preview min-h-dvh px-5 py-12"}
       style={{ background, color: textOnBg, fontFamily: FONTS[t.font]?.stack }}
     >
       <div className="mx-auto max-w-[440px]">

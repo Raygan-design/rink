@@ -12,10 +12,11 @@ import { StatusPill } from "@/components/invoices/StatusPill";
 import { CURRENCIES, CURRENCY_LIST, type Currency } from "@/lib/currency";
 import { FONTS } from "@/lib/font-stacks";
 import {
-  addDays, daysBetween, DUE_CHOICES, dueText, LOOK_COLOURS, LOOK_FONTS, money, newId, PAY_KINDS, payFor, round2, shownStatus, TEMPLATES, totals,
+  addDays, daysBetween, DUE_CHOICES, dueText, LOOK_COLOURS, LOOK_FONTS, money, newId, niceDate, PAY_KINDS, payFor, round2, shownStatus, TEMPLATES, totals,
   type Billing, type InvoiceItem, type InvoiceLook, type InvoiceRow, type InvoiceStatus, type PayKind, type PayMethod,
 } from "@/lib/invoices";
 import { cx } from "@/lib/utils";
+import { ClientDot } from "@/components/invoices/ClientDot";
 
 export interface ClientLite { id: string; name: string; email: string; phone: string; invoices: number }
 
@@ -25,7 +26,7 @@ type Edit = Pick<InvoiceRow, "client_id" | "number" | "currency" | "issue_date" 
 
 const STEPS: { n: Step; label: string; hint: string }[] = [
   { n: 1, label: "Who", hint: "Click any part of the invoice to change it" },
-  { n: 2, label: "What", hint: "Add as many lines as you need. The invoice grows with them." },
+  { n: 2, label: "What", hint: "Each line is its own box, so it is clear what you are typing" },
   { n: 3, label: "Pay", hint: "Your client sees every way to pay that is switched on" },
   { n: 4, label: "Look", hint: "This is what your client will see" },
 ];
@@ -54,7 +55,7 @@ export function InvoiceEditor({
   const [tagline, setTagline] = useState(billing.tagline);
   const [clients, setClients] = useState<ClientLite[]>(initialClients);
   const [step, setStep] = useState<Step>(startStep);
-  const [status, setStatus] = useState<Status>("idle");
+  const [status, setStatus] = useState<Status>("saved"); // a draft is saved from the start
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   // on a phone the form fills the screen; Preview swaps it for the invoice itself
@@ -145,13 +146,14 @@ export function InvoiceEditor({
       inv={{ ...inv, status: invStatus }} client={client} owner={{ ...owner, tagline }} pay={payOn} look={look} paid={paid}
       highlight={step === 1 ? "who" : step === 2 ? "what" : step === 3 ? "pay" : null}
       onPick={(p) => setStep(PART_STEP[p])}
+      className={step === 4 ? "ring-2 ring-accent" : undefined}
     />
   );
 
   return (
-    <div className="-mx-5 -mb-28 -mt-8 md:-mx-10 md:-mb-12 md:-mt-11 lg:flex lg:h-dvh lg:flex-col">
+    <div className="-mb-24 md:mb-0 lg:flex lg:h-dvh lg:flex-col">
       {/* top bar */}
-      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-surface px-3 py-3 md:px-5 lg:static">
+      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-surface px-3 py-3 md:px-5 lg:static lg:h-16 lg:gap-3 lg:px-7 lg:py-0">
         <InvoiceSwitcher current={initial.id} items={switchItems} demo={demo} />
         <SaveStatus status={status} error={error} />
         <span className="flex-1" />
@@ -190,7 +192,7 @@ export function InvoiceEditor({
             {step === 4 && <LookStep look={look} setLook={(l, ms) => patchBilling({ look: l }, ms)} tagline={tagline} setTagline={(v) => patchBilling({ tagline: v }, 700)} avatar={owner.avatar} demo={demo} track={track} />}
           </div>
           <div className="sticky bottom-0 flex items-center gap-2.5 border-t border-line bg-surface px-5 pb-[max(env(safe-area-inset-bottom),18px)] pt-3.5 lg:static">
-            <span className="min-w-0 leading-tight"><span className="block text-xs text-muted">Total</span><b className="font-display text-lg">{money(inv.currency, t.total)}</b></span>
+            <span className="text-xs text-muted">Step {step} of 4</span>
             <span className="flex-1" />
             {step > 1 && <button type="button" onClick={() => setStep((s) => (s - 1) as Step)} className="rounded-[11px] border border-line px-3.5 py-2 text-[13px] font-semibold hover:bg-subtle">Back</button>}
             <button type="button" onClick={goNext}
@@ -205,7 +207,10 @@ export function InvoiceEditor({
         <SendSheet demo={demo} onClose={() => setSending(false)} onSent={() => setInvStatus("sent")}
           info={{
             id: initial.id, number: inv.number, url: publicUrl, total: money(inv.currency, t.total),
-            due: dueText({ status: invStatus === "draft" ? "sent" : invStatus, due_date: inv.due_date, paid_at: initial.paid_at, cancelled_at: initial.cancelled_at }),
+            // "due 2 Dec" (Figma F7); paid or cancelled ones say so instead
+            due: invStatus === "paid" || invStatus === "cancelled" || !inv.due_date
+              ? dueText({ status: invStatus === "draft" ? "sent" : invStatus, due_date: inv.due_date, paid_at: initial.paid_at, cancelled_at: initial.cancelled_at })
+              : `due ${new Date(`${inv.due_date}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`,
             status: invStatus, ownerName: owner.name, client, warnings,
           }} />
       )}
@@ -332,14 +337,14 @@ function WhoStep({ inv, patch, clients, client, onClientAdded, demo }: {
           <input value={inv.number} onChange={(e) => patch({ number: e.target.value })} className={cx(input, "font-semibold")} /></label>
         <label className="block"><span className={label}>Money</span>
           <select value={inv.currency} onChange={(e) => patch({ currency: e.target.value as Currency }, 0)} className={input}>
-            {CURRENCY_LIST.map((c) => <option key={c} value={c}>{CURRENCIES[c].symbol} {CURRENCIES[c].label}</option>)}
+            {CURRENCY_LIST.map((c) => <option key={c} value={c}>{CURRENCIES[c].symbol} {CURRENCIES[c].label.split(" ").pop()}</option>)}
           </select></label>
       </div>
       <div className="grid grid-cols-2 gap-2.5">
         <label className="block"><span className={label}>Date</span>
-          <input type="date" value={inv.issue_date} onChange={(e) => e.target.value && patch({ issue_date: e.target.value, ...(days !== null ? { due_date: addDays(e.target.value, days) } : {}) }, 0)} className={input} /></label>
+          <DateBox value={inv.issue_date} onChange={(v) => v && patch({ issue_date: v, ...(days !== null ? { due_date: addDays(v, days) } : {}) }, 0)} /></label>
         <label className="block"><span className={label}>Due</span>
-          <input type="date" value={inv.due_date ?? ""} min={inv.issue_date} onChange={(e) => patch({ due_date: e.target.value || null }, 0)} className={input} /></label>
+          <DateBox value={inv.due_date ?? ""} min={inv.issue_date} onChange={(v) => patch({ due_date: v || null }, 0)} /></label>
       </div>
       <div className="flex flex-wrap gap-1.5">
         {DUE_CHOICES.map((d) => (
@@ -419,7 +424,7 @@ function WhatStep({ inv, patch, total, deposit }: { inv: Edit; patch: (p: Partia
             <span className="ml-1 text-muted">%</span>
           </span>}
         </Switch>
-        <Switch title="Ask for a deposit first" sub={inv.deposit_percent > 0 ? `${round2(inv.deposit_percent)}% now: ${money(inv.currency, deposit)}` : "Some now, the rest later"} on={inv.deposit_percent > 0}
+        <Switch title="Ask for a deposit first" sub={inv.deposit_percent > 0 ? `${({ 25: "A quarter", 50: "Half", 75: "Three quarters" } as Record<number, string>)[round2(inv.deposit_percent)] ?? `${round2(inv.deposit_percent)}%`} now: ${money(inv.currency, deposit)}` : "Some now, the rest later"} on={inv.deposit_percent > 0}
           onChange={(v) => patch({ deposit_percent: v ? 50 : 0 }, 0)}>
           {inv.deposit_percent > 0 && <div className="flex gap-1.5">
             {[25, 50, 75].map((p) => <button key={p} type="button" onClick={() => patch({ deposit_percent: p }, 0)}
@@ -451,7 +456,6 @@ function Switch({ title, sub, on, onChange, children }: { title: string; sub: st
 // ───────────────────────── 3 · how to pay
 function PayStep({ inv, patch, pay, setPay }: { inv: Edit; patch: (p: Partial<Edit>, ms?: number) => void; pay: PayMethod[]; setPay: (p: PayMethod[]) => void }) {
   const [open, setOpen] = useState<string | null>(null);
-  const [choosing, setChoosing] = useState(pay.length === 0);
 
   const add = (kind: PayKind) => {
     const k = PAY_KINDS.find((x) => x.value === kind)!;
@@ -459,7 +463,6 @@ function PayStep({ inv, patch, pay, setPay }: { inv: Edit; patch: (p: Partial<Ed
     setPay([...pay, m]);
     patch({ pay_ids: [...inv.pay_ids, m.id] }, 0);
     setOpen(m.id);
-    setChoosing(false);
   };
   const edit = (id: string, p: Partial<PayMethod>) => setPay(pay.map((m) => (m.id === id ? { ...m, ...p } : m)));
   const remove = (id: string) => { setPay(pay.filter((m) => m.id !== id)); patch({ pay_ids: inv.pay_ids.filter((x) => x !== id) }, 0); };
@@ -500,21 +503,16 @@ function PayStep({ inv, patch, pay, setPay }: { inv: Edit; patch: (p: Partial<Ed
           );
         })}
       </ul>
-      {choosing ? (
-        <div className="rounded-xl border border-dashed border-line p-3">
-          <p className="mb-2 text-xs font-semibold">What kind?</p>
-          <div className="flex flex-wrap gap-1.5">
-            {PAY_KINDS.map((k) => <button key={k.value} type="button" onClick={() => add(k.value)} className="rounded-full bg-app px-3 py-1.5 text-xs font-semibold hover:bg-subtle">{k.label}</button>)}
-          </div>
-        </div>
-      ) : (
-        <button type="button" onClick={() => setChoosing(true)} className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-line py-2.5 text-[13px] font-semibold hover:bg-app">
-          <Plus size={15} /> Add a way to pay
-        </button>
-      )}
-      <p className="text-[11px] text-muted">Saved once and used on every invoice you make.</p>
+      {/* Figma F5: the button, then one chip per kind; a chip adds that kind straight away */}
+      <button type="button" onClick={() => add(PAY_KINDS.find((k) => !pay.some((m) => m.kind === k.value))?.value ?? "other")}
+        className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-line py-2.5 text-[13px] font-semibold hover:bg-app">
+        <Plus size={15} /> Add a way to pay
+      </button>
+      <div className="flex flex-wrap gap-1.5">
+        {PAY_KINDS.map((k) => <button key={k.value} type="button" onClick={() => add(k.value)} className="rounded-full bg-app px-2.5 py-1 text-[11px] font-medium text-muted hover:bg-subtle hover:text-ink">{k.label}</button>)}
+      </div>
       <label className="block pt-1"><span className={label}>Note at the bottom</span>
-        <textarea value={inv.note} onChange={(e) => patch({ note: e.target.value })} maxLength={500} rows={3} placeholder="Thank you! Please use the invoice number as the reference."
+        <textarea value={inv.note} onChange={(e) => patch({ note: e.target.value })} maxLength={500} rows={2} placeholder="Thank you! Please use the invoice number as the reference."
           className={cx(input, "resize-y")} /></label>
     </>
   );
@@ -615,5 +613,17 @@ function LookStep({ look, setLook, tagline, setTagline, avatar, demo, track }: {
 }
 
 function Avatar({ name, size = 34 }: { name: string; size?: number }) {
-  return <span className="grid shrink-0 place-items-center rounded-full bg-ink font-display font-bold text-white" style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }}>{(name || "?").slice(0, 1).toUpperCase()}</span>;
+  return <ClientDot name={name} size={size} />;
+}
+
+/** A date that reads "18 Nov 2026" (Figma F3) and opens the calendar when tapped. */
+function DateBox({ value, min, onChange }: { value: string; min?: string; onChange: (v: string) => void }) {
+  return (
+    <span className={cx(input, "relative flex items-center")}>
+      <span className={value ? "" : "text-muted"}>{value ? niceDate(value) : "No date"}</span>
+      <input type="date" value={value} min={min} onChange={(e) => onChange(e.target.value)}
+        onClick={(e) => { try { e.currentTarget.showPicker(); } catch { /* older browsers open it themselves */ } }}
+        className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+    </span>
+  );
 }

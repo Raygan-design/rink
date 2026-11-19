@@ -1,94 +1,198 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, ChevronRight, Lock, QrCode, Search, Trash2 } from "lucide-react";
+import { BarChart3, Copy, Globe, Lock, MoreHorizontal, Pause, Pencil, Play, Plus, QrCode, Search, Trash2 } from "lucide-react";
 import { BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
-import { deleteLink, toggleLink } from "@/app/dashboard/actions";
-import { CopyButton } from "@/components/CopyButton";
+import { createShortLink, deleteLink, renameLink, toggleLink } from "@/app/dashboard/actions";
 import { ShareModal } from "@/components/editor/extras";
-import { Chip } from "@/components/ui";
 import { cx, fmtNumber } from "@/lib/utils";
 
+/**
+ * Short links (Figma D2): the shorten box, the filters, and every link with
+ * its clicks over the last 7 days.
+ */
+
 export interface LinkItem {
-  id: string; title: string; host: string; short: string; slug: string;
-  clicks: number; active: boolean; expired: boolean; locked: boolean;
-  lastClicked: string | null; created: string;
+  id: string;
+  title: string;
+  /** "youtube.com/watch…" */
+  dest: string;
+  short: string;
+  slug: string;
+  clicks: number;
+  /** clicks per day, last 7 days, oldest first */
+  spark: number[];
+  status: "Active" | "Paused" | "Expired";
+  locked: boolean;
   /** made for a card on the page, rather than by hand */
   onPage: boolean;
   destination: string;
 }
 
-const when = (iso: string | null) => {
-  if (!iso) return "No clicks yet";
-  const d = new Date(iso); const now = new Date();
-  const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  const same = d.toDateString() === now.toDateString();
-  const y = new Date(now.getTime() - 86_400_000).toDateString() === d.toDateString();
-  return same ? `Today, ${time}` : y ? `Yesterday, ${time}` : d.toLocaleDateString([], { month: "short", day: "numeric" });
-};
+const placeholder = "placeholder:text-[#A3A198]";
 
-export function LinksList({ links }: { links: LinkItem[] }) {
+/** The shorten box. Expiry and password open under it, or show the plan they need. */
+export function CreateLinkForm({ host, protection, demo }: { host: string; protection: boolean; demo?: boolean }) {
+  const [expiry, setExpiry] = useState(false);
+  const [password, setPassword] = useState(false);
+  const chip = (on: boolean) => cx("inline-flex items-center gap-[5px] rounded-full px-2.5 py-[5px] text-xs font-medium", on ? "bg-ink text-white" : "bg-subtle text-muted hover:text-ink", !protection && "cursor-not-allowed hover:text-muted");
+  return (
+    <form action={demo ? undefined : createShortLink} className="flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-5">
+      <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
+        <label className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-app px-3.5 py-3 focus-within:border-ink">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted" aria-hidden><path d="M9 17H7A5 5 0 0 1 7 7h2" /><path d="M15 7h2a5 5 0 1 1 0 10h-2" /><line x1="8" x2="16" y1="12" y2="12" /></svg>
+          <input name="destination" required placeholder="Paste a long link to shorten it" aria-label="Long link"
+            className={cx("min-w-0 flex-1 bg-transparent text-sm outline-none", placeholder)} />
+        </label>
+        <label className="flex items-center gap-0.5 rounded-xl border border-line bg-app p-3 text-sm focus-within:border-ink md:w-[220px]">
+          <span className="shrink-0 text-muted">{host}/l/</span>
+          <input name="slug" placeholder="custom-ending" pattern="[A-Za-z0-9_-]{1,40}" aria-label="Custom ending (optional)"
+            className={cx("min-w-0 flex-1 bg-transparent outline-none", placeholder)} />
+        </label>
+        <button type={demo ? "button" : "submit"} className="inline-flex h-[37px] items-center justify-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white hover:brightness-95">
+          <Plus size={16} strokeWidth={2.4} /> Shorten
+        </button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-muted">Options:</span>
+        <button type="button" disabled={!protection} onClick={() => setExpiry((v) => !v)} className={chip(expiry)} title={protection ? undefined : "On the Starter plan and up"}>
+          <Lock size={12} /> Expiry date
+        </button>
+        <button type="button" disabled={!protection} onClick={() => setPassword((v) => !v)} className={chip(password)} title={protection ? undefined : "On the Starter plan and up"}>
+          <Lock size={12} /> Password
+        </button>
+        {!protection && <span className="rounded-full bg-accent-soft px-2 py-[3px] text-[11px] font-semibold text-[#C2371A]">Starter</span>}
+      </div>
+      {(expiry || password) && protection && (
+        <div className="grid gap-2.5 md:grid-cols-2">
+          {expiry && <label className="block text-xs font-semibold">Turn off on<input name="expires_at" type="datetime-local" className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm font-normal" /></label>}
+          {password && <label className="block text-xs font-semibold">Ask for a password<input name="password" type="password" autoComplete="new-password" className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm font-normal" /></label>}
+        </div>
+      )}
+    </form>
+  );
+}
+
+/** The clicks bars in a row (Figma: 80 × 26, the last bar orange; all flat when nothing came in). */
+function RowSpark({ values }: { values: number[] }) {
+  const max = Math.max(...values);
+  return (
+    <span aria-hidden className="flex h-[26px] w-20 shrink-0 items-end gap-[2.5px]">
+      {values.map((v, i) => (
+        <i key={i} className={cx("block flex-1 rounded-[2px]", max > 0 && i === values.length - 1 ? "bg-accent" : "bg-line")}
+          style={{ height: max > 0 ? `${Math.max(4, Math.round((v / max) * 26))}px` : "2px" }} />
+      ))}
+    </span>
+  );
+}
+
+function LinkIcon({ l }: { l: LinkItem }) {
+  const brand = brandKeyForUrl(l.destination);
+  if (brand) return <BrandTile k={brand} size={32} radius={9} />;
+  return <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-[#3B82F6] text-white"><Globe size={16} /></span>;
+}
+
+function MoreMenu({ l, base, demo, onQr }: { l: LinkItem; base: string; demo?: boolean; onQr: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) { setOpen(false); setRenaming(false); } };
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
+  }, [open]);
+  const item = "flex w-full items-center gap-2.5 rounded-[9px] px-3 py-2 text-left text-[13px] font-medium hover:bg-app";
+  const act = (action: (f: FormData) => Promise<void>, children: React.ReactNode, extra?: Record<string, string>, cls?: string) => demo
+    ? <button type="button" className={cx(item, cls)}>{children}</button>
+    : <form action={action}><input type="hidden" name="id" value={l.id} />{Object.entries(extra ?? {}).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}<button className={cx(item, cls)}>{children}</button></form>;
+  return (
+    <div ref={box} className="relative">
+      <button type="button" aria-label={`More for ${l.title}`} aria-expanded={open} onClick={() => setOpen((o) => !o)} className="grid h-7 w-7 place-items-center rounded-lg text-ink hover:bg-subtle"><MoreHorizontal size={17} /></button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-full z-30 mt-1 w-52 rounded-[14px] border border-line bg-surface p-1.5 shadow-xl">
+          {renaming ? (
+            <form action={demo ? undefined : renameLink} className="space-y-2 p-1.5">
+              <input type="hidden" name="id" value={l.id} />
+              <input name="title" defaultValue={l.title} autoFocus maxLength={80} aria-label="Name" className="w-full rounded-[9px] border border-line px-2.5 py-2 text-[13px]" />
+              <button type={demo ? "button" : "submit"} className="w-full rounded-[9px] bg-ink py-2 text-xs font-semibold text-white">Save name</button>
+            </form>
+          ) : (<>
+            <button type="button" className={item} onClick={async () => { try { await navigator.clipboard.writeText(l.short); } catch { /* blocked */ } setOpen(false); }}><Copy size={15} className="text-muted" /> Copy link</button>
+            <button type="button" className={item} onClick={() => { setOpen(false); onQr(); }}><QrCode size={15} className="text-muted" /> QR code</button>
+            <Link href={`${base}/analytics/${l.id}`} className={item}><BarChart3 size={15} className="text-muted" /> See insights</Link>
+            <button type="button" className={item} onClick={() => setRenaming(true)}><Pencil size={15} className="text-muted" /> Rename</button>
+            {act(toggleLink, <>{l.status === "Paused" ? <Play size={15} className="text-muted" /> : <Pause size={15} className="text-muted" />} {l.status === "Paused" ? "Turn back on" : "Pause"}</>, { active: String(l.status === "Paused") })}
+            {act(deleteLink, <><Trash2 size={15} /> Delete</>, undefined, "text-danger")}
+          </>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function LinksList({ links, base = "/dashboard", demo }: { links: LinkItem[]; base?: string; demo?: boolean }) {
   const [filter, setFilter] = useState<"all" | "page" | "own" | "paused">("all");
   const [q, setQ] = useState("");
   const [qr, setQr] = useState<LinkItem | null>(null);
 
-  const isPaused = (l: LinkItem) => !l.active || l.expired;
+  const isPaused = (l: LinkItem) => l.status !== "Active";
   const counts = { all: links.length, page: links.filter((l) => l.onPage).length, own: links.filter((l) => !l.onPage).length, paused: links.filter(isPaused).length };
   const shown = useMemo(() => links.filter((l) =>
     (filter === "all" || (filter === "page" ? l.onPage : filter === "own" ? !l.onPage : isPaused(l))) &&
-    (!q.trim() || (l.title + " " + l.host + " " + l.slug).toLowerCase().includes(q.trim().toLowerCase()))), [links, filter, q]);
+    (!q.trim() || `${l.title} ${l.dest} ${l.slug}`.toLowerCase().includes(q.trim().toLowerCase()))), [links, filter, q]);
 
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {([["all", "All"], ["page", "On your page"], ["own", "Your own"], ["paused", "Paused"]] as const).map(([k, n]) => (
           <button key={k} type="button" onClick={() => setFilter(k)}
-            className={cx("rounded-full border px-4 py-2 text-[13px] font-semibold", filter === k ? "border-ink bg-ink text-white" : "border-line bg-surface hover:bg-app")}>{n} <span className={filter === k ? "text-white/60" : "text-muted"}>{counts[k]}</span></button>
+            className={cx("inline-flex items-center gap-1.5 rounded-full px-3 py-[7px] text-[13px] font-semibold", filter === k ? "bg-ink text-white" : "border border-line bg-surface hover:bg-app")}>
+            {n} <span className={cx("text-xs font-normal", filter === k ? "text-[#C9C7BE]" : "text-muted")}>{counts[k]}</span>
+          </button>
         ))}
-        <label className="relative ml-auto w-full sm:w-64">
-          <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
+        <label className="relative w-full sm:ml-auto sm:w-60">
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search links" aria-label="Search links"
-            className="w-full rounded-full border border-line bg-surface py-2 pl-9 pr-4 text-[13px] focus:border-ink" />
+            className={cx("h-[34px] w-full rounded-full border border-line bg-surface pl-9 pr-3 text-[13px] focus:border-ink", placeholder)} />
         </label>
       </div>
 
       <div className="overflow-hidden rounded-[20px] border border-line bg-surface">
-        <div className="hidden grid-cols-[minmax(0,1fr)_90px_150px_90px_150px] gap-3 border-b border-line bg-app px-5 py-3 text-xs font-medium text-muted md:grid">
-          <span>Link</span><span>Clicks</span><span>Last clicked</span><span>Created</span><span />
-        </div>
         {shown.length === 0 && <p className="px-5 py-10 text-center text-sm text-muted">No links match.</p>}
-        <ul className="divide-y divide-line">
-          {shown.map((l, i) => (<Fragment key={l.id}>
+        {shown.map((l, i) => (
+          <Fragment key={l.id}>
             {filter === "all" && (i === 0 || shown[i - 1].onPage !== l.onPage) && (
-              <li className="bg-app px-5 py-2.5 text-xs"><b className="font-semibold">{l.onPage ? "On your page" : "Your own short links"}</b> <span className="text-muted">{l.onPage ? "One for each card. Change them from Page." : "For flyers, stories and anywhere else."}</span></li>
+              <div className={cx("flex items-center gap-2 bg-app px-5 py-2.5 text-xs", i > 0 && "border-t border-line")}>
+                <b className="font-semibold">{l.onPage ? "On your page" : "Your own short links"}</b>
+                <span className="text-muted">{l.onPage ? "One for each card. Change them from Page." : "For flyers, stories and anywhere else."}</span>
+              </div>
             )}
-            <li className="group relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-5 py-4 hover:bg-app md:grid-cols-[minmax(0,1fr)_90px_150px_90px_150px]">
-              <Link href={`/dashboard/analytics/${l.id}`} aria-label={`View stats for ${l.title}`} className="absolute inset-0" />
-              <div className="pointer-events-none flex min-w-0 items-center gap-3">
-                {brandKeyForUrl(l.destination) ? <BrandTile k={brandKeyForUrl(l.destination)!} size={34} radius={10} /> : <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent"><ArrowUpRight size={16} /></span>}
-                <div className="min-w-0">
-                <p className="truncate text-sm font-semibold">{l.title}</p>
-                <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                  <span className="pointer-events-auto relative z-10"><Chip>{l.short.replace(/^https?:\/\//, "")}<CopyButton text={l.short} className="-my-1 inline-flex rounded p-1 text-accent" /></Chip></span>
-                  <span className="truncate text-xs text-muted">{l.host}</span>
-                  {l.locked && <Lock size={13} className="text-muted" aria-label="Password protected" />}
-                  {(!l.active || l.expired) && <Chip tone="muted">{l.expired ? "Expired" : "Paused"}</Chip>}
-                </div>
-                </div>
+            <div className="group relative flex items-center gap-3.5 border-t border-line px-5 py-3 first:border-t-0 hover:bg-app">
+              <Link href={`${base}/analytics/${l.id}`} aria-label={`See insights for ${l.title}`} className="absolute inset-0" />
+              <span className="pointer-events-none"><LinkIcon l={l} /></span>
+              <div className="pointer-events-none flex min-w-0 flex-1 flex-col gap-0.5 lg:w-[330px] lg:flex-none">
+                <span className="truncate text-sm font-semibold">{l.title}</span>
+                <span className="pointer-events-auto relative z-10 flex w-fit items-center gap-1.5">
+                  <span className="truncate text-xs font-medium text-accent">{l.short.replace(/^https?:\/\//, "")}</span>
+                  <button type="button" aria-label="Copy short link" onClick={async () => { try { await navigator.clipboard.writeText(l.short); } catch { /* blocked */ } }} className="text-muted hover:text-ink"><Copy size={12} /></button>
+                  {l.locked && <Lock size={12} className="text-muted" aria-label="Password protected" />}
+                </span>
               </div>
-              <div className="pointer-events-none text-right md:text-left"><p className="font-display text-lg font-bold leading-none">{fmtNumber(l.clicks)}</p><p className="mt-0.5 text-[11px] text-muted md:hidden">{l.clicks === 1 ? "click" : "clicks"}</p></div>
-              <p className="pointer-events-none hidden text-xs text-muted md:block">{when(l.lastClicked)}</p>
-              <p className="pointer-events-none hidden text-xs text-muted md:block">{new Date(l.created).toLocaleDateString([], { month: "short", day: "numeric" })}</p>
-              <div className="relative z-10 col-span-2 flex items-center justify-end gap-1 md:col-span-1">
-                <button type="button" aria-label="Show QR code" onClick={() => setQr(l)} className="rounded-lg bg-app p-2 hover:bg-subtle"><QrCode size={15} /></button>
-                <form action={toggleLink}><input type="hidden" name="id" value={l.id} /><input type="hidden" name="active" value={String(!l.active)} /><button className="rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-subtle">{l.active ? "Pause" : "Resume"}</button></form>
-                <form action={deleteLink}><input type="hidden" name="id" value={l.id} /><button aria-label="Delete link" className="rounded-lg p-1.5 text-danger hover:bg-subtle"><Trash2 size={15} /></button></form>
-                <ChevronRight size={16} className="pointer-events-none hidden text-muted md:block" />
-              </div>
-            </li>
-          </Fragment>))}
-        </ul>
+              <span className="pointer-events-none hidden w-[200px] truncate text-[13px] text-muted lg:block">{l.dest}</span>
+              <span className="pointer-events-none flex shrink-0 items-center gap-2.5 md:w-[170px]">
+                <span className="text-sm font-semibold">{fmtNumber(l.clicks)}</span>
+                <span className="hidden md:block"><RowSpark values={l.spark} /></span>
+              </span>
+              <span className={cx("pointer-events-none hidden shrink-0 rounded-full px-2 py-[3px] text-[11px] font-semibold sm:block", l.status === "Active" ? "bg-ok-soft text-ok" : "bg-subtle text-muted")}>{l.status}</span>
+              <span className="relative z-10 ml-auto flex shrink-0 items-center gap-1">
+                <button type="button" aria-label="Show QR code" onClick={() => setQr(l)} className="hidden h-7 w-7 place-items-center rounded-lg hover:bg-subtle md:grid"><QrCode size={17} /></button>
+                <MoreMenu l={l} base={base} demo={demo} onQr={() => setQr(l)} />
+              </span>
+            </div>
+          </Fragment>
+        ))}
       </div>
       {qr && <ShareModal url={qr.short} name={qr.slug} title="Short link QR" tip={false} onClose={() => setQr(null)} />}
     </>

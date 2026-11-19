@@ -96,6 +96,8 @@ export interface BlockRow {
   link?: Pick<LinkRow, "slug" | "destination" | "title"> | null;
   /** total clicks on the block's short link (dashboard only) */
   clicks?: number;
+  /** clicks in the last 7 days (dashboard only) */
+  week?: number;
 }
 
 export interface EventRow {
