@@ -2,56 +2,76 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowRight, BarChart3, Check, Loader2 } from "lucide-react";
-import { cx } from "@/lib/utils";
+import { Check, Link2, Loader2 } from "lucide-react";
 import { shortenPublic, type ShortenResult } from "@/app/shorten/actions";
-import { CopyButton } from "@/components/CopyButton";
+import { spring } from "@/components/landing/motion";
+import { cx } from "@/lib/utils";
 
-/** Shorten a link with no account. The upsell is the only thing we ask for. */
-export function Shortener({ className }: { className?: string }) {
-  const [url, setUrl] = useState("");
-  const [res, setRes] = useState<ShortenResult | null>(null);
+/**
+ * Shorten a link with no account (Figma "L3 · Link shortener" and its phone
+ * version): paste, Shorten (loading state), then the result slides down with
+ * the short link and Copy. One line under it invites people to make an account.
+ */
+export function Shortener({ sample }: { sample?: ShortenResult }) {
+  const [url, setUrl] = useState(sample ? "https://www.youtube.com/watch?v=9bZkp7q19f0&list=PLx0sYbCqOb8" : "");
+  const [res, setRes] = useState<ShortenResult | null>(sample ?? null);
+  const [copied, setCopied] = useState(false);
   const [pending, start] = useTransition();
 
+  const copy = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (!res || !res.ok) return;
+    spring(e.currentTarget);
+    let ok = false;
+    try { await navigator.clipboard.writeText(res.url); ok = true; } catch {
+      // some browsers block the clipboard API; fall back to a hidden text box
+      const t = document.createElement("textarea"); t.value = res.url; t.style.position = "fixed"; t.style.opacity = "0";
+      document.body.appendChild(t); t.select(); ok = document.execCommand("copy"); t.remove();
+    }
+    if (ok) { setCopied(true); setTimeout(() => setCopied(false), 2000); }
+  };
+
   return (
-    <div className={cx("w-full max-w-[720px] text-left", className)}>
+    <div className="flex w-full flex-col items-center gap-[18px] lg:w-[780px] lg:gap-7">
       <form
-        onSubmit={(e) => { e.preventDefault(); start(async () => setRes(await shortenPublic(url))); }}
-        className="flex flex-col gap-2 rounded-[18px] border-2 border-line bg-surface p-2 shadow-[0_10px_28px_rgba(0,0,0,0.08)] focus-within:border-ink sm:flex-row sm:items-center sm:pl-5"
+        onSubmit={(e) => { e.preventDefault(); setCopied(false); start(async () => setRes(await shortenPublic(url))); }}
+        className={cx("flex w-full flex-col gap-2 rounded-2xl border-2 border-ink bg-surface p-2 shadow-[0_14px_36px_rgba(20,19,15,0.06)] lg:h-[72px] lg:flex-row lg:items-center lg:gap-2.5 lg:rounded-[18px] lg:py-2.5 lg:pl-[22px] lg:pr-2.5", pending && "opacity-80")}
       >
-        <input
-          value={url}
-          onChange={(e) => { setUrl(e.target.value); setRes(null); }}
-          placeholder="Paste a long link…"
-          aria-label="Link to shorten"
-          inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-          className="min-w-0 flex-1 bg-transparent px-3 py-3 text-[17px] text-ink outline-none placeholder:text-[#B5B3AA] sm:px-0"
-        />
+        <label className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-2.5 lg:px-0">
+          <Link2 size={18} className="hidden shrink-0 text-muted lg:block" />
+          <input
+            value={url}
+            onChange={(e) => { setUrl(e.target.value); setRes(null); }}
+            disabled={pending}
+            placeholder="Paste a long link…"
+            aria-label="Link to shorten"
+            inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+            className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-[#A3A198] lg:text-base"
+          />
+        </label>
         <button type="submit" disabled={pending}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-6 py-3.5 text-base font-semibold text-white hover:brightness-95 disabled:opacity-70">
-          {pending ? <Loader2 size={18} className="animate-spin" /> : null}{pending ? "Shortening…" : "Shorten"}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-[26px] py-[13px] text-[15px] font-semibold text-white transition hover:brightness-95 active:scale-[0.97] disabled:opacity-80 lg:py-[15px]">
+          {pending && <Loader2 size={17} className="animate-spin" />}{pending ? "Shortening…" : "Shorten"}
         </button>
       </form>
 
       {res && !res.ok && (
-        <p role="alert" className="mt-3 rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{res.error}</p>
+        <p role="alert" className="rk-down w-full rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{res.error}</p>
       )}
 
       {res && res.ok && (
-        <div className="mt-4 space-y-3 rounded-[18px] border border-line bg-surface p-4">
-          <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ok"><Check size={15} strokeWidth={3} /> Your short link is ready</p>
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="min-w-0 flex-1 truncate font-display text-xl font-bold">{res.url.replace(/^https?:\/\//, "")}</span>
-            <CopyButton text={res.url} label="Copy" className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-4 py-2.5 text-sm font-semibold text-white" />
+        <>
+          <div className="rk-down flex w-full flex-col items-start gap-3 rounded-[18px] border border-line bg-surface p-4 shadow-[0_14px_36px_rgba(20,19,15,0.08)] lg:flex-row lg:items-center lg:gap-4 lg:rounded-[20px] lg:py-[18px] lg:pl-6 lg:pr-[18px]">
+            <span className="min-w-0 max-w-full truncate text-left font-display text-2xl font-bold tracking-[-0.01em] text-accent lg:flex-1 lg:text-[30px]">{res.url.replace(/^https?:\/\//, "")}</span>
+            <button type="button" onClick={copy}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-white lg:w-auto">
+              {copied ? <>Copied <Check size={15} strokeWidth={3} /></> : "Copy"}
+            </button>
           </div>
-          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-accent px-4 py-3">
-            <BarChart3 size={18} className="shrink-0 text-white" />
-            <p className="min-w-0 flex-1 text-sm font-semibold text-white">Want to see who clicks, from where and when? Create a free account to track it.</p>
-            <Link href="/signup" className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-[13px] font-semibold text-accent">
-              Create account <ArrowRight size={15} />
-            </Link>
+          <div className="rk-down flex w-full flex-col items-center gap-2.5 text-center lg:flex-row lg:gap-4 lg:text-left" style={{ animationDelay: "120ms" }}>
+            <p className="text-sm leading-[21px] text-muted lg:w-[590px]">Want to see who clicks it? Create a free account to see clicks, places and more.</p>
+            <Link href="/signup" className="rounded-xl border border-line bg-surface px-4 py-[11px] text-[13px] font-semibold hover:bg-app lg:ml-auto">Create an account</Link>
           </div>
-        </div>
+        </>
       )}
     </div>
   );

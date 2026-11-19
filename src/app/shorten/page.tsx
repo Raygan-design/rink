@@ -1,45 +1,35 @@
-import { BarChart3, QrCode, ShieldCheck } from "lucide-react";
+import { MarketingFooter } from "@/components/landing/MarketingFooter";
+import { MarketingNav } from "@/components/landing/MarketingNav";
 import { Shortener } from "@/components/landing/Shortener";
-import { SiteFooter, SiteHeader } from "@/components/landing/SiteChrome";
 import { BRAND } from "@/lib/brand";
+import "@/components/landing/landing.css";
 
 export const metadata = {
   title: "Free link shortener",
   description: `Paste a long link and get a short ${BRAND.host} link. No account needed.`,
 };
 
-/** A simple public tool: paste a link, get a short one. No account needed. */
-export default function ShortenPage() {
+/** The free link shortener (Figma "L3 · Link shortener · desktop" and "Phone · Link shortener"). One section only. */
+export default async function ShortenPage({ searchParams }: { searchParams: Promise<{ sample?: string }> }) {
+  // local only: ?sample=result shows the result state without the database
+  const sample = process.env.NODE_ENV !== "production" && (await searchParams).sample === "result"
+    ? { ok: true as const, slug: "k3x9p", url: `https://${BRAND.host}/l/k3x9p` } : undefined;
   return (
-    <main className="flex min-h-dvh flex-col overflow-x-clip">
-      <SiteHeader active="/shorten" />
-      <section className="mx-auto flex w-full max-w-[760px] flex-1 flex-col items-center px-5 pb-16 pt-8 text-center md:pt-20">
-        <span className="inline-flex items-center gap-2 rounded-full bg-ok-soft px-3.5 py-1.5 text-[13px] font-semibold text-ok">
-          <span className="h-[7px] w-[7px] rounded-full bg-ok" /> No account needed
+    <main className="flex min-h-dvh flex-col overflow-x-clip bg-app">
+      <MarketingNav page="shorten" />
+      <section className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col items-center gap-[18px] px-6 pb-12 pt-7 text-center lg:gap-7 lg:px-[120px] lg:pb-[120px] lg:pt-[72px]">
+        <span className="rk-after inline-flex items-center gap-1.5 rounded-full bg-ok-soft px-2.5 py-[5px] text-[11px] font-semibold text-ok lg:text-xs" style={{ ["--d" as string]: "0ms" }}>
+          <i className="block h-[7px] w-[7px] rounded-full bg-ok" /> Free · No account needed
         </span>
-        <h1 className="mt-5 font-display text-[38px] font-bold leading-[1.05] tracking-[-0.02em] md:text-[60px]">Shorten a link</h1>
-        <p className="mt-3 max-w-[560px] text-base leading-relaxed text-muted md:text-lg">
-          Paste any long link and get a short {BRAND.host} link in one tap. Free.
-        </p>
-        <Shortener className="mt-8" />
-        <ul className="mt-12 grid w-full gap-3 text-left sm:grid-cols-3">
-          {[
-            [ShieldCheck, "Safe", "We check every link and block scams."],
-            [QrCode, "Easy to share", "Short enough for a bio, a flyer or a WhatsApp message."],
-            [BarChart3, "See the clicks", "Make a free account to see who taps, from where and when."],
-          ].map(([Icon, t, d]) => {
-            const I = Icon as typeof ShieldCheck;
-            return (
-              <li key={t as string} className="rounded-2xl border border-line bg-surface p-4">
-                <I size={20} className="text-accent" />
-                <p className="mt-2 text-sm font-bold">{t as string}</p>
-                <p className="mt-0.5 text-[13px] text-muted">{d as string}</p>
-              </li>
-            );
-          })}
-        </ul>
+        <h1 className="font-display text-[38px] font-bold leading-[41px] tracking-[-0.02em] lg:text-[68px] lg:leading-[70px]">
+          {["Shorten any link.", "Share it anywhere."].map((line, l) => (
+            <span key={line} className="block">{line.split(" ").map((w, i) => <span key={w} className="rk-word mr-[0.24em]" style={{ ["--i" as string]: l * 3 + i }}>{w}</span>)}</span>
+          ))}
+        </h1>
+        <p className="rk-after text-base leading-6 text-muted lg:max-w-[620px] lg:text-lg lg:leading-7" style={{ ["--d" as string]: "420ms" }}>Paste a long link and get a short {BRAND.host} link in one tap.</p>
+        <div className="rk-after flex w-full justify-center" style={{ ["--d" as string]: "500ms" }}><Shortener sample={sample} /></div>
       </section>
-      <SiteFooter />
+      <MarketingFooter />
     </main>
   );
 }

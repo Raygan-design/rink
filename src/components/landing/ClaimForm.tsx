@@ -68,15 +68,15 @@ export function ClaimForm({ dark, className }: { dark?: boolean; className?: str
     router.push(`/signup?claim=${encodeURIComponent(n)}`);
   };
 
-  const ring = state.k === "ok" ? "border-ok" : state.k === "bad" ? "border-danger" : "border-line";
+  const ring = state.k === "ok" ? "border-ok" : state.k === "bad" ? "border-danger" : dark ? "border-transparent" : "border-ink";
 
   return (
     <div className={cx("w-full max-w-[560px]", className)}>
       <form
         onSubmit={(e) => { e.preventDefault(); go(); }}
-        className={cx("flex flex-col gap-2 rounded-[18px] border-2 bg-surface p-2 shadow-[0_10px_28px_rgba(0,0,0,0.08)] sm:flex-row sm:items-center sm:pl-5", ring)}
+        className={cx("flex flex-col gap-2 rounded-2xl border-2 bg-surface p-2 shadow-[0_10px_28px_rgba(0,0,0,0.06)] sm:h-16 sm:flex-row sm:items-center sm:pl-5", ring)}
       >
-        <label className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2.5 text-[17px] sm:px-0">
+        <label className="flex min-w-0 flex-1 items-center gap-0.5 px-2.5 py-2.5 text-base sm:px-0 sm:text-lg">
           <span className="shrink-0 font-medium text-muted">{BRAND.host}/</span>
           <input
             value={name}
@@ -90,8 +90,8 @@ export function ClaimForm({ dark, className }: { dark?: boolean; className?: str
           {state.k === "ok" && <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ok-soft text-ok"><Check size={14} strokeWidth={3} /></span>}
           {state.k === "bad" && <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#FDE7E6] text-danger"><X size={14} strokeWidth={3} /></span>}
         </label>
-        <button type="submit" disabled={going} className={cx("inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-base font-semibold text-white hover:brightness-95 disabled:opacity-70", dark ? "bg-ink" : "bg-accent")}>
-          {going ? <><Loader2 size={18} className="animate-spin" /> Checking…</> : <>Claim your link <ArrowRight size={18} /></>}
+        <button type="submit" disabled={going} className={cx("inline-flex items-center justify-center gap-2 rounded-xl px-5 py-[13px] text-sm font-semibold text-white transition active:scale-[0.97] hover:brightness-95 disabled:opacity-70 sm:py-3.5", dark ? "bg-ink" : "bg-accent")}>
+          {going ? <><Loader2 size={18} className="animate-spin" /> Checking…</> : <>Claim your link <ArrowRight size={16} /></>}
         </button>
       </form>
 

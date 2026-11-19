@@ -1,0 +1,70 @@
+/*
+ * Motion for the marketing pages (landing and link shortener), as written in the
+ * yellow "Note · interaction" frames in Figma. Everything here is switched off
+ * for people who ask for less motion.
+ */
+
+/* sections: title and content fade and rise in, 16px up, 60ms apart */
+.rk-armed > * {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 500ms cubic-bezier(0.2, 0.7, 0.2, 1), transform 500ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: calc(var(--i, 0) * 60ms);
+}
+.rk-armed.rk-in > * { opacity: 1; transform: none; }
+
+/* hero headline: words rise in one by one on load */
+@keyframes rk-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.rk-word { display: inline-block; opacity: 0; animation: rk-rise 550ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards; animation-delay: calc(var(--i, 0) * 60ms + 80ms); }
+.rk-after { opacity: 0; animation: rk-rise 550ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards; animation-delay: var(--d, 400ms); }
+
+/* floating cards drift in */
+@keyframes rk-drift { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.rk-drift { opacity: 0; animation: rk-drift 600ms ease-out forwards; animation-delay: var(--d, 600ms); }
+
+/* tapped cards and buttons spring */
+@keyframes rk-spring { 0% { transform: scale(1); } 30% { transform: scale(0.96); } 70% { transform: scale(1.02); } 100% { transform: scale(1); } }
+.rk-spring { animation: rk-spring 450ms cubic-bezier(0.3, 1.4, 0.5, 1); }
+
+/* "+1 tap", toasts, small things popping in */
+@keyframes rk-pop { from { opacity: 0; transform: translateY(6px) scale(0.92); } to { opacity: 1; transform: none; } }
+.rk-pop { animation: rk-pop 300ms ease-out both; }
+
+/* a card just added to the phone */
+@keyframes rk-slide-in { from { opacity: 0; transform: translateY(-10px) scale(0.96); } 70% { transform: scale(1.02); } to { opacity: 1; transform: none; } }
+.rk-added { animation: rk-slide-in 450ms cubic-bezier(0.3, 1.3, 0.5, 1) both; }
+
+/* the changed invoice line flashes orange */
+@keyframes rk-flash { 0% { background: #ffe9e3; } 100% { background: transparent; } }
+.rk-flash { animation: rk-flash 900ms ease-out; }
+
+/* shortener result and sheets slide down / up into place */
+@keyframes rk-down { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }
+.rk-down { animation: rk-down 250ms ease-out both; }
+@keyframes rk-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.rk-up { animation: rk-up 250ms ease-out both; }
+
+/* role chips scroll sideways on a loop and pause on hover */
+@keyframes rk-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.rk-marquee { animation: rk-marquee 45s linear infinite; }
+.rk-marquee:hover { animation-play-state: paused; }
+
+/* full-screen phone menu fades in */
+@keyframes rk-fade { from { opacity: 0; } to { opacity: 1; } }
+.rk-fade { animation: rk-fade 200ms ease-out both; }
+
+/* cards lift on hover */
+.rk-lift { transition: transform 200ms ease, box-shadow 200ms ease; }
+.rk-lift:hover { transform: translateY(-4px); box-shadow: 0 18px 40px rgba(20, 19, 15, 0.1); }
+
+/* FAQ answers open with a height ease */
+.rk-acc { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 250ms ease; }
+.rk-acc[data-open="true"] { grid-template-rows: 1fr; }
+.rk-acc > div { overflow: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rk-armed > *, .rk-word, .rk-after, .rk-drift { opacity: 1 !important; transform: none !important; animation: none !important; transition: none !important; }
+  .rk-spring, .rk-pop, .rk-added, .rk-flash, .rk-down, .rk-up, .rk-marquee, .rk-fade { animation: none !important; }
+  .rk-lift, .rk-acc { transition: none !important; }
+  .rk-lift:hover { transform: none; }
+}
