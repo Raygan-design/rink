@@ -30,7 +30,7 @@ export function Hero({ sample }: { sample: { page: PageRow; blocks: BlockRow[]; 
     spring(card);
     const box = screen.current!.getBoundingClientRect();
     const id = Date.now();
-    setTaps((l) => [...l, { id, x: e.clientX - box.left, y: e.clientY - box.top }]);
+    setTaps((l) => [...l, { id, x: e.clientX - box.left, y: e.clientY - box.top + screen.current!.scrollTop }]);
     setTimeout(() => setTaps((l) => l.filter((x) => x.id !== id)), 900);
   };
 
@@ -66,14 +66,14 @@ export function Hero({ sample }: { sample: { page: PageRow; blocks: BlockRow[]; 
         <div role="tablist" aria-label="See your page or your invoices" className="flex w-full gap-0.5 rounded-xl bg-subtle p-1 lg:w-auto">
           {([["page", "Your page"], ["invoice", "Your invoices"]] as const).map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)}
-              className={cx("flex-1 rounded-[9px] px-4 py-2 text-[13px] transition-colors lg:flex-none", view === k ? "bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>{l}</button>
+              className={cx("min-h-11 flex-1 rounded-[9px] px-4 text-[13px] transition-colors lg:min-h-0 lg:flex-none lg:py-2", view === k ? "bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>{l}</button>
           ))}
         </div>
 
-        <div className="relative h-[560px] w-[342px] lg:h-[640px] lg:w-[604px]">
+        <div className="relative h-[540px] w-[312px] min-[390px]:h-[560px] min-[390px]:w-[342px] lg:h-[640px] lg:w-[604px]">
           {/* invoice */}
           <div className={cx("absolute w-[290px] rounded-[18px] border border-line bg-surface shadow-[0_14px_36px_rgba(20,19,15,0.12)] transition-all duration-[400ms] ease-in-out",
-            inv ? "left-[26px] top-[40px] z-30 rotate-0 lg:left-[157px] lg:top-[60px]" : "left-[60px] top-[60px] z-0 -rotate-[5deg] opacity-0 lg:left-[318px] lg:top-[70px] lg:opacity-100")}>
+            inv ? "left-[11px] top-[40px] z-30 rotate-0 min-[390px]:left-[26px] lg:left-[157px] lg:top-[60px]" : "left-[11px] top-[60px] z-0 -rotate-[5deg] opacity-0 min-[390px]:left-[40px] lg:left-[318px] lg:top-[70px] lg:opacity-100")}>
             <div className="flex items-center gap-2 rounded-t-[18px] bg-accent px-4 py-3.5 text-white">
               <span className="grid h-[26px] w-[26px] place-items-center rounded-full bg-surface font-display text-xs font-bold text-accent">A</span>
               <span className="font-display text-[13px] font-bold">Ayo Rivers</span><span className="ml-auto text-[11px] font-semibold">INV-0012</span>
@@ -92,9 +92,9 @@ export function Hero({ sample }: { sample: { page: PageRow; blocks: BlockRow[]; 
           </div>
 
           {/* phone */}
-          <div className={cx("absolute left-[48px] top-0 z-10 origin-top transition-all duration-[400ms] ease-in-out lg:left-[40px]", inv && "scale-[0.92] opacity-40")}>
+          <div className={cx("absolute left-[33px] top-0 z-10 origin-top transition-all duration-[400ms] ease-in-out min-[390px]:left-[48px] lg:left-[40px]", inv && "scale-[0.92] opacity-40")}>
             <div className="w-[246px] rounded-[40px] bg-ink p-[7px] lg:w-[302px] lg:rounded-[47px] lg:p-[9px]">
-              <div ref={screen} onClickCapture={tap} className="relative h-[522px] cursor-pointer overflow-hidden rounded-[33px] lg:h-[612px] lg:rounded-[38px]">
+              <div ref={screen} onClickCapture={tap} data-phone-screen className="relative h-[522px] cursor-pointer overflow-y-auto overscroll-contain rounded-[33px] [scrollbar-width:none] lg:h-[612px] lg:rounded-[38px] [&::-webkit-scrollbar]:hidden" style={{ background: sample.page.theme.bg }}>
                 <div className="w-[390px] [zoom:0.5949] lg:[zoom:0.7282]">
                   <PublicPage page={sample.page} blocks={sample.blocks} greeting={sample.greeting} preview />
                 </div>
@@ -114,7 +114,7 @@ export function Hero({ sample }: { sample: { page: PageRow; blocks: BlockRow[]; 
             <span className="grid h-[26px] w-[26px] place-items-center rounded-full bg-ok-soft text-ok lg:h-[34px] lg:w-[34px]"><Eye size={15} /></span>
             <div className="whitespace-nowrap"><p className="text-xs font-semibold lg:text-[13px]">INV-0012 · seen by Kwame Studios</p><p className="hidden text-[11px] text-muted lg:block">2 min ago · GH₵1,800 · due in 6 days</p></div>
           </div>
-          <div className="rk-drift absolute left-[192px] top-[400px] z-20 flex flex-col gap-1 rounded-2xl bg-ink px-3.5 py-3 shadow-[0_14px_36px_rgba(20,19,15,0.18)] lg:left-[400px] lg:top-[520px] lg:px-4 lg:py-3.5" style={{ ["--d" as string]: "900ms" }}>
+          <div className="rk-drift absolute left-[162px] top-[400px] z-20 min-[390px]:left-[192px] flex flex-col gap-1 rounded-2xl bg-ink px-3.5 py-3 shadow-[0_14px_36px_rgba(20,19,15,0.18)] lg:left-[400px] lg:top-[520px] lg:px-4 lg:py-3.5" style={{ ["--d" as string]: "900ms" }}>
             <span className="text-[10px] font-medium text-[#A9A79E] lg:text-[11px]">Paid this month</span>
             <span className="flex items-center gap-2">
               <CountUp value={4250} format={(n) => `GH₵${n.toLocaleString("en-US")}`} className="font-display text-[21px] font-bold tracking-[-0.01em] text-white lg:text-[26px]" />

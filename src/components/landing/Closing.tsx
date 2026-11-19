@@ -31,7 +31,7 @@ export function Pricing() {
       <div role="group" aria-label="Billing" className="relative flex gap-1 rounded-[14px] border border-line bg-surface p-1">
         {([[true, "Yearly"], [false, "Monthly"]] as const).map(([v, l]) => (
           <button key={l} type="button" onClick={() => setYearly(v)} aria-pressed={yearly === v}
-            className={cx("flex items-center gap-2 rounded-[10px] px-3.5 py-[9px] text-[13px] font-semibold transition-colors duration-200 lg:px-[18px] lg:py-2.5 lg:text-sm", yearly === v ? "bg-ink text-white" : "text-muted")}>
+            className={cx("flex min-h-11 items-center gap-2 rounded-[10px] px-3.5 text-[13px] font-semibold transition-colors duration-200 lg:min-h-0 lg:px-[18px] lg:py-2.5 lg:text-sm", yearly === v ? "bg-ink text-white" : "text-muted")}>
             {l}{v && <span className="rounded-full bg-accent px-2 py-[3px] text-[10px] font-semibold text-white lg:text-[11px]">Save up to 22%</span>}
           </button>
         ))}
@@ -60,7 +60,7 @@ export function Pricing() {
                 ))}
               </div>
               {p.name === "Free"
-                ? <Link href="/signup" className="mt-[22px] rounded-xl bg-ink py-[13px] text-center text-sm font-semibold text-white transition active:scale-[0.97]">Start free</Link>
+                ? <Link href="/signup" className="mt-[22px] flex min-h-12 items-center justify-center rounded-xl bg-ink text-center text-sm font-semibold text-white transition active:scale-[0.97]">Start free</Link>
                 : <span aria-disabled className={cx("mt-[22px] rounded-xl py-[13px] text-center text-sm font-semibold", dk ? "bg-accent text-white opacity-85" : "border border-line text-muted")}>Coming soon</span>}
             </div>
           );
@@ -91,7 +91,7 @@ export function Questions() {
         <Reveal className="flex flex-1 flex-col">
           {QS.map(([q, a], i) => (
             <div key={q} className={cx("py-4 lg:py-[22px]", i > 0 && "border-t border-line")}>
-              <button type="button" onClick={() => setOpen(open === i ? -1 : i)} aria-expanded={open === i} className="flex w-full items-center gap-3 text-left">
+              <button type="button" onClick={() => setOpen(open === i ? -1 : i)} aria-expanded={open === i} className="flex min-h-11 w-full items-center gap-3 text-left">
                 <span className="flex-1 text-[15px] font-semibold lg:text-[19px]">{q}</span>
                 <span className={cx("grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full transition-colors", open === i ? "bg-ink text-white" : "bg-app")}>{open === i ? <Minus size={14} /> : <Plus size={14} />}</span>
               </button>

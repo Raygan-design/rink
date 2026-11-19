@@ -45,7 +45,7 @@ export function Shortener({ sample }: { sample?: ShortenResult }) {
             placeholder="Paste a long link…"
             aria-label="Link to shorten"
             inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-            className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-[#A3A198] lg:text-base"
+            className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-[#A3A198]"
           />
         </label>
         <button type="submit" disabled={pending}
@@ -69,7 +69,7 @@ export function Shortener({ sample }: { sample?: ShortenResult }) {
           </div>
           <div className="rk-down flex w-full flex-col items-center gap-2.5 text-center lg:flex-row lg:gap-4 lg:text-left" style={{ animationDelay: "120ms" }}>
             <p className="text-sm leading-[21px] text-muted lg:w-[590px]">Want to see who clicks it? Create a free account to see clicks, places and more.</p>
-            <Link href="/signup" className="rounded-xl border border-line bg-surface px-4 py-[11px] text-[13px] font-semibold hover:bg-app lg:ml-auto">Create an account</Link>
+            <Link href="/signup" className="flex min-h-11 items-center rounded-xl border border-line bg-surface px-4 text-[13px] font-semibold hover:bg-app lg:ml-auto">Create an account</Link>
           </div>
         </>
       )}

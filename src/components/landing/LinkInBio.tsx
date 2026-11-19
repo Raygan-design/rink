@@ -6,7 +6,7 @@ import { ArrowRight, Check, Clock, Globe, Image as ImageIcon, Plus } from "lucid
 import QRCode from "qrcode";
 import { BrandTile } from "@/components/BrandIcon";
 import { PublicPage } from "@/components/public/PublicPage";
-import { CountUp, Reveal, spring } from "@/components/landing/motion";
+import { CountUp, Reveal, reducedMotion, spring } from "@/components/landing/motion";
 import { Eyebrow } from "@/components/landing/parts";
 import { FIRST_LOOKS } from "@/lib/presets";
 import type { BlockRow, PageRow } from "@/lib/types";
@@ -60,7 +60,14 @@ export function LinkInBio({ sample }: { sample: { page: PageRow; blocks: BlockRo
     if (has) { setBlocks((b) => b.filter((x) => x.id !== has.id)); setAdded((a) => a.filter((x) => x.key !== c.key)); setToast(null); setFlash(null); return; }
     const b = c.make();
     setBlocks((l) => [...l, b]); setAdded((a) => [...a, { key: c.key, id: b.id }]); setFlash(b.id); setToast({ label: c.label, id: b.id });
-    setTimeout(() => document.querySelectorAll(`[data-card="${b.id}"]`).forEach(spring), 40);
+    // spring the new card and scroll it into view inside each phone screen
+    setTimeout(() => document.querySelectorAll<HTMLElement>(`[data-card="${b.id}"]`).forEach((el) => {
+      spring(el);
+      const box = el.closest<HTMLElement>("[data-phone-screen]");
+      if (!box) return;
+      const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 24;
+      box.scrollTo({ top: Math.max(0, top), behavior: reducedMotion() ? "auto" : "smooth" });
+    }), 60);
   };
   const undo = () => { if (!toast) return; setBlocks((b) => b.filter((x) => x.id !== toast.id)); setAdded((a) => a.filter((x) => x.id !== toast.id)); setToast(null); setFlash(null); };
   const edit = { selected: flash, onSelect: (id: string) => document.querySelectorAll(`[data-card="${id}"]`).forEach(spring) };
@@ -111,7 +118,7 @@ export function LinkInBio({ sample }: { sample: { page: PageRow; blocks: BlockRo
 
   const phone = (zoomCls: string, w: string, h: string) => (
     <div className={cx("rounded-[40px] bg-ink p-2 shadow-xl transition-transform duration-500", tab === 3 && "[transform:rotateY(8deg)]")} style={{ width: w }}>
-      <div className="relative overflow-hidden rounded-[32px]" style={{ height: h }}>
+      <div data-phone-screen className="relative overflow-y-auto overscroll-contain rounded-[32px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ height: h, background: page.theme.bg }}>
         <div className={cx("w-[390px]", zoomCls)}>
           <PublicPage page={page} blocks={blocks} greeting={tab === 2 ? GREET[visitor] : GREET.TikTok} preview edit={edit} />
         </div>
@@ -152,12 +159,12 @@ export function LinkInBio({ sample }: { sample: { page: PageRow; blocks: BlockRo
                 <span className="w-fit rounded-full bg-ink px-2.5 py-[5px] text-[11px] font-semibold text-white">Try it · tap a card</span>
                 <div key={tab} className="rk-up hidden lg:block">{palette[tab]}</div>
                 {/* phone: chips scroll sideways */}
-                <div className="flex gap-2 overflow-x-auto pb-1 lg:hidden">
+                <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">
                   {CHIPS.slice(0, 6).map((c) => {
                     const on = added.some((a) => a.key === c.key);
                     return (
                       <button key={c.key} type="button" onClick={(e) => { toggle(c); spring(e.currentTarget); }} aria-pressed={on}
-                        className={cx("inline-flex shrink-0 items-center gap-1.5 rounded-full py-1.5 pl-1.5 pr-2.5 text-xs font-semibold", on ? "bg-ink text-white" : "border border-line bg-surface")}>
+                        className={cx("inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full pl-2 pr-3 text-xs font-semibold", on ? "bg-ink text-white" : "border border-line bg-surface")}>
                         {c.icon}{c.label}{on ? <Check size={12} className="text-[#7CE3A9]" strokeWidth={3} /> : <Plus size={12} className="text-muted" strokeWidth={2.5} />}
                       </button>
                     );

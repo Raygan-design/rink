@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CalendarDays, Camera, GraduationCap, Music, PenTool, Sparkles, Store, Trophy, UtensilsCrossed, type LucideIcon } from "lucide-react";
 import { BrandTile } from "@/components/BrandIcon";
 import { CountUp, Reveal } from "@/components/landing/motion";
 import { Eyebrow, Pill } from "@/components/landing/parts";
@@ -6,21 +7,33 @@ import { cx } from "@/lib/utils";
 
 /** "Built for" strip and "Everything in one place" (Figma L1/L2). */
 
-const ROLES: [string, string][] = [["Musicians", "#E1306C"], ["Photographers", "#2563EB"], ["Designers", "#8B5CF6"], ["Makeup artists", "#DB2777"], ["Caterers", "#C2410C"], ["Tutors", "#0F766E"], ["Coaches", "#1F9D6B"], ["Small shops", "#FF5A36"], ["Event planners", "#0891B2"]];
+const ROLES: [string, string, LucideIcon][] = [
+  ["Musicians", "#E1306C", Music], ["Photographers", "#2563EB", Camera], ["Designers", "#8B5CF6", PenTool], ["Makeup artists", "#DB2777", Sparkles],
+  ["Caterers", "#C2410C", UtensilsCrossed], ["Tutors", "#0F766E", GraduationCap], ["Coaches", "#1F9D6B", Trophy], ["Small shops", "#FF5A36", Store], ["Event planners", "#0891B2", CalendarDays],
+];
 
+/**
+ * The role strip: two copies of the chips in one track, moved by exactly -50%,
+ * so it loops with no gap or jump. Both edges fade with a mask. Pauses on hover;
+ * with reduced motion it doesn't move and the chips simply wrap.
+ */
 export function BuiltFor() {
-  const chips = (key: string) => ROLES.map(([r, c]) => (
-    <span key={key + r} className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-app px-3 py-[7px] text-xs font-semibold lg:px-3.5 lg:py-2 lg:text-[13px]">
-      <i className="block h-[7px] w-[7px] rounded-full" style={{ background: c }} />{r}
-    </span>
-  ));
+  const group = (copy: number) => (
+    <ul aria-hidden={copy > 0 || undefined} className={cx("rk-marquee-group flex shrink-0 gap-3 pr-3", copy > 0 && "rk-marquee-copy")}>
+      {ROLES.map(([r, c, Icon]) => (
+        <li key={r} className="inline-flex shrink-0 items-center gap-2 rounded-full border border-line bg-app py-2 pl-2 pr-4 text-sm font-semibold">
+          <span className="grid h-6 w-6 place-items-center rounded-full" style={{ background: `${c}1F`, color: c }}><Icon size={13} strokeWidth={2.3} /></span>{r}
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <section className="border-y border-line bg-surface py-6 lg:py-7">
       <p className="px-6 text-[11px] font-bold uppercase tracking-[0.08em] text-muted lg:text-center">
         Built for independent work<span className="hidden lg:inline"> · creators, freelancers and small businesses</span>
       </p>
-      <div className="mt-3.5 overflow-hidden lg:mt-[18px] [mask-image:linear-gradient(90deg,transparent,black_6%,black_94%,transparent)]">
-        <div className="rk-marquee flex w-max gap-2 lg:gap-2.5">{chips("a")}{chips("b")}</div>
+      <div className="rk-marquee-window mt-4 overflow-hidden lg:mt-5">
+        <div className="rk-marquee flex w-max">{group(0)}{group(1)}</div>
       </div>
     </section>
   );
@@ -114,5 +127,5 @@ function Top({ tag }: { tag: string }) {
 }
 
 function ExploreLink({ id, children }: { id: string; children: React.ReactNode }) {
-  return <Link href={`#${id}`} data-scroll={id} className="w-fit text-sm font-semibold text-accent hover:underline">{children}  →</Link>;
+  return <Link href={`#${id}`} data-scroll={id} className="-my-3 w-fit py-3 text-sm font-semibold text-accent hover:underline">{children}  →</Link>;
 }

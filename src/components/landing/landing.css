@@ -44,10 +44,15 @@
 @keyframes rk-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 .rk-up { animation: rk-up 250ms ease-out both; }
 
-/* role chips scroll sideways on a loop and pause on hover */
+/* role chips: two identical groups (each with the gap as right padding), moved by exactly -50%,
+   so the loop has no gap or jump; both edges fade with a mask; pause on hover */
 @keyframes rk-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-.rk-marquee { animation: rk-marquee 45s linear infinite; }
+.rk-marquee { animation: rk-marquee 40s linear infinite; will-change: transform; }
 .rk-marquee:hover { animation-play-state: paused; }
+.rk-marquee-window {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 64px, #000 calc(100% - 64px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 64px, #000 calc(100% - 64px), transparent 100%);
+}
 
 /* full-screen phone menu fades in */
 @keyframes rk-fade { from { opacity: 0; } to { opacity: 1; } }
@@ -66,5 +71,10 @@
   .rk-armed > *, .rk-word, .rk-after, .rk-drift { opacity: 1 !important; transform: none !important; animation: none !important; transition: none !important; }
   .rk-spring, .rk-pop, .rk-added, .rk-flash, .rk-down, .rk-up, .rk-marquee, .rk-fade { animation: none !important; }
   .rk-lift, .rk-acc { transition: none !important; }
+  /* the role strip stands still and wraps */
+  .rk-marquee { width: auto; }
+  .rk-marquee-group { flex-wrap: wrap; justify-content: center; padding: 0 24px; gap: 8px 12px; }
+  .rk-marquee-copy { display: none; }
+  .rk-marquee-window { -webkit-mask-image: none; mask-image: none; }
   .rk-lift:hover { transform: none; }
 }

@@ -18,12 +18,12 @@ export function MarketingFooter() {
             <Logo />
             <p className="text-sm leading-[21px] text-muted lg:w-[280px] lg:text-[15px] lg:leading-[22px]">A home for your work. <br className="hidden lg:block" />A little less work to run it.</p>
           </div>
-          <div className="flex gap-6 lg:ml-auto lg:gap-0">
+          <div className="flex gap-5 min-[390px]:gap-6 lg:ml-auto lg:gap-0">
             {COLS.map(([h, items]) => (
-              <div key={h} className="flex flex-col gap-2.5 lg:w-[180px] lg:gap-3">
+              <div key={h} className="flex flex-col lg:w-[180px] lg:gap-3">
                 <p className="hidden text-[13px] font-semibold lg:block">{h}</p>
                 {items.map(([l, href]) => (
-                  <Link key={l} href={href} className="text-[13px] text-muted hover:text-ink lg:text-sm">{l}</Link>
+                  <Link key={l} href={href} className="flex min-h-11 items-center text-[13px] text-muted hover:text-ink lg:min-h-0 lg:text-sm">{l}</Link>
                 ))}
               </div>
             ))}

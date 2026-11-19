@@ -82,7 +82,7 @@ export function MarketingNav({ page }: { page: "landing" | "shorten" }) {
     <>
       <header data-marketing-nav
         className={cx("sticky top-0 z-40 transition-[background-color,box-shadow] duration-200", scrolled ? "bg-surface shadow-[0_6px_24px_rgba(20,19,15,0.08)]" : "bg-app")}>
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-2 px-5 lg:h-[76px] lg:px-[120px]">
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-2 px-4 min-[390px]:px-5 lg:h-[76px] lg:px-[120px]">
           <Logo />
           <nav aria-label="Main" className="hidden flex-1 items-center justify-center gap-8 lg:flex">
             {ITEMS.map((i) => {
@@ -97,11 +97,11 @@ export function MarketingNav({ page }: { page: "landing" | "shorten" }) {
           </nav>
           <div className="ml-auto flex items-center gap-2 lg:ml-0 lg:gap-[22px]">
             <Link href="/login" className="hidden text-sm font-semibold lg:block">Log in</Link>
-            <Link href="/signup" className="inline-flex items-center rounded-xl bg-accent px-3.5 py-2.5 text-[13px] font-semibold text-white hover:brightness-95 lg:px-[18px] lg:py-3 lg:text-sm">
+            <Link href="/signup" className="inline-flex min-h-11 items-center rounded-xl bg-accent px-3.5 text-[13px] font-semibold text-white hover:brightness-95 lg:min-h-0 lg:px-[18px] lg:py-3 lg:text-sm">
               <span className="lg:hidden">Get started</span><span className="hidden lg:inline">Get started free</span>
             </Link>
             <button type="button" onClick={() => setOpen(true)} aria-label="Open the menu" aria-expanded={open}
-              className="grid h-10 w-10 place-items-center rounded-xl border border-line bg-surface lg:hidden">
+              className="grid h-11 w-11 place-items-center rounded-xl border border-line bg-surface lg:hidden">
               <Menu size={18} />
             </button>
           </div>
@@ -113,7 +113,7 @@ export function MarketingNav({ page }: { page: "landing" | "shorten" }) {
         <div role="dialog" aria-modal="true" aria-label="Menu" className="rk-fade fixed inset-0 z-50 flex flex-col bg-surface lg:hidden">
           <div className="flex h-16 items-center px-5">
             <Logo />
-            <button type="button" onClick={() => setOpen(false)} aria-label="Close the menu" className="ml-auto grid h-10 w-10 place-items-center rounded-xl bg-app"><X size={16} /></button>
+            <button type="button" onClick={() => setOpen(false)} aria-label="Close the menu" className="ml-auto grid h-11 w-11 place-items-center rounded-xl bg-app"><X size={16} /></button>
           </div>
           <nav aria-label="Main" className="flex flex-col px-6 pt-4">
             {ITEMS.map((i, n) => (
