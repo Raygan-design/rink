@@ -1094,6 +1094,15 @@ function DesignPanel({
             </div>
           </div>
         </div>
+        <div className="mt-3">
+          <p className="mb-1.5 text-xs text-muted">Icons under your name</p>
+          <div className="flex rounded-xl bg-subtle p-1">
+            {([["left", "Left"], ["centre", "Centre"], ["right", "Right"]] as const).map(([k, label]) => (
+              <button key={k} type="button" onClick={() => onTheme({ iconAlign: k })}
+                className={segBtn((t.iconAlign ?? ((t.headerAlign ?? ((t.header ?? "row") === "stacked" ? "centre" : "left")) === "centre" ? "centre" : "left")) === k)}>{label}</button>
+            ))}
+          </div>
+        </div>
       </section>
 
       <section>

@@ -5,6 +5,7 @@ import { cancelInvoice, deleteInvoice, deletePayment, reopenInvoice } from "@/ap
 import { DashPage } from "@/components/dashboard/DashPage";
 import { CopyButton } from "@/components/CopyButton";
 import { ConfirmButton } from "@/components/invoices/ConfirmButton";
+import { DeleteInvoice } from "@/components/invoices/DeleteInvoice";
 import type { PaperOwner } from "@/components/invoices/InvoicePaper";
 import { InvoiceSwitcher, type SwitchItem } from "@/components/invoices/InvoiceSwitcher";
 import { MarkPaidButton } from "@/components/invoices/MarkPaid";
@@ -25,13 +26,15 @@ interface Event { at: string; title: string; sub: string; tone: Tone }
 
 /** One invoice after it is sent: how much is still owed, what has happened, and the money that came in. */
 export function InvoiceDetail({
-  inv, owner, pay, look, switchItems, publicUrl, clientStat, demo, base = "/dashboard/invoices", record, error,
+  inv, owner, pay, look, switchItems, publicUrl, clientStat, demo, base = "/dashboard/invoices", record, error, sums,
 }: {
   inv: InvoiceRow; owner: PaperOwner; pay: PayMethod[]; look: InvoiceLook; switchItems: SwitchItem[];
   publicUrl: string; clientStat: ClientStat | null; demo?: boolean; base?: string;
   /** open "Mark as paid" straight away (from a notification) */
   record?: boolean;
   error?: string;
+  /** your totals, for the delete warning */
+  sums?: { currency: string; allTime: number; paidThisMonth: number };
 }) {
   const today = todayISO();
   const status = shownStatus(inv, today);
@@ -40,6 +43,8 @@ export function InvoiceDetail({
   const left = Math.max(0, round2(t.total - paid));
   const m = (n: number) => money(inv.currency, n);
   const open = status === "sent" || status === "overdue";
+  const month = today.slice(0, 7);
+  const paidThisMonth = (inv.payments ?? []).filter((p) => p.paid_on.slice(0, 7) === month).reduce((s, p) => s + p.amount, 0);
   const markInfo = { id: inv.id, number: inv.number, client: inv.client?.name ?? "", currency: inv.currency, left };
   const name = inv.client?.name;
 
@@ -207,17 +212,16 @@ export function InvoiceDetail({
             {inv.status === "cancelled"
               ? act(reopenInvoice, <><RotateCcw size={14} /> Open it again</>, cx(ghost, "text-xs"))
               : inv.status !== "paid" && act(cancelInvoice, <>Cancel this invoice</>, "inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-[13px] font-semibold text-danger hover:brightness-95", `Cancel ${inv.number}? Your client will see it was cancelled. You can open it again later.`)}
-            {demo
-              ? <button type="button" className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-danger hover:bg-[#FEF3F2]"><Trash2 size={14} /> Delete this invoice</button>
-              : <form action={deleteInvoice}>
-                  <input type="hidden" name="id" value={inv.id} /><input type="hidden" name="sure" value="yes" />
-                  <ConfirmButton className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-danger hover:bg-[#FEF3F2]"
-                    question={paid > 0
-                      ? `Delete ${inv.number} for good? The ${m(paid)} you recorded on it comes off your total earnings, and your client's link stops working. This can't be undone.`
-                      : `Delete ${inv.number} for good? ${inv.status === "draft" ? "" : "Your client's link stops working. "}This can't be undone.`}>
-                    <Trash2 size={14} /> Delete this invoice
-                  </ConfirmButton>
-                </form>}
+            <DeleteInvoice id={inv.id} number={inv.number} client={name} demo={demo}
+              paidLabel={paid > 0 ? m(paid) : undefined}
+              changes={paid > 0 && sums && sums.currency === inv.currency ? [
+                ["Paid all time", m(sums.allTime), m(Math.max(0, sums.allTime - paid))],
+                ...(paidThisMonth > 0 ? [["Paid this month", m(sums.paidThisMonth), m(Math.max(0, sums.paidThisMonth - paidThisMonth))] as [string, string, string]] : []),
+                ...(clientStat ? [[`${clientStat.name}, paid you`, m(clientStat.paidMain), m(Math.max(0, clientStat.paidMain - paid))] as [string, string, string]] : []),
+              ] : []}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-danger hover:bg-[#FEF3F2]">
+              <Trash2 size={14} /> Delete this invoice
+            </DeleteInvoice>
           </section>
         </div>
       </div>

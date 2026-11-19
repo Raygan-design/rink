@@ -24,7 +24,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const providers = new Set((user.identities ?? []).map((i) => i.provider));
 
   return (
-    <SettingsScreen plans={sp.plans === "1" || sp.tab === "billing"} d={{
+    <SettingsScreen tab={sp.plans === "1" || sp.tab === "billing" ? "billing" : sp.tab === "domain" ? "domain" : "account"} d={{
       user: { name: page.display_name || page.username, avatar: page.avatar_url, accent: page.theme.accent, plan: PLAN_NAME[plan] },
       name: page.display_name,
       email: user.email ?? "",

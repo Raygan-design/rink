@@ -101,9 +101,9 @@ function LiveCard({ pageUrl, display, name }: { pageUrl: string; display: string
 
 /** You at the bottom of the sidebar, with a log out button (Settings is already in the list above). */
 function UserMenu({ user, demo }: { user: NavUser; demo: boolean }) {
-  const out = "ml-auto grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-muted hover:bg-app hover:text-danger";
+  const out = "ml-auto grid h-7 w-6 shrink-0 place-items-center rounded-[8px] text-muted hover:bg-app hover:text-danger";
   return (
-    <div className="flex w-full items-center gap-2.5 px-2 pt-3">
+    <div className="flex w-full items-center gap-2 px-2 pt-3">
       <Avatar user={user} />
       <span className="min-w-0 truncate text-[13px] font-semibold">{user.name}</span>
       <span className="shrink-0 rounded-full bg-app px-2 py-[3px] text-[10px] font-semibold text-muted">{user.plan}</span>

@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { ArrowUpRight, Clock, Globe, Heart, Image as ImageIcon, MapPin, MessageCircle, Music, Play } from "lucide-react";
-import { BRAND as SITE } from "@/lib/brand";
+import { BRAND as SITE, pageUrl } from "@/lib/brand";
+import { PageTopBar } from "@/components/public/PageTopBar";
 import { FONTS } from "@/lib/font-stacks";
 import { cardFont, cardShadow, HEADING_SIZE, safeColour } from "@/lib/card-style";
 import { isHalfWidth, type BlockRow, type BlockSize, type PageRow } from "@/lib/types";
@@ -334,6 +335,7 @@ export function PublicPage({ page, blocks, tag, preview, greeting, edit }: Props
   const centred = (t.headerAlign ?? (headStyle === "stacked" ? "centre" : "left")) === "centre";
   const showPicture = headStyle !== "name" && avatarShape !== "none";
   const pictureCls = avatarShape === "rounded" ? "rounded-2xl" : "rounded-full";
+  const iconAlign = t.iconAlign ?? (centred ? "centre" : "left");
 
   const renderHeading = (b: BlockRow) => (
     <h2 key={b.id} className={["col-span-2 mt-3 rounded-lg font-bold leading-tight", HEADING_SIZE[b.data.hsize] ?? "text-lg", b.data.align === "centre" ? "text-center" : "", edit ? "cursor-pointer outline-offset-4 " + (edit.selected === b.id ? "outline outline-[3px] outline-accent" : "hover:outline hover:outline-2 hover:outline-ink/25") : ""].join(" ")}
@@ -370,12 +372,14 @@ export function PublicPage({ page, blocks, tag, preview, greeting, edit }: Props
   const background = pageBackground(t);
   const socials = page.socials ?? [];
 
-  return (
+  const page_ = (
     <div
-      className={preview ? "page-preview min-h-full px-5 py-9" : "page-preview min-h-dvh px-5 py-12"}
+      className={preview ? "page-preview min-h-full px-5 py-9" : "page-preview min-h-dvh px-5 pb-12 pt-[18px] md:min-h-full"}
       style={{ background, color: textOnBg, fontFamily: FONTS[t.font]?.stack }}
     >
       <div className="mx-auto max-w-[440px]">
+        {/* what visitors see (Figma P1): the Rink logo and Share on top, the name a little lower */}
+        {!preview && <PageTopBar url={pageUrl(page.username)} name={page.display_name || page.username} />}
         <header
           className={[
             "mb-6 rounded-2xl",
@@ -397,7 +401,7 @@ export function PublicPage({ page, blocks, tag, preview, greeting, edit }: Props
           </div>
         </header>
         {socials.length > 0 && (
-          <div className="mb-6 flex flex-wrap gap-2.5">
+          <div className={["mb-6 flex flex-wrap gap-2.5", iconAlign === "centre" ? "justify-center" : iconAlign === "right" ? "justify-end" : ""].join(" ")}>
             {socials.map((x, i) => {
               const icon = BRAND[x.platform] ? <BrandGlyph k={x.platform} size={20} color={t.buttonText} /> : <Globe size={20} color={t.buttonText} aria-hidden />;
               const cls = "grid h-10 w-10 place-items-center rounded-full";
@@ -415,8 +419,18 @@ export function PublicPage({ page, blocks, tag, preview, greeting, edit }: Props
         )}
         {content}
         {!preview && page.id && <SeenMarker pageId={page.id} />}
-        <footer className="mt-10 text-center text-[11px] font-medium opacity-50">Made with {SITE.displayName}</footer>
+        <footer className={["mt-10 text-center text-[11px] font-medium opacity-50", preview ? "" : "md:hidden"].join(" ")}>Made with {SITE.displayName}</footer>
       </div>
+    </div>
+  );
+  if (preview) return page_;
+  // on a computer the page sits in a phone frame on a grey screen (Figma P2); on a phone it fills the screen
+  return (
+    <div className="md:flex md:min-h-dvh md:flex-col md:items-center md:justify-center md:gap-4 md:bg-[#E7E5DE] md:py-8">
+      <div className="md:h-[min(820px,calc(100dvh-88px))] md:w-[410px] md:overflow-hidden md:rounded-[52px] md:bg-ink md:p-[10px] md:shadow-[0_24px_60px_rgba(0,0,0,0.18)]">
+        <div className="md:h-full md:overflow-y-auto md:rounded-[42px] md:[scrollbar-width:none]" style={{ background }}>{page_}</div>
+      </div>
+      <p className="hidden text-xs font-medium text-muted md:block">Made with {SITE.displayName} · <a href="/" className="hover:text-ink">Make your own page</a></p>
     </div>
   );
 }

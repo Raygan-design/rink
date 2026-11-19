@@ -29,7 +29,8 @@ export interface Summary {
   oldestLate: number;
   allTime: number;
   since: string | null;
-  months: { label: string; total: number }[];
+  /** paid per month, and what is still owed on invoices issued that month */
+  months: { label: string; total: number; owed: number }[];
   best: { label: string; total: number } | null;
   owing: { id: string; name: string; amount: number; when: string; late: boolean; draft?: boolean }[];
   /** other currencies with money in them, already formatted */
@@ -52,13 +53,20 @@ export function summarize(invoices: InvoiceRow[], currency: Currency, today = to
   const paidThisMonth = byMonth.get(thisMonth) ?? 0;
   const paidLast = byMonth.get(lastMonth) ?? 0;
 
+  const owedBy = new Map<string, number>();
+  for (const inv of mine) {
+    const st = shownStatus(inv, today);
+    if (st !== "sent" && st !== "overdue") continue;
+    const k = monthKey(inv.issue_date);
+    owedBy.set(k, round2((owedBy.get(k) ?? 0) + Math.max(0, totals(inv).total - paidSoFar(inv))));
+  }
   const months: Summary["months"] = [];
   for (let k = 5; k >= 0; k--) {
     const d = new Date(`${today}T12:00:00`);
     d.setDate(15);
     d.setMonth(d.getMonth() - k);
     const key = monthKey(todayISO(d));
-    months.push({ label: monthLabel(key), total: byMonth.get(key) ?? 0 });
+    months.push({ label: monthLabel(key), total: byMonth.get(key) ?? 0, owed: owedBy.get(key) ?? 0 });
   }
   let best: Summary["best"] = null;
   for (const [key, total] of byMonth) if (!best || total > best.total) best = { label: new Date(`${key}-15T12:00:00`).toLocaleDateString("en-GB", { month: "long" }), total };

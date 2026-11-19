@@ -1,12 +1,14 @@
 "use client";
 
 import { useActionState, useEffect, useState, useTransition } from "react";
+import Link from "next/link";
 import { CreditCard, Globe, LogOut, User } from "lucide-react";
 import { connectGoogle, signOut } from "@/app/(auth)/actions";
 import { deleteAccount, sendPasswordLink, type SettingsState } from "@/app/dashboard/settings/actions";
 import { GoogleIcon } from "@/components/GoogleIcon";
 import { BillingPlans } from "@/components/settings/BillingPlans";
 import type { Currency } from "@/lib/currency";
+import { bestSavingFor, PLANS, priceLabel } from "@/lib/plans";
 import { cx } from "@/lib/utils";
 
 /**
@@ -173,11 +175,7 @@ export interface Usage { label: string; used: number; of: number | null }
  * The Plan card: the plan, what is used, and "Compare plans", which shows the
  * plans under it. Opens by itself when you arrive from "See plans".
  */
-export function PlanCard({ plan, usage, open: first, currency }: { plan: string; usage: Usage[]; open: boolean; currency: Currency }) {
-  const [open, setOpen] = useState(first);
-  useEffect(() => {
-    if (first) document.getElementById("plan")?.scrollIntoView({ block: "start" });
-  }, [first]);
+export function PlanCard({ plan, usage }: { plan: string; usage: Usage[] }) {
   const n = (x: number) => new Intl.NumberFormat("en-US").format(x);
   return (
     <section id="plan" className="scroll-mt-[92px]">
@@ -185,7 +183,6 @@ export function PlanCard({ plan, usage, open: first, currency }: { plan: string;
         <div className="flex items-center gap-2">
           <h2 className="text-base font-semibold leading-[19px]">Plan</h2>
           <span className="rounded-full bg-subtle px-2 py-[3px] text-xs font-semibold leading-[15px]">{plan}</span>
-          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={cx(btn, "ml-auto")}>{open ? "Hide plans" : "Compare plans"}</button>
         </div>
         {usage.map((u) => {
           const full = u.of !== null && u.used >= u.of;
@@ -203,7 +200,6 @@ export function PlanCard({ plan, usage, open: first, currency }: { plan: string;
         })}
         <p className="text-xs text-muted">Paid plans are coming soon. You will pay in cedis, naira or dollars, with mobile money or card.</p>
       </div>
-      {open && <div className="mt-4"><BillingPlans narrow currency={currency} /></div>}
     </section>
   );
 }
@@ -225,36 +221,22 @@ export function PhonePlan({ plan, line, open: first, currency }: { plan: string;
   );
 }
 
-/** Computer: the list on the left. Highlights the part of the page you are looking at. */
-export function SettingsNav({ demo }: { demo?: boolean }) {
-  const items = [
+/** Computer: the list on the left. Each item opens its own page of Settings (Figma D6, D6b, D6c). */
+export type SettingsTab = "account" | "billing" | "domain";
+export function SettingsNav({ tab, base, demo }: { tab: SettingsTab; base: string; demo?: boolean }) {
+  const items: { id: SettingsTab; label: string; Icon: typeof User }[] = [
     { id: "account", label: "Account", Icon: User },
-    { id: "plan", label: "Plan and billing", Icon: CreditCard },
+    { id: "billing", label: "Plan and billing", Icon: CreditCard },
     { id: "domain", label: "Your domain", Icon: Globe },
   ];
-  const [on, setOn] = useState("account");
-  useEffect(() => {
-    const els = items.map((i) => document.getElementById(i.id)).filter((x): x is HTMLElement => !!x);
-    const spy = () => {
-      let cur = "account";
-      for (const el of els) if (el.getBoundingClientRect().top < 160) cur = el.id;
-      // at the bottom of the page the last section counts, even if it is short
-      if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 2) cur = els[els.length - 1]?.id ?? cur;
-      setOn(cur);
-    };
-    spy();
-    window.addEventListener("scroll", spy, { passive: true });
-    return () => window.removeEventListener("scroll", spy);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   const item = "flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-left text-sm";
   return (
-    <nav className="sticky top-[92px] flex w-[200px] shrink-0 flex-col gap-1">
+    <nav className="sticky top-[92px] flex w-[200px] shrink-0 flex-col gap-1 self-start">
       {items.map(({ id, label, Icon }) => (
-        <a key={id} href={`#${id}`} aria-current={on === id ? "true" : undefined}
-          className={cx(item, on === id ? "border border-line bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>
-          <Icon size={17} strokeWidth={1.9} className={on === id ? "text-ink" : "text-muted"} /> {label}
-        </a>
+        <Link key={id} href={`${base}/settings${id === "account" ? "" : `?tab=${id}`}`} aria-current={tab === id ? "page" : undefined} scroll={false}
+          className={cx(item, tab === id ? "border border-line bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>
+          <Icon size={17} strokeWidth={1.9} className={tab === id ? "text-ink" : "text-muted"} /> {label}
+        </Link>
       ))}
       <form action={demo ? undefined : signOut}>
         <button type={demo ? "button" : "submit"} className={cx(item, "font-medium text-danger hover:bg-[#FEF3F2]")}>
@@ -262,6 +244,55 @@ export function SettingsNav({ demo }: { demo?: boolean }) {
         </button>
       </form>
     </nav>
+  );
+}
+
+/** Plan and billing: the four plans, two by two, with Monthly / Yearly (Figma D6b). */
+const SHORT: Record<string, string[]> = {
+  free: ["Unlimited links", "1,000 tracked clicks a month", "3 bio links · 1 Smart rule", "Invoices"],
+  starter: ["10,000 tracked clicks", "10 bio links · 3 Smart rules", "30-day insights", "Password on short links"],
+  pro: ["100,000 tracked clicks", "Unlimited bio links and rules", "Your own domain (soon)", "Remove the footer (soon)"],
+  studio: ["Unlimited tracked clicks", "All-time insights", "5 pages for clients (soon)", "Priority WhatsApp support"],
+};
+export function PlansGrid({ currency, current }: { currency: Currency; current: string }) {
+  const [yearly, setYearly] = useState(true);
+  const best = bestSavingFor(currency);
+  return (
+    <section className="flex flex-col gap-3.5 rounded-[20px] border border-line bg-surface p-5">
+      <div className="flex items-center gap-2">
+        <h2 className="text-base font-semibold leading-[19px]">Plans</h2>
+        <div className="ml-auto inline-flex gap-0.5 rounded-[10px] bg-subtle p-[3px]" role="group" aria-label="Billing period">
+          <button type="button" onClick={() => setYearly(false)} aria-pressed={!yearly} className={cx("rounded-lg px-3 py-1.5 text-xs", !yearly ? "bg-surface font-semibold" : "font-medium text-muted")}>Monthly</button>
+          <button type="button" onClick={() => setYearly(true)} aria-pressed={yearly} className={cx("flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs", yearly ? "bg-surface font-semibold" : "font-medium text-muted")}>
+            Yearly <span className="rounded-full bg-ok-soft px-2 py-[3px] text-[11px] font-semibold text-ok">save {best}%</span>
+          </button>
+        </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {PLANS.map((p) => {
+          const you = p.name === current, hot = !!p.hot;
+          return (
+            <div key={p.key} className={cx("flex flex-col gap-2 rounded-2xl p-4", hot ? "bg-ink text-white" : you ? "border-2 border-ink bg-surface" : "border border-line bg-surface")}>
+              <p className="flex items-center gap-1.5 text-[15px] font-semibold">
+                {p.name}
+                {hot && <span className="rounded-full bg-accent px-2 py-[3px] text-[11px] font-semibold text-white">Most picked</span>}
+                {you && <span className="rounded-full bg-subtle px-2 py-[3px] text-[11px] font-semibold text-ink">You</span>}
+              </p>
+              <p className="flex items-baseline gap-1.5">
+                <span className="font-display text-[26px] font-bold leading-8">{priceLabel(p, currency, yearly)}</span>
+                <span className={cx("text-[11px]", hot ? "text-[#A9A79E]" : "text-muted")}>{p.key === "free" ? "forever" : yearly ? "a month, billed yearly" : "a month, billed monthly"}</span>
+              </p>
+              <ul className="flex flex-col gap-2">
+                {SHORT[p.key].map((f) => <li key={f} className="flex gap-1.5 text-xs"><span className={cx("font-semibold", hot ? "text-accent" : "text-ok")}>✓</span>{f}</li>)}
+              </ul>
+              <span className={cx("mt-auto grid h-9 place-items-center rounded-[10px] text-[13px] font-semibold", hot ? "bg-accent text-white opacity-75" : "border border-line", !hot && !you && "opacity-75", you && "text-muted")}>
+                {you ? "Current plan" : "Coming soon"}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 

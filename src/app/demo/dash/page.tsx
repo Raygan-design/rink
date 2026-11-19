@@ -10,7 +10,7 @@ export default function DemoHome() {
     <HomeScreen demo base={DEMO_BASE} d={{
       title: "Good afternoon, Ayo", url, name: "Ayo Rivers",
       planChip: "Free · 312 of 1,000 clicks this month",
-      page, blocks: demoBlocks(), cardsLine: "6 cards · Sunrise theme",
+      page, blocks: demoBlocks(), cardsLine: "6 cards · Sunrise look",
       steps: [
         { done: true, label: "Add your photo", action: { kind: "link", label: "Add photo", href: `${DEMO_BASE}/editor` } },
         { done: true, label: "Add at least 3 cards", action: { kind: "link", label: "Add cards", href: `${DEMO_BASE}/editor` } },
@@ -19,11 +19,26 @@ export default function DemoHome() {
         { done: false, label: "Get your first click", action: { kind: "share", label: "Share" } },
       ],
       tiles: [
-        { label: "Page views", value: "1,284", spark: [8, 13, 11, 16, 21, 19, 24], note: "+18% vs last week", tone: "ok" },
-        { label: "Link taps", value: "312", spark: [6, 10, 8, 13, 11, 15, 19], note: "+9% vs last week", tone: "ok" },
-        { label: "Tap rate", value: "24%", spark: [18, 20, 19, 21, 20, 22, 24], note: "steady", tone: "muted" },
-        { label: "Top place", value: "Instagram", brand: "instagram", note: "58% of visits", tone: "muted" },
+        { label: "Page views", value: "1,284", spark: [8, 10, 9, 14, 12, 15, 18], delta: { text: "+18%", good: true, after: "vs last week" } },
+        { label: "Link taps", value: "312", spark: [5, 6, 8, 7, 9, 8, 11], delta: { text: "+9%", good: true, after: "vs last week" } },
+        { label: "Money in this month", value: "GH₵4,250", spark: [2100, 3000, 6100, 2600, 3600, 4250], sparkTone: "ok", delta: { text: "+18%", good: true, after: "vs last month" } },
+        { label: "Waiting to be paid", value: "GH₵2,700", icon: "invoice", note: "3 invoices · 1 late", noteTone: "bad" },
       ],
+      days: Array.from({ length: 30 }, (_, i) => {
+        const v = [40, 44, 38, 47, 50, 46, 52, 49, 55, 53, 58, 56, 61, 66, 52, 61, 58, 70, 66, 74, 80, 77, 88, 85, 96, 92, 104, 110, 106, 118][i];
+        const day = new Date(Date.now() - (29 - i) * 86_400_000);
+        return { label: day.toLocaleDateString("en-GB", { day: "numeric", month: "short" }), visits: v, taps: Math.round(v * 0.26) };
+      }),
+      topCard: "New video · 128", topPlace: "Instagram · 58%",
+      money: {
+        any: true, paid: "GH₵4,250", waiting: "GH₵2,100", late: "GH₵600",
+        parts: { paid: 4250 / 6950, waiting: 2100 / 6950, late: 600 / 6950 },
+        owing: [
+          { id: "inv11", name: "Zenith Media", when: "4 days late", late: true, amount: "GH₵600" },
+          { id: "inv12", name: "Kwame Studios", when: "Due in 6 days", late: false, amount: "GH₵1,800" },
+          { id: "inv13", name: "Serwaa Events", when: "Still a draft", late: false, amount: "GH₵900" },
+        ],
+      },
       clicks: [
         { title: "Watch the new video", meta: "Accra, Ghana · from TikTok", ago: "2 min", brand: "youtube" },
         { title: "Listen on Spotify", meta: "Lagos, Nigeria · from Instagram", ago: "9 min", brand: "spotify" },
@@ -32,11 +47,6 @@ export default function DemoHome() {
         { title: "Listen on Spotify", meta: "Accra, Ghana · from Instagram", ago: "1 h", brand: "spotify" },
       ],
       idea: { title: "58% of your visitors come from Instagram. Greet them and pin your newest video.", cta: "Set it up in 2 taps", href: `${DEMO_BASE}/editor` },
-      places: [
-        { key: "instagram", label: "Instagram bio", abbr: "IG", color: "#E1306C", visits: 742 },
-        { key: "tiktok", label: "TikTok bio", abbr: "TT", color: "#14130F", visits: 318 },
-        { key: "youtube", label: "YouTube description", abbr: "YT", color: "#FF0033", visits: 96 },
-      ],
     }} />
   );
 }

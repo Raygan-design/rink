@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Ban, Check, Copy, ExternalLink, MoreHorizontal, Pencil, Search, Trash2 } from "lucide-react";
-import { cancelInvoice, deleteInvoice, duplicateInvoice } from "@/app/dashboard/invoices/actions";
+import { cancelInvoice, duplicateInvoice } from "@/app/dashboard/invoices/actions";
+import { DeleteInvoice } from "@/components/invoices/DeleteInvoice";
 import { ClientDot } from "@/components/invoices/ClientDot";
 import { MarkPaidButton } from "@/components/invoices/MarkPaid";
 import { StatusPill } from "@/components/invoices/StatusPill";
@@ -44,8 +45,12 @@ function RowMenu({ r, base, demo }: { r: InvoiceListRow; base: string; demo?: bo
           {r.status !== "cancelled" && <Link href={`${base}/${r.id}/edit`} className={item}><Pencil size={15} className="text-muted" /> Edit</Link>}
           {act(duplicateInvoice, <><Copy size={15} className="text-muted" /> Make a copy</>)}
           {(r.status === "sent" || r.status === "overdue") && act(cancelInvoice, <><Ban size={15} /> Cancel invoice</>, `Cancel ${r.number}? Your client will see it is cancelled.`, true)}
-          {(r.status === "draft" || r.status === "cancelled") && act(deleteInvoice, <><Trash2 size={15} /> {r.status === "draft" ? "Delete draft" : "Delete invoice"}</>,
-            r.paid > 0 ? `Delete ${r.number}? The ${money(r.currency, r.paid)} you recorded on it comes off your total earnings. This can't be undone.` : `Delete ${r.number}? This can't be undone.`, true)}
+          {(r.status === "draft" || r.status === "cancelled") && (
+            <DeleteInvoice id={r.id} number={r.number} client={r.client || undefined} demo={demo}
+              paidLabel={r.paid > 0 ? money(r.currency, r.paid) : undefined} className={cx(item, "text-danger")}>
+              <Trash2 size={15} /> {r.status === "draft" ? "Delete draft" : "Delete invoice"}
+            </DeleteInvoice>
+          )}
         </div>
       )}
     </div>

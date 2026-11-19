@@ -2,10 +2,10 @@ import { SettingsScreen } from "@/components/settings/SettingsScreen";
 import { DEMO_USER } from "@/lib/demo-dash";
 
 /** Local only: Settings with the words from Figma D6. */
-export default async function DemoSettings({ searchParams }: { searchParams: Promise<{ plans?: string }> }) {
-  const { plans } = await searchParams;
+export default async function DemoSettings({ searchParams }: { searchParams: Promise<{ plans?: string; tab?: string }> }) {
+  const { plans, tab } = await searchParams;
   return (
-    <SettingsScreen demo plans={plans === "1"} d={{
+    <SettingsScreen demo base="/demo/dash" tab={plans === "1" || tab === "billing" ? "billing" : tab === "domain" ? "domain" : "account"} d={{
       user: DEMO_USER, name: "Ayo Rivers", email: "ayo@example.com", username: "ayo", host: "rinkbio.com/",
       lastChanged: "3 weeks ago", hasPassword: true, hasGoogle: false,
       plan: "Free", planLine: "Unlimited links, short links and 1,000 tracked clicks a month. Paid plans are coming soon.",

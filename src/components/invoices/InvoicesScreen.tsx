@@ -76,12 +76,15 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
     );
   }
 
-  const tallest = Math.max(1, ...summary.months.map((x) => x.total));
-  const tiles: { label: string; value: string; note: React.ReactNode; bad?: boolean }[] = [
-    { label: "Paid this month", value: m(summary.paidThisMonth), note: summary.change === null ? "money recorded this month" : <><span className={cx("mr-1 rounded-full px-[7px] py-0.5 font-semibold", summary.change >= 0 ? "bg-ok-soft text-ok" : "bg-[#FEF3F2] text-danger")}>{summary.change >= 0 ? "+" : ""}{summary.change}%</span> vs last month</> },
-    { label: "Waiting to be paid", value: m(summary.waiting), note: summary.waitingCount === 1 ? "1 invoice out" : `${summary.waitingCount} invoices out` },
-    { label: "Overdue", value: m(summary.overdue), note: summary.overdueCount ? `${summary.overdueCount === 1 ? "1 invoice" : `${summary.overdueCount} invoices`} · up to ${summary.oldestLate} ${summary.oldestLate === 1 ? "day" : "days"} late` : "nothing late", bad: summary.overdueCount > 0 },
-    { label: "Paid all time", value: m(summary.allTime), note: summary.since ? `since ${niceDate(summary.since)}` : "nothing recorded yet" },
+  const tiles: { label: string; value: string; note: React.ReactNode; bad?: boolean; icon: React.ReactNode; iconBg: string }[] = [
+    { label: "Paid this month", value: m(summary.paidThisMonth), note: summary.change === null ? "money recorded this month" : <><span className={cx("mr-1 rounded-full px-[7px] py-0.5 font-semibold", summary.change >= 0 ? "bg-ok-soft text-ok" : "bg-[#FEF3F2] text-danger")}>{summary.change >= 0 ? "+" : ""}{summary.change}%</span> vs last month</>,
+      icon: <path d="M4 17l6-6 4 4 6-7" stroke="#1F9D6B" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />, iconBg: "#DDF3EA" },
+    { label: "Waiting to be paid", value: m(summary.waiting), note: summary.waitingCount === 1 ? "1 invoice out" : `${summary.waitingCount} invoices out`,
+      icon: <><circle cx="12" cy="12" r="8" stroke="#C2371A" strokeWidth="2" fill="none" /><path d="M12 8v4l3 2" stroke="#C2371A" strokeWidth="2" fill="none" strokeLinecap="round" /></>, iconBg: "#FFE9E3" },
+    { label: "Overdue", value: m(summary.overdue), note: summary.overdueCount ? `${summary.overdueCount === 1 ? "1 invoice" : `${summary.overdueCount} invoices`} · up to ${summary.oldestLate} ${summary.oldestLate === 1 ? "day" : "days"} late` : "nothing late", bad: summary.overdueCount > 0,
+      icon: <><path d="M12 4l9 16H3z" stroke="#D92D20" strokeWidth="2" fill="none" strokeLinejoin="round" /><path d="M12 10v4M12 17v.01" stroke="#D92D20" strokeWidth="2.2" strokeLinecap="round" /></>, iconBg: "#FEF3F2" },
+    { label: "Paid all time", value: m(summary.allTime), note: summary.since ? `since ${niceDate(summary.since)}` : "nothing recorded yet",
+      icon: <><rect x="3" y="6" width="18" height="13" rx="3" stroke="#14130F" strokeWidth="2" fill="none" /><path d="M3 10h18" stroke="#14130F" strokeWidth="2" /></>, iconBg: "#EEEDE7" },
   ];
 
   return shell(
@@ -91,7 +94,10 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
 
       <div className="mb-4 grid grid-cols-2 gap-3 md:gap-3.5 xl:grid-cols-4">
         {tiles.map((t) => (
-          <div key={t.label} className={cx(card, "p-4 md:px-[18px]")}>
+          <div key={t.label} className={cx(card, "relative p-4 md:px-[18px]")}>
+            <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden className="absolute right-4 top-4 hidden sm:block">
+              <rect width="34" height="34" rx="10" fill={t.iconBg} /><g transform="translate(5 5)">{t.icon}</g>
+            </svg>
             <p className="text-xs font-medium text-muted">{t.label}</p>
             <p className={cx("mt-1.5 truncate font-display text-2xl font-bold md:text-[27px] md:leading-[34px]", t.bad && "text-danger")}>{t.value}</p>
             <p className={cx("mt-1.5 text-[11px]", t.bad ? "text-danger" : "text-muted")}>{t.note}</p>
@@ -100,22 +106,12 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
       </div>
       {summary.others.length > 0 && <p className="-mt-2 mb-4 text-xs text-muted">Totals are in {summary.currency === "GHS" ? "cedis" : summary.currency === "NGN" ? "naira" : "US dollars"}. Also paid in other money: {summary.others.join(", ")}.</p>}
 
+      <MoneyCharts summary={summary} />
+
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_328px]">
         <InvoicesTable rows={rows} currency={summary.currency} base={base} demo={demo} />
 
         <div className="grid gap-4 md:grid-cols-2 xl:block xl:space-y-4">
-          <section className={cx(card, "p-[18px]")}>
-            <div className="flex items-center"><h2 className="text-[15px] font-semibold">Money in</h2><span className="ml-auto text-[11px] text-muted">Last 6 months</span></div>
-            <div className="mt-3.5 flex h-[112px] items-end gap-2.5" aria-label="Money in, last six months">
-              {summary.months.map((x, i) => (
-                <div key={x.label + i} className="flex h-full flex-1 flex-col items-center justify-end gap-[7px]" title={`${x.label}: ${m(x.total)}`}>
-                  <i className={cx("block w-full rounded-md", i === summary.months.length - 1 ? "bg-accent" : "bg-line")} style={{ height: `${Math.max(4, (x.total / tallest) * 93)}px` }} />
-                  <span className="text-[10px] text-muted">{x.label}</span>
-                </div>
-              ))}
-            </div>
-            <p className="mt-3.5 text-xs leading-[18px] text-muted">{summary.best ? `${summary.best.label} was your best month so far, at ${m(summary.best.total)}.` : "Record a payment and it shows up here."}</p>
-          </section>
 
           <section className={cx(card, "p-[18px]")}>
             <div className="flex items-center"><h2 className="text-[15px] font-semibold">Who still owes you</h2><span className="ml-auto font-display text-[13px] font-bold">{m(summary.waiting)}</span></div>
@@ -154,5 +150,65 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
         </div>
       </div>
     </>,
+  );
+}
+
+/**
+ * The charts row (Figma F2): money marked paid each month with what is still
+ * owed on top, and a ring of where this month's money stands.
+ */
+function MoneyCharts({ summary }: { summary: Summary }) {
+  const m = (n: number) => money(summary.currency, n);
+  const tallest = Math.max(1, ...summary.months.map((x) => x.total + x.owed));
+  const onTime = Math.max(0, summary.waiting - summary.overdue);
+  const parts: [string, number, string][] = [["Paid this month", summary.paidThisMonth, "#1F9D6B"], ["Waiting", onTime, "#FF5A36"], ["Late", summary.overdue, "#D92D20"]];
+  const total = parts.reduce((s, [, v]) => s + v, 0);
+  const r = 46, C = 2 * Math.PI * r;
+  let at = 0;
+  const arcs = total ? parts.filter(([, v]) => v > 0).map(([k, v, c]) => {
+    const len = (v / total) * C; const gap = parts.filter(([, x]) => x > 0).length > 1 ? 3 : 0;
+    const el = <circle key={k} cx="60" cy="60" r={r} fill="none" stroke={c} strokeWidth="16" strokeDasharray={`${Math.max(0, len - gap)} ${C}`} strokeDashoffset={-at} transform="rotate(-90 60 60)" />;
+    at += len; return el;
+  }) : null;
+  const paidPct = total ? Math.round((summary.paidThisMonth / total) * 100) : 0;
+  return (
+    <div className="mb-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_328px]">
+      <section className={cx(card, "flex min-w-0 flex-col gap-3 p-[18px] xl:h-[250px]")}>
+        <div className="flex items-center gap-3">
+          <h2 className="text-sm font-semibold">Money in</h2>
+          <span className="ml-auto flex items-center gap-1.5 text-xs font-medium text-muted"><i className="block h-2.5 w-2.5 rounded-[3px] bg-accent" /> Paid</span>
+          <span className="flex items-center gap-1.5 text-xs font-medium text-muted"><i className="block h-2.5 w-2.5 rounded-[3px] bg-[#FFC7B8]" /> Still owed</span>
+        </div>
+        <div className="relative flex h-[160px] items-end gap-[6%] border-b border-subtle bg-[linear-gradient(#EEEDE7_1px,transparent_1px)] bg-[length:100%_33.3%] pb-px md:min-h-0 xl:flex-1" aria-label="Money marked paid and still owed, last six months">
+          {summary.months.map((x, i) => (
+            <div key={x.label + i} className="flex h-full flex-1 flex-col items-stretch justify-end gap-[3px]" title={`${x.label}: ${m(x.total)} paid${x.owed ? `, ${m(x.owed)} still owed` : ""}`}>
+              {x.owed > 0 && <i className="block rounded-md bg-[#FFC7B8]" style={{ height: `${(x.owed / tallest) * 100}%` }} />}
+              <i className={cx("block rounded-md", i === summary.months.length - 1 ? "bg-accent" : "bg-accent/85")} style={{ height: `${Math.max(x.total ? 2 : 0, (x.total / tallest) * 100)}%` }} />
+            </div>
+          ))}
+        </div>
+        <div className="-mt-1 flex gap-[6%]">{summary.months.map((x, i) => <span key={x.label + i} className="flex-1 text-center text-[11px] text-muted">{x.label}</span>)}</div>
+      </section>
+      <section className={cx(card, "flex min-w-0 flex-col gap-3 p-[18px] xl:h-[250px]")}>
+        <h2 className="text-sm font-semibold">Where your money stands</h2>
+        <div className="flex items-center gap-4">
+          <svg width="120" height="120" viewBox="0 0 120 120" className="shrink-0" aria-hidden>
+            <circle cx="60" cy="60" r={r} fill="none" stroke="#EEEDE7" strokeWidth="16" />
+            {arcs}
+            <text x="60" y="58" textAnchor="middle" className="font-display" fontWeight="700" fontSize="17" fill="#14130F">{paidPct}%</text>
+            <text x="60" y="74" textAnchor="middle" fontSize="10" fill="#6B6A63">paid</text>
+          </svg>
+          <ul className="flex flex-col gap-2.5">
+            {parts.map(([k, v, c]) => (
+              <li key={k} className="flex items-center gap-2">
+                <i className="block h-2 w-2 shrink-0 rounded-full" style={{ background: c }} />
+                <span><span className="block text-[11px] font-medium text-muted">{k}</span><span className="block font-display text-sm font-bold">{m(v)}</span></span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="text-xs text-muted">{summary.best ? `${summary.best.label} was your best month so far, at ${m(summary.best.total)}.` : "Mark an invoice paid and it shows up here."}</p>
+      </section>
+    </div>
   );
 }

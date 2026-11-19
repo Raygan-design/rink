@@ -1,0 +1,24 @@
+"use client";
+
+import { useState } from "react";
+import { Share } from "lucide-react";
+import { LogoMark } from "@/components/LogoMark";
+import { ShareModal } from "@/components/editor/extras";
+
+/**
+ * The bar at the top of a page visitors open (Figma P1): the Rink logo on the
+ * left (it opens rinkbio.com), Share on the right.
+ */
+export function PageTopBar({ url, name }: { url: string; name: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex items-center pb-[18px]">
+      <a href="/" aria-label="Made with Rink" className="rounded-lg"><LogoMark size={30} tile /></a>
+      <button type="button" onClick={() => setOpen(true)} aria-label="Share this page"
+        className="ml-auto grid h-9 w-9 place-items-center rounded-full bg-white/85 text-ink shadow-[0_2px_6px_rgba(0,0,0,0.06)] hover:bg-white">
+        <Share size={17} />
+      </button>
+      {open && <ShareModal url={url} name={name} title="Share this page" tip={false} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}

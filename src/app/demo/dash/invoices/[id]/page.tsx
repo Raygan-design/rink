@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { InvoiceDetail } from "@/components/invoices/InvoiceDetail";
 import { DEMO_BILLING, DEMO_CLIENTS, DEMO_OWNER, demoInvoices } from "@/lib/demo-invoices";
 import { switchItemsFor } from "@/lib/invoice-data";
-import { clientStats } from "@/lib/invoice-summary";
+import { clientStats, summarize } from "@/lib/invoice-summary";
 import { payFor } from "@/lib/invoices";
 
 /** Local only: one sample invoice after it was sent. */
@@ -16,7 +16,7 @@ export default async function DemoInvoice({ params, searchParams }: { params: Pr
   const client = DEMO_CLIENTS.find((c) => c.id === inv.client_id)!;
   return (
     <>
-      <InvoiceDetail demo record={record === "1"} base="/demo/dash/invoices" inv={inv} owner={DEMO_OWNER} pay={payFor(inv, DEMO_BILLING.pay)} look={DEMO_BILLING.look}
+      <InvoiceDetail demo record={record === "1"} sums={(() => { const x = summarize(invoices, DEMO_BILLING.currency); return { currency: x.currency, allTime: x.allTime, paidThisMonth: x.paidThisMonth }; })()} base="/demo/dash/invoices" inv={inv} owner={DEMO_OWNER} pay={payFor(inv, DEMO_BILLING.pay)} look={DEMO_BILLING.look}
         switchItems={switchItemsFor(invoices, "/demo/dash/invoices")} publicUrl={`/demo/i?id=${inv.id}`}
         clientStat={clientStats([client], invoices, DEMO_BILLING.currency)[0]} />
     </>

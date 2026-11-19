@@ -1,47 +1,71 @@
 import { brandKeyForUrl } from "@/components/BrandIcon";
-import type { HomeData } from "@/components/dashboard/HomeScreen";
+import type { HomeData, HomeMoney } from "@/components/dashboard/HomeScreen";
+import type { Summary } from "@/lib/invoice-summary";
+import { money } from "@/lib/invoices";
 import { pct, rollup } from "@/lib/analytics";
 import { PLATFORMS } from "@/lib/presets";
 import type { BlockRow } from "@/lib/types";
 import { countryName, fmtNumber, hostOf, shortAgo } from "@/lib/utils";
 
-const BRANDS = new Set(["instagram", "tiktok", "youtube", "whatsapp", "x", "facebook", "linkedin", "snapchat", "threads", "pinterest", "spotify", "telegram"]);
-
 type Ev = { ts: string; referrer: string | null; bio_tag: string | null; city: string | null; country: string | null };
 type Click = Ev & { link?: { title: string; destination?: string } | null };
 
-/** Turns the last two weeks of visits and taps into what Home shows. Also used by the sample data. */
+/** The Invoices card and the two money tiles on Home, from the invoice summary. */
+export function homeMoney(s: Summary | null): { money: HomeMoney; tiles: HomeData["tiles"] } {
+  const m = (n: number) => (s ? money(s.currency, n) : "—");
+  const onTime = s ? Math.max(0, s.waiting - s.overdue) : 0;
+  const total = s ? s.paidThisMonth + s.waiting : 0;
+  const lateCount = s?.overdueCount ?? 0;
+  return {
+    money: {
+      any: Boolean(s && (s.allTime > 0 || s.waitingCount > 0 || s.owing.length > 0)),
+      paid: m(s?.paidThisMonth ?? 0), waiting: m(onTime), late: m(s?.overdue ?? 0),
+      parts: total ? { paid: s!.paidThisMonth / total, waiting: onTime / total, late: s!.overdue / total } : { paid: 0, waiting: 0, late: 0 },
+      owing: (s?.owing ?? []).map((o) => ({ id: o.id, name: o.name, when: o.when, late: o.late, amount: m(o.amount) })),
+    },
+    tiles: [
+      { label: "Money in this month", value: m(s?.paidThisMonth ?? 0), spark: s?.months.map((x) => x.total), sparkTone: "ok",
+        ...(s && s.change !== null
+          ? { delta: { text: `${s.change >= 0 ? "+" : ""}${s.change}%`, good: s.change >= 0, after: "vs last month" } }
+          : { note: "Marked paid on your invoices" }) },
+      { label: "Waiting to be paid", value: m(s?.waiting ?? 0), icon: "invoice",
+        note: s?.waitingCount ? `${s.waitingCount === 1 ? "1 invoice" : `${s.waitingCount} invoices`}${lateCount ? ` · ${lateCount} late` : ""}` : "Nothing out right now",
+        noteTone: lateCount ? "bad" : "muted" },
+    ],
+  };
+}
+
+/** Turns the last month of visits and taps into what Home shows. Also used by the sample data. */
 export function homeData(x: {
   allViews: Ev[]; allClicks: Click[]; blocks: BlockRow[]; bios: { platform: string; label: string; tag: string }[];
   url: string; cap: number | null; used: number; planName: string; everClicked: boolean; avatar: boolean; themed: boolean;
   smartRules: number; themeLabel: string; base?: string;
-}): Omit<HomeData, "title" | "url" | "name" | "page" | "blocks"> {
+}): Omit<HomeData, "title" | "url" | "name" | "page" | "blocks" | "money"> {
   const base = x.base ?? "/dashboard";
   const weekAgo = Date.now() - 7 * 86_400_000;
   const inWeek = <T extends { ts: string }>(rows: T[]) => rows.filter((r) => new Date(r.ts).getTime() >= weekAgo);
+  const twoWeeks = Date.now() - 14 * 86_400_000;
   const views = inWeek(x.allViews), clicks = inWeek(x.allClicks);
-  const prevViews = x.allViews.length - views.length, prevClicks = x.allClicks.length - clicks.length;
+  const prevWeek = <T extends { ts: string }>(rows: T[]) => rows.filter((r) => { const t = new Date(r.ts).getTime(); return t < weekAgo && t >= twoWeeks; }).length;
+  const prevViews = prevWeek(x.allViews), prevClicks = prevWeek(x.allClicks);
   const v = rollup(views as never, 7), c = rollup(clicks as never, 7);
 
   const srcCounts = new Map<string, number>();
   for (const r of views) if (r.referrer) srcCounts.set(r.referrer, (srcCounts.get(r.referrer) ?? 0) + 1);
   const top = [...srcCounts.entries()].sort((a, b) => b[1] - a[1])[0];
-  const tagCounts = new Map<string, number>();
-  for (const r of views) if (r.bio_tag) tagCounts.set(r.bio_tag, (tagCounts.get(r.bio_tag) ?? 0) + 1);
 
-  const change = (now: number, before: number) => {
-    if (before <= 0) return { note: now > 0 ? "first week" : "no visits yet", tone: "muted" as const };
+  const change = (now: number, before: number): Pick<HomeData["tiles"][number], "delta" | "note"> => {
+    if (before <= 0) return { note: now > 0 ? "Your first week" : "No visits yet" };
     const p = Math.round(((now - before) / before) * 100);
-    return { note: `${p >= 0 ? "+" : ""}${p}% vs last week`, tone: p >= 0 ? "ok" as const : "bad" as const };
+    return { delta: { text: `${p >= 0 ? "+" : ""}${p}%`, good: p >= 0, after: "vs last week" } };
   };
-  const rate = v.total ? Math.min(100, pct(c.total, v.total)) : null;
-  const prevRate = prevViews ? Math.min(100, pct(prevClicks, prevViews)) : null;
-  const rateNote = rate === null || prevRate === null ? { note: rate === null ? "no visits yet" : "first week", tone: "muted" as const }
-    : rate - prevRate >= 2 ? { note: `up ${rate - prevRate} points`, tone: "ok" as const }
-    : prevRate - rate >= 2 ? { note: `down ${prevRate - rate} points`, tone: "bad" as const }
-    : { note: "steady", tone: "muted" as const };
-  const dailyRate = v.byDay.map((day, i) => (day.count ? Math.round((c.byDay[i].count / day.count) * 100) : 0));
-  const topKey = top ? top[0].toLowerCase() : null;
+  // the chart: the last 30 days
+  const v30 = rollup(x.allViews as never, 30), c30 = rollup(x.allClicks as never, 30);
+  const days = v30.byDay.map((dv, i) => ({ label: dv.label.replace(/^(\w+) (\d+)$/, "$2 $1"), visits: dv.count, taps: c30.byDay[i]?.count ?? 0 }));
+  // top card this week
+  const perCard = new Map<string, number>();
+  for (const r of clicks) { const t = r.link?.title || (r.link?.destination ? hostOf(r.link.destination) : ""); if (t) perCard.set(t, (perCard.get(t) ?? 0) + 1); }
+  const topCard = [...perCard.entries()].sort((a, b) => b[1] - a[1])[0];
 
   const igTag = PLATFORMS.find((p) => p.key === "instagram")?.tag ?? "ig";
   const steps: HomeData["steps"] = [
@@ -63,14 +87,14 @@ export function homeData(x: {
 
   return {
     planChip: x.cap !== null ? `${x.planName} · ${fmtNumber(x.used)} of ${fmtNumber(x.cap)} clicks this month` : null,
-    cardsLine: `${x.blocks.length} ${x.blocks.length === 1 ? "card" : "cards"} · ${x.themeLabel} theme`,
+    cardsLine: `${x.blocks.length} ${x.blocks.length === 1 ? "card" : "cards"} · ${x.themeLabel} look`,
+    topCard: topCard ? `${topCard[0]} · ${fmtNumber(topCard[1])}` : null,
+    topPlace: top ? `${top[0]} · ${pct(top[1], Math.max(1, v.total))}%` : null,
+    days,
     steps,
     tiles: [
       { label: "Page views", value: fmtNumber(v.total), spark: v.byDay.map((b) => b.count), ...change(views.length, prevViews) },
       { label: "Link taps", value: fmtNumber(c.total), spark: c.byDay.map((b) => b.count), ...change(clicks.length, prevClicks) },
-      { label: "Tap rate", value: rate === null ? "—" : `${rate}%`, spark: dailyRate, ...rateNote },
-      { label: "Top place", value: top?.[0] ?? "—", brand: topKey && BRANDS.has(topKey) ? topKey : null,
-        note: top ? `${pct(top[1], Math.max(1, v.total))}% of visits` : "shows after a few visits", tone: "muted" },
     ],
     clicks: clicks.slice(0, 5).map((r) => ({
       title: r.link?.title || (r.link?.destination ? hostOf(r.link.destination) : "A link"),
@@ -79,8 +103,5 @@ export function homeData(x: {
       brand: r.link?.destination ? brandKeyForUrl(r.link.destination) : null,
     })),
     idea,
-    places: x.bios
-      .map((b) => { const p = PLATFORMS.find((q) => q.key === b.platform); return { key: b.platform, label: b.label, abbr: p?.abbr ?? "?", color: p?.color ?? "#6B6A63", visits: tagCounts.get(b.tag) ?? 0 }; })
-      .sort((a, b) => b.visits - a.visits).slice(0, 4),
   };
 }

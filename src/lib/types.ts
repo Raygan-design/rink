@@ -14,6 +14,8 @@ export type BgMode = "solid" | "gradient" | "image";
 export type HeaderStyle = "row" | "stacked" | "name";
 export type AvatarShape = "circle" | "rounded" | "none";
 export type HeaderAlign = "left" | "centre";
+/** where the icons under the name sit; unset follows the header */
+export type IconAlign = "left" | "centre" | "right";
 export type BtnStyle = "solid" | "outline" | "soft";
 export type ShadowKind = "none" | "soft" | "hard";
 
@@ -35,6 +37,7 @@ export interface Theme {
   header?: HeaderStyle;
   avatar?: AvatarShape;
   headerAlign?: HeaderAlign;
+  iconAlign?: IconAlign;
 }
 
 export interface Social { platform: string; url: string }
