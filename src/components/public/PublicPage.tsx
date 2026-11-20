@@ -75,7 +75,11 @@ function remaining(iso?: string) {
   return `${String(d).padStart(2, "0")}d  ${String(h).padStart(2, "0")}h  ${String(m).padStart(2, "0")}m`;
 }
 
-export function Tile({ b, variant, page, tag, preview, edit }: { b: BlockRow; variant: Variant; page: Props["page"]; tag?: string; preview?: boolean; edit?: EditMode }) {
+export function Tile({ b, variant, page, tag, preview, edit, stacked }: {
+  b: BlockRow; variant: Variant; page: Props["page"]; tag?: string; preview?: boolean; edit?: EditMode;
+  /** Featured stacks every card across the whole row, whatever its width setting */
+  stacked?: boolean;
+}) {
   const t = page.theme;
   const sel = edit?.selected === b.id;
   const editProps = edit ? {
@@ -101,7 +105,7 @@ export function Tile({ b, variant, page, tag, preview, edit }: { b: BlockRow; va
         variant === "bento" ? "col-span-2" : "",
         // a List page is a two-column grid too, so a player needs its span as well
         variant === "list" ? (isHalfWidth(b.size) ? "col-span-1" : "col-span-2") : "",
-        "relative rounded-2xl", editCls,
+        "relative min-w-0 max-w-full rounded-2xl", editCls,
       ].join(" ")} {...editProps}>
         {badge}{tools}
         {b.data.title && <p className="mb-1.5 text-sm font-semibold">{b.data.title}</p>}
@@ -255,9 +259,20 @@ export function Tile({ b, variant, page, tag, preview, edit }: { b: BlockRow; va
   }
   if (look === "bold" && b.kind !== "photo") { bg = t.accent; fg = readableOn(t.accent); }
   const style: CSSProperties = { background: bg, color: fg, borderRadius: t.radius + (hero ? 8 : 0), ...extra };
-  // Photo shapes (Figma "Photo card · Wide"): square and round are 1:1, wide is 16:9 like a phone video
-  if (b.kind === "photo" && (look === "square" || look === "round")) { style.aspectRatio = "1 / 1"; if (look === "round") style.borderRadius = 9999; }
-  else if (b.kind === "photo" && variant !== "bento") style.aspectRatio = "16 / 9";
+  // Photo shapes (Figma "Photo card · Wide"): square and round are 1:1; wide is 16:9 across
+  // the whole row and 4:3 in half a row (16:9 there would be a thin strip).
+  // A shaped card never also gets a minimum height: the two together make the
+  // browser widen the card to keep its shape, and it spills out of its column.
+  if (b.kind === "photo") {
+    const square = look === "square" || look === "round";
+    // in Bento the card's size sets its shape; only cells that are as tall as they are wide can be square
+    const canShape = variant !== "bento" || (square && (b.size === "s" || b.size === "l"));
+    if (canShape) {
+      style.aspectRatio = square ? "1 / 1" : variant === "list" && !stacked && isHalfWidth(b.size) ? "4 / 3" : "16 / 9";
+      style.minHeight = 0;
+      if (look === "round") style.borderRadius = 9999;
+    }
+  }
   const ownBg = safeColour(b.data.bg), ownFg = safeColour(b.data.fg);
   if (ownBg) { if (picture || b.kind === "photo") style.backgroundColor = ownBg; else style.background = ownBg; }
   if (ownFg) { style.color = ownFg; }
@@ -273,7 +288,8 @@ export function Tile({ b, variant, page, tag, preview, edit }: { b: BlockRow; va
   if (shadow) style.boxShadow = shadow;
   const cls = [
     editCls,
-    "relative block overflow-hidden p-4",
+    // min-w-0 and max-w-full: a card can never be wider than its column, whatever is inside it
+    "relative block min-w-0 max-w-full overflow-hidden p-4",
     variant === "bento" ? `${SPAN[b.size]} min-h-[148px]` : "",
     variant === "list" ? (isHalfWidth(b.size) ? "col-span-1" : "col-span-2") : "",
     compact ? "flex flex-col justify-center py-4 text-center" : "",
@@ -363,7 +379,7 @@ export function PublicPage({ page, blocks, tag, preview, greeting, edit }: Props
         {first && <Tile b={first} variant="hero" page={page} tag={tag} preview={preview} edit={edit} />}
         {live.filter((b) => b !== first).map((b) => b.kind === "heading"
           ? renderHeading(b)
-          : <Tile key={b.id} b={b} variant="list" page={page} tag={tag} preview={preview} edit={edit} />)}
+          : <Tile key={b.id} b={b} variant="list" stacked page={page} tag={tag} preview={preview} edit={edit} />)}
       </div>
     );
   } else {
