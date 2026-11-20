@@ -122,7 +122,8 @@ export function Tile({ b, variant, page, tag, preview, edit }: { b: BlockRow; va
   // "classic" is the slim button row, "card" the big tile, "bold" the accent button. Unset follows the layout.
   // A note, a tip jar, a "now" and a map say more than a title, so they never
   // shrink to the one-line row that links use.
-  const rich = ["note", "now", "tip", "map"].includes(b.kind);
+  // A photo never shrinks to a slim row either: nothing could be seen.
+  const rich = ["note", "now", "tip", "map", "photo"].includes(b.kind);
   const compact = !rich && !hero && (look === "classic" || look === "bold" ? true : look === "card" ? false : variant === "list");
   const half = variant === "list" && isHalfWidth(b.size);
 
@@ -254,7 +255,9 @@ export function Tile({ b, variant, page, tag, preview, edit }: { b: BlockRow; va
   }
   if (look === "bold" && b.kind !== "photo") { bg = t.accent; fg = readableOn(t.accent); }
   const style: CSSProperties = { background: bg, color: fg, borderRadius: t.radius + (hero ? 8 : 0), ...extra };
+  // Photo shapes (Figma "Photo card · Wide"): square and round are 1:1, wide is 16:9 like a phone video
   if (b.kind === "photo" && (look === "square" || look === "round")) { style.aspectRatio = "1 / 1"; if (look === "round") style.borderRadius = 9999; }
+  else if (b.kind === "photo" && variant !== "bento") style.aspectRatio = "16 / 9";
   const ownBg = safeColour(b.data.bg), ownFg = safeColour(b.data.fg);
   if (ownBg) { if (picture || b.kind === "photo") style.backgroundColor = ownBg; else style.background = ownBg; }
   if (ownFg) { style.color = ownFg; }

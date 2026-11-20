@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowDown, ArrowRight, ArrowUp, Banknote, Check, Eye, ImageIcon, Landmark, Link2, Loader2, Pencil, Plus, Search, Send, Smartphone, Trash2, Wallet, X,
+  ArrowDown, ArrowRight, ArrowUp, Banknote, Check, Eye, ImageIcon, Landmark, Link2, Loader2, Pencil, Plus, Redo2, Search, Send, Smartphone, Trash2, Undo2, Wallet, X,
 } from "lucide-react";
 import { addClient, saveBilling, saveInvoice, uploadInvoiceLogo, type InvoicePatch } from "@/app/dashboard/invoices/actions";
 import { InvoicePaper, type PaperOwner, type PaperPart } from "@/components/invoices/InvoicePaper";
@@ -19,6 +19,7 @@ import {
 import { cx } from "@/lib/utils";
 import { ClientDot } from "@/components/invoices/ClientDot";
 import { DeleteInvoice } from "@/components/invoices/DeleteInvoice";
+import { useHistory, useUndoKeys } from "@/components/editor/useHistory";
 
 export interface ClientLite { id: string; name: string; email: string; phone: string; invoices: number }
 
@@ -101,12 +102,24 @@ export function InvoiceEditor({
     timers.current.set(key, setTimeout(fn, ms));
   };
 
+  // ───── undo and redo (⌘Z / ⇧⌘Z, and the ↶ ↷ buttons)
+  const hist = useHistory();
+  const invRef = useRef(inv);
+  const billRef = useRef({ pay, look, tagline });
+
   const patch = (p: Partial<Edit>, ms = 650) => {
+    const before = Object.fromEntries(Object.keys(p).map((k) => [k, invRef.current[k as keyof Edit]])) as Partial<Edit>;
+    hist.record({ label: "invoice", key: `i:${Object.keys(p).sort().join()}`, undo: () => patch(before, 0), redo: () => patch(p, 0) });
+    invRef.current = { ...invRef.current, ...p };
     setInv((cur) => ({ ...cur, ...p }));
     pending.current = { ...pending.current, ...(p as InvoicePatch) };
     later("inv", flushInvoice, ms);
   };
   const patchBilling = (p: Partial<Billing>, ms = 500) => {
+    const cur = billRef.current as Partial<Billing>;
+    const before = Object.fromEntries(Object.keys(p).map((k) => [k, cur[k as keyof Billing]])) as Partial<Billing>;
+    hist.record({ label: "invoice look", key: `bl:${Object.keys(p).sort().join()}`, undo: () => patchBilling(before, 0), redo: () => patchBilling(p, 0) });
+    billRef.current = { ...billRef.current, ...(p as object) } as typeof billRef.current;
     if (p.pay) setPay(p.pay);
     if (p.look) setLook(p.look);
     if (p.tagline !== undefined) setTagline(p.tagline);
@@ -125,6 +138,14 @@ export function InvoiceEditor({
       if (map.has("billing")) { clearTimeout(map.get("billing")); flushBilling(); }
     };
   }, [flushInvoice, flushBilling]);
+
+  useUndoKeys(hist.undo, hist.redo, !sending);
+  const undoBtns = (cls: string) => (
+    <span className={cls}>
+      <button type="button" onClick={hist.undo} disabled={!hist.canUndo} aria-label="Undo" title="Undo (⌘Z)" className="grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface hover:bg-subtle disabled:opacity-35"><Undo2 size={16} /></button>
+      <button type="button" onClick={hist.redo} disabled={!hist.canRedo} aria-label="Redo" title="Redo (⇧⌘Z)" className="grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface hover:bg-subtle disabled:opacity-35"><Redo2 size={16} /></button>
+    </span>
+  );
 
   const client = clients.find((c) => c.id === inv.client_id) ?? null;
   const t = totals(inv);
@@ -158,6 +179,7 @@ export function InvoiceEditor({
       <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-surface px-3 py-3 md:px-5 lg:static lg:h-16 lg:gap-3 lg:px-7 lg:py-0">
         <InvoiceSwitcher current={initial.id} items={switchItems} demo={demo} />
         <SaveStatus status={status} error={error} />
+        {undoBtns("hidden items-center gap-1.5 lg:flex")}
         <span className="flex-1" />
         <span className="hidden sm:flex"><StatusPill status={shown} /></span>
         {invStatus === "draft" && (
@@ -201,6 +223,7 @@ export function InvoiceEditor({
           </div>
           <div className="sticky bottom-0 flex items-center gap-2.5 border-t border-line bg-surface px-5 pb-[max(env(safe-area-inset-bottom),18px)] pt-3.5 lg:static">
             <span className="text-xs text-muted">Step {step} of 4</span>
+            {undoBtns("flex items-center gap-1.5 lg:hidden")}
             <span className="flex-1" />
             {step > 1 && <button type="button" onClick={() => setStep((s) => (s - 1) as Step)} className="rounded-[11px] border border-line px-3.5 py-2 text-[13px] font-semibold hover:bg-subtle">Back</button>}
             <button type="button" onClick={goNext}

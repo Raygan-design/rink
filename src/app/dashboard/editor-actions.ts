@@ -227,6 +227,38 @@ export async function deleteBlock(id: string): Promise<Result> {
   return { ok: true };
 }
 
+/**
+ * Puts back a card that was deleted, for Undo. It keeps its id, place and
+ * look. A link card's short link is reused when it still exists, or made
+ * again (a link with no clicks is removed when its card is deleted).
+ */
+export async function restoreBlock(b: BlockRow): Promise<Result<{ block: BlockRow }>> {
+  const { supabase, user, page } = await requirePage();
+  if (b.page_id !== page.id) return fail("That card isn't on your page.");
+  const { data: there } = await supabase.from("blocks").select("id").eq("id", b.id).maybeSingle();
+  let linkId = b.link_id;
+  if (b.kind === "link") {
+    const { data: link } = linkId ? await supabase.from("links").select("id").eq("id", linkId).maybeSingle() : { data: null };
+    if (!link) {
+      const destination = b.link?.destination ?? "";
+      if (!isLinkUrl(destination)) return fail("Couldn't bring that card back.");
+      const made = await insertShortLink(supabase, user.id, { title: b.link?.title || b.data.title || destination, destination });
+      if (!made.link) return fail(made.error ?? "Couldn't bring that card back.");
+      linkId = made.link.id;
+    }
+  }
+  const row = {
+    id: b.id, page_id: page.id, kind: b.kind, size: b.size, position: b.position, data: b.data,
+    link_id: linkId, visible: b.visible, starts_at: b.starts_at, ends_at: b.ends_at,
+  };
+  const q = there
+    ? supabase.from("blocks").update(row).eq("id", b.id).select(BLOCK_SELECT).single()
+    : supabase.from("blocks").insert(row).select(BLOCK_SELECT).single();
+  const { data, error } = await q;
+  if (error || !data) return fail(error?.message ?? "Couldn't bring that card back.");
+  touch();
+  return { ok: true, block: shape(data) };
+}
 
 /** Looks for the website's own picture and, when one is found, shows it on the card. The owner can remove it. */
 export async function loadSitePreview(id: string, choose = false): Promise<Result<{ preview: string | null; applied: boolean }>> {

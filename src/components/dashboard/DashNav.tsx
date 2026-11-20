@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BarChart3, Check, Copy, Home, Link2, LogOut, ReceiptText, Settings, Smartphone } from "lucide-react";
@@ -127,10 +127,21 @@ export function TabBar({ counts = {}, demo = false }: { counts?: NavCounts; demo
   const [tapped, setTapped] = useState<{ href: string; from: string } | null>(null);
   const tappedHref = tapped && tapped.from === path ? tapped.href : null;
   const tabs = NAV.filter((n) => n.href !== "/dashboard/settings");
+  // tell bars that sit on top of this one (the page editor's) how tall it is
+  const bar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    const set = () => document.documentElement.style.setProperty("--tabbar-h", `${el.offsetHeight}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
   // the invoice editor fills the screen on a phone and has its own bar at the bottom
   if (/\/invoices\/[^/]+\/edit$/.test(path)) return null;
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface px-2 pb-[max(env(safe-area-inset-bottom),24px)] pt-2 md:hidden">
+    <nav ref={bar} aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface px-2 pb-[max(env(safe-area-inset-bottom),24px)] pt-2 md:hidden">
       {tabs.map((n) => {
         const href = demo ? toDemo(n.href) : n.href;
         const on = tappedHref ? tappedHref === href : active(n);

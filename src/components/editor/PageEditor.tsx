@@ -4,16 +4,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlignLeft, ArrowDown, ArrowUp, Camera, Check, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, Eye, EyeOff, GripVertical, Heart, Hourglass, Move,
-  ChevronDown, Image as ImageIcon, Link2, Loader2, Lock, MapPin, MessageCircle, Music, Play, Plus, Share2, Trash2, Type, Undo2, X,
+  ChevronDown, Image as ImageIcon, Link2, Loader2, Lock, MapPin, MessageCircle, Music, Play, Plus, Redo2, Share2, Trash2, Type, Undo2, X,
 } from "lucide-react";
 import {
-  addBlock, addLink, deleteBlock, duplicateBlock, loadSitePreview, reorderBlocks, saveDesign, saveProfile, saveSocials, updateBlock, uploadAvatar, uploadBlockImage,
+  addBlock, addLink, deleteBlock, duplicateBlock, loadSitePreview, reorderBlocks, restoreBlock, saveDesign, saveProfile, saveSocials, updateBlock, uploadAvatar, uploadBlockImage,
   type BlockPatch,
 } from "@/app/dashboard/editor-actions";
 import { BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
 import { CopyButton } from "@/components/CopyButton";
 import { AddPicker } from "@/components/editor/AddPicker";
 import { useCardDrag } from "@/components/editor/useCardDrag";
+import { useHistory, useUndoKeys } from "@/components/editor/useHistory";
 import { ShareModal, SocialsEditor } from "@/components/editor/extras";
 import { useCrop, type CropShape } from "@/components/PhotoCrop";
 import { PublicPage } from "@/components/public/PublicPage";
@@ -154,6 +155,11 @@ export function PageEditor({
   }, []);
 
   const say = useCallback((text: string, action?: Toast["action"]) => setToast({ id: Date.now(), text, action }), []);
+
+  // ───── undo and redo (⌘Z / ⇧⌘Z, and the ↶ ↷ buttons)
+  const hist = useHistory();
+  const undo = () => { const what = hist.undo(); if (what) say(`Undone: ${what}`); };
+  const redo = () => { const what = hist.redo(); if (what) say(`Redone: ${what}`); };
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast((cur) => (cur?.id === toast.id ? null : cur)), 6000);
@@ -162,6 +168,11 @@ export function PageEditor({
 
   // ───── page (profile + design)
   const patchPage = (patch: Partial<PageState>, kind: "profile" | "design") => {
+    const before = Object.fromEntries(Object.keys(patch).map((k) => [k, pageRef.current[k as keyof PageState]])) as Partial<PageState>;
+    hist.record({
+      label: kind === "profile" ? "profile" : "design", key: `p:${Object.keys(patch).sort().join()}`,
+      undo: () => patchPage(before, kind), redo: () => patchPage(patch, kind),
+    });
     const next = { ...pageRef.current, ...patch };
     pageRef.current = next;
     setPage(next);
@@ -169,6 +180,8 @@ export function PageEditor({
     else later("design", () => track(saveDesign({ layout: pageRef.current.layout, theme: pageRef.current.theme })), 350);
   };
   const setSocials = (socials: Social[]) => {
+    const before = pageRef.current.socials;
+    hist.record({ label: "icons under your name", undo: () => setSocials(before), redo: () => setSocials(socials) });
     const next = { ...pageRef.current, socials };
     pageRef.current = next;
     setPage(next);
@@ -176,6 +189,7 @@ export function PageEditor({
   };
   const changeRules = (next: SmartRule[]) => {
     const before = rules;
+    hist.record({ label: "Smart rules", key: "rules", undo: () => changeRules(before), redo: () => changeRules(next) });
     setRules(next);
     later("rules", async () => {
       const res = await track(saveRules(next));
@@ -185,9 +199,8 @@ export function PageEditor({
   const patchTheme = (patch: Partial<Theme>) => patchPage({ theme: { ...pageRef.current.theme, ...patch } }, "design");
 
   // ───── cards
-  const patchBlock = (id: string, patch: BlockPatch, save = true) => {
-    setBlocks((bs) => bs.map((b) => {
-      if (b.id !== id) return b;
+  /** The card after a change, without saving (used for the screen and for undo). */
+  const applyPatch = (b: BlockRow, patch: BlockPatch): BlockRow => {
       const data = { ...b.data, ...(patch.data ?? {}) };
       if (patch.title !== undefined) data.title = patch.title;
       if (patch.url !== undefined && b.kind === "link") { data.preview = ""; if (data.thumb === "site") data.thumb = "icon"; }
@@ -201,7 +214,28 @@ export function PageEditor({
           destination: patch.url !== undefined ? patch.url : b.link.destination,
         } : b.link,
       };
-    }));
+  };
+  /** Puts a card back to how it looked in `snap` (saved like any edit). */
+  const restoreLook = (snap: BlockRow) => {
+    const cur = blocksRef.current.find((b) => b.id === snap.id);
+    if (!cur) return;
+    const data: Record<string, string> = { ...snap.data };
+    for (const k of Object.keys(cur.data)) if (!(k in data)) data[k] = "";
+    const p: BlockPatch = { data, size: snap.size, visible: snap.visible };
+    if ((snap.data.title ?? "") !== (cur.data.title ?? "")) p.title = snap.data.title ?? "";
+    if (snap.link && cur.link && snap.link.destination !== cur.link.destination) p.url = snap.link.destination;
+    patchBlock(snap.id, p);
+  };
+  const patchBlock = (id: string, patch: BlockPatch, save = true) => {
+    const before = blocksRef.current.find((b) => b.id === id);
+    if (before && save) {
+      const after = applyPatch(before, patch);
+      hist.record({
+        label: `“${titleOf(before)}”`, key: `b:${id}:${Object.keys(patch).sort().join()}:${Object.keys(patch.data ?? {}).sort().join()}`,
+        undo: () => restoreLook(before), redo: () => restoreLook(after),
+      });
+    }
+    setBlocks((bs) => bs.map((b) => (b.id === id ? applyPatch(b, patch) : b)));
     if (!save) return;
     const merged: BlockPatch = { ...(pending.current.get(id) ?? {}), ...patch, data: { ...(pending.current.get(id)?.data ?? {}), ...(patch.data ?? {}) } };
     pending.current.set(id, merged);
@@ -225,13 +259,47 @@ export function PageEditor({
     setBlocks((bs) => bs.filter((b) => b.id !== id));
     if (selected === id) setSelected(null);
     later(`del:${id}`, () => { track(deleteBlock(id)); }, 6000);
-    say(`“${titleOf(card)}” deleted`, {
-      label: "Undo",
-      run: () => {
-        cancel(`del:${id}`);
-        setBlocks((bs) => { const next = [...bs]; next.splice(Math.min(i, next.length), 0, card); return next; });
-      },
-    });
+    hist.record({ label: `deleting “${titleOf(card)}”`, undo: () => bringBack(card, i), redo: () => removeBlock(id) });
+    if (!hist.replaying.current) say(`“${titleOf(card)}” deleted`, { label: "Undo", run: undo });
+  };
+
+  /** Puts a deleted card back where it was. Saved again if the delete already went through. */
+  const bringBack = (card: BlockRow, at: number) => {
+    const wasWaiting = timers.current.has(`del:${card.id}`);
+    cancel(`del:${card.id}`);
+    const list = blocksRef.current.filter((b) => b.id !== card.id);
+    const next = [...list];
+    next.splice(Math.min(Math.max(at, 0), next.length), 0, card);
+    blocksRef.current = next;
+    setBlocks(next);
+    if (!wasWaiting) {
+      track(restoreBlock(card)).then((r) => {
+        if (r.ok && "block" in r) setBlocks((bs) => bs.map((b) => (b.id === card.id ? r.block : b)));
+        persistOrder(blocksRef.current);
+      });
+    }
+  };
+  /** Removes a card straight away, for undoing an add. */
+  const dropNow = (id: string) => {
+    cancel(`b:${id}`);
+    pending.current.delete(id);
+    const next = blocksRef.current.filter((b) => b.id !== id);
+    blocksRef.current = next;
+    setBlocks(next);
+    setSelected((s) => (s === id ? null : s));
+    track(deleteBlock(id));
+  };
+  /** Puts the cards in this order and saves it. */
+  const setOrder = (ids: string[]) => {
+    const list = blocksRef.current;
+    const next = [...ids.map((id) => list.find((b) => b.id === id)).filter((b): b is BlockRow => !!b), ...list.filter((b) => !ids.includes(b.id))];
+    blocksRef.current = next;
+    setBlocks(next);
+    persistOrder(next);
+  };
+  const recordOrder = (before: string[], after: string[]) => {
+    if (before.join() === after.join()) return;
+    hist.record({ label: "moving a card", undo: () => setOrder(before), redo: () => setOrder(after) });
   };
 
   const persistOrder = (list: BlockRow[]) => track(reorderBlocks(list.map((b) => b.id)));
@@ -242,6 +310,8 @@ export function PageEditor({
     if (i < 0 || j < 0 || j >= list.length) return;
     const next = [...list];
     [next[i], next[j]] = [next[j], next[i]];
+    recordOrder(list.map((b) => b.id), next.map((b) => b.id));
+    blocksRef.current = next;
     setBlocks(next);
     persistOrder(next);
   };
@@ -253,10 +323,13 @@ export function PageEditor({
     const i = list.findIndex((b) => b.id === id);
     const next = [...list];
     next.splice(i + 1, 0, r.block);
+    blocksRef.current = next;
     setBlocks(next);
     persistOrder(next);
     setSelected(r.block.id);
-    say("Card copied");
+    const copy = r.block;
+    hist.record({ label: "copying a card", undo: () => dropNow(copy.id), redo: () => bringBack(copy, i + 1) });
+    say("Card copied", { label: "Undo", run: undo });
   };
 
   // drag and drop in the cards list
@@ -279,7 +352,9 @@ export function PageEditor({
   const pageRoot = useRef<HTMLDivElement>(null);
   const [moveHintDone, setMoveHintDone] = useState(true);
   useEffect(() => { try { setMoveHintDone(localStorage.getItem("rink-move-hint") === "1"); } catch { setMoveHintDone(false); } }, []);
+  const dragFrom = useRef<string[] | null>(null);
   const moveTo = (id: string, over: string, after: boolean) => {
+    if (!dragFrom.current) dragFrom.current = blocksRef.current.map((b) => b.id);
     setBlocks((bs) => {
       const a = bs.findIndex((b) => b.id === id);
       if (a < 0) return bs;
@@ -317,10 +392,8 @@ export function PageEditor({
     setFlash(b.id);
     setTimeout(() => setFlash((f) => (f === b.id ? null : f)), 2400);
     canvasRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-    say("Added to the top of your page", {
-      label: "Undo",
-      run: () => { setBlocks((bs) => bs.filter((x) => x.id !== b.id)); setSelected(null); track(deleteBlock(b.id)); },
-    });
+    hist.record({ label: "adding a card", undo: () => dropNow(b.id), redo: () => bringBack(b, 0) });
+    say("Added to the top of your page", { label: "Undo", run: undo });
   };
   const pickerApi = {
     addLink: async (url: string, title: string) => {
@@ -352,10 +425,15 @@ export function PageEditor({
       const typing = e.target instanceof HTMLElement && (e.target.closest("input, textarea, select, [contenteditable]") !== null);
       if (e.key === "Escape") { setSelected(null); setProfileSheet(false); }
       if (!typing && selected && (e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); removeBlock(selected); }
+      // ⌘D / Ctrl+D copies the selected card, ⌥↑ / ⌥↓ moves it
+      if (!typing && selected && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d") { e.preventDefault(); duplicate(selected); }
+      if (!typing && selected && e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); move(selected, e.key === "ArrowUp" ? -1 : 1); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+
+  useUndoKeys(undo, redo, !picking && !sharing);
 
   const sel = blocks.find((b) => b.id === selected) ?? null;
   const selIndex = sel ? blocks.indexOf(sel) : -1;
@@ -379,6 +457,8 @@ export function PageEditor({
     root: pageRoot, scroller: canvasRef, enabled: mode === "content" && blocks.length > 1,
     onMove: moveTo,
     onDrop: () => {
+      if (dragFrom.current) recordOrder(dragFrom.current, blocksRef.current.map((b) => b.id));
+      dragFrom.current = null;
       persistOrder(blocksRef.current);
       say("Saved");
       setMoveHintDone(true);
@@ -406,8 +486,13 @@ export function PageEditor({
     <PagePanel
       page={page} blocks={blocks} onPatchPage={(p) => patchPage(p, "profile")} onAvatar={(u) => { pageRef.current = { ...pageRef.current, avatar_url: u }; setPage(pageRef.current); }}
       onSocials={setSocials} onSelect={(id) => setSelected(id)} onAdd={() => setPicking(true)} onToggle={(id, v) => patchBlock(id, { visible: v })}
-      armed={armed} onArm={setArmed} onDragStart={(id) => { dragId.current = id; }} onDragEnter={onDragEnter}
-      onDragEnd={() => { dragId.current = null; setArmed(null); persistOrder(blocksRef.current); }} track={track}
+      armed={armed} onArm={setArmed} onDragStart={(id) => { dragId.current = id; dragFrom.current = blocksRef.current.map((b) => b.id); }} onDragEnter={onDragEnter}
+      onDragEnd={() => {
+        dragId.current = null; setArmed(null);
+        if (dragFrom.current) recordOrder(dragFrom.current, blocksRef.current.map((b) => b.id));
+        dragFrom.current = null;
+        persistOrder(blocksRef.current);
+      }} track={track}
     />
   );
 
@@ -424,6 +509,9 @@ export function PageEditor({
       <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-surface px-4 py-3 md:px-6 lg:static lg:h-16 lg:gap-3 lg:py-0">
         <h1 className="font-display text-xl font-bold">Page</h1>
         <SaveStatus status={status} error={error} />
+        <span className="hidden items-center gap-1.5 lg:flex">
+          <UndoButtons undo={undo} redo={redo} canUndo={hist.canUndo} canRedo={hist.canRedo} />
+        </span>
         <span className="flex-1" />
         <a href={`/${page.username}`} target="_blank" rel="noopener noreferrer" aria-label="View page"
           className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold hover:bg-subtle md:px-4">
@@ -478,7 +566,7 @@ export function PageEditor({
           {blocks.length === 0 && !smartView && (
             <p className="px-6 pb-10 text-center text-sm text-muted lg:pb-6">Your page is empty. Tap <b>Add</b> to put your first link on it.</p>
           )}
-          <div className="h-28 lg:h-6" />
+          <div className="h-24 lg:h-6" />
         </div>
 
         {/* inspector (large screens) */}
@@ -497,12 +585,20 @@ export function PageEditor({
         {mode === "smart" && <div className="order-first bg-app p-4 lg:hidden">{smartPanel}</div>}
       </div>
 
-      {/* phones: floating Add, and bottom sheets for a card or the profile */}
-      {mode === "content" && !sel && !profileSheet && (
-        <button type="button" onClick={() => setPicking(true)}
-          className="fixed bottom-24 left-1/2 z-30 inline-flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink px-6 py-3.5 text-[15px] font-semibold text-white shadow-2xl lg:hidden">
-          <Plus size={18} /> Add
-        </button>
+      {/* phones: a bar just above the tab bar with undo, redo and Add, so nothing ever
+          covers it (Figma B · Phone · Edit on the page); bottom sheets for a card or the profile */}
+      {!sel && !profileSheet && (
+        <div className="fixed inset-x-0 z-30 flex items-center gap-2 border-t border-line bg-surface px-4 py-2 lg:hidden"
+          style={{ bottom: "var(--tabbar-h, 76px)" }}>
+          <UndoButtons undo={undo} redo={redo} canUndo={hist.canUndo} canRedo={hist.canRedo} big />
+          <span className="flex-1" />
+          {mode === "content" && (
+            <button type="button" onClick={() => setPicking(true)}
+              className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-[15px] font-semibold text-white active:scale-[0.97]">
+              <Plus size={18} /> Add a card
+            </button>
+          )}
+        </div>
       )}
       {(sel || profileSheet) && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true">
@@ -515,7 +611,7 @@ export function PageEditor({
       )}
 
       {toast && (
-        <div role="status" className="fixed bottom-24 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-2xl bg-ink py-3 pl-4 pr-3 text-sm font-medium text-white shadow-2xl lg:bottom-8">
+        <div role="status" className="toast-above-bar fixed left-1/2 z-50 flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-4 rounded-2xl bg-ink py-3 pl-4 pr-3 text-sm font-medium text-white shadow-2xl">
           <Check size={16} className="text-[#7CE3A9]" /> {toast.text}
           {toast.action && (
             <button type="button" onClick={() => { toast.action!.run(); setToast(null); }} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 font-semibold text-[#FFB4A3] hover:bg-white/10">
@@ -743,7 +839,13 @@ function CardInspector({
               </label>
             )}
             {restFields.map((f) => (
-              <FieldInput key={f.key} def={f} value={b.data[f.key] ?? ""} onChange={(v) => onPatch({ data: { [f.key]: v } })} track={track} />
+              <FieldInput key={f.key} def={f} value={b.data[f.key] ?? ""} onChange={(v) => onPatch({ data: { [f.key]: v } })} track={track}
+                cropAs={b.kind === "photo" && f.key === "image" ? {
+                  shape: b.data.look === "square" ? "square" : b.data.look === "round" ? "circle" : "wide",
+                  shapes: ["wide", "square", "circle"],
+                  // Wide makes the card wide and the whole row; Square and Round match those styles
+                  onShape: (s) => onPatch(s === "wide" ? { data: { look: "wide" }, size: "w" } : { data: { look: s === "circle" ? "round" : "square" } }),
+                } : undefined} />
             ))}
             {HINT[b.kind] && <p className="text-xs text-muted">{HINT[b.kind]}</p>}
             {b.link && (
@@ -904,7 +1006,7 @@ function StylePanel({ block: b, layout, onPatch, track, finding = false, onFind 
           <p className="mb-2 text-xs font-semibold">Style <span className="font-normal text-muted">what the card looks like</span></p>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             {looks.map((l) => (
-              <button key={l.value} type="button" onClick={() => onPatch({ data: { look: l.value === auto ? "" : l.value } })} aria-pressed={current === l.value}
+              <button key={l.value} type="button" onClick={() => onPatch({ data: { look: l.value === auto ? "" : l.value }, ...(b.kind === "photo" && l.value === "wide" && isHalfWidth(b.size) ? { size: "w" as BlockSize } : {}) })} aria-pressed={current === l.value}
                 className={cx("flex flex-col items-center gap-2 rounded-2xl border bg-surface px-2.5 py-3 text-center", current === l.value ? "border-2 border-ink" : "border-line hover:bg-app")}>
                 <MiniLook value={l.value} />
                 <span className={cx("text-[13px]", current === l.value ? "font-semibold" : "font-medium")}>{l.label}</span>
@@ -1037,8 +1139,12 @@ function HeadingStyle({ b, onPatch }: { b: BlockRow; onPatch: (p: BlockPatch) =>
 }
 
 function FieldInput({
-  def, value, onChange, track,
-}: { def: (typeof FIELDS)[BlockKind][number]; value: string; onChange: (v: string) => void; track: <T extends { ok: boolean }>(p: Promise<T>) => Promise<T> }) {
+  def, value, onChange, track, cropAs,
+}: {
+  def: (typeof FIELDS)[BlockKind][number]; value: string; onChange: (v: string) => void; track: <T extends { ok: boolean }>(p: Promise<T>) => Promise<T>;
+  /** a photo card: the shapes match its styles, and the one they pick becomes the card's style */
+  cropAs?: { shape: CropShape; shapes: CropShape[]; onShape: (s: CropShape) => void };
+}) {
   const cls = "w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm focus:border-ink";
   const [busy, setBusy] = useState(false);
   const [cropDialog, crop] = useCrop();
@@ -1067,7 +1173,7 @@ function FieldInput({
               const picked = e.target.files?.[0];
               e.target.value = "";
               if (!picked) return;
-              const file = await crop(picked, { shape: "tall", shapes: ["square", "tall", "wide"] });
+              const file = await crop(picked, cropAs ?? { shape: "tall", shapes: ["square", "tall", "wide"] });
               if (!file) return;
               setBusy(true);
               const fd = new FormData(); fd.set("file", file);
@@ -1309,5 +1415,16 @@ function DesignPanel({
         )}
       </section>
     </div>
+  );
+}
+
+/** ↶ ↷ for the page editor's top bar (computer) and its bottom bar (phone). */
+function UndoButtons({ undo, redo, canUndo, canRedo, big }: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean; big?: boolean }) {
+  const btn = cx("grid place-items-center rounded-xl border border-line bg-surface text-ink hover:bg-subtle disabled:opacity-35", big ? "h-11 w-11" : "h-9 w-9");
+  return (
+    <>
+      <button type="button" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo (⌘Z)" className={btn}><Undo2 size={big ? 19 : 17} /></button>
+      <button type="button" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo (⇧⌘Z)" className={btn}><Redo2 size={big ? 19 : 17} /></button>
+    </>
   );
 }

@@ -80,6 +80,10 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 .edit-canvas [data-dragging] { opacity: 0.45; outline: 2px dashed var(--color-accent) !important; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .card-ghost > *, .card-holding { transform: none; } }
 
+/* the page editor's messages sit above its bottom bar on a phone */
+.toast-above-bar { bottom: calc(var(--tabbar-h, 76px) + 72px); }
+@media (min-width: 1024px) { .toast-above-bar { bottom: 2rem; } }
+
 /* ───────────────────────── hover and pressed (Figma "States · cards")
    .card-tap  cards on someone's page: lift 2px with a deeper shadow on hover,
               shrink to 97% with the shadow tucked in while pressed.

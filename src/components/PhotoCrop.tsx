@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Minus, Plus } from "lucide-react";
+import { Minus, Plus, X } from "lucide-react";
 import { cx } from "@/lib/utils";
 
 /**
@@ -17,7 +17,7 @@ import { cx } from "@/lib/utils";
 
 export type CropShape = "circle" | "square" | "tall" | "wide";
 const RATIO: Record<CropShape, number> = { circle: 1, square: 1, tall: 4 / 5, wide: 16 / 9 };
-const SHAPE_LABEL: Partial<Record<CropShape, string>> = { square: "Square", tall: "Tall", wide: "Wide" };
+const SHAPE_LABEL: Partial<Record<CropShape, string>> = { wide: "Wide", square: "Square", circle: "Round", tall: "Tall" };
 
 export interface CropOptions {
   shape: CropShape;
@@ -26,6 +26,8 @@ export interface CropOptions {
   title?: string;
   /** longest side of the result, in px */
   max?: number;
+  /** told which shape they ended on, e.g. so a photo card can match it */
+  onShape?: (shape: CropShape) => void;
 }
 
 interface Job { id: number; file: File; opts: CropOptions; done: (f: File | null) => void }
@@ -53,6 +55,10 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
   const [stage, setStage] = useState(432);
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
+  // fingers on the photo: one drags, two pinch to zoom
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d: number; z: number } | null>(null);
+  const spread = () => { const [a, b] = [...fingers.current.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   const pick = useRef<HTMLInputElement>(null);
   // the photo being cropped; "Choose another" swaps it here
   const [file, setFile] = useState(job.file);
@@ -103,6 +109,7 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
     const blob: Blob | null = await new Promise((res) => c.toBlob(res, png ? "image/png" : "image/jpeg", 0.88));
     if (!blob) return onDone(file);
     const name = file.name.replace(/\.[^.]+$/, "") + (png ? ".png" : ".jpg");
+    job.opts.onShape?.(shape);
     onDone(new File([blob], name, { type: blob.type }));
   };
 
@@ -111,20 +118,35 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
     <div className="fixed inset-0 z-[60] grid place-items-end p-0 sm:place-items-center sm:p-4" role="dialog" aria-modal="true" aria-label={job.opts.title ?? "Crop your photo"}>
       <button type="button" aria-label="Cancel" onClick={() => onDone(null)} className="absolute inset-0 bg-ink/45" />
       <div className="relative flex w-full flex-col gap-4 rounded-t-3xl bg-surface p-5 shadow-[0_16px_40px_rgba(0,0,0,0.14)] sm:max-w-[480px] sm:rounded-3xl sm:p-6">
-        <h2 className="font-display text-xl font-bold">{job.opts.title ?? (shape === "circle" ? "Crop your photo" : "Crop the card photo")}</h2>
+        <div className="flex items-center gap-3">
+          <h2 className="min-w-0 flex-1 font-display text-xl font-bold">{job.opts.title ?? (shape === "circle" && (job.opts.shapes ?? []).length < 2 ? "Crop your photo" : "Crop the card photo")}</h2>
+          <button type="button" onClick={() => onDone(null)} aria-label="Cancel" className="-mr-1.5 grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-app hover:text-ink"><X size={20} /></button>
+        </div>
         {shapes.length > 1 && (
           <div className="flex gap-1.5">
             {shapes.map((s) => (
               <button key={s} type="button" onClick={() => setShape(s)} aria-pressed={shape === s}
-                className={cx("rounded-full px-3 py-1.5 text-xs font-semibold", shape === s ? "bg-ink text-white" : "border border-line hover:bg-app")}>{SHAPE_LABEL[s]}</button>
+                className={cx("min-h-10 flex-1 rounded-full px-3 text-[13px] font-semibold sm:min-h-0 sm:flex-none sm:py-1.5 sm:text-xs", shape === s ? "bg-ink text-white" : "border border-line hover:bg-app")}>{SHAPE_LABEL[s]}</button>
             ))}
           </div>
         )}
         <div ref={box} className="w-full">
           <div className="relative mx-auto touch-none select-none overflow-hidden rounded-2xl bg-ink" style={{ width: stage, height: stage }}
-            onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, ox: pos.x, oy: pos.y }; }}
-            onPointerMove={(e) => { const d = drag.current; if (d) setOff(clamp({ x: d.ox + e.clientX - d.x, y: d.oy + e.clientY - d.y })); }}
-            onPointerUp={() => { drag.current = null; }}
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+              if (fingers.current.size === 2) { drag.current = null; pinch.current = { d: spread(), z: zoom }; }
+              else drag.current = { x: e.clientX, y: e.clientY, ox: pos.x, oy: pos.y };
+            }}
+            onPointerMove={(e) => {
+              if (!fingers.current.has(e.pointerId)) return;
+              fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+              const p = pinch.current;
+              if (p && fingers.current.size === 2) { setZoom(Math.max(1, Math.min(4, p.z * (spread() / (p.d || 1))))); return; }
+              const d = drag.current; if (d) setOff(clamp({ x: d.ox + e.clientX - d.x, y: d.oy + e.clientY - d.y }));
+            }}
+            onPointerUp={(e) => { fingers.current.delete(e.pointerId); pinch.current = null; drag.current = null; }}
+            onPointerCancel={(e) => { fingers.current.delete(e.pointerId); pinch.current = null; drag.current = null; }}
             onWheel={(e) => setZoom((z) => Math.max(1, Math.min(4, z - e.deltaY * 0.002)))}>
             {img && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -134,7 +156,7 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
             {/* the shade outside the cut-out, and its white edge */}
             <div className={cx("pointer-events-none absolute border-2 border-white", shape === "circle" ? "rounded-full" : "rounded-[14px]")}
               style={{ width: cw, height: ch, left: (stage - cw) / 2, top: (stage - ch) / 2, boxShadow: "0 0 0 9999px rgba(20,19,15,0.55)" }} />
-            <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-ink/85 px-2.5 py-1.5 text-xs font-semibold text-white">Drag to move</span>
+            <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-ink/85 px-2.5 py-1.5 text-xs font-semibold text-white">Drag to move<span className="hidden [@media(pointer:coarse)]:inline"> · pinch to zoom</span></span>
           </div>
         </div>
         <label className="flex items-center gap-3 text-muted">
@@ -142,13 +164,14 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
           <input type="range" min={1} max={4} step={0.01} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} aria-label="Zoom" className="h-1.5 flex-1 accent-ink" />
           <Plus size={16} />
         </label>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button type="button" onClick={() => pick.current?.click()} className="rounded-xl border border-line px-4 py-2.5 text-sm font-semibold hover:bg-app">Choose another</button>
+        {/* phone: one big "Use photo", "Choose another" under it; computer: a row */}
+        <div className="flex flex-col-reverse items-stretch gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5">
+          <button type="button" onClick={() => pick.current?.click()} className="min-h-11 rounded-xl px-4 text-sm font-semibold text-muted hover:text-ink sm:min-h-0 sm:border sm:border-line sm:py-2.5 sm:text-ink sm:hover:bg-app">Choose another</button>
           <input ref={pick} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only"
             onChange={(e) => { const f = e.target.files?.[0]; if (f && f.type !== "image/gif") setFile(f); e.target.value = ""; }} />
-          <span className="flex-1" />
-          <button type="button" onClick={() => onDone(null)} className="rounded-xl border border-line px-4 py-2.5 text-sm font-semibold hover:bg-app">Cancel</button>
-          <button type="button" onClick={use} disabled={!img} className="rounded-xl bg-accent px-[18px] py-2.5 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-50">Use photo</button>
+          <span className="hidden flex-1 sm:block" />
+          <button type="button" onClick={() => onDone(null)} className="hidden rounded-xl border border-line px-4 py-2.5 text-sm font-semibold hover:bg-app sm:block">Cancel</button>
+          <button type="button" onClick={use} disabled={!img} className="h-12 rounded-xl bg-accent px-[18px] text-[15px] font-semibold text-white hover:brightness-95 disabled:opacity-50 sm:h-auto sm:py-2.5 sm:text-sm">Use photo</button>
         </div>
       </div>
     </div>
