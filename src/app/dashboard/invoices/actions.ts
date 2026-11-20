@@ -183,6 +183,25 @@ export async function deleteInvoice(formData: FormData) {
   redirect("/dashboard/invoices");
 }
 
+/**
+ * Deletes the ticked invoices (Figma F2 · "Delete 3 invoices?"). The dialog
+ * has already said what changes and, when money was recorded, asked them to
+ * tick that they understand, so this only needs sure=yes.
+ */
+export async function deleteInvoices(formData: FormData) {
+  const { supabase } = await requirePage();
+  const ids = formData.getAll("id").map(String).filter(Boolean).slice(0, 500);
+  const back = String(formData.get("back") ?? "/dashboard/invoices");
+  const to = back.startsWith("/dashboard/invoices") ? back : "/dashboard/invoices";
+  if (!ids.length) redirect(to);
+  if (formData.get("sure") !== "yes") redirect(`${to}${to.includes("?") ? "&" : "?"}error=${encodeURIComponent("Tick the box to confirm, then try again.")}`);
+  // only their own invoices go: the database's rules check the owner as well
+  const { error } = await supabase.from("invoices").delete().in("id", ids);
+  if (error) redirect(`${to}${to.includes("?") ? "&" : "?"}error=${encodeURIComponent(friendly(error.message))}`);
+  touch();
+  redirect(to);
+}
+
 /** A fresh draft with the same client, lines and ways to pay. */
 export async function duplicateInvoice(formData: FormData) {
   const { supabase, user, page } = await requirePage();

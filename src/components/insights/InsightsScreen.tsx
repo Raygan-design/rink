@@ -1,65 +1,158 @@
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Monitor, Smartphone, Tablet } from "lucide-react";
 import { BrandTile } from "@/components/BrandIcon";
 import { RangeTabs } from "@/components/RangeTabs";
 import { DashPage } from "@/components/dashboard/DashPage";
-import { DayChart } from "@/components/insights/DayChart";
-import { Bars, Panel, Stat } from "@/components/insights/parts";
-import type { InsightsData } from "@/lib/insights";
-import { fmtNumber } from "@/lib/utils";
+import { Overview } from "@/components/insights/Overview";
+import { Panel } from "@/components/insights/parts";
+import { DIRECT, flagOf, periodWords, type BarRow, type InsightsData } from "@/lib/insights";
+import { cx, fmtNumber } from "@/lib/utils";
 
-/** Insights (Figma D4): the week in one sentence, four numbers, then the details. */
+/**
+ * Insights (Figma D4), read top to bottom:
+ * the week in one line → the period → Overview (four numbers, tap one for its
+ * chart) → which cards get tapped and where people come from → where they are
+ * and what they use.
+ */
 export function InsightsScreen({ d, base = "/dashboard", demo }: { d: InsightsData; base?: string; demo?: boolean }) {
-  const rate = d.views ? Math.min(100, Math.round((d.taps / d.views) * 100)) : null;
   const q = d.range === 7 ? "" : `?range=${d.range}`;
+  const words = periodWords(d.range);
   return (
-    <DashPage demo={demo} title="Insights" actionsOnPhone={false} actions={<RangeTabs base={`${base}/analytics`} current={d.range} maxDays={d.maxDays} />}>
-      <div className="flex flex-col gap-4">
-        <div className="-mb-1 md:hidden"><RangeTabs short base={`${base}/analytics`} current={d.range} maxDays={d.maxDays} /></div>
-        <section className="flex flex-col gap-1.5 rounded-[20px] bg-accent-soft p-[18px] md:p-[22px]">
-          {d.headline ? (
-            <>
-              <p className="font-display text-[17px] font-bold leading-[23px] md:text-[22px] md:leading-[28px]">{d.headline}</p>
-              {d.summary && <p className="text-[13px] text-[#5A4A45] md:text-sm">{d.summary}</p>}
-            </>
-          ) : (
-            <>
-              <p className="font-display text-[22px] font-bold leading-[28px]">No visits yet</p>
-              <p className="text-sm text-[#5A4A45]">Share your page link and this fills up. Every visit and every tap is counted, with where it came from and when.</p>
-            </>
-          )}
-        </section>
+    <DashPage demo={demo} title="Insights">
+      <div className="flex flex-col gap-4 md:gap-5">
+        {/* the week in one line, then the period */}
+        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-6">
+          <div className="min-w-0">
+            <p className="font-display text-lg font-bold leading-snug md:text-[22px] md:leading-[28px]">{d.headline ?? "No visits yet"}</p>
+            <p className="mt-1 max-w-[720px] text-[13px] text-muted md:text-sm">
+              {d.headline ? d.summary : "Share your page link and this fills up. Every visit and every tap is counted, with where it came from and when."}
+            </p>
+          </div>
+          <div className="shrink-0">
+            <span className="md:hidden"><RangeTabs short base={`${base}/analytics`} current={d.range} maxDays={d.maxDays} /></span>
+            <span className="hidden md:block"><RangeTabs base={`${base}/analytics`} current={d.range} maxDays={d.maxDays} /></span>
+            <p className="mt-1.5 text-[11px] text-muted md:text-right">Compared with {words.before}</p>
+          </div>
+        </div>
 
-        <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-          <Stat label="Page views" value={fmtNumber(d.views)} note="Times your page was opened" phoneNote="Times opened" />
-          <Stat label="Link taps" value={fmtNumber(d.taps)} note="Taps on any card" phoneNote="Taps on a card" />
-          <Stat label="Tap rate" value={rate === null ? "—" : `${rate}%`} note={rate === null ? "Out of 100 visitors, how many tapped" : `Out of 100 visitors, ${rate} tapped`} phoneNote="Of 100, who tapped" />
-          <Stat label="People" value={fmtNumber(d.people)} note="Each person counted once a day" phoneNote="Different visitors" />
+        <Overview views={d.views} taps={d.taps} people={d.people} change={d.change} days={d.days} before={words.before} />
+
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <TopCards d={d} base={base} q={q} />
+          <Sources rows={d.sources} visits={d.views} />
         </div>
 
         <div className="grid items-start gap-4 lg:grid-cols-2">
-          <DayChart title="Visits and taps per day" days={d.days} switchable />
-          <Panel title="Top cards" gap={false}>
-            {d.top.length === 0 ? (
-              <p className="border-t border-line py-3 text-[13px] text-muted">No taps yet. When people tap your cards, the most tapped show here.</p>
-            ) : d.top.map((l) => (
-              <Link key={l.id} href={`${base}/analytics/${l.id}${q}`} className="row-tap group -mx-2 flex items-center gap-2.5 border-t border-line px-2 py-[9px]">
-                {l.tile ? <BrandTile k={l.tile} size={26} radius={7} />
-                  : <span className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-[7px] bg-accent-soft text-xs font-bold text-accent">{(l.title || "?").slice(0, 1).toUpperCase()}</span>}
-                <span className="min-w-0 flex-1 truncate text-[13px] font-medium group-hover:underline">{l.title}</span>
-                <span className="text-[13px] font-semibold">{fmtNumber(l.taps)}</span>
-                <ChevronRight size={14} className="row-chev shrink-0 text-[#A3A198]" />
-              </Link>
-            ))}
+          <Panel title="Where they are" aside="by country">
+            <ShareRows rows={d.countries} lead={(r) => <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-app text-[15px] leading-none">{flagOf(r.code) || "🌍"}</span>} empty="Nobody yet." />
           </Panel>
-        </div>
-
-        <div className="grid items-start gap-4 lg:grid-cols-3">
-          <Panel title="Where they came from" aside="app or site"><Bars rows={d.sources} /></Panel>
-          <Panel title="Where they are"><Bars rows={d.countries} /></Panel>
-          <Panel title="What they use"><Bars rows={d.devices} /></Panel>
+          <Panel title="What they use">
+            <ShareRows rows={d.devices} empty="Nothing yet." lead={(r) => {
+              const Icon = r.label === "Computer" ? Monitor : r.label === "Tablet" ? Tablet : Smartphone;
+              return <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-app text-ink"><Icon size={14} /></span>;
+            }} />
+          </Panel>
         </div>
       </div>
     </DashPage>
+  );
+}
+
+/** The most tapped cards, each with its share of all taps. */
+function TopCards({ d, base, q }: { d: InsightsData; base: string; q: string }) {
+  const all = Math.max(1, d.taps);
+  return (
+    <Panel title="Top cards" aside="most tapped first" gap={false}
+      right={<Link href={`${base}/links`} className="-my-2 py-2 text-xs font-semibold text-accent hover:underline">See all links</Link>}>
+      {d.top.length === 0 ? (
+        <p className="border-t border-line py-4 text-[13px] text-muted">No taps yet. When people tap your cards, the most tapped show here.</p>
+      ) : (
+        <div className="mt-1">
+          <div className="hidden grid-cols-[minmax(0,1fr)_120px_56px_16px] items-center gap-3 border-b border-line pb-2 text-[11px] font-medium text-muted md:grid">
+            <span>Card</span><span>Share of taps</span><span className="text-right">Taps</span><span />
+          </div>
+          {d.top.map((l) => {
+            const share = Math.round((l.taps / all) * 100);
+            return (
+              <Link key={l.id} href={`${base}/analytics/${l.id}${q}`}
+                className="row-tap group -mx-2 grid grid-cols-[minmax(0,1fr)_auto_16px] items-center gap-3 border-b border-line px-2 py-2.5 last:border-b-0 md:grid-cols-[minmax(0,1fr)_120px_56px_16px]">
+                <span className="flex min-w-0 items-center gap-2.5">
+                  {l.tile ? <BrandTile k={l.tile} size={28} radius={8} />
+                    : <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-accent-soft text-xs font-bold text-accent">{(l.title || "?").slice(0, 1).toUpperCase()}</span>}
+                  <span className="min-w-0 truncate text-[13px] font-semibold">{l.title}</span>
+                </span>
+                <span className="hidden items-center gap-2 md:flex">
+                  <span className="h-1.5 flex-1 rounded-full bg-subtle"><i className="block h-full rounded-full bg-accent" style={{ width: `${Math.max(3, share)}%` }} /></span>
+                  <span className="w-8 text-right text-[11px] text-muted">{share}%</span>
+                </span>
+                <span className="text-right font-display text-[15px] font-bold">{fmtNumber(l.taps)}</span>
+                <ChevronRight size={15} className="row-chev text-[#A3A198]" />
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+const RING = ["#FF5A36", "#14130F", "#FFA48C", "#A3A198", "#E2E0D8"];
+
+/** Where visits came from, as a ring with its legend. */
+function Sources({ rows, visits }: { rows: BarRow[]; visits: number }) {
+  const r = 46, C = 2 * Math.PI * r;
+  let at = 0;
+  const total = rows.reduce((s, x) => s + x.pct, 0) || 1;
+  return (
+    <Panel title="Where they came from" aside="app or site">
+      {rows.length === 0 ? <p className="py-2 text-[13px] text-muted">Nothing yet.</p> : (
+        <div className="flex items-center gap-5">
+          <svg width="128" height="128" viewBox="0 0 120 120" className="shrink-0" aria-hidden>
+            <circle cx="60" cy="60" r={r} fill="none" stroke="#EEEDE7" strokeWidth="16" />
+            {rows.map((x, i) => {
+              const len = (x.pct / total) * C;
+              const el = <circle key={x.label} cx="60" cy="60" r={r} fill="none" stroke={RING[i % RING.length]} strokeWidth="16"
+                strokeDasharray={`${Math.max(0, len - (rows.length > 1 ? 2 : 0))} ${C}`} strokeDashoffset={-at} transform="rotate(-90 60 60)" />;
+              at += len;
+              return el;
+            })}
+            <text x="60" y="58" textAnchor="middle" className="font-display" fontWeight="700" fontSize="18" fill="#14130F">{fmtNumber(visits)}</text>
+            <text x="60" y="73" textAnchor="middle" fontSize="10" fill="#6B6A63">visits</text>
+          </svg>
+          <ul className="flex min-w-0 flex-1 flex-col gap-2.5">
+            {rows.map((x, i) => (
+              <li key={x.label} className="flex min-w-0 items-center gap-2">
+                <i className="block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: RING[i % RING.length] }} />
+                {x.tile && <BrandTile k={x.tile} size={18} radius={5} />}
+                <span className="min-w-0 flex-1 truncate text-[13px] font-medium" title={x.note}>{x.label === DIRECT ? "Direct" : x.label}</span>
+                <span className="text-[13px] font-semibold">{x.pct}%</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+/** Rows with something in front (a flag, an icon), a share and a bar. */
+function ShareRows({ rows, lead, empty }: { rows: BarRow[]; lead: (r: BarRow) => React.ReactNode; empty: string }) {
+  if (!rows.length) return <p className="py-2 text-[13px] text-muted">{empty}</p>;
+  const top = Math.max(1, ...rows.map((r) => r.pct));
+  return (
+    <ul className="flex flex-col gap-3">
+      {rows.map((r) => (
+        <li key={r.label} className="flex items-center gap-2.5">
+          {lead(r)}
+          <span className="flex min-w-0 flex-1 flex-col gap-[5px]">
+            <span className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{r.label}</span>
+              <span className="text-[13px] font-semibold">{r.pct}%</span>
+            </span>
+            <span className="block h-1.5 rounded-full bg-subtle"><i className={cx("block h-full rounded-full bg-accent")} style={{ width: `${r.pct ? Math.max(2, (r.pct / top) * 100) : 0}%` }} /></span>
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

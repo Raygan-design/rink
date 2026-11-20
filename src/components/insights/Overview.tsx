@@ -1,0 +1,103 @@
+"use client";
+
+import { useState } from "react";
+import type { DayCount } from "@/lib/insights";
+import { cx, fmtNumber } from "@/lib/utils";
+
+type Key = "views" | "taps" | "rate" | "people";
+
+/**
+ * Insights · Overview (Figma D4): four numbers you can tap, each with how it
+ * moved against the period before, and one big chart for whichever is chosen.
+ */
+export function Overview({ views, taps, people, change, days, before }: {
+  views: number; taps: number; people: number;
+  change?: { views: number | null; taps: number | null; rate: number | null };
+  days: DayCount[];
+  /** "last week" */
+  before: string;
+}) {
+  const [on, setOn] = useState<Key>("views");
+  const rate = views ? Math.min(100, Math.round((taps / views) * 100)) : null;
+  const metrics: { key: Key; label: string; value: string; delta: number | null; unit: string; note: string }[] = [
+    { key: "views", label: "Page views", value: fmtNumber(views), delta: change?.views ?? null, unit: "%", note: "Times your page was opened" },
+    { key: "taps", label: "Link taps", value: fmtNumber(taps), delta: change?.taps ?? null, unit: "%", note: "Taps on any card" },
+    { key: "rate", label: "Tap rate", value: rate === null ? "—" : `${rate}%`, delta: change?.rate ?? null, unit: " pts", note: "Of 100 visitors, how many tapped" },
+    { key: "people", label: "People", value: fmtNumber(people), delta: null, unit: "", note: "Each person counted once a day" },
+  ];
+  const series = days.map((d) => on === "views" ? d.visits : on === "taps" ? d.taps : on === "people" ? (d.people ?? 0) : d.visits ? Math.round((d.taps / d.visits) * 100) : 0);
+  const cur = metrics.find((m) => m.key === on)!;
+
+  return (
+    <section className="min-w-0 rounded-[20px] border border-line bg-surface">
+      <div className="flex items-center gap-2 px-5 pt-[18px]">
+        <h2 className="text-[15px] font-semibold">Overview</h2>
+        <span className="text-xs text-muted">tap a number to see it by day</span>
+      </div>
+      {/* phone: two by two; computer: one row with the chosen one underlined */}
+      <div role="tablist" aria-label="What to show" className="grid grid-cols-2 gap-2 px-5 pt-4 md:grid-cols-4 md:gap-0 md:border-b md:border-line md:px-2 md:pt-2">
+        {metrics.map((m) => (
+          <button key={m.key} type="button" role="tab" aria-selected={on === m.key} onClick={() => setOn(m.key)}
+            className={cx("relative flex flex-col items-start gap-1 rounded-2xl px-3.5 py-3 text-left transition md:rounded-none md:px-3 md:pb-4 md:pt-3",
+              on === m.key ? "bg-accent-soft md:bg-transparent" : "bg-app hover:bg-subtle md:bg-transparent md:hover:bg-app")}>
+            <span className="text-xs font-medium text-muted">{m.label}</span>
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="font-display text-2xl font-bold leading-8 md:text-[28px]">{m.value}</span>
+              {m.delta !== null && (
+                <span className={cx("rounded-full px-[7px] py-0.5 text-[11px] font-semibold", m.delta >= 0 ? "bg-ok-soft text-ok" : "bg-[#FEF3F2] text-danger")}>
+                  {m.delta >= 0 ? "↑" : "↓"} {Math.abs(m.delta)}{m.unit}
+                </span>
+              )}
+            </span>
+            <span className="hidden text-[11px] text-muted md:block">{m.note}</span>
+            {on === m.key && <i aria-hidden className="absolute inset-x-3 -bottom-px hidden h-[3px] rounded-full bg-accent md:block" />}
+          </button>
+        ))}
+      </div>
+      <div className="px-5 pb-5 pt-4">
+        <AreaChart values={series} labels={days.map((d) => d.label)} name={cur.label} unit={on === "rate" ? "%" : ""} />
+        <p className="mt-2 text-[11px] text-muted">{cur.label}{cur.delta !== null ? `, ${cur.delta >= 0 ? "up" : "down"} ${Math.abs(cur.delta)}${cur.unit.trim() === "pts" ? " points" : "%"} on ${before}` : ""}.</p>
+      </div>
+    </section>
+  );
+}
+
+/** A soft area under a line, the latest day marked, light grid lines and day labels. */
+function AreaChart({ values, labels, name, unit }: { values: number[]; labels: string[]; name: string; unit: string }) {
+  const W = 640, H = 200, pad = 6;
+  const top = Math.max(1, ...values);
+  const nice = Math.ceil(top / 4) * 4 || 4;
+  const n = Math.max(1, values.length - 1);
+  const x = (i: number) => (i / n) * W;
+  const y = (v: number) => H - pad - (v / nice) * (H - pad * 2);
+  const line = values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
+  const area = `${line} L${W} ${H} L0 ${H} Z`;
+  const step = Math.max(1, Math.ceil(labels.length / 7));
+  const last = values.length - 1;
+  return (
+    <div>
+      <div className="relative">
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-[180px] w-full md:h-[220px]" role="img" aria-label={`${name} per day`}>
+          <defs>
+            <linearGradient id="ov-fill" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="#FF5A36" stopOpacity="0.22" />
+              <stop offset="1" stopColor="#FF5A36" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {[0, 1, 2, 3, 4].map((k) => <line key={k} x1="0" x2={W} y1={y((nice / 4) * k)} y2={y((nice / 4) * k)} stroke="#EEEDE7" strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
+          <path d={area} fill="url(#ov-fill)" />
+          <path d={line} fill="none" stroke="#FF5A36" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          {values.map((v, i) => <rect key={i} x={x(i) - W / n / 2} y="0" width={W / n} height={H} fill="transparent"><title>{`${labels[i]}: ${fmtNumber(v)}${unit}`}</title></rect>)}
+        </svg>
+        {last >= 0 && (
+          <span className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-surface bg-accent shadow"
+            style={{ left: `${(x(last) / W) * 100}%`, top: `${(y(values[last]) / H) * 100}%` }} />
+        )}
+        <span className="absolute right-0 top-0 rounded-md bg-surface/90 px-1.5 text-[11px] font-medium text-muted">{fmtNumber(nice)}{unit}</span>
+      </div>
+      <div className="mt-2 flex justify-between text-[11px] text-muted">
+        {labels.map((l, i) => (i % step === 0 || i === last ? <span key={i} className={cx(i === last && "font-semibold text-ink")}>{l}</span> : null))}
+      </div>
+    </div>
+  );
+}

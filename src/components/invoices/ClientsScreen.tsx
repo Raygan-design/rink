@@ -24,8 +24,8 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice }
   return (
     <DashPage demo={demo}
       title="Invoices"
+      centre={<SectionTabs items={INVOICE_TABS("clients", base)} />}
       actions={<>
-        <SectionTabs items={INVOICE_TABS("clients", base)} />
         <Link href={`${base}/clients?add=1`} className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:brightness-95"><Plus size={16} /> Add a client</Link>
       </>}
     >

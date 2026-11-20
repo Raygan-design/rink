@@ -5,7 +5,8 @@ import { DashPage } from "@/components/dashboard/DashPage";
 import { SectionTabs } from "@/components/dashboard/SectionTabs";
 import { InvoicesTable } from "@/components/invoices/InvoicesTable";
 import { SaysPaidNotice, type SaysPaid } from "@/components/invoices/SaysPaidNotice";
-import type { InvoiceListRow, Summary } from "@/lib/invoice-summary";
+import type { InvoiceListRow, PeriodSummary, Summary } from "@/lib/invoice-summary";
+import { PeriodBar } from "@/components/invoices/PeriodBar";
 import { money, niceDate } from "@/lib/invoices";
 import { cx } from "@/lib/utils";
 import { ClientDot } from "@/components/invoices/ClientDot";
@@ -29,14 +30,22 @@ export function NewInvoiceButton({ demo, clientId, label = "New invoice", classN
 }
 
 /** Invoices: what you made, what is still owed, and every invoice. */
-export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, notice, askPay = true }: { summary: Summary; rows: InvoiceListRow[]; saysPaid?: SaysPaid[]; error?: string; demo?: boolean; notice?: string; /** no mobile money number yet: the tip offers to add it */ askPay?: boolean }) {
+export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, notice, askPay = true, period, hasAny }: {
+  summary: Summary; rows: InvoiceListRow[]; saysPaid?: SaysPaid[]; error?: string; demo?: boolean; notice?: string;
+  /** no mobile money number yet: the tip offers to add it */ askPay?: boolean;
+  /** the chosen period's numbers (Figma F2: the period bar) */
+  period?: PeriodSummary;
+  /** there's at least one invoice, in any period (else the first-time screen) */
+  hasAny?: boolean;
+}) {
   const m = (n: number) => money(summary.currency, n);
   const base = demo ? "/demo/dash/invoices" : "/dashboard/invoices";
   const shell = (inner: React.ReactNode, max?: string) => (
     <DashPage demo={demo}
       max={max}
       title="Invoices"
-      actions={<><SectionTabs items={INVOICE_TABS("invoices", base)} /><NewInvoiceButton demo={demo} /></>}
+      centre={<SectionTabs items={INVOICE_TABS("invoices", base)} />}
+      actions={<NewInvoiceButton demo={demo} />}
     >
       {inner}
     </DashPage>
@@ -46,7 +55,7 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
     return shell(<p role="status" className="rounded-2xl bg-[#FFF4D6] p-5 text-sm font-medium text-[#7A5A00]">{notice}</p>);
   }
 
-  if (rows.length === 0) {
+  if (rows.length === 0 && !hasAny) {
     // Figma F1: no Invoices/Clients switch yet, and the card sits in the middle of the screen
     return (
       <DashPage demo={demo} title="Invoices" actions={<NewInvoiceButton demo={demo} />}>
@@ -87,10 +96,23 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
       icon: <><rect x="3" y="6" width="18" height="13" rx="3" stroke="#14130F" strokeWidth="2" fill="none" /><path d="M3 10h18" stroke="#14130F" strokeWidth="2" /></>, iconBg: "#EEEDE7" },
   ];
 
+  if (period) {
+    const p = period;
+    const vs = (c: number | null, before: string) => c === null ? null : <><span className={cx("mr-1 rounded-full px-[7px] py-0.5 font-semibold", c >= 0 ? "bg-ok-soft text-ok" : "bg-[#FEF3F2] text-danger")}>{c >= 0 ? "+" : ""}{c}%</span> vs {before}</>;
+    const pIcons = tiles.map((x) => ({ icon: x.icon, iconBg: x.iconBg }));
+    tiles.splice(0, tiles.length,
+      { label: "Money in", value: m(p.moneyIn), note: vs(p.moneyChange, p.period.before) ?? "money recorded in this period", ...pIcons[0] },
+      { label: "Invoices sent", value: String(p.sentCount), note: <>{m(p.sentTotal)} invoiced{p.sentChange !== null ? <> · {p.sentChange >= 0 ? "+" : ""}{p.sentChange}% vs {p.period.before}</> : null}</>, ...pIcons[3] },
+      { label: "Still owed", value: m(p.owed), note: p.owedCount === 1 ? "on 1 invoice from this period" : `on ${p.owedCount} invoices from this period`, ...pIcons[1] },
+      { label: "Overdue", value: m(p.overdue), note: p.overdueCount ? `${p.overdueCount === 1 ? "1 invoice" : `${p.overdueCount} invoices`} past the due date` : "nothing late", bad: p.overdueCount > 0, ...pIcons[2] },
+    );
+  }
+
   return shell(
     <>
       {error && <p role="alert" className="mb-5 rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{error}</p>}
       <SaysPaidNotice rows={saysPaid} demo={demo} />
+      {period && <PeriodBar base={base} current={period.period.key} label={period.period.label} count={rows.length} months={period.months_with_invoices} />}
 
       <div className="mb-4 grid grid-cols-2 gap-3 md:gap-3.5 xl:grid-cols-4">
         {tiles.map((t) => (
@@ -106,12 +128,14 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
       </div>
       {summary.others.length > 0 && <p className="-mt-2 mb-4 text-xs text-muted">Totals are in {summary.currency === "GHS" ? "cedis" : summary.currency === "NGN" ? "naira" : "US dollars"}. Also paid in other money: {summary.others.join(", ")}.</p>}
 
-      <MoneyCharts summary={summary} />
+      <MoneyCharts summary={summary} period={period} />
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_328px]">
-        <InvoicesTable rows={rows} currency={summary.currency} base={base} demo={demo} />
+      {/* the list comes first; the side panels sit beside it only when there's room for both */}
+      <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_328px]">
+        <InvoicesTable rows={rows} currency={summary.currency} base={base} demo={demo} allTime={summary.allTime}
+          back={period && period.period.key !== "this-month" ? `${base}?period=${period.period.key}` : base} />
 
-        <div className="grid gap-4 md:grid-cols-2 xl:block xl:space-y-4">
+        <div className="grid gap-4 md:grid-cols-2 2xl:block 2xl:space-y-4">
 
           <section className={cx(card, "p-[18px]")}>
             <div className="flex items-center"><h2 className="text-[15px] font-semibold">Who still owes you</h2><span className="ml-auto font-display text-[13px] font-bold">{m(summary.waiting)}</span></div>
@@ -140,7 +164,7 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
             )}
           </section>
 
-          <section className="rounded-[20px] bg-ink p-[18px] text-white md:col-span-2 xl:col-span-1">
+          <section className="rounded-[20px] bg-ink p-[18px] text-white md:col-span-1">
             <p className="text-xs font-semibold text-accent">Get paid faster</p>
             <p className="mt-2.5 font-display text-sm font-bold leading-5">Put your mobile money number on every invoice. People pay on the spot when they don’t have to ask for it.</p>
             {askPay && (demo
@@ -157,11 +181,14 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
  * The charts row (Figma F2): money marked paid each month with what is still
  * owed on top, and a ring of where this month's money stands.
  */
-function MoneyCharts({ summary }: { summary: Summary }) {
+function MoneyCharts({ summary, period }: { summary: Summary; period?: PeriodSummary }) {
   const m = (n: number) => money(summary.currency, n);
-  const tallest = Math.max(1, ...summary.months.map((x) => x.total + x.owed));
-  const onTime = Math.max(0, summary.waiting - summary.overdue);
-  const parts: [string, number, string][] = [["Paid this month", summary.paidThisMonth, "#1F9D6B"], ["Waiting", onTime, "#FF5A36"], ["Late", summary.overdue, "#D92D20"]];
+  const months = period ? period.months : summary.months.map((x, i) => ({ ...x, key: x.label, on: i === summary.months.length - 1 }));
+  const tallest = Math.max(1, ...months.map((x) => x.total + x.owed));
+  const paidNow = period ? period.moneyIn : summary.paidThisMonth;
+  const late = period ? period.overdue : summary.overdue;
+  const onTime = Math.max(0, (period ? period.owed : summary.waiting) - late);
+  const parts: [string, number, string][] = [[period ? "Money in" : "Paid this month", paidNow, "#1F9D6B"], ["Waiting", onTime, "#FF5A36"], ["Late", late, "#D92D20"]];
   const total = parts.reduce((s, [, v]) => s + v, 0);
   const r = 46, C = 2 * Math.PI * r;
   let at = 0;
@@ -170,7 +197,7 @@ function MoneyCharts({ summary }: { summary: Summary }) {
     const el = <circle key={k} cx="60" cy="60" r={r} fill="none" stroke={c} strokeWidth="16" strokeDasharray={`${Math.max(0, len - gap)} ${C}`} strokeDashoffset={-at} transform="rotate(-90 60 60)" />;
     at += len; return el;
   }) : null;
-  const paidPct = total ? Math.round((summary.paidThisMonth / total) * 100) : 0;
+  const paidPct = total ? Math.round((paidNow / total) * 100) : 0;
   return (
     <div className="mb-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_328px]">
       <section className={cx(card, "flex min-w-0 flex-col gap-3 p-[18px] xl:h-[250px]")}>
@@ -180,14 +207,14 @@ function MoneyCharts({ summary }: { summary: Summary }) {
           <span className="flex items-center gap-1.5 text-xs font-medium text-muted"><i className="block h-2.5 w-2.5 rounded-[3px] bg-[#FFC7B8]" /> Still owed</span>
         </div>
         <div className="relative flex h-[160px] items-end gap-[6%] border-b border-subtle bg-[linear-gradient(#EEEDE7_1px,transparent_1px)] bg-[length:100%_33.3%] pb-px md:min-h-0 xl:flex-1" aria-label="Money marked paid and still owed, last six months">
-          {summary.months.map((x, i) => (
-            <div key={x.label + i} className="flex h-full flex-1 flex-col items-stretch justify-end gap-[3px]" title={`${x.label}: ${m(x.total)} paid${x.owed ? `, ${m(x.owed)} still owed` : ""}`}>
+          {months.map((x, i) => (
+            <div key={x.key + i} className={cx("flex h-full flex-1 flex-col items-stretch justify-end gap-[3px]", !x.on && months.some((y) => y.on) && "opacity-45")} title={`${x.label}: ${m(x.total)} paid${x.owed ? `, ${m(x.owed)} still owed` : ""}`}>
               {x.owed > 0 && <i className="block rounded-md bg-[#FFC7B8]" style={{ height: `${(x.owed / tallest) * 100}%` }} />}
-              <i className={cx("block rounded-md", i === summary.months.length - 1 ? "bg-accent" : "bg-accent/85")} style={{ height: `${Math.max(x.total ? 2 : 0, (x.total / tallest) * 100)}%` }} />
+              <i className="block rounded-md bg-accent" style={{ height: `${Math.max(x.total ? 2 : 0, (x.total / tallest) * 100)}%` }} />
             </div>
           ))}
         </div>
-        <div className="-mt-1 flex gap-[6%]">{summary.months.map((x, i) => <span key={x.label + i} className="flex-1 text-center text-[11px] text-muted">{x.label}</span>)}</div>
+        <div className={cx("-mt-1 flex", months.length > 6 ? "gap-[2%]" : "gap-[6%]")}>{months.map((x, i) => <span key={x.key + i} className={cx("flex-1 text-center text-[11px]", x.on ? "font-semibold text-ink" : "text-muted")}>{x.label}</span>)}</div>
       </section>
       <section className={cx(card, "flex min-w-0 flex-col gap-3 p-[18px] xl:h-[250px]")}>
         <h2 className="text-sm font-semibold">Where your money stands</h2>

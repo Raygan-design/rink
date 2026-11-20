@@ -17,9 +17,15 @@ export interface BarRow {
   tile?: string | null;
   /** small note under the bar */
   note?: string;
+  /** two-letter country code, for its flag */
+  code?: string;
 }
 
-export interface DayCount { label: string; visits: number; taps: number }
+export interface DayCount { label: string; visits: number; taps: number; people?: number }
+
+/** 🇬🇭 from "GH". */
+export const flagOf = (code?: string) => code && /^[A-Za-z]{2}$/.test(code)
+  ? String.fromCodePoint(...code.toUpperCase().split("").map((c) => 127397 + c.charCodeAt(0))) : "";
 
 /** "This week" / "In the last 30 days" and the period before it. */
 export function periodWords(range: number) {
@@ -68,9 +74,16 @@ const weekday = (date: string, style: "short" | "long") =>
 /** Bars per day: weekday names for a week, dates for longer. */
 export function perDay(views: EventRow[], clicks: EventRow[], range: number): DayCount[] {
   const v = rollup(views, range).byDay, c = rollup(clicks, range).byDay;
+  // different people each day: one visitor counted once a day
+  const seen = new Map<string, Set<string>>();
+  for (const r of views) {
+    const d = r.ts.slice(0, 10);
+    if (!seen.has(d)) seen.set(d, new Set());
+    seen.get(d)!.add(r.visitor_hash ?? `${r.ts}`);
+  }
   return v.map((d, i) => ({
     label: range <= 7 ? weekday(d.date, "short") : new Date(d.date + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }),
-    visits: d.count, taps: c[i]?.count ?? 0,
+    visits: d.count, taps: c[i]?.count ?? 0, people: seen.get(d.date)?.size ?? 0,
   }));
 }
 
@@ -82,6 +95,8 @@ export interface InsightsData {
   views: number;
   taps: number;
   people: number;
+  /** against the period before: % for views and taps, points for the tap rate; null when there's nothing to compare */
+  change?: { views: number | null; taps: number | null; rate: number | null };
   days: DayCount[];
   top: { id: string; title: string; tile: string | null; taps: number }[];
   sources: BarRow[];
@@ -90,9 +105,9 @@ export interface InsightsData {
 }
 
 /** Everything on Insights (D4), from this period's events and the period before. */
-export function buildInsights({ range, maxDays, views, clicks, prevViews, links }: {
+export function buildInsights({ range, maxDays, views, clicks, prevViews, prevClicks = 0, links }: {
   range: number; maxDays: number;
-  views: EventRow[]; clicks: (EventRow & { link: { id: string } | null })[]; prevViews: number;
+  views: EventRow[]; clicks: (EventRow & { link: { id: string } | null })[]; prevViews: number; prevClicks?: number;
   links: { id: string; title: string; destination: string; tile: string | null }[];
 }): InsightsData {
   const v = rollup(views, range), c = rollup(clicks, range);
@@ -105,7 +120,7 @@ export function buildInsights({ range, maxDays, views, clicks, prevViews, links 
   const base = views.length ? views : clicks;
   const total = base.length;
   const src = shares(count(base, (r) => r.referrer ?? DIRECT), total, 4);
-  const where = shares(count(base, (r) => countryName(r.country)), total, 3, "Elsewhere");
+  const where = shares(count(base, (r) => (r.country && /^[A-Za-z]{2}$/.test(r.country) ? r.country.toUpperCase() : countryName(r.country))), total, 4, "Elsewhere");
   const used = shares(count(base, (r) => deviceWord(r.device)), total, 3);
 
   const words = periodWords(range);
@@ -132,14 +147,19 @@ export function buildInsights({ range, maxDays, views, clicks, prevViews, links 
     label, pct: pctOf(n, total), tile: tiles && label !== DIRECT ? tileFor(label) : null, note: label === DIRECT ? DIRECT_NOTE : undefined,
   }));
 
+  const pctChange = (now: number, before: number) => (before > 0 ? Math.round(((now - before) / before) * 100) : null);
+  const rateNow = v.total ? (c.total / v.total) * 100 : 0, rateBefore = prevViews ? (prevClicks / prevViews) * 100 : 0;
   return {
     range, maxDays,
+    change: { views: pctChange(v.total, prevViews), taps: pctChange(c.total, prevClicks), rate: prevViews && v.total ? Math.round(rateNow - rateBefore) : null },
     headline: has ? `${words.now} ${fmtNumber(v.total)} ${v.total === 1 ? "person" : "people"} opened your page and ${fmtNumber(c.total)} tapped a link.` : null,
     summary,
     views: v.total, taps: c.total, people: v.unique,
     days: perDay(views, clicks, range),
     top,
-    sources: rows(src, true), countries: rows(where), devices: rows(used),
+    sources: rows(src, true),
+    countries: where.map(([k, n]) => ({ label: /^[A-Z]{2}$/.test(k) ? countryName(k) : k, code: /^[A-Z]{2}$/.test(k) ? k : undefined, pct: pctOf(n, total) })),
+    devices: rows(used),
   };
 }
 

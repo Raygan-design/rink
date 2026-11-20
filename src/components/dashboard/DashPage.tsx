@@ -17,13 +17,15 @@ import { cx } from "@/lib/utils";
  * The screen below gets the same 28px margins (20px on a phone).
  */
 export function DashPage({
-  title, sub, actions, phoneActions, actionsOnPhone = true, lead, max = "max-w-6xl", demo, children,
+  title, sub, actions, centre, phoneActions, actionsOnPhone = true, lead, max = "max-w-6xl", demo, children,
 }: {
   title: ReactNode;
   /** a line under the bar, only where the Figma screen has one */
   sub?: string;
   /** buttons and tabs, on the right of the bar */
   actions?: ReactNode;
+  /** tabs in the middle of the bar on a computer (Invoices | Clients); first in the swipe row on a phone */
+  centre?: ReactNode;
   /** the buttons in a different order on a phone (the main one first) */
   phoneActions?: ReactNode;
   /** false when the screen shows its own version of the buttons on a phone */
@@ -44,14 +46,15 @@ export function DashPage({
   return (
     <>
       <header className="sticky top-0 z-30 flex h-14 items-center gap-x-2 border-b border-line bg-surface pl-5 pr-4 md:h-16 md:gap-x-3 md:px-7">
+        {centre && <div className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 md:block">{centre}</div>}
         {typeof title === "string"
           ? <h1 className="min-w-0 flex-1 truncate font-display text-xl font-bold">{title}</h1>
           : <h1 className="flex min-w-0 flex-1 items-center font-display text-xl font-bold">{title}</h1>}
         {actions && <div className="hidden items-center gap-3 md:flex">{actions}</div>}
         <div className="flex shrink-0 items-center gap-2">{bell}{me}</div>
       </header>
-      {actions && actionsOnPhone && (
-        <div className="swipe-row items-center gap-2 px-5 pt-3 md:hidden">{phoneActions ?? actions}</div>
+      {(centre || actions) && actionsOnPhone && (
+        <div className="swipe-row items-center gap-2 px-5 pt-3 md:hidden">{centre}{phoneActions ?? actions}</div>
       )}
       <div className="px-5 pb-12 pt-5 md:px-7 md:pt-7">
         <div className={cx("mx-auto", max)}>

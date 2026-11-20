@@ -16,7 +16,7 @@ export function LinksScreen({
   base?: string; demo?: boolean;
 }) {
   return (
-    <DashPage demo={demo} title="Links" actions={<SectionTabs items={LINK_TABS("short", base)} />}>
+    <DashPage demo={demo} title="Links" centre={<SectionTabs items={LINK_TABS("short", base)} />}>
       <div className="flex flex-col gap-4">
         {error && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{error}</p>}
         {reported > 0 && (

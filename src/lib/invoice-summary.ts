@@ -214,3 +214,127 @@ export function clientStats(clients: ClientRow[], invoices: InvoiceRow[], curren
     };
   }).sort((a, b) => b.paidMain - a.paidMain || a.name.localeCompare(b.name));
 }
+
+/* ───────────────────────── periods (Figma F2: the period bar)
+   This month · Last month · 3 months · This year · All time, or one month
+   picked from the list ("2026-08"). Dates are ISO days, both ends included. */
+
+export type PeriodKey = "this-month" | "last-month" | "3m" | "year" | "all" | string;
+export interface Period {
+  key: PeriodKey;
+  /** "November 2026", "Last 3 months", "All time" */
+  label: string;
+  /** "last month", "the 3 months before" — for "+12% vs …" */
+  before: string;
+  from: string | null;
+  to: string | null;
+  prevFrom: string | null;
+  prevTo: string | null;
+  /** months to show in the chart, oldest first, and which to highlight */
+  chart: string[];
+  highlight: string[];
+}
+
+const firstOf = (key: string) => `${key}-01`;
+const lastOf = (key: string) => { const d = new Date(`${key}-15T12:00:00`); d.setMonth(d.getMonth() + 1, 0); return todayISO(d); };
+const shift = (key: string, by: number) => { const d = new Date(`${key}-15T12:00:00`); d.setMonth(d.getMonth() + by); return monthKey(todayISO(d)); };
+const longMonth = (key: string) => new Date(`${key}-15T12:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+const span = (end: string, n: number) => Array.from({ length: n }, (_, i) => shift(end, i - n + 1));
+
+export function parsePeriod(v: string | undefined): PeriodKey {
+  if (v && (["this-month", "last-month", "3m", "year", "all"].includes(v) || /^\d{4}-(0[1-9]|1[0-2])$/.test(v))) return v;
+  return "this-month";
+}
+
+export function periodFor(key: PeriodKey, today = todayISO()): Period {
+  const now = monthKey(today);
+  const month = (k: string, label: string, before: string): Period => ({
+    key, label, before, from: firstOf(k), to: lastOf(k), prevFrom: firstOf(shift(k, -1)), prevTo: lastOf(shift(k, -1)),
+    chart: span(k > now ? now : (shift(k, 3) > now ? now : shift(k, 3)), 6), highlight: [k],
+  });
+  if (key === "this-month") return month(now, longMonth(now), "last month");
+  if (key === "last-month") return month(shift(now, -1), longMonth(shift(now, -1)), "the month before");
+  if (key === "3m") return {
+    key, label: "Last 3 months", before: "the 3 months before", from: firstOf(shift(now, -2)), to: lastOf(now),
+    prevFrom: firstOf(shift(now, -5)), prevTo: lastOf(shift(now, -3)), chart: span(now, 6), highlight: span(now, 3),
+  };
+  if (key === "year") {
+    const y = now.slice(0, 4);
+    return {
+      key, label: `This year (${y})`, before: "last year", from: `${y}-01-01`, to: `${y}-12-31`,
+      prevFrom: `${Number(y) - 1}-01-01`, prevTo: `${Number(y) - 1}-12-31`, chart: span(`${y}-12` > now ? now : `${y}-12`, 12), highlight: span(now, Number(now.slice(5, 7))),
+    };
+  }
+  if (key === "all") return { key, label: "All time", before: "", from: null, to: null, prevFrom: null, prevTo: null, chart: span(now, 12), highlight: [] };
+  return month(key, longMonth(key), "the month before");
+}
+
+const inside = (d: string | null | undefined, from: string | null, to: string | null) => !!d && (!from || d >= from) && (!to || d <= to);
+
+export interface PeriodSummary {
+  period: Period;
+  moneyIn: number;
+  /** % against the period before, null when there's nothing to compare */
+  moneyChange: number | null;
+  sentCount: number;
+  sentTotal: number;
+  sentChange: number | null;
+  owed: number;
+  owedCount: number;
+  overdue: number;
+  overdueCount: number;
+  /** money in and still owed per chart month */
+  months: { key: string; label: string; total: number; owed: number; on: boolean }[];
+  /** months that have invoices, newest first, for "Pick a month" */
+  months_with_invoices: { key: string; label: string }[];
+}
+
+/** The four numbers, the chart and the month list for one period. */
+export function summarizePeriod(invoices: InvoiceRow[], currency: Currency, key: PeriodKey, today = todayISO()): PeriodSummary {
+  const p = periodFor(key, today);
+  const mine = invoices.filter((i) => i.currency === currency && i.status !== "cancelled");
+  const payments = mine.flatMap((i) => i.payments ?? []);
+  const paidIn = (from: string | null, to: string | null) => round2(payments.filter((x) => inside(x.paid_on, from, to)).reduce((s, x) => s + x.amount, 0));
+  const sentIn = (from: string | null, to: string | null) => mine.filter((i) => i.status !== "draft" && inside(i.issue_date, from, to));
+  const pctChange = (now: number, before: number) => (before > 0 ? Math.round(((now - before) / before) * 100) : null);
+
+  const moneyIn = paidIn(p.from, p.to);
+  const sent = sentIn(p.from, p.to);
+  const sentTotal = round2(sent.reduce((s, i) => s + totals(i).total, 0));
+  let owed = 0, owedCount = 0, overdue = 0, overdueCount = 0;
+  for (const inv of sent) {
+    const st = shownStatus(inv, today);
+    if (st !== "sent" && st !== "overdue") continue;
+    const left = Math.max(0, round2(totals(inv).total - paidSoFar(inv)));
+    if (!left) continue;
+    owed += left; owedCount++;
+    if (st === "overdue") { overdue += left; overdueCount++; }
+  }
+  const hasPrev = p.prevFrom !== null;
+  const prevSent = hasPrev ? sentIn(p.prevFrom, p.prevTo) : [];
+
+  const owedBy = new Map<string, number>();
+  for (const inv of mine) {
+    const st = shownStatus(inv, today);
+    if (st !== "sent" && st !== "overdue") continue;
+    const k = monthKey(inv.issue_date);
+    owedBy.set(k, round2((owedBy.get(k) ?? 0) + Math.max(0, totals(inv).total - paidSoFar(inv))));
+  }
+  const months = p.chart.map((k) => ({
+    key: k, label: monthLabel(k), total: paidIn(firstOf(k), lastOf(k)), owed: owedBy.get(k) ?? 0, on: p.highlight.includes(k),
+  }));
+  const keys = [...new Set(invoices.map((i) => monthKey(i.issue_date)))].sort().reverse();
+
+  return {
+    period: p, moneyIn, moneyChange: hasPrev ? pctChange(moneyIn, paidIn(p.prevFrom, p.prevTo)) : null,
+    sentCount: sent.length, sentTotal, sentChange: hasPrev ? pctChange(sent.length, prevSent.length) : null,
+    owed: round2(owed), owedCount, overdue: round2(overdue), overdueCount,
+    months, months_with_invoices: keys.map((k) => ({ key: k, label: longMonth(k) })),
+  };
+}
+
+/** Invoices made in the period (by their date), for the list. */
+export function inPeriod(invoices: InvoiceRow[], key: PeriodKey, today = todayISO()): InvoiceRow[] {
+  const p = periodFor(key, today);
+  return invoices.filter((i) => inside(i.issue_date, p.from, p.to));
+}
