@@ -8,8 +8,40 @@ export type Cond =
   | { t: "after"; v: string }
   | { t: "returning"; v: "yes" | "no" };
 
+/**
+ * How a Smart message looks (Figma "Smart message · looks"). Every part is
+ * optional: unset follows the page's own theme, so it never looks out of place.
+ */
+export interface MsgStyle {
+  /** soft: a tint of the accent (default) · solid: the accent · outline · dark · plain: just the words */
+  look?: "soft" | "solid" | "outline" | "dark" | "plain";
+  size?: "s" | "m" | "l";
+  align?: "left" | "centre";
+  /** own colours, "#rrggbb" */
+  bg?: string;
+  fg?: string;
+  /** a font key from FONTS, empty for the theme's */
+  font?: string;
+}
+
+const LOOKS_OK = ["soft", "solid", "outline", "dark", "plain"];
+const HEX = /^#[0-9a-f]{3,8}$/i;
+/** Keeps only values we know how to draw. */
+export function cleanMsgStyle(s: unknown, fonts: readonly string[]): MsgStyle | undefined {
+  if (!s || typeof s !== "object") return undefined;
+  const x = s as Record<string, unknown>;
+  const out: MsgStyle = {};
+  if (typeof x.look === "string" && LOOKS_OK.includes(x.look)) out.look = x.look as MsgStyle["look"];
+  if (x.size === "s" || x.size === "m" || x.size === "l") out.size = x.size;
+  if (x.align === "left" || x.align === "centre") out.align = x.align;
+  if (typeof x.bg === "string" && HEX.test(x.bg)) out.bg = x.bg;
+  if (typeof x.fg === "string" && HEX.test(x.fg)) out.fg = x.fg;
+  if (typeof x.font === "string" && fonts.includes(x.font)) out.font = x.font;
+  return Object.keys(out).length ? out : undefined;
+}
+
 export type Action =
-  | { t: "greeting"; v: string }
+  | { t: "greeting"; v: string; s?: MsgStyle }
   | { t: "pin"; v: string }
   | { t: "hide"; v: string };
 
@@ -41,10 +73,11 @@ const matches = (c: Cond, v: Visitor) => {
 export const ruleMatches = (r: SmartRule, v: Visitor) => r.enabled && r.when.every((c) => matches(c, v));
 
 /** Applies every matching rule: pins go to the top, hidden blocks disappear, the first greeting wins. */
-export function applyRules(rules: SmartRule[] | undefined, v: Visitor, blocks: BlockRow[]): { greeting?: string; blocks: BlockRow[]; matched: number } {
+export function applyRules(rules: SmartRule[] | undefined, v: Visitor, blocks: BlockRow[]): { greeting?: string; greetingStyle?: MsgStyle; blocks: BlockRow[]; matched: number } {
   const sorted = [...blocks].sort((a, b) => a.position - b.position);
   if (!rules?.length) return { blocks: sorted, matched: 0 };
   let greeting: string | undefined;
+  let greetingStyle: MsgStyle | undefined;
   const pins: string[] = [];
   const hidden = new Set<string>();
   let matched = 0;
@@ -52,7 +85,7 @@ export function applyRules(rules: SmartRule[] | undefined, v: Visitor, blocks: B
     if (!ruleMatches(r, v)) continue;
     matched++;
     for (const a of r.then) {
-      if (a.t === "greeting" && !greeting && a.v.trim()) greeting = a.v.trim();
+      if (a.t === "greeting" && !greeting && a.v.trim()) { greeting = a.v.trim(); greetingStyle = a.s; }
       if (a.t === "pin" && !pins.includes(a.v)) pins.push(a.v);
       if (a.t === "hide") hidden.add(a.v);
     }
@@ -60,7 +93,7 @@ export function applyRules(rules: SmartRule[] | undefined, v: Visitor, blocks: B
   const visible = sorted.filter((b) => !hidden.has(b.id));
   const top = pins.map((id) => visible.find((b) => b.id === id)).filter((b): b is BlockRow => !!b);
   const rest = visible.filter((b) => !top.includes(b));
-  return { greeting, blocks: [...top, ...rest].map((b, i) => ({ ...b, position: i })), matched };
+  return { greeting, greetingStyle, blocks: [...top, ...rest].map((b, i) => ({ ...b, position: i })), matched };
 }
 
 const ABBR: Record<string, string> = { ig: "Instagram", tt: "TikTok", yt: "YouTube", tw: "X", x: "X", fb: "Facebook", wa: "WhatsApp", li: "LinkedIn", sc: "Snapchat", tg: "Telegram" };

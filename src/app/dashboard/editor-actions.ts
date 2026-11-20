@@ -174,7 +174,13 @@ export async function updateBlock(id: string, patch: BlockPatch): Promise<Result
   pick("font", (v) => v in FONTS);
   pick("shadow", (v) => ["none", "soft", "hard"].includes(v));
   pick("hsize", (v) => ["s", "m", "l"].includes(v));
-  pick("align", (v) => ["left", "centre"].includes(v));
+  pick("align", (v) => ["left", "centre", "right"].includes(v));
+  // a note's text (Figma "Note · Style")
+  pick("tsize", (v) => ["s", "m", "l", "xl"].includes(v));
+  pick("weight", (v) => ["regular", "bold"].includes(v));
+  pick("italic", (v) => v === "1");
+  pick("qmark", (v) => v === "off");
+  pick("border", (v) => ["thin", "thick"].includes(v));
 
   if (block.kind === "link" && block.link_id) {
     const linkPatch: Record<string, string> = {};

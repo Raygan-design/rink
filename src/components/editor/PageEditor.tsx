@@ -496,7 +496,7 @@ export function PageEditor({
     />
   );
 
-  const smartPanel = <SmartPanel rules={rules} onRules={changeRules} blocks={blocks} suggestion={suggestion} cap={ruleCap} />;
+  const smartPanel = <SmartPanel rules={rules} onRules={changeRules} blocks={blocks} suggestion={suggestion} cap={ruleCap} theme={page.theme} />;
   const smartView = mode === "smart" ? previewFor(rules, visitor, blocks) : null;
 
   const designPanel = <DesignPanel page={page} onLayout={(l) => patchPage({ layout: l }, "design")} onTheme={patchTheme} track={track} />;
@@ -559,7 +559,7 @@ export function PageEditor({
             {/* the page is laid out at real phone width (390) and shrunk to fit the 340 frame, as in Figma B1 */}
             <div ref={pageRoot} className={cx("edit-canvas grid lg:min-h-[847px] lg:w-[390px] lg:overflow-hidden lg:rounded-[43px] lg:[zoom:0.8308]", smartView ? "min-h-[560px] overflow-hidden rounded-[27px]" : "min-h-[calc(100dvh-170px)]")} onClick={(e) => e.stopPropagation()}>
               {smartView
-                ? <PublicPage page={page} blocks={smartView.blocks} greeting={smartView.greeting} preview />
+                ? <PublicPage page={page} blocks={smartView.blocks} greeting={smartView.greeting} greetingStyle={smartView.greetingStyle} preview />
                 : <PublicPage page={page} blocks={blocks} preview edit={edit} />}
             </div>
           </div>
@@ -1072,6 +1072,7 @@ function StylePanel({ block: b, layout, onPatch, track, finding = false, onFind 
         {(bg || fg) && <button type="button" onClick={() => onPatch({ data: { bg: "", fg: "" } })} className="text-xs font-semibold text-accent">Reset to theme</button>}
       </div>
       <CardFont b={b} onPatch={onPatch} />
+      {b.kind === "note" && <NoteText b={b} onPatch={onPatch} />}
       <CardShadow b={b} onPatch={onPatch} />
     </div>
   );
@@ -1115,6 +1116,32 @@ function CardShadow({ b, onPatch }: { b: BlockRow; onPatch: (p: BlockPatch) => v
 }
 
 /** Headings get their own small set: colour, font, size and where they sit. */
+/** A note's text: size, alignment, weight, italic, quote mark and border (Figma "Note · Style"). */
+function NoteText({ b, onPatch }: { b: BlockRow; onPatch: (p: BlockPatch) => void }) {
+  const seg = (on: boolean) => cx("min-h-10 flex-1 rounded-[10px] border text-[13px]", on ? "border-ink bg-ink font-semibold text-white" : "border-line bg-surface font-medium hover:bg-app");
+  const look = b.data.look || "quote";
+  const size = b.data.tsize || "m";
+  const align = b.data.align || (look === "quote" ? "centre" : "left");
+  const weight = b.data.weight || (look === "plain" ? "regular" : "bold");
+  const row = (label: string, opts: readonly (readonly [string, string])[], now: string, key: string) => (
+    <div>
+      <p className="mb-2 text-xs font-semibold">{label}</p>
+      <div className="flex gap-2">{opts.map(([k, l]) => <button key={k} type="button" aria-pressed={now === k} onClick={() => onPatch({ data: { [key]: k } })} className={seg(now === k)}>{l}</button>)}</div>
+    </div>
+  );
+  return (
+    <div className="space-y-4">
+      <p className="text-xs font-semibold">Text <span className="font-normal text-muted">how the words look</span></p>
+      {row("Size", [["s", "S"], ["m", "M"], ["l", "L"], ["xl", "XL"]], size, "tsize")}
+      {row("Align", [["left", "Left"], ["centre", "Centre"], ["right", "Right"]], align, "align")}
+      {row("Weight", [["regular", "Regular"], ["bold", "Bold"]], weight, "weight")}
+      {row("Italic", [["", "Off"], ["1", "On"]], b.data.italic === "1" ? "1" : "", "italic")}
+      {look === "quote" && row("Quote mark", [["", "Show"], ["off", "Hide"]], b.data.qmark === "off" ? "off" : "", "qmark")}
+      {row("Border", [["", "None"], ["thin", "Thin"], ["thick", "Thick"]], b.data.border || "", "border")}
+    </div>
+  );
+}
+
 function HeadingStyle({ b, onPatch }: { b: BlockRow; onPatch: (p: BlockPatch) => void }) {
   const seg = (on: boolean) => cx("flex-1 rounded-[10px] border py-2 text-[13px]", on ? "border-ink bg-ink font-semibold text-white" : "border-line bg-surface font-medium hover:bg-app");
   const size = b.data.hsize || "m", align = b.data.align || "left";

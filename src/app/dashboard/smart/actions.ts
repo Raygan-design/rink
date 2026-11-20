@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { COUNTRIES, SOURCES, type Action, type Cond, type SmartRule } from "@/lib/smart";
+import { cleanMsgStyle, COUNTRIES, SOURCES, type Action, type Cond, type SmartRule } from "@/lib/smart";
+import { FONTS } from "@/lib/font-stacks";
 import { friendlyDbError, getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
 import { requirePage } from "@/lib/session";
 
@@ -21,7 +22,7 @@ export async function saveRules(rules: SmartRule[]): Promise<{ ok: true } | { ok
       ((c.t === "before" || c.t === "after") && iso(c.v)) || (c.t === "returning" && (c.v === "yes" || c.v === "no")));
     const then: Action[] = r.then.slice(0, 6).filter((a) =>
       (a.t === "greeting" && a.v.trim().length > 0) || ((a.t === "pin" || a.t === "hide") && ids.has(a.v)))
-      .map((a) => (a.t === "greeting" ? { t: "greeting" as const, v: a.v.trim().slice(0, 140) } : a));
+      .map((a) => (a.t === "greeting" ? { t: "greeting" as const, v: a.v.trim().slice(0, 140), ...(cleanMsgStyle(a.s, Object.keys(FONTS)) ? { s: cleanMsgStyle(a.s, Object.keys(FONTS)) } : {}) } : a));
     if (!then.length) continue;
     clean.push({ id: String(r.id).slice(0, 12), enabled: !!r.enabled, when, then });
   }

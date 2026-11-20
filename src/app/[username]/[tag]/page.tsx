@@ -31,5 +31,5 @@ export default async function PublicTagged({ params, searchParams }: { params: P
   after(() => logView(data.page.id, meta));
   const visitor = await currentVisitor(data.page.id, { tag: meta.bio_tag, ref: q.ref ?? q.utm_source });
   const smart = applyRules(data.page.smart_rules, visitor, data.blocks);
-  return <PublicPage page={data.page} blocks={smart.blocks} tag={meta.bio_tag ?? undefined} greeting={smart.greeting} />;
+  return <PublicPage page={data.page} blocks={smart.blocks} tag={meta.bio_tag ?? undefined} greeting={smart.greeting} greetingStyle={smart.greetingStyle} />;
 }

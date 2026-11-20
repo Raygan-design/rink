@@ -4,9 +4,11 @@ import { useState } from "react";
 import { Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
 import {
   applyRules, blockLabel, COUNTRIES, countryLabel, newRuleId, SOURCES,
-  type Action, type Cond, type SmartRule,
+  type Action, type Cond, type MsgStyle, type SmartRule,
 } from "@/lib/smart";
-import type { BlockRow } from "@/lib/types";
+import { SmartMessage } from "@/components/public/SmartMessage";
+import { FONTS } from "@/lib/font-stacks";
+import type { BlockRow, PageRow } from "@/lib/types";
 import { cx } from "@/lib/utils";
 
 const fmtWhen = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -51,8 +53,12 @@ export function PreviewAs({ v, onChange, matched }: { v: Visitor; onChange: (v: 
 
 /** The Smart tab of the editor: rules written as sentences. */
 export function SmartPanel({
-  rules, onRules, blocks, suggestion, cap,
-}: { rules: SmartRule[]; onRules: (r: SmartRule[]) => void; blocks: BlockRow[]; suggestion: { source: string; pct: number } | null; cap: number | null }) {
+  rules, onRules, blocks, suggestion, cap, theme,
+}: {
+  rules: SmartRule[]; onRules: (r: SmartRule[]) => void; blocks: BlockRow[]; suggestion: { source: string; pct: number } | null; cap: number | null;
+  /** the page's theme, so a message's preview looks the way it will on the page */
+  theme?: PageRow["theme"];
+}) {
   const [editing, setEditing] = useState<SmartRule | null>(null);
   const label = (id: string) => { const b = blocks.find((x) => x.id === id); return b ? blockLabel(b) : "a card that was deleted"; };
   const full = cap !== null && rules.length >= cap;
@@ -76,7 +82,13 @@ export function SmartPanel({
           <button type="button" onClick={() => setEditing(r)} className="block w-full space-y-1.5 text-left text-[14px] leading-relaxed">
             <p>When someone {r.when.length === 0 ? <Chip>visits</Chip> : r.when.map((c, i) => <span key={i}>{i > 0 && " and "}<Chip>{condText(c).replace(/^Comes from/, "comes from").replace(/^Is in/, "is in").replace(/^Has visited before/, "has visited before").replace(/^First visit/, "is here for the first time")}</Chip></span>)}</p>
             {r.then.map((a, i) => (
-              <p key={i}>{i === 0 ? "then " : "and "}{a.t === "greeting" ? <>say <b className="font-semibold">“{a.v}”</b></> : a.t === "pin" ? <>pin <b className="font-semibold">{label(a.v)}</b> to the top</> : <>hide <b className="font-semibold">{label(a.v)}</b></>}</p>
+              <div key={i}>
+                <p>{i === 0 ? "then " : "and "}{a.t === "greeting" ? <>say <b className="font-semibold">“{a.v}”</b></> : a.t === "pin" ? <>pin <b className="font-semibold">{label(a.v)}</b> to the top</> : <>hide <b className="font-semibold">{label(a.v)}</b></>}</p>
+                {/* how the message will look on the page */}
+                {a.t === "greeting" && theme && a.v.trim() && (
+                  <div className="mt-2 rounded-xl p-2.5" style={{ background: theme.bg }}><SmartMessage text={a.v} s={a.s} theme={theme} /></div>
+                )}
+              </div>
             ))}
             <span className="block pt-1 text-xs font-semibold text-accent">Edit rule</span>
           </button>
@@ -119,7 +131,7 @@ export function SmartPanel({
 
       <p className="text-[11px] leading-relaxed text-muted">We work out where visitors come from using the link they tapped, the app they opened it in, and where they clicked from. Some apps (like WhatsApp on iPhone) hide this, so for those share your tagged link under <b>Links → Link tracking</b>. We never store anyone’s IP address.</p>
 
-      {editing && <RuleModal rule={editing} blocks={blocks} onClose={() => setEditing(null)} onSave={save} />}
+      {editing && <RuleModal rule={editing} blocks={blocks} theme={theme} onClose={() => setEditing(null)} onSave={save} />}
     </div>
   );
 }
@@ -151,7 +163,7 @@ const toLocal = (iso: string) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 };
 
-function RuleModal({ rule, blocks, onClose, onSave }: { rule: SmartRule; blocks: BlockRow[]; onClose: () => void; onSave: (r: SmartRule) => void }) {
+function RuleModal({ rule, blocks, theme, onClose, onSave }: { rule: SmartRule; blocks: BlockRow[]; theme?: PageRow["theme"]; onClose: () => void; onSave: (r: SmartRule) => void }) {
   const [when, setWhen] = useState<Cond[]>(rule.when);
   const [then, setThen] = useState<Action[]>(rule.then.length ? rule.then : [{ t: "greeting", v: "" }]);
   const [err, setErr] = useState("");
@@ -200,14 +212,20 @@ function RuleModal({ rule, blocks, onClose, onSave }: { rule: SmartRule; blocks:
           <p className="mb-3 flex items-center gap-2 text-sm font-semibold"><span className="rounded-md bg-accent px-2 py-0.5 text-[11px] font-bold text-white">THEN</span> show…</p>
           <div className="space-y-2">
             {then.map((a, i) => (
-              <div key={i} className="flex items-center gap-2 rounded-xl bg-surface p-2.5">
+              <div key={i} className="rounded-xl bg-surface p-2.5">
+              <div className="flex items-center gap-2">
                 <span className="w-28 shrink-0 pl-1 text-[13px] font-semibold text-muted">{a.t === "greeting" ? "Greeting" : a.t === "pin" ? "Pin to top" : "Hide"}</span>
                 {a.t === "greeting"
-                  ? <input className={input} value={a.v} maxLength={140} placeholder="Hey TikTok, here's the video you came from" onChange={(e) => setThen(then.map((x, j) => (j === i ? { t: "greeting", v: e.target.value } : x)))} />
+                  ? <input className={input} value={a.v} maxLength={140} placeholder="Hey TikTok, here's the video you came from" onChange={(e) => setThen(then.map((x, j) => (j === i ? { ...x, t: "greeting", v: e.target.value } as Action : x)))} />
                   : <select className={input} value={a.v} onChange={(e) => setThen(then.map((x, j) => (j === i ? { t: a.t, v: e.target.value } as Action : x)))}>
                       {blocks.map((b) => <option key={b.id} value={b.id}>{blockLabel(b)}</option>)}
                     </select>}
                 <button type="button" aria-label="Remove action" onClick={() => setThen(then.filter((_, j) => j !== i))} className="rounded-lg p-1.5 text-muted hover:text-ink"><X size={16} /></button>
+              </div>
+              {a.t === "greeting" && (
+                <MessageStyle text={a.v} s={a.s ?? {}} theme={theme}
+                  onChange={(st) => setThen(then.map((x, j) => (j === i ? { t: "greeting", v: a.v, s: st } : x)))} />
+              )}
               </div>
             ))}
           </div>
@@ -231,5 +249,70 @@ function Adder({ label, options, onPick }: { label: string; options: { key: stri
       <option value="">+ {label}</option>
       {options.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
     </select>
+  );
+}
+
+/**
+ * "Message style" under a Smart message (Figma: rule dialog): a live preview in
+ * the page's own colours, then the look, size, alignment, colours and font.
+ * Nothing chosen means it follows the theme.
+ */
+const MSG_LOOKS: [NonNullable<MsgStyle["look"]>, string][] = [["soft", "Soft"], ["solid", "Solid"], ["outline", "Outline"], ["dark", "Dark"], ["plain", "Plain text"]];
+const MSG_BG = ["#FF5A36", "#14130F", "#FFFFFF", "#FFE9E3", "#1ED760", "#3B82F6", "#8B5CF6", "#F59E0B"];
+const MSG_FG = ["#14130F", "#FFFFFF", "#FF5A36", "#3B82F6"];
+
+function MessageStyle({ text, s, theme, onChange }: { text: string; s: MsgStyle; theme?: PageRow["theme"]; onChange: (s: MsgStyle) => void }) {
+  const set = (p: Partial<MsgStyle>) => {
+    const next: MsgStyle = { ...s, ...p };
+    for (const k of Object.keys(next) as (keyof MsgStyle)[]) if (!next[k]) delete next[k];
+    onChange(next);
+  };
+  const chip = (on: boolean) => cx("min-h-9 rounded-full px-3 text-[13px] font-semibold", on ? "bg-ink text-white" : "border border-line bg-surface hover:bg-app");
+  const row = "flex flex-wrap items-center gap-1.5";
+  const label = "w-full text-xs font-semibold text-muted sm:w-20";
+  const dot = (c: string, on: boolean, pick: () => void, name: string) => (
+    <button key={c} type="button" onClick={pick} aria-label={name} aria-pressed={on}
+      className={cx("h-8 w-8 rounded-full border", on ? "ring-2 ring-ink ring-offset-2" : "border-line")} style={{ background: c }} />
+  );
+  return (
+    <div className="mt-3 space-y-3 border-t border-line pt-3">
+      <p className="text-[13px] font-semibold">Message style <span className="font-normal text-muted">leave it to follow your page</span></p>
+      {theme && (
+        <div className="rounded-xl p-3" style={{ background: theme.bg }}>
+          <SmartMessage text={text.trim() || "Your message shows here"} s={s} theme={theme} />
+        </div>
+      )}
+      <div className={row}><span className={label}>Look</span>
+        {MSG_LOOKS.map(([k, l]) => <button key={k} type="button" onClick={() => set({ look: k === "soft" ? undefined : k })} aria-pressed={(s.look ?? "soft") === k} className={chip((s.look ?? "soft") === k)}>{l}</button>)}
+      </div>
+      <div className={row}><span className={label}>Size</span>
+        {([["s", "Small"], ["m", "Medium"], ["l", "Large"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => set({ size: k === "m" ? undefined : k })} aria-pressed={(s.size ?? "m") === k} className={chip((s.size ?? "m") === k)}>{l}</button>)}
+      </div>
+      <div className={row}><span className={label}>Align</span>
+        {([["left", "Left"], ["centre", "Centre"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => set({ align: k === "left" ? undefined : k })} aria-pressed={(s.align ?? "left") === k} className={chip((s.align ?? "left") === k)}>{l}</button>)}
+      </div>
+      {s.look !== "plain" && (
+        <div className={row}><span className={label}>Background</span>
+          <button type="button" onClick={() => set({ bg: undefined })} aria-pressed={!s.bg} className={chip(!s.bg)}>Theme</button>
+          {MSG_BG.map((c) => dot(c, s.bg?.toLowerCase() === c.toLowerCase(), () => set({ bg: c }), `Background ${c}`))}
+          <label className="relative h-8 w-8 cursor-pointer overflow-hidden rounded-full border border-line" style={{ background: "conic-gradient(red, yellow, lime, cyan, blue, magenta, red)" }} aria-label="Pick any background colour">
+            <input type="color" value={s.bg ?? "#ffffff"} onChange={(e) => set({ bg: e.target.value })} className="absolute inset-0 cursor-pointer opacity-0" />
+          </label>
+        </div>
+      )}
+      <div className={row}><span className={label}>Text</span>
+        <button type="button" onClick={() => set({ fg: undefined })} aria-pressed={!s.fg} className={chip(!s.fg)}>Theme</button>
+        {MSG_FG.map((c) => dot(c, s.fg?.toLowerCase() === c.toLowerCase(), () => set({ fg: c }), `Text ${c}`))}
+        <label className="relative h-8 w-8 cursor-pointer overflow-hidden rounded-full border border-line" style={{ background: "conic-gradient(red, yellow, lime, cyan, blue, magenta, red)" }} aria-label="Pick any text colour">
+          <input type="color" value={s.fg ?? "#14130f"} onChange={(e) => set({ fg: e.target.value })} className="absolute inset-0 cursor-pointer opacity-0" />
+        </label>
+      </div>
+      <div className={row}><span className={label}>Font</span>
+        <select value={s.font ?? ""} onChange={(e) => set({ font: e.target.value || undefined })} aria-label="Font" className="min-h-9 rounded-full border border-line bg-surface px-3 text-[13px] font-semibold">
+          <option value="">Theme font</option>
+          {Object.entries(FONTS).map(([k, f]) => <option key={k} value={k}>{f.label}</option>)}
+        </select>
+      </div>
+    </div>
   );
 }

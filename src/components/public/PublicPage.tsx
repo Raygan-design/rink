@@ -9,6 +9,8 @@ import { hostOf, readableOn } from "@/lib/utils";
 import { BRAND, BrandGlyph, BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
 import { Countdown, type CountdownStyle } from "@/components/public/Countdown";
 import { SeenMarker } from "@/components/public/SeenMarker";
+import { SmartMessage } from "@/components/public/SmartMessage";
+import type { MsgStyle } from "@/lib/smart";
 import { embedFor } from "@/lib/embeds";
 import { videoThumb } from "@/lib/thumbs";
 
@@ -23,6 +25,8 @@ interface Props {
   preview?: boolean;
   /** Smart page: a note for this visitor, shown above the links */
   greeting?: string;
+  /** how the Smart message looks; unset follows the theme */
+  greetingStyle?: MsgStyle;
   /** inside the editor: cards can be tapped to edit them, hidden ones still show */
   edit?: EditMode;
 }
@@ -200,11 +204,16 @@ export function Tile({ b, variant, page, tag, preview, edit, stacked }: {
       const style = b.data.look || "quote";
       if (style === "highlight") { bg = t.accent; fg = readableOn(t.accent); }
       else { bg = t.button; fg = t.buttonText; }
-      const centred = style === "quote";
+      // The note's own text settings (Figma "Note · Style"); unset keeps the look's defaults.
+      const align = b.data.align || (style === "quote" ? "centre" : "left");
+      const bold = b.data.weight ? b.data.weight === "bold" : style !== "plain";
+      const sizePx = ({ s: 14, m: 17, l: 22, xl: 28 } as Record<string, number>)[b.data.tsize] ?? (style === "plain" ? 15 : 17);
+      const quoteMark = style === "quote" && b.data.qmark !== "off";
       body = (
-        <div className={["flex h-full flex-col justify-center gap-1", centred ? "items-center text-center" : ""].join(" ")}>
-          {centred && <span className="text-[38px] font-bold leading-none" style={{ color: t.accent, opacity: 0.32 }}>&ldquo;</span>}
-          <p className={centred || style === "highlight" ? "text-[17px] font-bold leading-snug" : "text-[15px] font-medium leading-snug"}>{b.data.text || title}</p>
+        <div className={["flex h-full flex-col justify-center gap-1", align === "centre" ? "items-center text-center" : align === "right" ? "items-end text-right" : "items-start text-left"].join(" ")}>
+          {quoteMark && <span className="font-bold leading-none" style={{ color: t.accent, opacity: 0.32, fontSize: Math.round(sizePx * 2.2) }}>&ldquo;</span>}
+          <p className={["whitespace-pre-line break-words leading-snug", bold ? "font-bold" : "font-medium", b.data.italic === "1" ? "italic" : ""].join(" ")}
+            style={{ fontSize: sizePx, letterSpacing: sizePx >= 22 ? "-0.02em" : undefined }}>{b.data.text || title}</p>
           {b.data.subtitle && <p className="text-xs opacity-65">{b.data.subtitle}</p>}
         </div>
       );
@@ -278,6 +287,9 @@ export function Tile({ b, variant, page, tag, preview, edit, stacked }: {
   if (ownFg) { style.color = ownFg; }
   const ownFont = cardFont(b);
   if (ownFont) style.fontFamily = ownFont;
+  if (b.kind === "note" && (b.data.border === "thin" || b.data.border === "thick")) {
+    style.border = `${b.data.border === "thick" ? 3 : 1.5}px solid color-mix(in srgb, currentColor 35%, transparent)`;
+  }
   // Button style and shadow follow the theme for the "themed" tiles (links).
   if (b.kind === "link" && look !== "bold" && !ownBg) {
     if (t.btnStyle === "outline") { style.background = "transparent"; style.border = `2px solid ${t.buttonText}`; }
@@ -345,7 +357,7 @@ export function pageBackground(t: PageRow["theme"]) {
     : t.bg;
 }
 
-export function PublicPage({ page, blocks, tag, preview, greeting, edit }: Props) {
+export function PublicPage({ page, blocks, tag, preview, greeting, greetingStyle, edit }: Props) {
   const t = page.theme;
   // the editor shows every card (hidden ones dimmed) in the order it holds them
   const live = edit ? blocks : blocks.filter((b) => isLive(b)).sort((a, b) => a.position - b.position);
@@ -438,11 +450,7 @@ export function PublicPage({ page, blocks, tag, preview, greeting, edit }: Props
             })}
           </div>
         )}
-        {greeting && (
-          <div className="mb-3 rounded-2xl px-4 py-3.5 text-[14px] font-semibold leading-snug" style={{ background: `color-mix(in srgb, ${t.accent} 18%, ${t.bg})`, color: textOnBg, borderRadius: Math.min(t.radius, 22) }}>
-            {greeting}
-          </div>
-        )}
+        {greeting && <SmartMessage text={greeting} s={greetingStyle} theme={t} className="mb-3" />}
         {content}
         {!preview && page.id && <SeenMarker pageId={page.id} />}
         <footer className={["mt-10 text-center text-[11px] font-medium opacity-50", preview ? "" : "md:hidden"].join(" ")}>Made with {SITE.displayName}</footer>
