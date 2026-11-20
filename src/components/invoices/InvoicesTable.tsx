@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Ban, Check, CheckSquare, Copy, ExternalLink, MoreHorizontal, Pencil, Search, Trash2, X } from "lucide-react";
+import { Ban, Check, CheckSquare, Copy, ExternalLink, MoreHorizontal, Pencil, ReceiptText, Search, Trash2, X } from "lucide-react";
 import { cancelInvoice, duplicateInvoice } from "@/app/dashboard/invoices/actions";
 import { DeleteInvoice } from "@/components/invoices/DeleteInvoice";
 import { DeleteMany } from "@/components/invoices/DeleteMany";
@@ -60,12 +60,15 @@ function RowMenu({ r, base, demo }: { r: InvoiceListRow; base: string; demo?: bo
   );
 }
 
-export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back }: {
+export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, emptyTitle, emptyActions }: {
   rows: InvoiceListRow[]; currency: Currency; base: string; demo?: boolean;
   /** paid all time, for "your totals go down" when deleting several */
   allTime?: number;
   /** where to come back to after deleting several (keeps the period) */
   back?: string;
+  /** when the period has none: "No invoices in October", and its buttons */
+  emptyTitle?: string;
+  emptyActions?: ReactNode;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
@@ -84,34 +87,45 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back }:
   const out = same.reduce((s, r) => s + r.left, 0);
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
-        {/* on a phone the chips are one row you can swipe */}
-        <div className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+    // the list is one card (Figma F2): a header with the title, search and Select,
+    // the filter tabs in one line, then the rows
+    <section className="flex min-w-0 flex-col rounded-[20px] border border-line bg-surface">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 px-4 py-3.5 md:px-5">
+        {selecting && picked.size > 0 ? (
+          // choosing several: the header turns into what you can do with them (computer)
+          <div className="hidden min-w-0 flex-1 items-center gap-1.5 md:flex">
+            <span className="text-[15px] font-semibold">{picked.size} selected</span>
+            <button type="button" onClick={() => setPicked(new Set(shown.map((r) => r.id)))} className="rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-muted hover:bg-app hover:text-ink">Select all {shown.length}</button>
+            <button type="button" onClick={() => setPicked(new Set())} className="rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-muted hover:bg-app hover:text-ink">Clear</button>
+            <button type="button" onClick={() => setAsking(true)} className="ml-1 inline-flex h-9 items-center gap-1.5 rounded-xl bg-danger px-3.5 text-[13px] font-semibold text-white hover:brightness-95"><Trash2 size={15} /> Delete {picked.size}</button>
+          </div>
+        ) : null}
+        <div className={cx("min-w-0 flex-1 items-center gap-2", selecting && picked.size > 0 ? "flex md:hidden" : "flex")}>
+          <h2 className="text-[15px] font-semibold">Invoices</h2>
+          <span className="rounded-full bg-subtle px-2 py-0.5 text-xs font-semibold text-muted">{count("all")}</span>
+        </div>
+        <label className="relative order-last w-full sm:order-none sm:w-[240px]">
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or number" aria-label="Search invoices"
+            className="h-9 w-full rounded-xl border border-line bg-surface pl-9 pr-3 text-[13px] placeholder:text-muted focus:border-ink" />
+        </label>
+        <button type="button" onClick={() => (selecting ? stopSelecting() : setSelecting(true))} aria-pressed={selecting}
+            className={cx("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-semibold", selecting ? "border-ink bg-ink text-white" : "border-line bg-surface hover:bg-app")}>
+            {selecting ? <><X size={14} /> Done</> : <><CheckSquare size={14} /> Select</>}
+          </button>
+      </div>
+      {/* the filters: one line, swipe on a phone */}
+      <div className="swipe-row gap-1.5 border-t border-line px-4 py-2.5 md:px-5">
         {FILTERS.filter(([f]) => f !== "cancelled" || count(f) > 0).map(([f, label]) => (
           <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f}
-            className={cx("inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px]", filter === f ? "border-ink bg-ink text-white" : "border-line bg-surface hover:bg-app")}>
-            <span className="font-semibold">{label}</span><span className={filter === f ? "text-white" : "text-muted"}>{count(f)}</span>
+            className={cx("inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px]", filter === f ? "bg-ink text-white" : "text-muted hover:bg-app hover:text-ink")}>
+            <span className="font-semibold">{label}</span><span className={filter === f ? "text-white/70" : "text-muted"}>{count(f)}</span>
           </button>
         ))}
-        <button type="button" onClick={() => (selecting ? stopSelecting() : setSelecting(true))} aria-pressed={selecting}
-          className={cx("inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-semibold sm:hidden", selecting ? "border-ink bg-ink text-white" : "border-line bg-surface")}>
-          {selecting ? <><X size={14} /> Done</> : <><CheckSquare size={14} /> Select</>}
-        </button>
-        </div>
-        <button type="button" onClick={() => (selecting ? stopSelecting() : setSelecting(true))} aria-pressed={selecting}
-          className={cx("hidden h-[34px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-semibold sm:order-last sm:inline-flex", selecting ? "border-ink bg-ink text-white" : "border-line bg-surface hover:bg-app")}>
-          {selecting ? <><X size={14} /> Done</> : <><CheckSquare size={14} /> Select</>}
-        </button>
-        <label className="relative w-full sm:ml-auto sm:w-[217px]">
-          <Search size={15} className="pointer-events-none absolute left-[13px] top-1/2 -translate-y-1/2 text-muted" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or number" aria-label="Search invoices"
-            className="h-[34px] w-full rounded-full border border-line bg-surface pl-9 pr-3.5 text-[13px] placeholder:text-muted focus:border-ink" />
-        </label>
       </div>
 
-      <div className="rounded-[20px] border border-line bg-surface">
-        <div className={cx("hidden h-[38px] items-center gap-3 rounded-t-[20px] bg-app px-[18px] text-xs font-medium text-muted lg:grid", COLS)}>
+      <div>
+        <div className={cx("hidden h-[38px] items-center gap-3 border-t border-line bg-app px-[18px] text-xs font-medium text-muted lg:grid", COLS)}>
           {selecting
             ? <label className="flex cursor-pointer items-center gap-2.5"><input type="checkbox" aria-label="Select all shown" className="h-4 w-4 accent-ink"
                 checked={shown.length > 0 && shown.every((r) => picked.has(r.id))}
@@ -119,10 +133,18 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back }:
             : <span>Invoice</span>}
           <span>Amount</span><span>Due</span><span>Status</span><span />
         </div>
-        {shown.length === 0 && <p className="px-5 py-10 text-center text-sm text-muted">{rows.length ? "No invoices match." : "No invoices in this period. Pick another month, or All time."}</p>}
+        {shown.length === 0 && (rows.length ? <p className="border-t border-line px-5 py-10 text-center text-sm text-muted">No invoices match.</p> : (
+          // nothing in this period (Figma F2 · empty month)
+          <div className="flex flex-col items-center gap-2 border-t border-line px-6 py-12 text-center">
+            <span className="grid h-12 w-12 place-items-center rounded-full bg-accent-soft text-accent"><ReceiptText size={22} /></span>
+            <p className="text-sm font-semibold">{emptyTitle ?? "No invoices here yet"}</p>
+            <p className="max-w-[300px] text-xs text-muted">Make one, or look at another period.</p>
+            {emptyActions && <div className="mt-2 flex flex-wrap justify-center gap-2">{emptyActions}</div>}
+          </div>
+        ))}
         <ul>
           {shown.map((r, i) => (
-            <li key={r.id} className={cx("group relative has-[[aria-expanded=true]]:z-30 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-3.5 row-tap lg:min-h-16 lg:px-[18px] lg:py-[15px]", COLS, i > 0 && "border-t border-line", i === 0 && "max-lg:rounded-t-[20px]")}>
+            <li key={r.id} className={cx("group relative has-[[aria-expanded=true]]:z-30 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-3.5 row-tap lg:min-h-16 lg:px-[18px] lg:py-[15px]", COLS, "border-t border-line")}>
               {selecting
                 ? <button type="button" onClick={() => toggle(r.id)} aria-pressed={picked.has(r.id)} aria-label={`Select ${r.number}`} className="absolute inset-0" />
                 : <Link href={r.href} aria-label={`Open ${r.number}`} className="absolute inset-0" />}
@@ -157,8 +179,8 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back }:
           ))}
         </ul>
         {selecting && (
-          // the selection bar: above the tab bar on a phone, floating at the bottom on a computer
-          <div className="fixed left-1/2 z-40 flex w-[min(560px,calc(100vw-24px))] -translate-x-1/2 items-center gap-2 rounded-2xl bg-ink p-2 pl-4 text-white shadow-2xl"
+          // phones: the selection bar sits above the tab bar (a computer uses the card's header)
+          <div className="fixed left-1/2 z-40 flex md:hidden w-[min(560px,calc(100vw-24px))] -translate-x-1/2 items-center gap-2 rounded-2xl bg-ink p-2 pl-4 text-white shadow-2xl"
             style={{ bottom: "calc(var(--tabbar-h, 0px) + 12px)" }}>
             <span className="whitespace-nowrap text-sm font-semibold">{picked.size} selected</span>
             <button type="button" onClick={() => setPicked(new Set(shown.map((r) => r.id)))} className="min-h-10 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-semibold text-white/80 hover:bg-white/10">Select all {shown.length}</button>
@@ -178,6 +200,6 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back }:
           </p>
         )}
       </div>
-    </div>
+    </section>
   );
 }

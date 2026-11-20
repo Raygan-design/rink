@@ -1,46 +1,65 @@
 "use client";
 
-import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, Check, ChevronDown } from "lucide-react";
 import { cx } from "@/lib/utils";
 
-const CHOICES: [string, string][] = [["this-month", "This month"], ["last-month", "Last month"], ["3m", "3 months"], ["year", "This year"], ["all", "All time"]];
+const CHOICES: [string, string][] = [["this-month", "This month"], ["last-month", "Last month"], ["3m", "Last 3 months"], ["year", "This year"], ["all", "All time"]];
 
 /**
- * The period for the Invoices screen (Figma F2): This month · Last month ·
- * 3 months · This year · All time, or any month that has invoices. Everything
- * on the screen below follows it, except "Who still owes you".
+ * The period for the Invoices screen (Figma F2): what you're looking at on the
+ * left ("November 2026 · 4 invoices · GH₵1,650 in"), and a dropdown on the
+ * right to change it — the common periods, then any month that has invoices.
+ * Everything below follows it, except "Who still owes you".
  */
-export function PeriodBar({ base, current, label, count, months }: {
-  base: string; current: string; label: string; count: number;
+export function PeriodBar({ base, current, label, line, months }: {
+  base: string; current: string; label: string;
+  /** "4 invoices · GH₵1,650 in" */
+  line: string;
   months: { key: string; label: string }[];
 }) {
   const router = useRouter();
-  const href = (k: string) => (k === "this-month" ? base : `${base}?period=${k}`);
-  const picked = /^\d{4}-\d{2}$/.test(current);
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const go = (k: string) => { setOpen(false); router.push(k === "this-month" ? base : `${base}?period=${k}`, { scroll: false }); };
+  const named = CHOICES.find(([k]) => k === current)?.[1] ?? label;
+  const item = (k: string, l: string) => (
+    <button key={k} type="button" role="menuitemradio" aria-checked={current === k} onClick={() => go(k)}
+      className={cx("flex min-h-10 w-full items-center gap-2 rounded-[10px] px-3 text-left text-[13px] hover:bg-app", current === k ? "font-semibold" : "font-medium")}>
+      <span className="flex-1">{l}</span>{current === k && <Check size={15} className="text-accent" />}
+    </button>
+  );
   return (
-    <div className="mb-4 flex flex-col gap-2.5 md:flex-row md:items-center md:gap-3">
-      <div className="swipe-row -mx-5 gap-2 px-5 md:mx-0 md:px-0">
-        <div className="inline-flex shrink-0 rounded-xl border border-line bg-surface p-1">
-          {CHOICES.map(([k, l]) => (
-            <Link key={k} href={href(k)} scroll={false} aria-current={current === k ? "page" : undefined}
-              className={cx("whitespace-nowrap rounded-[9px] px-3 py-1.5 text-[13px]", current === k ? "bg-ink font-semibold text-white" : "font-medium text-muted hover:text-ink")}>{l}</Link>
-          ))}
-        </div>
-        <label className={cx("relative inline-flex h-[38px] shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-semibold", picked ? "border-ink bg-ink text-white" : "border-line bg-surface hover:bg-app")}>
-          <CalendarDays size={15} />
-          <span>{picked ? label : "Pick a month"}</span>
-          <select value={picked ? current : ""} aria-label="Pick a month" onChange={(e) => e.target.value && router.push(href(e.target.value), { scroll: false })}
-            className="absolute inset-0 cursor-pointer opacity-0">
-            <option value="">Pick a month</option>
-            {months.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
-          </select>
-        </label>
+    <div className="mb-4 flex items-center gap-3">
+      <div className="min-w-0 flex-1">
+        <h2 className="truncate font-display text-lg font-bold leading-6 md:text-xl">{label}</h2>
+        <p className="truncate text-xs text-muted md:text-[13px]">{line}</p>
       </div>
-      <p className="text-xs text-muted md:ml-auto">
-        <b className="font-semibold text-ink">{label}</b> · {count === 1 ? "1 invoice" : `${count} invoices`}
-      </p>
+      <div ref={box} className="relative shrink-0">
+        <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}
+          className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app">
+          <CalendarDays size={16} className="text-muted" /> {named} <ChevronDown size={15} className={cx("text-muted transition", open && "rotate-180")} />
+        </button>
+        {open && (
+          <div role="menu" className="absolute right-0 top-12 z-40 max-h-[70dvh] w-60 overflow-y-auto rounded-2xl border border-line bg-surface p-1.5 shadow-[0_12px_32px_rgba(20,19,15,0.14)]">
+            {CHOICES.map(([k, l]) => item(k, l))}
+            {months.length > 0 && <>
+              <div className="mx-2 my-1.5 border-t border-line" />
+              <p className="px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted">Pick a month</p>
+              {months.map((m) => item(m.key, m.label))}
+            </>}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

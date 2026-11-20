@@ -283,6 +283,8 @@ export interface PeriodSummary {
   owedCount: number;
   overdue: number;
   overdueCount: number;
+  /** days the oldest late one is past its due date */
+  oldestLate: number;
   /** money in and still owed per chart month */
   months: { key: string; label: string; total: number; owed: number; on: boolean }[];
   /** months that have invoices, newest first, for "Pick a month" */
@@ -301,14 +303,14 @@ export function summarizePeriod(invoices: InvoiceRow[], currency: Currency, key:
   const moneyIn = paidIn(p.from, p.to);
   const sent = sentIn(p.from, p.to);
   const sentTotal = round2(sent.reduce((s, i) => s + totals(i).total, 0));
-  let owed = 0, owedCount = 0, overdue = 0, overdueCount = 0;
+  let owed = 0, owedCount = 0, overdue = 0, overdueCount = 0, oldestLate = 0;
   for (const inv of sent) {
     const st = shownStatus(inv, today);
     if (st !== "sent" && st !== "overdue") continue;
     const left = Math.max(0, round2(totals(inv).total - paidSoFar(inv)));
     if (!left) continue;
     owed += left; owedCount++;
-    if (st === "overdue") { overdue += left; overdueCount++; }
+    if (st === "overdue") { overdue += left; overdueCount++; oldestLate = Math.max(oldestLate, daysBetween(inv.due_date!, today)); }
   }
   const hasPrev = p.prevFrom !== null;
   const prevSent = hasPrev ? sentIn(p.prevFrom, p.prevTo) : [];
@@ -328,7 +330,7 @@ export function summarizePeriod(invoices: InvoiceRow[], currency: Currency, key:
   return {
     period: p, moneyIn, moneyChange: hasPrev ? pctChange(moneyIn, paidIn(p.prevFrom, p.prevTo)) : null,
     sentCount: sent.length, sentTotal, sentChange: hasPrev ? pctChange(sent.length, prevSent.length) : null,
-    owed: round2(owed), owedCount, overdue: round2(overdue), overdueCount,
+    owed: round2(owed), owedCount, overdue: round2(overdue), overdueCount, oldestLate,
     months, months_with_invoices: keys.map((k) => ({ key: k, label: longMonth(k) })),
   };
 }
