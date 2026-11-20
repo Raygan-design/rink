@@ -18,7 +18,7 @@ const NO_PREVIEW = /(^|\.)(instagram\.com|facebook\.com|fb\.com|fb\.me|tiktok\.c
 
 /** True for an ordinary website where looking for a share picture makes sense. */
 export function wantsSitePreview(raw: string | null | undefined): boolean {
-  if (!raw) return false;
+  if (!raw || /^mailto:/i.test(raw.trim())) return false;
   try {
     const u = new URL(/^https?:\/\//i.test(raw.trim()) ? raw.trim() : `https://${raw.trim()}`);
     return !NO_PREVIEW.test(u.hostname.toLowerCase());

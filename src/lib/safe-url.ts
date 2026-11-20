@@ -12,8 +12,14 @@ const hostMatches = (host: string, list: Iterable<string>) => {
   return false;
 };
 
-/** Checks that cost nothing and need no database. Returns a message, or null when the address is fine. */
-export function checkDestination(raw: string): string | null {
+/**
+ * Checks that cost nothing and need no database. Returns a message, or null when the address is fine.
+ * `email` also accepts mailto:you@email.com, for Email cards on a page (never the public shortener).
+ */
+export function checkDestination(raw: string, { email = false }: { email?: boolean } = {}): string | null {
+  if (/^mailto:/i.test(raw.trim())) {
+    return email && /^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(raw.trim()) ? null : "That email address isn't valid.";
+  }
   let u: URL;
   try { u = new URL(raw); } catch { return "That link isn't valid."; }
   if (u.protocol !== "http:" && u.protocol !== "https:") return "That link isn't valid.";
@@ -53,9 +59,10 @@ export async function isBlockedDomain(raw: string): Promise<boolean> {
 }
 
 /** Both checks together, for anything that saves a destination. */
-export async function assertDestination(raw: string): Promise<string | null> {
-  const msg = checkDestination(raw);
+export async function assertDestination(raw: string, opts: { email?: boolean } = {}): Promise<string | null> {
+  const msg = checkDestination(raw, opts);
   if (msg) return msg;
+  if (/^mailto:/i.test(raw.trim())) return null;
   if (await isBlockedDomain(raw)) return "That website has been blocked on Rink because it was used for harm.";
   return null;
 }

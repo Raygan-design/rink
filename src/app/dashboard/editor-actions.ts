@@ -11,7 +11,7 @@ import { wantsSitePreview } from "@/lib/thumbs";
 import { requirePage } from "@/lib/session";
 import { LINK_PLATFORMS } from "@/lib/platforms";
 import type { BlockKind, BlockRow, BlockSize, Layout, Social, Theme } from "@/lib/types";
-import { isHttpUrl, normaliseUrl } from "@/lib/utils";
+import { isHttpUrl, isLinkUrl, normaliseUrl } from "@/lib/utils";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -71,7 +71,7 @@ export async function saveSocials(list: Social[]): Promise<Result> {
   const { supabase, page } = await requirePage();
   const known = new Set(LINK_PLATFORMS.map((p) => p.key));
   const clean = list
-    .filter((x) => known.has(x.platform) && isHttpUrl(x.url))
+    .filter((x) => known.has(x.platform) && isLinkUrl(x.url))
     .slice(0, 10)
     .map((x) => ({ platform: x.platform, url: x.url }));
   const { error } = await supabase.from("pages").update({ socials: clean }).eq("id", page.id);
@@ -119,7 +119,7 @@ async function nextPosition(supabase: Awaited<ReturnType<typeof requirePage>>["s
 export async function addLink(input: { url: string; title?: string; size?: BlockSize }): Promise<Result<{ block: BlockRow }>> {
   const { supabase, user, page } = await requirePage();
   const destination = normaliseUrl(input.url);
-  if (!isHttpUrl(destination)) return fail("That doesn't look like a link. Try instagram.com/you");
+  if (!isLinkUrl(destination)) return fail("That doesn't look like a link. Try instagram.com/you");
   const title = (input.title?.trim() || guessTitle(destination) || destination).slice(0, 80);
   const { link, error } = await insertShortLink(supabase, user.id, { title, destination });
   if (!link) return fail(error ?? "Couldn't add that link.");
@@ -181,8 +181,8 @@ export async function updateBlock(id: string, patch: BlockPatch): Promise<Result
     if (patch.title !== undefined) linkPatch.title = patch.title.slice(0, 80);
     if (patch.url !== undefined) {
       const dest = normaliseUrl(patch.url);
-      if (!isHttpUrl(dest)) return fail("That link isn't valid.");
-      const unsafe = await assertDestination(dest);
+      if (!isLinkUrl(dest)) return fail("That link isn't valid.");
+      const unsafe = await assertDestination(dest, { email: true });
       if (unsafe) return fail(unsafe);
       linkPatch.destination = dest;
       // a different address means the old website picture no longer fits

@@ -29,6 +29,11 @@ export const LINK_PLATFORMS: LinkPlatform[] = [
   { key: "soundcloud", label: "SoundCloud", abbr: "SC", color: "#FF5500", prefix: "soundcloud.com/", placeholder: "yourname" },
   { key: "telegram", label: "Telegram", abbr: "TG", color: "#229ED9", prefix: "t.me/", placeholder: "yourname" },
   { key: "github", label: "GitHub", abbr: "GH", color: "#14130F", prefix: "github.com/", placeholder: "yourname" },
+  { key: "substack", label: "Substack", abbr: "S", color: "#FF6719", prefix: "substack.com/@", placeholder: "yourname" },
+  // an email link opens their email app with your address filled in
+  { key: "email", label: "Email", abbr: "@", color: "#2F6FED", prefix: "", placeholder: "you@email.com" },
+  { key: "medium", label: "Medium", abbr: "M", color: "#14130F", prefix: "medium.com/@", placeholder: "yourname" },
+  { key: "reddit", label: "Reddit", abbr: "R", color: "#FF4500", prefix: "reddit.com/user/", placeholder: "yourname" },
 ];
 
 /** Shown as quick chips; the rest live under "More". */
@@ -43,6 +48,7 @@ export const platformByKey = (key: string) => LINK_PLATFORMS.find((p) => p.key =
 export function buildUrl(p: LinkPlatform, raw: string): string {
   const v = raw.trim();
   if (!v) return "";
+  if (p.key === "email") return `mailto:${v.replace(/^mailto:/i, "").replace(/\s+/g, "")}`;
   if (/^https?:\/\//i.test(v)) return v;
   if (p.key === "website" || !p.prefix) return `https://${v.replace(/^\/+/, "")}`;
   const host = p.prefix.split("/")[0];
@@ -54,6 +60,7 @@ export function buildUrl(p: LinkPlatform, raw: string): string {
 
 /** A friendly title: "YouTube" for YouTube, the site name for a website. */
 export function titleFor(p: LinkPlatform, raw: string): string {
+  if (p.key === "email") return "Email me";
   if (p.key !== "website") return p.label;
   return guessTitle(buildUrl(p, raw)) || "Website";
 }
@@ -66,6 +73,7 @@ export function isFullLink(v: string): boolean {
 
 /** Which platform a pasted link belongs to, if we know it. */
 export function detectPlatform(v: string): LinkPlatform | null {
+  if (/^mailto:|^[^\s@/]+@[^\s@/]+\.[a-z]{2,}$/i.test(v.trim())) return platformByKey("email");
   if (!isFullLink(v)) return null;
   const t = v.toLowerCase();
   return LINK_PLATFORMS.find((x) => x.prefix && t.includes(x.prefix.split("/")[0])) ?? null;

@@ -1,10 +1,13 @@
 import { Globe } from "lucide-react";
 import {
-  siApplemusic, siFacebook, siGithub, siInstagram, siPinterest, siSnapchat, siSoundcloud, siSpotify,
-  siTelegram, siThreads, siTiktok, siTwitch, siWhatsapp, siX, siYoutube,
+  siApplemusic, siFacebook, siGithub, siInstagram, siMedium, siPinterest, siReddit, siSnapchat, siSoundcloud, siSpotify,
+  siSubstack, siTelegram, siThreads, siTiktok, siTwitch, siWhatsapp, siX, siYoutube,
 } from "simple-icons";
 
 const LINKEDIN = "M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z";
+
+/** A plain envelope, for an email link. */
+const ENVELOPE = "M3.6 4h16.8A2.6 2.6 0 0 1 23 6.6v10.8a2.6 2.6 0 0 1-2.6 2.6H3.6A2.6 2.6 0 0 1 1 17.4V6.6A2.6 2.6 0 0 1 3.6 4zm.2 2.4 7.6 5.7a1 1 0 0 0 1.2 0l7.6-5.7a.6.6 0 0 0-.4-.2H4.2a.6.6 0 0 0-.4.2zm16.8 2.5-7 5.3a2.6 2.6 0 0 1-3.2 0l-7-5.3v8.5c0 .2.2.4.4.4h16.4c.2 0 .4-.2.4-.4z";
 
 /** Official brand glyphs (Simple Icons, CC0). */
 export const BRAND: Record<string, { path: string; hex: string }> = {
@@ -24,6 +27,10 @@ export const BRAND: Record<string, { path: string; hex: string }> = {
   soundcloud: { path: siSoundcloud.path, hex: "#FF5500" },
   telegram: { path: siTelegram.path, hex: "#26A5E4" },
   github: { path: siGithub.path, hex: "#14130F" },
+  substack: { path: siSubstack.path, hex: "#FF6719" },
+  email: { path: ENVELOPE, hex: "#2F6FED" },
+  medium: { path: siMedium.path, hex: "#14130F" },
+  reddit: { path: siReddit.path, hex: "#FF4500" },
 };
 
 const DARK_GLYPH = new Set(["snapchat"]); // Spotify is white on green, as in Figma
@@ -54,11 +61,13 @@ const HOSTS: [RegExp, string][] = [
   [/^wa\.me$|whatsapp\.com$/, "whatsapp"], [/^x\.com$|twitter\.com$/, "x"], [/facebook\.com$|^fb\.com$/, "facebook"],
   [/linkedin\.com$/, "linkedin"], [/snapchat\.com$/, "snapchat"], [/threads\.net$/, "threads"], [/pinterest\./, "pinterest"],
   [/twitch\.tv$/, "twitch"], [/spotify\.com$/, "spotify"], [/music\.apple\.com$/, "apple-music"], [/soundcloud\.com$/, "soundcloud"],
-  [/^t\.me$/, "telegram"], [/github\.com$/, "github"],
+  [/^t\.me$/, "telegram"], [/github\.com$/, "github"], [/substack\.com$/, "substack"], [/(^|\.)medium\.com$/, "medium"],
+  [/(^|\.)reddit\.com$|^redd\.it$/, "reddit"],
 ];
 
 /** Which brand a link belongs to, so its tile can show the real logo. */
 export function brandKeyForUrl(url: string): string | null {
+  if (/^mailto:/i.test(url.trim())) return "email";
   try {
     const host = new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).hostname.replace(/^www\./, "");
     return HOSTS.find(([re]) => re.test(host))?.[1] ?? null;

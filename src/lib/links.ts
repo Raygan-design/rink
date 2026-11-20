@@ -18,7 +18,8 @@ export async function insertShortLink(
   owner: string,
   input: NewLink,
 ): Promise<{ link?: LinkRow; error?: string }> {
-  const unsafe = await assertDestination(input.destination);
+  // an Email card can point at mailto:; the dashboard and the public shortener only ever pass web links
+  const unsafe = await assertDestination(input.destination, { email: true });
   if (unsafe) return { error: unsafe };
   const wanted = input.slug?.toLowerCase().trim();
   const attempts = wanted ? 1 : 6;

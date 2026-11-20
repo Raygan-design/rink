@@ -28,8 +28,8 @@ export const HandleInput = forwardRef<HTMLInputElement, Props>(function HandleIn
       {p.prefix && !full && <span className="shrink-0 select-none text-sm text-muted">{p.prefix}</span>}
       <input
         ref={ref} value={value} autoComplete="off" autoCapitalize="off" spellCheck={false}
-        inputMode={p.key === "whatsapp" ? "tel" : "url"} aria-label={`${p.label} handle or link`}
-        placeholder={p.prefix ? p.placeholder : "Paste a link"}
+        inputMode={p.key === "whatsapp" ? "tel" : p.key === "email" ? "email" : "url"} aria-label={`${p.label} handle or link`}
+        placeholder={p.prefix || p.key === "email" ? p.placeholder : "Paste a link"}
         onChange={(e) => onValue(e.target.value)}
         onPaste={(e) => {
           // a pasted link replaces whatever was typed, so the prefix is never doubled up

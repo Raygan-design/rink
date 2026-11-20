@@ -412,7 +412,10 @@ export function PublicPage({ page, blocks, tag, preview, greeting, edit }: Props
               const st = { background: t.button };
               return preview
                 ? <span key={i} className={cls} style={st}>{icon}</span>
-                : <a key={i} href={x.url} target="_blank" rel="noopener noreferrer" aria-label={x.platform} className={cls} style={st}>{icon}</a>;
+                : /^mailto:/i.test(x.url)
+                  // an email icon opens their email app, not a new tab
+                  ? <a key={i} href={x.url} aria-label="Email" className={cls} style={st}>{icon}</a>
+                  : <a key={i} href={x.url} target="_blank" rel="noopener noreferrer" aria-label={x.platform} className={cls} style={st}>{icon}</a>;
             })}
           </div>
         )}

@@ -7,7 +7,7 @@ import { insertShortLink } from "@/lib/links";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { Layout, Social, Theme } from "@/lib/types";
-import { isHttpUrl, normaliseUrl } from "@/lib/utils";
+import { isHttpUrl, isLinkUrl, normaliseUrl } from "@/lib/utils";
 
 const USERNAME = /^[a-z0-9_.-]{3,30}$/;
 
@@ -53,7 +53,7 @@ export async function completeOnboarding(input: OnboardingInput): Promise<{ erro
       layout: input.layout,
       use_case: input.use_case || null,
       theme: input.theme,
-      socials: (input.socials ?? []).filter((x) => isHttpUrl(x.url)).slice(0, 10),
+      socials: (input.socials ?? []).filter((x) => isLinkUrl(x.url)).slice(0, 10),
     })
     .select()
     .single();

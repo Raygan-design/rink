@@ -18,11 +18,17 @@ export function isHttpUrl(value: string) {
   }
 }
 
+/** A web link, or an email link (mailto:you@email.com) for an Email card or icon. */
+export function isLinkUrl(value: string) {
+  if (/^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(value.trim())) return true;
+  return isHttpUrl(value);
+}
+
 /** Adds https:// when someone pastes "instagram.com/ayo". */
 export function normaliseUrl(value: string) {
   const v = value.trim();
   if (!v) return "";
-  return /^https?:\/\//i.test(v) ? v : `https://${v}`;
+  return /^(https?:\/\/|mailto:)/i.test(v) ? v : `https://${v}`;
 }
 
 export function hostOf(url: string) {

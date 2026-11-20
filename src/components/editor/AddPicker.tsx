@@ -29,7 +29,12 @@ interface Option {
 const plat = (key: string, desc = ""): Option => ({ id: key, label: platformByKey(key).label, desc, platform: platformByKey(key) });
 
 /** Platforms: shown as a grid of real logos. */
-const PLATFORMS: Option[] = ["instagram", "tiktok", "youtube", "whatsapp", "x", "facebook", "linkedin", "snapchat", "threads", "telegram", "pinterest", "twitch", "spotify", "apple-music", "soundcloud", "github", "website"].map((k) => plat(k));
+const PLATFORMS: Option[] = [
+  "instagram", "tiktok", "youtube", "whatsapp", "x", "spotify", "threads", "substack", "email", "pinterest", "medium", "reddit",
+  "facebook", "linkedin", "snapchat", "telegram", "twitch", "apple-music", "soundcloud", "github", "website",
+].map((k) => plat(k));
+/** The two rows of six shown before "More" (Figma B · Add sheet). */
+const QUICK = new Set(["instagram", "tiktok", "youtube", "whatsapp", "x", "spotify", "threads", "substack", "email", "pinterest", "medium", "reddit"]);
 
 /** Things that make a page feel like yours. Each has its own colour. */
 const BLOCKS: Option[] = [
@@ -55,7 +60,7 @@ export interface PickerApi {
 }
 
 /** Profiles that can sit under your name as a small icon. */
-const ICONABLE = new Set(["instagram", "tiktok", "youtube", "x", "facebook", "linkedin", "snapchat", "threads", "telegram", "pinterest", "twitch", "spotify", "apple-music", "soundcloud", "github", "whatsapp"]);
+const ICONABLE = new Set(["instagram", "tiktok", "youtube", "x", "facebook", "linkedin", "snapchat", "threads", "telegram", "pinterest", "twitch", "spotify", "apple-music", "soundcloud", "github", "whatsapp", "substack", "email", "medium", "reddit"]);
 
 const looksLikeLink = (v: string) => /^https?:\/\//i.test(v) || /^[\w-]+(\.[\w-]+)+(\/|$)/.test(v);
 
@@ -83,7 +88,7 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
   const q = query.trim().toLowerCase();
   const match = (o: Option) => !q || (o.label + " " + o.desc).toLowerCase().includes(q);
   const allMatching = useMemo(() => PLATFORMS.filter(match), [q]); // eslint-disable-line react-hooks/exhaustive-deps
-  const platforms = q || allPlatforms ? allMatching : allMatching.filter((o) => ["instagram", "tiktok", "youtube", "whatsapp", "x", "spotify"].includes(o.id));
+  const platforms = q || allPlatforms ? allMatching : allMatching.filter((o) => QUICK.has(o.id));
   const blocks = useMemo(() => (linksOnly ? [] : BLOCKS.filter(match)), [q, linksOnly]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!open) return null;
@@ -146,6 +151,7 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
                 <HandleInput ref={input} size="lg" platform={step.p} value={value}
                   left={<BrandTile k={step.p.key} size={26} />}
                   onValue={(v) => { setValue(v); setError(""); const hit = detectPlatform(v); if (hit && hit.key !== step.p.key) setStep({ type: "platform", p: hit }); }} />
+                {step.p.key === "email" && <p className="text-xs text-muted">Opens their email app with your address filled in.</p>}
                 <p className="pt-2 text-[13px] font-semibold">Where should it show?</p>
                 <div className="grid grid-cols-2 gap-2.5">
                   {([true, false] as const).map((v) => (
@@ -161,7 +167,7 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
                             </span>
                           </>
                         ) : (
-                          <span className="flex items-center gap-2 rounded-lg bg-white px-2.5 py-2 text-[11px] font-semibold"><BrandTile k={step.p.key} size={18} radius={5} /> Follow me on {step.p.label}</span>
+                          <span className="flex items-center gap-2 rounded-lg bg-white px-2.5 py-2 text-[11px] font-semibold"><BrandTile k={step.p.key} size={18} radius={5} /> {step.p.key === "email" ? "Email me" : `Follow me on ${step.p.label}`}</span>
                         )}
                       </span>
                       <span className="mt-3 block text-[13px] font-semibold">{v ? "Icon under your name" : "A card on the page"}</span>
@@ -238,7 +244,7 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
                     ))}
                   </ul>
                   {!q && !allPlatforms && (
-                    <button type="button" onClick={() => setAllPlatforms(true)} className="mt-2 text-xs font-semibold text-accent">More: Facebook, LinkedIn, Snapchat, Threads, Telegram, website…</button>
+                    <button type="button" onClick={() => setAllPlatforms(true)} className="-mb-2 mt-1 py-2 text-xs font-semibold text-accent">More: Facebook, LinkedIn, Snapchat, Telegram, website…</button>
                   )}
                 </section>
               )}

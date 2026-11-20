@@ -80,12 +80,14 @@ const KNOWN: [RegExp, string][] = [
   [/(^|\.)x\.com$|twitter\.com/, "X"], [/facebook\.com|fb\.com/, "Facebook"], [/linkedin\.com/, "LinkedIn"],
   [/spotify\.com/, "Spotify"], [/music\.apple\.com/, "Apple Music"], [/soundcloud\.com/, "SoundCloud"],
   [/wa\.me|whatsapp\.com/, "WhatsApp"], [/t\.me|telegram/, "Telegram"], [/github\.com/, "GitHub"],
-  [/substack\.com/, "Newsletter"], [/selar\.co|paystack\.com|flutterwave\.com|gumroad\.com/, "Shop"],
+  [/substack\.com/, "Substack"], [/(^|\.)medium\.com/, "Medium"], [/(^|\.)reddit\.com|redd\.it/, "Reddit"],
+  [/threads\.net/, "Threads"], [/pinterest\./, "Pinterest"], [/selar\.co|paystack\.com|flutterwave\.com|gumroad\.com/, "Shop"],
   [/calendly\.com|cal\.com/, "Book a call"], [/behance\.net/, "Behance"], [/dribbble\.com/, "Dribbble"],
 ];
 
 /** A friendly title from a pasted URL: instagram.com/x → "Instagram", otherwise the site name. */
 export function guessTitle(url: string): string {
+  if (/^mailto:/i.test(url.trim())) return "Email me";
   let host = "";
   try { host = new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).hostname.replace(/^www\./, ""); } catch { return ""; }
   for (const [re, name] of KNOWN) if (re.test(host)) return name;
