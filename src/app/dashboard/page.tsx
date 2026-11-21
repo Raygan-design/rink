@@ -1,4 +1,5 @@
 import { HomeScreen } from "@/components/dashboard/HomeScreen";
+import { WelcomeModal, type WelcomeStep } from "@/components/onboarding/WelcomeSteps";
 import { pageUrl } from "@/lib/brand";
 import { homeData, homeMoney } from "@/lib/home-data";
 import { loadInvoicing } from "@/lib/invoice-data";
@@ -38,11 +39,20 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
     themed: page.theme.bg !== DEFAULT_THEME.bg || page.theme.font !== DEFAULT_THEME.font,
     smartRules: (page.smart_rules ?? []).length, themeLabel: themeName(page.theme),
   });
+  // right after sign-up: "You are live" opens over Home (Figma E4), every step optional
+  const steps: WelcomeStep[] = [
+    { k: "instagram", title: "Add it to your Instagram bio", body: "Copies your Instagram link", copy: pageUrl(page.username, "ig"), where: "In Instagram: Edit profile → Links." },
+    { k: "tiktok", title: "Add it to your TikTok bio", body: "Copies your TikTok link", copy: pageUrl(page.username, "tt"), where: "In TikTok: Edit profile → Website." },
+    { k: "whatsapp", title: "Post it on your WhatsApp status", body: "Opens WhatsApp with a message", href: `https://wa.me/?text=${encodeURIComponent(`Find everything I do here: ${url}`)}` },
+  ];
   return (
+    <>
+    {welcome && <WelcomeModal url={url} name={name} steps={steps} />}
     <HomeScreen d={{
       ...d, tiles: [...d.tiles, ...m.tiles], money: m.money, url, name, title: welcome ? `Welcome, ${first}` : `${hello}, ${first}`,
       page: { id: page.id, username: page.username, display_name: page.display_name, bio: page.bio, avatar_url: page.avatar_url, layout: page.layout, theme: page.theme, socials: page.socials ?? [] },
       blocks,
     }} />
+    </>
   );
 }

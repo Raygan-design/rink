@@ -74,5 +74,5 @@ export async function completeOnboarding(input: OnboardingInput): Promise<{ erro
   }
 
   // A "you're live" moment with the next steps, then the editor.
-  redirect("/welcome");
+  redirect("/dashboard?welcome=1");
 }

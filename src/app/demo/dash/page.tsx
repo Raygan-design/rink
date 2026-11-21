@@ -1,12 +1,20 @@
 import { HomeScreen } from "@/components/dashboard/HomeScreen";
+import { WelcomeModal } from "@/components/onboarding/WelcomeSteps";
 import { demoBlocks, demoPage } from "@/lib/demo";
 import { DEMO_BASE, DEMO_PAGE_URL } from "@/lib/demo-dash";
 
 /** Local only: Home with the numbers from Figma D1. */
-export default function DemoHome() {
+export default async function DemoHome({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
+  const { welcome } = await searchParams;
   const page = demoPage("list");
   const url = DEMO_PAGE_URL;
   return (
+    <>
+    {welcome && <WelcomeModal url={url} name="Zuri Bloom" steps={[
+      { k: "instagram", title: "Add it to your Instagram bio", body: "Copies your Instagram link", copy: `${url}/ig`, where: "In Instagram: Edit profile → Links." },
+      { k: "tiktok", title: "Add it to your TikTok bio", body: "Copies your TikTok link", copy: `${url}/tt`, where: "In TikTok: Edit profile → Website." },
+      { k: "whatsapp", title: "Post it on your WhatsApp status", body: "Opens WhatsApp with a message", href: "https://wa.me/" },
+    ]} />}
     <HomeScreen demo base={DEMO_BASE} d={{
       title: "Good afternoon, Zuri", url, name: "Zuri Bloom",
       planChip: "Free · 312 of 1,000 clicks this month",
@@ -48,5 +56,6 @@ export default function DemoHome() {
       ],
       idea: { title: "58% of your visitors come from Instagram. Greet them and pin your newest video.", cta: "Set it up in 2 taps", href: `${DEMO_BASE}/editor` },
     }} />
+    </>
   );
 }
