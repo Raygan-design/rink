@@ -771,21 +771,21 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
 }
 
 /**
- * A Design section (Figma B · Design): a clear 15px title with a hint. On a
- * phone each one opens and closes (only Background starts open), so the list
- * isn't overwhelming; on a computer they're all open.
+ * A Design section (Figma B · Design): a clear 15px title with a hint, and a
+ * chevron to open or close it, on a phone and a computer alike. Only
+ * Background starts open, so the list isn't overwhelming.
  */
 function DesignSection({ title, sub, startOpen = false, children }: { title: string; sub?: string; startOpen?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(startOpen);
   return (
-    <section className="border-b border-line pb-4 last:border-b-0 lg:border-b-0 lg:pb-0">
+    <section className="border-b border-line pb-3 last:border-b-0">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
-        className="flex min-h-11 w-full items-center gap-2 text-left lg:pointer-events-none lg:min-h-0">
+        className="flex min-h-11 w-full items-center gap-2 rounded-lg text-left hover:text-ink">
         <span className="text-[15px] font-semibold">{title}</span>
         {sub && <span className="truncate text-xs text-muted">{sub}</span>}
-        <ChevronDown size={18} className={cx("ml-auto shrink-0 text-muted transition lg:hidden", open && "rotate-180")} />
+        <ChevronDown size={18} className={cx("ml-auto shrink-0 text-muted transition", open && "rotate-180")} />
       </button>
-      <div className={cx("mt-2.5", open ? "block" : "hidden lg:block")}>{children}</div>
+      {open && <div className="mt-1.5 pb-2">{children}</div>}
     </section>
   );
 }
@@ -1339,7 +1339,7 @@ function DesignPanel({
   const [cropDialog, crop] = useCrop();
   const segBtn = (on: boolean) => cx("flex-1 rounded-[9px] px-2 py-2 text-xs", on ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted");
   return (
-    <div className="space-y-4 lg:space-y-7">
+    <div className="space-y-3">
       <DesignSection title="Background" startOpen>
         {cropDialog}
         <div className="flex rounded-xl bg-subtle p-1">
