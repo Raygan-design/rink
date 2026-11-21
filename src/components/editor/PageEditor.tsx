@@ -629,7 +629,7 @@ export function PageEditor({
           {sel ? cardInspector : (
             <>
               <div className="border-b border-line p-5 pb-4"><ModeTabs mode={mode} onMode={setMode} /></div>
-              <div className="min-h-0 flex-1 overflow-y-auto p-5">{mode === "content" ? pagePanel : mode === "design" ? designPanel : smartPanel}</div>
+              <div className={cx("min-h-0 flex-1 overflow-y-auto p-5", mode === "content" && "pb-0")}>{mode === "content" ? pagePanel : mode === "design" ? designPanel : smartPanel}</div>
             </>
           )}
         </aside>
@@ -658,9 +658,9 @@ export function PageEditor({
       {(sel || profileSheet) && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true">
           <button type="button" aria-label="Close" className="absolute inset-0 bg-ink/30" onClick={() => { setSelected(null); setProfileSheet(false); }} />
-          <div className="absolute inset-x-0 bottom-0 max-h-[82dvh] overflow-y-auto rounded-t-[26px] bg-surface pb-[max(env(safe-area-inset-bottom),16px)] shadow-2xl">
+          <div className={cx("absolute inset-x-0 bottom-0 max-h-[82dvh] overflow-y-auto rounded-t-[26px] bg-surface shadow-2xl", sel && "pb-[max(env(safe-area-inset-bottom),16px)]")}>
             <div className="sticky top-0 z-10 flex justify-center bg-surface pb-1 pt-2.5"><i className="block h-1.5 w-10 rounded-full bg-line" /></div>
-            {sel ? cardInspector : <div className="px-5 pb-6">{pagePanel}</div>}
+            {sel ? cardInspector : <div className="px-5">{pagePanel}</div>}
           </div>
         </div>
       )}
@@ -858,8 +858,10 @@ function PagePanel({
             ))}
           </ul>
         )}
-        {/* stays at the bottom of the panel while the list scrolls (Figma B1) */}
-        <div className="sticky bottom-0 -mx-5 -mb-5 bg-surface px-5 pb-5 pt-3">
+        {/* stays at the bottom of the panel while the list scrolls (Figma B1). The
+            panels around it have no bottom padding, so it sits flush at the bottom
+            and the last card always scrolls fully above it */}
+        <div className="sticky bottom-0 z-10 -mx-5 mt-1 bg-surface px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-3">
           <button type="button" onClick={onAdd} className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent py-3 text-sm font-semibold text-white hover:brightness-95">
             <Plus size={17} /> Add a card
           </button>
