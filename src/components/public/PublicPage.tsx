@@ -37,10 +37,14 @@ export interface EditMode {
   flash?: string | null;
   onSelect: (id: string) => void;
   onProfile?: () => void;
+  /** tapped an icon under the name: open it for editing */
+  onIcon?: (index: number) => void;
   /** small toolbar shown on the selected card */
   toolbar?: (b: BlockRow) => ReactNode;
   /** the card being dragged to a new place: its spot shows a dashed outline */
   dragging?: string | null;
+  /** the icon under the name being dragged ("platform|url") */
+  iconDragging?: string | null;
 }
 
 export function isLive(b: BlockRow, now = Date.now()) {
@@ -453,8 +457,15 @@ export function PublicPage({ page, blocks, tag, preview, greeting, greetingStyle
                 : BRAND[x.platform] ? <BrandGlyph k={x.platform} size={20} color={t.buttonText} /> : <Globe size={20} color={t.buttonText} aria-hidden />;
               const cls = "grid h-10 w-10 place-items-center rounded-full";
               const st = brand ? {} : { background: t.button };
+              const iconId = `${x.platform}|${x.url}`;
               return preview
-                ? <span key={i} className={cls} style={st}>{icon}</span>
+                ? <span key={iconId + i} className={cls} style={st}
+                    {...(edit ? {
+                      "data-icon": iconId, ...(edit.iconDragging === iconId ? { "data-dragging": "" } : {}),
+                      role: "button", tabIndex: 0, "aria-label": `Change ${x.platform}`,
+                      onClick: (e: React.MouseEvent) => { e.stopPropagation(); edit.onIcon?.(i); },
+                      onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter") { e.stopPropagation(); edit.onIcon?.(i); } },
+                    } : {})}>{icon}</span>
                 : /^mailto:/i.test(x.url)
                   // an email icon opens their email app, not a new tab
                   ? <a key={i} href={x.url} aria-label="Email" className={cls} style={st}>{icon}</a>

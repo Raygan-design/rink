@@ -68,8 +68,8 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 }
 
 /* ───────────────────────── moving cards in the page editor (Figma B · "Drag to rearrange") */
-.edit-canvas [data-card] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-@media (hover: hover) { .edit-canvas [data-card] { cursor: grab; } }
+.edit-canvas [data-card], .edit-canvas [data-icon] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+@media (hover: hover) { .edit-canvas [data-card], .edit-canvas [data-icon] { cursor: grab; } }
 .cards-dragging, .cards-dragging * { cursor: grabbing !important; }
 /* a phone finger holding a card: it sinks a little until it lifts */
 .card-holding { transform: scale(0.97); transition: transform 350ms ease; }

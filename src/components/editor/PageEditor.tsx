@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   AlignLeft, ArrowDown, ArrowUp, Camera, Check, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, Eye, EyeOff, GripVertical, Heart, Hourglass, Move,
@@ -101,6 +101,8 @@ export function PageEditor({
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [profileSheet, setProfileSheet] = useState(false);
+  // an icon under the name tapped on the page: its edit row opens in the panel or sheet
+  const [iconToEdit, setIconToEdit] = useState<{ i: number; at: number } | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [banner, setBanner] = useState(Boolean(welcome));
   const [sharing, setSharing] = useState(false);
@@ -467,10 +469,44 @@ export function PageEditor({
     },
   });
 
+  // drag the icons under the name on the page, like cards (Figma B · Moving an icon)
+  const iconFrom = useRef<Social[] | null>(null);
+  const iconDragging = useCardDrag({
+    root: pageRoot, scroller: canvasRef, enabled: mode === "content" && page.socials.length > 1, attr: "icon",
+    onMove: (id, over, after) => {
+      const list = pageRef.current.socials;
+      if (!iconFrom.current) iconFrom.current = list;
+      const key = (x: Social) => `${x.platform}|${x.url}`;
+      const a = list.findIndex((x) => key(x) === id);
+      const rest = list.filter((_, i) => i !== a);
+      const t = rest.findIndex((x) => key(x) === over);
+      if (a < 0 || t < 0) return;
+      const at = t + (after ? 1 : 0);
+      if (at === a) return;
+      rest.splice(at, 0, list[a]);
+      pageRef.current = { ...pageRef.current, socials: rest };
+      setPage(pageRef.current);
+    },
+    onDrop: () => {
+      const before = iconFrom.current;
+      iconFrom.current = null;
+      if (!before) return;
+      const after = pageRef.current.socials;
+      // put the old order back for a moment so the change is saved and can be undone
+      pageRef.current = { ...pageRef.current, socials: before };
+      setSocials(after);
+      say("Saved");
+    },
+  });
+
   const edit = {
-    selected, flash, dragging,
+    selected, flash, dragging, iconDragging,
     onSelect: (id: string) => { setSelected(id); setMode("content"); setProfileSheet(false); },
     onProfile: () => { setSelected(null); setMode("content"); setProfileSheet(true); document.getElementById("panel-profile")?.scrollIntoView({ behavior: "smooth", block: "start" }); },
+    onIcon: (i: number) => {
+      setSelected(null); setMode("content"); setProfileSheet(true);
+      setIconToEdit({ i, at: Date.now() });
+    },
     toolbar,
   };
 
@@ -503,6 +539,7 @@ export function PageEditor({
       page={page} blocks={blocks} onPatchPage={(p) => patchPage(p, "profile")} onAvatar={(u) => { pageRef.current = { ...pageRef.current, avatar_url: u }; setPage(pageRef.current); }}
       onSocials={setSocials}
       onMakeCard={(x) => { pickerApi.addLink(x.url, titleFor(platformByKey(x.platform), x.url)); }}
+      editIcon={iconToEdit}
       onSelect={(id) => setSelected(id)} onAdd={() => setPicking(true)} onToggle={(id, v) => patchBlock(id, { visible: v })}
       armed={armed} onArm={setArmed} onDragStart={(id) => { dragId.current = id; dragFrom.current = blocksRef.current.map((b) => b.id); }} onDragEnter={onDragEnter}
       onDragEnd={() => {
@@ -733,6 +770,26 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
   );
 }
 
+/**
+ * A Design section (Figma B · Design): a clear 15px title with a hint. On a
+ * phone each one opens and closes (only Background starts open), so the list
+ * isn't overwhelming; on a computer they're all open.
+ */
+function DesignSection({ title, sub, startOpen = false, children }: { title: string; sub?: string; startOpen?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(startOpen);
+  return (
+    <section className="border-b border-line pb-4 last:border-b-0 lg:border-b-0 lg:pb-0">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+        className="flex min-h-11 w-full items-center gap-2 text-left lg:pointer-events-none lg:min-h-0">
+        <span className="text-[15px] font-semibold">{title}</span>
+        {sub && <span className="truncate text-xs text-muted">{sub}</span>}
+        <ChevronDown size={18} className={cx("ml-auto shrink-0 text-muted transition lg:hidden", open && "rotate-180")} />
+      </button>
+      <div className={cx("mt-2.5", open ? "block" : "hidden lg:block")}>{children}</div>
+    </section>
+  );
+}
+
 function PanelTitle({ title, sub }: { title: string; sub?: string }) {
   return <p className="mb-2.5 flex items-baseline gap-2 text-sm font-semibold">{title}{sub && <span className="text-xs font-normal text-muted">{sub}</span>}</p>;
 }
@@ -741,11 +798,13 @@ const inputCls = "w-full rounded-xl border border-line bg-app px-3.5 py-2.5 text
 
 /** Nothing selected: the page's own details and the list of cards. */
 function PagePanel({
-  page, blocks, onPatchPage, onAvatar, onSocials, onMakeCard, onSelect, onAdd, onToggle, armed, onArm, onDragStart, onDragEnter, onDragEnd, track,
+  page, blocks, onPatchPage, onAvatar, onSocials, onMakeCard, editIcon, onSelect, onAdd, onToggle, armed, onArm, onDragStart, onDragEnter, onDragEnd, track,
 }: {
   page: PageState; blocks: BlockRow[]; onPatchPage: (p: Partial<PageState>) => void; onAvatar: (u: string) => void; onSocials: (s: Social[]) => void;
   /** an icon under the name becomes a card on the page */
   onMakeCard?: (s: Social) => void;
+  /** open this icon's edit row (tapped on the page) */
+  editIcon?: { i: number; at: number } | null;
   onSelect: (id: string) => void; onAdd: () => void; onToggle: (id: string, v: boolean) => void;
   armed: string | null; onArm: (id: string | null) => void; onDragStart: (id: string) => void; onDragEnter: (id: string) => void; onDragEnd: () => void; track: Track;
 }) {
@@ -766,7 +825,7 @@ function PagePanel({
 
       <section>
         <PanelTitle title="Icons under your name" />
-        <SocialsEditor socials={page.socials} onChange={onSocials} bare onMakeCard={onMakeCard} />
+        <SocialsEditor socials={page.socials} onChange={onSocials} bare onMakeCard={onMakeCard} editAsk={editIcon} />
       </section>
 
       <section>
@@ -1278,14 +1337,11 @@ function DesignPanel({
   const t = page.theme;
   const [busyBg, setBusyBg] = useState(false);
   const [cropDialog, crop] = useCrop();
-  // open from the start, right under Background (Figma B · Design)
-  const [colours, setColours] = useState(true);
   const segBtn = (on: boolean) => cx("flex-1 rounded-[9px] px-2 py-2 text-xs", on ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted");
   return (
-    <div className="space-y-7">
-      <section>
+    <div className="space-y-4 lg:space-y-7">
+      <DesignSection title="Background" startOpen>
         {cropDialog}
-        <PanelTitle title="Background" />
         <div className="flex rounded-xl bg-subtle p-1">
           {([["solid", "Colour"], ["gradient", "Gradient"], ["image", "Photo"]] as const).map(([k, n]) => (
             <button key={k} type="button" onClick={() => onTheme({ bgMode: k, ...(k === "gradient" && !t.bg2 ? { bg2: t.accent } : {}) })} className={segBtn((t.bgMode ?? "solid") === k)}>{n}</button>
@@ -1334,7 +1390,7 @@ function DesignPanel({
         {t.bgMode === "image" && t.bgImage && (
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <div>
-              <p className="mb-1.5 text-xs text-muted">Blur</p>
+              <p className="mb-1.5 text-xs font-semibold text-ink/75">Blur</p>
               <div className="flex rounded-xl bg-subtle p-1">
                 {([[0, "None"], [6, "Light"], [14, "Strong"]] as const).map(([v, n]) => (
                   <button key={n} type="button" onClick={() => onTheme({ bgBlur: v || undefined })} className={segBtn((t.bgBlur ?? 0) === v)}>{n}</button>
@@ -1342,7 +1398,7 @@ function DesignPanel({
               </div>
             </div>
             <div>
-              <p className="mb-1.5 text-xs text-muted">Darken</p>
+              <p className="mb-1.5 text-xs font-semibold text-ink/75">Darken</p>
               <div className="flex rounded-xl bg-subtle p-1">
                 {([[0, "None"], [0.25, "Light"], [0.5, "Strong"]] as const).map(([v, n]) => (
                   <button key={n} type="button" onClick={() => onTheme({ bgDim: v || undefined })} className={segBtn((t.bgDim ?? 0) === v)}>{n}</button>
@@ -1351,23 +1407,17 @@ function DesignPanel({
             </div>
           </div>
         )}
-      </section>
-      <section>
-        <button type="button" onClick={() => setColours(!colours)} className="flex w-full items-center text-sm font-semibold">
-          Fine-tune colours <ChevronRight size={16} className={cx("ml-auto text-muted transition", colours && "rotate-90")} />
-        </button>
-        {colours && (
-          <div className="mt-3 grid grid-cols-2 gap-2.5">
+      </DesignSection>
+      <DesignSection title="Fine-tune colours" sub="every colour on your page">
+        <div className="grid grid-cols-2 gap-2.5">
             <ColourField label="Background" value={t.bg} onChange={(v) => onTheme({ bg: v })} />
             <ColourField label="Text" value={t.text} onChange={(v) => onTheme({ text: v })} />
             <ColourField label="Accent" value={t.accent} onChange={(v) => onTheme({ accent: v })} />
             <ColourField label="Buttons" value={t.button} onChange={(v) => onTheme({ button: v })} />
             <ColourField label="Button text" value={t.buttonText} onChange={(v) => onTheme({ buttonText: v })} />
           </div>
-        )}
-      </section>
-      <section>
-        <PanelTitle title="Header" sub="how your name shows" />
+      </DesignSection>
+      <DesignSection title="Header" sub="how your name shows">
         <div className="grid grid-cols-3 gap-2.5">
           {([["row", "Row"], ["stacked", "Stacked"], ["name", "Name only"]] as const).map(([k, label]) => (
             <button key={k} type="button" onClick={() => onTheme({ header: k })} className={choice((t.header ?? "row") === k)}>
@@ -1385,9 +1435,10 @@ function DesignPanel({
             </button>
           ))}
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-3">
+      </DesignSection>
+      <DesignSection title="Profile picture" sub="its shape">
+        <div>
           <div>
-            <p className="mb-1.5 text-xs text-muted">Avatar</p>
             <div className="flex gap-2">
               {([["circle", "Circle"], ["rounded", "Rounded"], ["none", "No picture"]] as const).map(([k, label]) => (
                 <button key={k} type="button" aria-label={label} title={label} onClick={() => onTheme({ avatar: k })}
@@ -1397,8 +1448,12 @@ function DesignPanel({
               ))}
             </div>
           </div>
+        </div>
+      </DesignSection>
+      <DesignSection title="Alignment" sub="where things sit">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <p className="mb-1.5 text-xs text-muted">Align</p>
+            <p className="mb-1.5 text-xs font-semibold text-ink/75">Name</p>
             <div className="flex rounded-xl bg-subtle p-1">
               {([["left", "Left"], ["centre", "Centre"]] as const).map(([k, label]) => (
                 <button key={k} type="button" onClick={() => onTheme({ headerAlign: k })}
@@ -1406,27 +1461,27 @@ function DesignPanel({
               ))}
             </div>
           </div>
-        </div>
-        <div className="mt-3">
-          <p className="mb-1.5 text-xs text-muted">Icons under your name</p>
-          <div className="flex rounded-xl bg-subtle p-1">
-            {([["left", "Left"], ["centre", "Centre"], ["right", "Right"]] as const).map(([k, label]) => (
-              <button key={k} type="button" onClick={() => onTheme({ iconAlign: k })}
-                className={segBtn((t.iconAlign ?? ((t.headerAlign ?? ((t.header ?? "row") === "stacked" ? "centre" : "left")) === "centre" ? "centre" : "left")) === k)}>{label}</button>
-            ))}
+          <div>
+            <p className="mb-1.5 text-xs font-semibold text-ink/75">Icons under your name</p>
+            <div className="flex rounded-xl bg-subtle p-1">
+              {([["left", "Left"], ["centre", "Centre"], ["right", "Right"]] as const).map(([k, label]) => (
+                <button key={k} type="button" onClick={() => onTheme({ iconAlign: k })}
+                  className={segBtn((t.iconAlign ?? ((t.headerAlign ?? ((t.header ?? "row") === "stacked" ? "centre" : "left")) === "centre" ? "centre" : "left")) === k)}>{label}</button>
+              ))}
+            </div>
           </div>
         </div>
-        <div className="mt-3">
-          <p className="mb-1.5 text-xs text-muted">Icon colours</p>
+      </DesignSection>
+      <DesignSection title="Icons under your name" sub="their colours">
+        <div>
           <div className="flex rounded-xl bg-subtle p-1">
             {([["theme", "Match my theme"], ["brand", "Brand colours"]] as const).map(([k, label]) => (
               <button key={k} type="button" onClick={() => onTheme({ iconColor: k === "theme" ? undefined : k })} className={segBtn((t.iconColor ?? "theme") === k)}>{label}</button>
             ))}
           </div>
         </div>
-      </section>
-      <section>
-        <PanelTitle title="Font" />
+      </DesignSection>
+      <DesignSection title="Font">
         <div className="grid grid-cols-3 gap-2.5">
           {(Object.entries(FONTS) as [FontKey, (typeof FONTS)[FontKey]][]).map(([k, f]) => (
             <button key={k} type="button" onClick={() => onTheme({ font: k })} className={choice(t.font === k)}>
@@ -1435,9 +1490,8 @@ function DesignPanel({
             </button>
           ))}
         </div>
-      </section>
-      <section>
-        <PanelTitle title="Corners" />
+      </DesignSection>
+      <DesignSection title="Corners">
         <div className="grid grid-cols-4 gap-2">
           {([["Square", 0], ["Slight", 8], ["Round", 18], ["Pill", 32]] as const).map(([n, r]) => (
             <button key={n} type="button" onClick={() => onTheme({ radius: r })} className={choice(t.radius === r)}>
@@ -1446,12 +1500,11 @@ function DesignPanel({
             </button>
           ))}
         </div>
-      </section>
-      <section>
-        <PanelTitle title="Buttons" />
+      </DesignSection>
+      <DesignSection title="Buttons">
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <p className="mb-1.5 text-xs text-muted">Style</p>
+            <p className="mb-1.5 text-xs font-semibold text-ink/75">Style</p>
             <div className="flex rounded-xl bg-subtle p-1">
               {([["solid", "Solid"], ["outline", "Outline"], ["soft", "Soft"]] as const).map(([k, n]) => (
                 <button key={k} type="button" onClick={() => onTheme({ btnStyle: k })} className={segBtn((t.btnStyle ?? "solid") === k)}>{n}</button>
@@ -1459,7 +1512,7 @@ function DesignPanel({
             </div>
           </div>
           <div>
-            <p className="mb-1.5 text-xs text-muted">Shadow</p>
+            <p className="mb-1.5 text-xs font-semibold text-ink/75">Shadow</p>
             <div className="flex rounded-xl bg-subtle p-1">
               {([["none", "None"], ["soft", "Soft"], ["hard", "Hard"]] as const).map(([k, n]) => (
                 <button key={k} type="button" onClick={() => onTheme({ shadow: k })} className={segBtn((t.shadow ?? "none") === k)}>{n}</button>
@@ -1472,9 +1525,8 @@ function DesignPanel({
             <Swatches label="Shadow colour" value={t.shadowColor ?? ""} options={SHADOW_COLOURS} onPick={(c) => onTheme({ shadowColor: c || undefined })} />
           </div>
         )}
-      </section>
-      <section>
-        <PanelTitle title="Themes" sub="a full look in one tap" />
+      </DesignSection>
+      <DesignSection title="Themes" sub="a full look in one tap">
         <div className="grid grid-cols-4 gap-2">
           {VIBES.map((v) => {
             const on = t.bg === v.theme.bg && t.button === v.theme.button && t.font === v.theme.font;
@@ -1490,7 +1542,7 @@ function DesignPanel({
             );
           })}
         </div>
-      </section>
+      </DesignSection>
     </div>
   );
 }

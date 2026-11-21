@@ -19,12 +19,19 @@ import { cx } from "@/lib/utils";
  * chip to move it (hold it first on a phone). Adding is one box: paste a link
  * and the app and its logo are picked for you.
  */
-export function SocialsEditor({ socials, onChange, bare, onMakeCard }: {
+export function SocialsEditor({ socials, onChange, bare, onMakeCard, editAsk }: {
   socials: Social[]; onChange: (next: Social[]) => void; bare?: boolean;
   /** turn an icon into a card on the page */
   onMakeCard?: (s: Social) => void;
+  /** an icon tapped on the page: open its edit row (and bring it into view) */
+  editAsk?: { i: number; at: number } | null;
 }) {
   const [editing, setEditing] = useState<number | null>(null);
+  useEffect(() => {
+    if (!editAsk || !socials[editAsk.i]) return;
+    setEditing(editAsk.i); setAdding(false);
+    setTimeout(() => box.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+  }, [editAsk]); // eslint-disable-line react-hooks/exhaustive-deps
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
   // while a chip is being dragged its order lives here, and is saved when it's let go
