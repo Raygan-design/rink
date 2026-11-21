@@ -6,7 +6,7 @@ import { FONTS } from "@/lib/font-stacks";
 import { cardFont, cardShadow, HEADING_SIZE, safeColour } from "@/lib/card-style";
 import { isHalfWidth, type BlockRow, type BlockSize, type PageRow } from "@/lib/types";
 import { hostOf, readableOn } from "@/lib/utils";
-import { BRAND, BrandGlyph, BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
+import { BRAND, BrandGlyph, BrandTile, brandKeyForUrl, RealBrandIcon } from "@/components/BrandIcon";
 import { Countdown, type CountdownStyle } from "@/components/public/Countdown";
 import { SeenMarker } from "@/components/public/SeenMarker";
 import { SmartMessage } from "@/components/public/SmartMessage";
@@ -425,7 +425,8 @@ export function PublicPage({ page, blocks, tag, preview, greeting, greetingStyle
         {!preview && <PageTopBar url={pageUrl(page.username)} name={page.display_name || page.username} />}
         <header
           className={[
-            "mb-6 rounded-2xl",
+            // a little closer to the icons under it than to the cards
+            socials.length > 0 ? "mb-4 rounded-2xl" : "mb-6 rounded-2xl",
             headStyle === "row" ? "flex items-center gap-4" : "flex flex-col gap-3",
             centred ? (headStyle === "row" ? "justify-center text-center" : "items-center text-center") : "",
             edit?.onProfile ? "-m-2 cursor-pointer p-2 hover:outline hover:outline-2 hover:outline-ink/25" : "",
@@ -446,12 +447,12 @@ export function PublicPage({ page, blocks, tag, preview, greeting, greetingStyle
         {socials.length > 0 && (
           <div className={["mb-6 flex flex-wrap gap-2.5", iconAlign === "centre" ? "justify-center" : iconAlign === "right" ? "justify-end" : ""].join(" ")}>
             {socials.map((x, i) => {
-              // each app in its own colour (default), or the theme's buttons when they chose "Match my theme"
-              const brand = t.iconColor !== "theme" && BRAND[x.platform];
-              const fg = brand ? (x.platform === "snapchat" ? "#14130F" : "#FFFFFF") : t.buttonText;
-              const icon = BRAND[x.platform] ? <BrandGlyph k={x.platform} size={20} color={fg} /> : <Globe size={20} color={fg} aria-hidden />;
+              // your theme's buttons (default), or each app's real logo when they chose "Brand colours"
+              const brand = t.iconColor === "brand" && BRAND[x.platform];
+              const icon = brand ? <RealBrandIcon k={x.platform} size={40} />
+                : BRAND[x.platform] ? <BrandGlyph k={x.platform} size={20} color={t.buttonText} /> : <Globe size={20} color={t.buttonText} aria-hidden />;
               const cls = "grid h-10 w-10 place-items-center rounded-full";
-              const st = { background: brand ? BRAND[x.platform].hex : t.button };
+              const st = brand ? {} : { background: t.button };
               return preview
                 ? <span key={i} className={cls} style={st}>{icon}</span>
                 : /^mailto:/i.test(x.url)

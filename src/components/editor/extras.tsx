@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Download, Link2, Loader2, Mail, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Download, Loader2, Mail, Plus, Trash2, X } from "lucide-react";
 import QRCode from "qrcode";
 import { CopyButton } from "@/components/CopyButton";
 import { BrandTile } from "@/components/BrandIcon";
-import { buildUrl, detectPlatform, isFullLink, platformByKey } from "@/lib/platforms";
+import { buildUrl, detectPlatform, platformByKey } from "@/lib/platforms";
 import { useCardDrag } from "@/components/editor/useCardDrag";
+import { PlatformSelect } from "@/components/PlatformPicker";
+import { HandleInput } from "@/components/HandleInput";
 import type { Social } from "@/lib/types";
 import { cx } from "@/lib/utils";
 
@@ -106,62 +108,44 @@ export function SocialsEditor({ socials, onChange, bare, onMakeCard }: {
 }
 
 /**
- * One box for an icon's link. A pasted link (or email) picks its app and logo
- * by itself; for a bare handle they choose the app from a short row.
+ * An icon's link: pick the app from the dropdown (each with its logo) and type
+ * the handle, or paste a whole link and the dropdown switches to the right
+ * app by itself.
  */
 function IconForm({ start, submitLabel, onSubmit, onCancel, extra }: {
   start?: Social; submitLabel: string; onSubmit: (s: Social) => void; onCancel: () => void; extra?: React.ReactNode;
 }) {
-  const shownStart = start ? start.url.replace(/^mailto:/i, "").replace(/^https?:\/\/(www\.)?/, "") : "";
-  const [value, setValue] = useState(shownStart);
-  const [chosen, setChosen] = useState<string | null>(start?.platform ?? null);
+  const [platform, setPlatform] = useState(start?.platform ?? "instagram");
+  const [value, setValue] = useState(start ? start.url.replace(/^mailto:/i, "") : "");
   const [err, setErr] = useState("");
-  const v = value.trim();
-  const detected = detectPlatform(v) ?? (isFullLink(v) ? platformByKey("website") : null);
-  const key = detected?.key ?? chosen;
-  const bareHandle = v.length > 0 && !detected;
+  const p = platformByKey(platform);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!v) return;
-    if (!key) { setErr("Which app is this? Pick one below."); return; }
-    const url = buildUrl(platformByKey(key), v);
+    if (!value.trim()) return;
+    const url = buildUrl(p, value);
     try { new URL(url); } catch { setErr("That doesn't look like a link."); return; }
-    onSubmit({ platform: key, url });
+    onSubmit({ platform, url });
   };
   return (
     <form onSubmit={submit} className="mt-3 flex flex-col gap-2.5 rounded-2xl border border-line bg-app/60 p-3">
+      {/* the app and the box get the whole width; the buttons sit under them */}
       <div className="flex items-center gap-2">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-surface">
-          {key ? <BrandTile k={key} size={26} /> : <Link2 size={18} className="text-muted" />}
-        </span>
-        <input autoFocus value={value} onChange={(e) => { setValue(e.target.value); setErr(""); }} inputMode="url" aria-label="Link"
-          placeholder="Paste a link, like tiktok.com/@you"
-          className="h-10 min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-sm focus:border-ink" />
-        <button disabled={!v} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-ink px-3.5 text-[13px] font-semibold text-white disabled:opacity-40">
+        <PlatformSelect value={platform} onChange={(k) => { setPlatform(k); setErr(""); }} />
+        <HandleInput className="min-w-0 flex-1 bg-surface" platform={p} value={value}
+          onValue={(v) => { setValue(v); setErr(""); const hit = detectPlatform(v); if (hit && hit.key !== platform) setPlatform(hit.key); }} />
+      </div>
+      <div className="flex items-center gap-2">
+        <p className="min-w-0 flex-1 text-[11px] text-muted">Pick the app and type your name on it, or paste the whole link.</p>
+        <button type="button" onClick={onCancel} className="h-9 shrink-0 rounded-xl px-3 text-[13px] font-semibold text-muted hover:bg-surface hover:text-ink">Cancel</button>
+        <button disabled={!value.trim()} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-ink px-3.5 text-[13px] font-semibold text-white disabled:opacity-40">
           {submitLabel === "Add" && <Plus size={14} />}{submitLabel}
         </button>
-        <button type="button" onClick={onCancel} aria-label="Cancel" className="grid h-10 w-9 shrink-0 place-items-center rounded-xl text-muted hover:bg-surface hover:text-ink"><X size={16} /></button>
       </div>
-      {bareHandle && (
-        <div>
-          <p className="mb-1.5 text-[11px] font-medium text-muted">Typed just a name? Pick the app:</p>
-          <div className="flex flex-wrap gap-1.5">
-            {QUICK_APPS.map((k) => (
-              <button key={k} type="button" aria-pressed={chosen === k} onClick={() => { setChosen(k); setErr(""); }}
-                className={cx("flex min-h-8 items-center gap-1.5 rounded-full border bg-surface py-1 pl-1 pr-2.5 text-xs font-semibold", chosen === k ? "border-ink" : "border-line")}>
-                <BrandTile k={k} size={18} /> {platformByKey(k).label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
       {err && <p role="alert" className="text-xs font-medium text-danger">{err}</p>}
       {extra}
     </form>
   );
 }
-
-const QUICK_APPS = ["instagram", "tiktok", "youtube", "x", "threads", "snapchat", "facebook", "linkedin", "whatsapp", "spotify", "substack", "github"];
 
 /**
  * Share your page (Figma E5): the QR beside the link, ways to send it, and a

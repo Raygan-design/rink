@@ -83,3 +83,55 @@ export function PlaceTile({ k, size = 28, abbr, color }: { k: string; size?: num
     </span>
   );
 }
+
+/**
+ * A round icon that looks like the app's real one (Design → Icon colours →
+ * Brand colours). "glyph": the white logo on the brand colour. "logo": the
+ * logo's own shape drawn in its colour on white or black (YouTube's red play,
+ * Spotify's green disc). Instagram has its gradient, TikTok its cyan and red.
+ * Dark ones get a thin ring so they don't vanish on a dark page.
+ */
+const REAL: Record<string, { bg: string; fg: string; logo?: boolean; ring?: boolean }> = {
+  instagram: { bg: "radial-gradient(circle at 30% 107%, #FDF497 0%, #FDF497 5%, #FD5949 45%, #D6249F 60%, #285AEB 90%)", fg: "#FFFFFF" },
+  tiktok: { bg: "#000000", fg: "#FFFFFF", ring: true },
+  youtube: { bg: "#FFFFFF", fg: "#FF0000", logo: true },
+  whatsapp: { bg: "#25D366", fg: "#FFFFFF" },
+  x: { bg: "#000000", fg: "#FFFFFF", ring: true },
+  facebook: { bg: "#FFFFFF", fg: "#0866FF", logo: true },
+  linkedin: { bg: "#0A66C2", fg: "#FFFFFF" },
+  snapchat: { bg: "#FFFC00", fg: "#14130F" },
+  threads: { bg: "#000000", fg: "#FFFFFF", ring: true },
+  pinterest: { bg: "#FFFFFF", fg: "#E60023", logo: true },
+  twitch: { bg: "#9146FF", fg: "#FFFFFF" },
+  spotify: { bg: "#000000", fg: "#1ED760", logo: true, ring: true },
+  "apple-music": { bg: "linear-gradient(180deg, #FA5C74, #FA243C)", fg: "#FFFFFF" },
+  soundcloud: { bg: "linear-gradient(180deg, #FF8800, #FF3300)", fg: "#FFFFFF" },
+  telegram: { bg: "#FFFFFF", fg: "#26A5E4", logo: true },
+  github: { bg: "#181717", fg: "#FFFFFF", ring: true },
+  substack: { bg: "#FF6719", fg: "#FFFFFF" },
+  email: { bg: "#2F6FED", fg: "#FFFFFF" },
+  medium: { bg: "#000000", fg: "#FFFFFF", ring: true },
+  reddit: { bg: "#FFFFFF", fg: "#FF4500", logo: true },
+};
+
+export function RealBrandIcon({ k, size = 40 }: { k: string; size?: number }) {
+  const r = REAL[k];
+  const b = BRAND[k];
+  if (!r || !b) return null;
+  const g = Math.round(size * (r.logo ? 0.62 : 0.5));
+  return (
+    <span className="relative grid shrink-0 place-items-center overflow-hidden rounded-full"
+      style={{ width: size, height: size, background: r.bg, boxShadow: r.ring ? "inset 0 0 0 1.5px rgba(255,255,255,0.22), 0 0 0 1px rgba(0,0,0,0.06)" : r.bg === "#FFFFFF" ? "0 0 0 1px rgba(0,0,0,0.08)" : undefined }}>
+      {k === "tiktok" ? (
+        // the TikTok note with its cyan and red edges
+        <svg viewBox="0 0 24 24" width={g} height={g} aria-hidden>
+          <path d={b.path} fill="#25F4EE" transform="translate(-0.7 -0.7)" />
+          <path d={b.path} fill="#FE2C55" transform="translate(0.7 0.7)" />
+          <path d={b.path} fill="#FFFFFF" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 24 24" width={g} height={g} fill={r.fg} aria-hidden><path d={b.path} /></svg>
+      )}
+    </span>
+  );
+}

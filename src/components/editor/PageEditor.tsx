@@ -1284,24 +1284,6 @@ function DesignPanel({
   return (
     <div className="space-y-7">
       <section>
-        <PanelTitle title="Themes" sub="a full look in one tap" />
-        <div className="grid grid-cols-4 gap-2">
-          {VIBES.map((v) => {
-            const on = t.bg === v.theme.bg && t.button === v.theme.button && t.font === v.theme.font;
-            return (
-              <button key={v.key} type="button" onClick={() => onTheme(v.theme)}
-                className={cx("flex flex-col items-center gap-1 rounded-xl border bg-surface p-1.5 text-center", on ? "border-2 border-ink" : "row-tap border-line")}>
-                <span className="flex h-[46px] w-full flex-col items-center gap-1 rounded-lg p-1.5" style={{ background: v.theme.bg }}>
-                  <i className="block h-2.5 w-2.5 rounded-full" style={{ background: v.theme.accent }} />
-                  {[0, 1].map((i) => <i key={i} className="block h-2 w-full" style={{ background: v.theme.button, borderRadius: Math.min(v.theme.radius, 6) }} />)}
-                </span>
-                <span className="text-[10px] font-semibold leading-none" style={{ fontFamily: FONTS[v.theme.font]?.stack }}>{v.name}</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-      <section>
         {cropDialog}
         <PanelTitle title="Background" />
         <div className="flex rounded-xl bg-subtle p-1">
@@ -1437,8 +1419,8 @@ function DesignPanel({
         <div className="mt-3">
           <p className="mb-1.5 text-xs text-muted">Icon colours</p>
           <div className="flex rounded-xl bg-subtle p-1">
-            {([["brand", "Brand colours"], ["theme", "Match my theme"]] as const).map(([k, label]) => (
-              <button key={k} type="button" onClick={() => onTheme({ iconColor: k === "brand" ? undefined : k })} className={segBtn((t.iconColor ?? "brand") === k)}>{label}</button>
+            {([["theme", "Match my theme"], ["brand", "Brand colours"]] as const).map(([k, label]) => (
+              <button key={k} type="button" onClick={() => onTheme({ iconColor: k === "theme" ? undefined : k })} className={segBtn((t.iconColor ?? "theme") === k)}>{label}</button>
             ))}
           </div>
         </div>
@@ -1490,6 +1472,24 @@ function DesignPanel({
             <Swatches label="Shadow colour" value={t.shadowColor ?? ""} options={SHADOW_COLOURS} onPick={(c) => onTheme({ shadowColor: c || undefined })} />
           </div>
         )}
+      </section>
+      <section>
+        <PanelTitle title="Themes" sub="a full look in one tap" />
+        <div className="grid grid-cols-4 gap-2">
+          {VIBES.map((v) => {
+            const on = t.bg === v.theme.bg && t.button === v.theme.button && t.font === v.theme.font;
+            return (
+              <button key={v.key} type="button" onClick={() => onTheme(v.theme)}
+                className={cx("flex flex-col items-center gap-1 rounded-xl border bg-surface p-1.5 text-center", on ? "border-2 border-ink" : "row-tap border-line")}>
+                <span className="flex h-[46px] w-full flex-col items-center gap-1 rounded-lg p-1.5" style={{ background: v.theme.bg }}>
+                  <i className="block h-2.5 w-2.5 rounded-full" style={{ background: v.theme.accent }} />
+                  {[0, 1].map((i) => <i key={i} className="block h-2 w-full" style={{ background: v.theme.button, borderRadius: Math.min(v.theme.radius, 6) }} />)}
+                </span>
+                <span className="text-[10px] font-semibold leading-none" style={{ fontFamily: FONTS[v.theme.font]?.stack }}>{v.name}</span>
+              </button>
+            );
+          })}
+        </div>
       </section>
     </div>
   );

@@ -38,7 +38,7 @@ export interface Theme {
   avatar?: AvatarShape;
   headerAlign?: HeaderAlign;
   iconAlign?: IconAlign;
-  /** icons under the name: each app's own colour (default) or the theme's button colours */
+  /** icons under the name: the theme's button colours (default) or each app's real logo */
   iconColor?: "brand" | "theme";
   /** colour of card shadows; unset: dark for soft, button text for hard */
   shadowColor?: string;

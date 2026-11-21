@@ -60,7 +60,7 @@ export async function saveDesign(input: { layout: Layout; theme: Theme }): Promi
     header: ["row", "stacked", "name"].includes(t.header ?? "") ? t.header : "row",
     avatar: ["circle", "rounded", "none"].includes(t.avatar ?? "") ? t.avatar : "circle",
     headerAlign: ["left", "centre"].includes(t.headerAlign ?? "") ? t.headerAlign : undefined,
-    iconColor: t.iconColor === "theme" ? "theme" : undefined,
+    iconColor: t.iconColor === "brand" ? "brand" : undefined,
     shadowColor: t.shadowColor && HEX.test(t.shadowColor) ? t.shadowColor : undefined,
     bgBlur: Math.min(20, Math.max(0, Math.round(Number(t.bgBlur) || 0))) || undefined,
     bgDim: Math.min(0.7, Math.max(0, Number(t.bgDim) || 0)) || undefined,
