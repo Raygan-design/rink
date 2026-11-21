@@ -296,7 +296,7 @@ export function Tile({ b, variant, page, tag, preview, edit, stacked }: {
   }
   // Button style and shadow follow the theme for the "themed" tiles (links).
   if (b.kind === "link" && look !== "bold" && !ownBg) {
-    if (t.btnStyle === "outline") { style.background = "transparent"; style.border = `2px solid ${t.buttonText}`; }
+    if (t.btnStyle === "outline") { style.background = "transparent"; style.border = `2px solid ${safeColour(t.outlineColor) ?? t.buttonText}`; }
     if (t.btnStyle === "soft") { style.background = `color-mix(in srgb, ${t.buttonText} 11%, transparent)`; }
   }
   // each card can pick its own shadow; empty follows the theme

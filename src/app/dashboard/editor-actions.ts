@@ -62,6 +62,7 @@ export async function saveDesign(input: { layout: Layout; theme: Theme }): Promi
     headerAlign: ["left", "centre"].includes(t.headerAlign ?? "") ? t.headerAlign : undefined,
     iconColor: t.iconColor === "brand" ? "brand" : undefined,
     shadowColor: t.shadowColor && HEX.test(t.shadowColor) ? t.shadowColor : undefined,
+    outlineColor: t.outlineColor && HEX.test(t.outlineColor) ? t.outlineColor : undefined,
     bgBlur: Math.min(20, Math.max(0, Math.round(Number(t.bgBlur) || 0))) || undefined,
     bgDim: Math.min(0.7, Math.max(0, Number(t.bgDim) || 0)) || undefined,
   };

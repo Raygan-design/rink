@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
 import {
   AlignLeft, ArrowDown, ArrowUp, Camera, Check, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, Eye, EyeOff, GripVertical, Heart, Hourglass, Move,
   ChevronDown, Image as ImageIcon, Link2, Loader2, Lock, MapPin, MessageCircle, Music, Play, Plus, Redo2, Share2, Trash2, Type, Undo2, X,
@@ -10,7 +9,7 @@ import {
   addBlock, addLink, deleteBlock, duplicateBlock, loadSitePreview, reorderBlocks, restoreBlock, saveDesign, saveProfile, saveSocials, updateBlock, uploadAvatar, uploadBlockImage,
   type BlockPatch,
 } from "@/app/dashboard/editor-actions";
-import { BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
+import { BrandGlyph, BrandTile, brandKeyForUrl, RealBrandIcon } from "@/components/BrandIcon";
 import { CopyButton } from "@/components/CopyButton";
 import { AddPicker } from "@/components/editor/AddPicker";
 import { useCardDrag } from "@/components/editor/useCardDrag";
@@ -1328,26 +1327,68 @@ function ColourField({ label, value, onChange }: { label: string; value: string;
   );
 }
 
-const choice = (on: boolean) => cx("flex flex-col items-center gap-1.5 rounded-2xl border bg-surface p-2.5 text-center", on ? "border-2 border-ink" : "row-tap border-line");
 
 /** Design: ready-made themes first, then fine-tuning. */
+/**
+ * A choice in the Design tab (Figma "Design · selection cards"): a small
+ * preview with its name under it. The one the page uses has an ink outline and
+ * a ✓, so it reads as "this is what my page uses", not as a tab to switch to.
+ */
+function Choice({ on, onClick, label, children, title }: { on: boolean; onClick: () => void; label: ReactNode; children: ReactNode; title?: string }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={on} title={title}
+      className={cx("relative flex min-w-0 flex-col items-center gap-1.5 rounded-2xl border bg-surface p-2 pb-2.5 text-center transition", on ? "border-ink ring-1 ring-ink" : "row-tap border-line")}>
+      {on && <span className="absolute -right-1.5 -top-1.5 z-10 grid h-5 w-5 place-items-center rounded-full bg-ink text-white ring-2 ring-surface"><Check size={12} strokeWidth={3} /></span>}
+      <span className="flex h-12 w-full items-center justify-center overflow-hidden rounded-xl bg-app px-2.5">{children}</span>
+      <span className={cx("max-w-full truncate text-xs", on ? "font-semibold text-ink" : "font-medium text-muted")}>{label}</span>
+    </button>
+  );
+}
+
+/** A smaller choice with no preview (Blur, Darken): a pill with a ✓ when chosen. */
+function ChoiceChip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={on}
+      className={cx("inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[13px]", on ? "border-ink bg-surface font-semibold ring-1 ring-ink" : "border-line bg-surface font-medium text-muted hover:text-ink")}>
+      {on && <span className="grid h-4 w-4 place-items-center rounded-full bg-ink text-white"><Check size={10} strokeWidth={3} /></span>}
+      {children}
+    </button>
+  );
+}
+
+const SubLabel = ({ children }: { children: ReactNode }) => <p className="mb-2 mt-3.5 text-xs font-semibold text-ink/75 first:mt-1">{children}</p>;
+
 function DesignPanel({
   page, onLayout, onTheme, track,
 }: { page: PageState; onLayout: (l: Layout) => void; onTheme: (t: Partial<Theme>) => void; track: Track }) {
   const t = page.theme;
   const [busyBg, setBusyBg] = useState(false);
   const [cropDialog, crop] = useCrop();
-  const segBtn = (on: boolean) => cx("flex-1 rounded-[9px] px-2 py-2 text-xs", on ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted");
+  void onLayout;
+  const mode = t.bgMode ?? "solid";
+  const nameAlign = t.headerAlign ?? ((t.header ?? "row") === "stacked" ? "centre" : "left");
+  const iconAlign = t.iconAlign ?? (nameAlign === "centre" ? "centre" : "left");
+  const bar = (w: string, dark = true) => <i className={cx("block h-1.5 rounded", dark ? "bg-ink" : "h-1 bg-line")} style={{ width: w }} />;
   return (
     <div className="space-y-3">
-      <DesignSection title="Background" startOpen>
+      <DesignSection title="Background" sub="what's behind your page" startOpen>
         {cropDialog}
-        <div className="flex rounded-xl bg-subtle p-1">
-          {([["solid", "Colour"], ["gradient", "Gradient"], ["image", "Photo"]] as const).map(([k, n]) => (
-            <button key={k} type="button" onClick={() => onTheme({ bgMode: k, ...(k === "gradient" && !t.bg2 ? { bg2: t.accent } : {}) })} className={segBtn((t.bgMode ?? "solid") === k)}>{n}</button>
-          ))}
+        <div className="grid grid-cols-3 gap-2.5">
+          <Choice on={mode === "solid"} onClick={() => onTheme({ bgMode: "solid" })} label="Colour">
+            <i className="block h-8 w-full rounded-lg border border-line/70" style={{ background: t.bg }} />
+          </Choice>
+          <Choice on={mode === "gradient"} onClick={() => onTheme({ bgMode: "gradient", ...(!t.bg2 ? { bg2: t.accent } : {}) })} label="Gradient">
+            <i className="block h-8 w-full rounded-lg" style={{ background: `linear-gradient(160deg, ${t.bg}, ${t.bg2 ?? t.accent})` }} />
+          </Choice>
+          <Choice on={mode === "image"} onClick={() => onTheme({ bgMode: "image" })} label="Photo">
+            {t.bgImage
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={t.bgImage} alt="" className="h-8 w-full rounded-lg object-cover" />
+              : <span className="grid h-8 w-full place-items-center rounded-lg bg-[#2F3E55] text-white/80"><ImageIcon size={15} /></span>}
+          </Choice>
         </div>
-        {(t.bgMode ?? "solid") === "solid" && (
+        {/* only the chosen one's settings */}
+        {mode === "solid" && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {PAGE_COLOURS.map((c) => (
               <button key={c} type="button" aria-label={`Background ${c}`} onClick={() => onTheme({ bg: c })}
@@ -1358,18 +1399,14 @@ function DesignPanel({
             </label>
           </div>
         )}
-        {t.bgMode === "gradient" && (
+        {mode === "gradient" && (
           <div className="mt-3 grid grid-cols-2 gap-2.5">
             <ColourField label="Top colour" value={t.bg} onChange={(v) => onTheme({ bg: v })} />
             <ColourField label="Bottom colour" value={t.bg2 ?? t.accent} onChange={(v) => onTheme({ bg2: v })} />
           </div>
         )}
-        {t.bgMode === "image" && (
-          <div className="mt-3 flex items-center gap-3">
-            {t.bgImage
-              // eslint-disable-next-line @next/next/no-img-element
-              ? <img src={t.bgImage} alt="" className="h-16 w-16 rounded-xl object-cover" />
-              : <span className="grid h-16 w-16 place-items-center rounded-xl bg-app text-muted"><ImageIcon size={22} /></span>}
+        {mode === "image" && (
+          <div className="mt-3 space-y-3">
             <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm font-semibold hover:bg-subtle">
               {busyBg ? <Loader2 size={15} className="animate-spin" /> : <Camera size={15} />} {t.bgImage ? "Change photo" : "Upload a photo"}
               <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={async (e) => {
@@ -1385,140 +1422,140 @@ function DesignPanel({
                 if (r.ok && "url" in r) onTheme({ bgImage: (r as { url: string }).url, bgMode: "image" });
               }} />
             </label>
-          </div>
-        )}
-        {t.bgMode === "image" && t.bgImage && (
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <div>
-              <p className="mb-1.5 text-xs font-semibold text-ink/75">Blur</p>
-              <div className="flex rounded-xl bg-subtle p-1">
-                {([[0, "None"], [6, "Light"], [14, "Strong"]] as const).map(([v, n]) => (
-                  <button key={n} type="button" onClick={() => onTheme({ bgBlur: v || undefined })} className={segBtn((t.bgBlur ?? 0) === v)}>{n}</button>
-                ))}
+            {t.bgImage && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <SubLabel>Blur</SubLabel>
+                  <div className="flex flex-wrap gap-1.5">
+                    {([[0, "None"], [6, "Light"], [14, "Strong"]] as const).map(([v, n]) => (
+                      <ChoiceChip key={n} on={(t.bgBlur ?? 0) === v} onClick={() => onTheme({ bgBlur: v || undefined })}>{n}</ChoiceChip>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <SubLabel>Darken</SubLabel>
+                  <div className="flex flex-wrap gap-1.5">
+                    {([[0, "None"], [0.25, "Light"], [0.5, "Strong"]] as const).map(([v, n]) => (
+                      <ChoiceChip key={n} on={(t.bgDim ?? 0) === v} onClick={() => onTheme({ bgDim: v || undefined })}>{n}</ChoiceChip>
+                    ))}
+                  </div>
+                </div>
               </div>
-            </div>
-            <div>
-              <p className="mb-1.5 text-xs font-semibold text-ink/75">Darken</p>
-              <div className="flex rounded-xl bg-subtle p-1">
-                {([[0, "None"], [0.25, "Light"], [0.5, "Strong"]] as const).map(([v, n]) => (
-                  <button key={n} type="button" onClick={() => onTheme({ bgDim: v || undefined })} className={segBtn((t.bgDim ?? 0) === v)}>{n}</button>
-                ))}
-              </div>
-            </div>
+            )}
           </div>
         )}
       </DesignSection>
+
       <DesignSection title="Fine-tune colours" sub="every colour on your page">
         <div className="grid grid-cols-2 gap-2.5">
-            <ColourField label="Background" value={t.bg} onChange={(v) => onTheme({ bg: v })} />
-            <ColourField label="Text" value={t.text} onChange={(v) => onTheme({ text: v })} />
-            <ColourField label="Accent" value={t.accent} onChange={(v) => onTheme({ accent: v })} />
-            <ColourField label="Buttons" value={t.button} onChange={(v) => onTheme({ button: v })} />
-            <ColourField label="Button text" value={t.buttonText} onChange={(v) => onTheme({ buttonText: v })} />
-          </div>
+          <ColourField label="Background" value={t.bg} onChange={(v) => onTheme({ bg: v })} />
+          <ColourField label="Text" value={t.text} onChange={(v) => onTheme({ text: v })} />
+          <ColourField label="Accent" value={t.accent} onChange={(v) => onTheme({ accent: v })} />
+          <ColourField label="Buttons" value={t.button} onChange={(v) => onTheme({ button: v })} />
+          <ColourField label="Button text" value={t.buttonText} onChange={(v) => onTheme({ buttonText: v })} />
+        </div>
       </DesignSection>
+
       <DesignSection title="Header" sub="how your name shows">
         <div className="grid grid-cols-3 gap-2.5">
-          {([["row", "Row"], ["stacked", "Stacked"], ["name", "Name only"]] as const).map(([k, label]) => (
-            <button key={k} type="button" onClick={() => onTheme({ header: k })} className={choice((t.header ?? "row") === k)}>
-              <span className="flex h-[46px] w-full items-center justify-center gap-1.5 rounded-xl bg-app p-2">
-                {k === "row" && (
-                  <>
-                    <i className="block h-4 w-4 shrink-0 rounded-full bg-accent" />
-                    <span className="flex-1 space-y-1"><i className="block h-1.5 w-full rounded bg-ink" /><i className="block h-1 w-2/3 rounded bg-line" /></span>
-                  </>
-                )}
-                {k === "stacked" && <span className="flex flex-col items-center gap-1"><i className="block h-4 w-4 rounded-full bg-accent" /><i className="block h-1.5 w-10 rounded bg-ink" /><i className="block h-1 w-7 rounded bg-line" /></span>}
-                {k === "name" && <span className="flex flex-col items-center gap-1"><i className="block h-1.5 w-12 rounded bg-ink" /><i className="block h-1 w-8 rounded bg-line" /></span>}
-              </span>
-              <span className="text-xs font-semibold">{label}</span>
-            </button>
+          <Choice on={(t.header ?? "row") === "row"} onClick={() => onTheme({ header: "row" })} label="Row">
+            <span className="flex w-full items-center gap-1.5"><i className="block h-4 w-4 shrink-0 rounded-full bg-accent" /><span className="flex-1 space-y-1">{bar("100%")}{bar("66%", false)}</span></span>
+          </Choice>
+          <Choice on={t.header === "stacked"} onClick={() => onTheme({ header: "stacked" })} label="Stacked">
+            <span className="flex flex-col items-center gap-1"><i className="block h-3.5 w-3.5 rounded-full bg-accent" />{bar("34px")}{bar("24px", false)}</span>
+          </Choice>
+          <Choice on={t.header === "name"} onClick={() => onTheme({ header: "name" })} label="Name only">
+            <span className="flex flex-col items-center gap-1">{bar("40px")}{bar("28px", false)}</span>
+          </Choice>
+        </div>
+      </DesignSection>
+
+      <DesignSection title="Profile picture" sub="its shape">
+        <div className="grid grid-cols-3 gap-2.5">
+          {([["circle", "Circle"], ["rounded", "Rounded"], ["none", "No picture"]] as const).map(([k, label]) => (
+            <Choice key={k} on={(t.avatar ?? "circle") === k} onClick={() => onTheme({ avatar: k })} label={label}>
+              {k === "none"
+                ? <span className="grid h-7 w-7 place-items-center rounded-full border-2 border-dashed border-line text-muted"><X size={12} /></span>
+                : <i className={cx("block h-7 w-7 bg-accent", k === "circle" ? "rounded-full" : "rounded-lg")} />}
+            </Choice>
           ))}
         </div>
       </DesignSection>
-      <DesignSection title="Profile picture" sub="its shape">
-        <div>
-          <div>
-            <div className="flex gap-2">
-              {([["circle", "Circle"], ["rounded", "Rounded"], ["none", "No picture"]] as const).map(([k, label]) => (
-                <button key={k} type="button" aria-label={label} title={label} onClick={() => onTheme({ avatar: k })}
-                  className={cx("grid h-10 flex-1 place-items-center rounded-xl border bg-surface", (t.avatar ?? "circle") === k ? "border-2 border-ink" : "row-tap border-line")}>
-                  {k === "none" ? <span className="text-xs font-medium text-muted">None</span> : <i className={cx("block h-4 w-4 bg-line", k === "circle" ? "rounded-full" : "rounded-md")} />}
-                </button>
-              ))}
-            </div>
-          </div>
+
+      <DesignSection title="Alignment" sub="where your name and icons sit">
+        <SubLabel>Name</SubLabel>
+        <div className="grid grid-cols-2 gap-2.5">
+          {([["left", "Left"], ["centre", "Centre"]] as const).map(([k, label]) => (
+            <Choice key={k} on={nameAlign === k} onClick={() => onTheme({ headerAlign: k })} label={label}>
+              <span className={cx("flex w-full flex-col gap-1", k === "centre" ? "items-center" : "items-start")}>{bar("44%")}{bar("30%", false)}</span>
+            </Choice>
+          ))}
+        </div>
+        <SubLabel>Icons</SubLabel>
+        <div className="grid grid-cols-3 gap-2.5">
+          {([["left", "Left"], ["centre", "Centre"], ["right", "Right"]] as const).map(([k, label]) => (
+            <Choice key={k} on={iconAlign === k} onClick={() => onTheme({ iconAlign: k })} label={label}>
+              <span className={cx("flex w-full gap-1", k === "centre" ? "justify-center" : k === "right" ? "justify-end" : "justify-start")}>
+                {[0, 1, 2].map((i) => <i key={i} className="block h-2.5 w-2.5 rounded-full bg-ink" />)}
+              </span>
+            </Choice>
+          ))}
         </div>
       </DesignSection>
-      <DesignSection title="Alignment" sub="where things sit">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <p className="mb-1.5 text-xs font-semibold text-ink/75">Name</p>
-            <div className="flex rounded-xl bg-subtle p-1">
-              {([["left", "Left"], ["centre", "Centre"]] as const).map(([k, label]) => (
-                <button key={k} type="button" onClick={() => onTheme({ headerAlign: k })}
-                  className={segBtn((t.headerAlign ?? ((t.header ?? "row") === "stacked" ? "centre" : "left")) === k)}>{label}</button>
-              ))}
-            </div>
-          </div>
-          <div>
-            <p className="mb-1.5 text-xs font-semibold text-ink/75">Icons under your name</p>
-            <div className="flex rounded-xl bg-subtle p-1">
-              {([["left", "Left"], ["centre", "Centre"], ["right", "Right"]] as const).map(([k, label]) => (
-                <button key={k} type="button" onClick={() => onTheme({ iconAlign: k })}
-                  className={segBtn((t.iconAlign ?? ((t.headerAlign ?? ((t.header ?? "row") === "stacked" ? "centre" : "left")) === "centre" ? "centre" : "left")) === k)}>{label}</button>
-              ))}
-            </div>
-          </div>
+
+      <DesignSection title="Icons under your name" sub="how the round icons look">
+        <div className="grid grid-cols-2 gap-2.5">
+          <Choice on={(t.iconColor ?? "theme") === "theme"} onClick={() => onTheme({ iconColor: undefined })} label="Match my theme">
+            <span className="flex gap-1.5">{["instagram", "tiktok", "youtube"].map((k) => <span key={k} className="grid h-6 w-6 place-items-center rounded-full" style={{ background: t.button }}><BrandGlyph k={k} size={12} color={t.buttonText} /></span>)}</span>
+          </Choice>
+          <Choice on={t.iconColor === "brand"} onClick={() => onTheme({ iconColor: "brand" })} label="Brand colours">
+            <span className="flex gap-1.5">{["instagram", "tiktok", "youtube"].map((k) => <RealBrandIcon key={k} k={k} size={24} />)}</span>
+          </Choice>
         </div>
       </DesignSection>
-      <DesignSection title="Icons under your name" sub="their colours">
-        <div>
-          <div className="flex rounded-xl bg-subtle p-1">
-            {([["theme", "Match my theme"], ["brand", "Brand colours"]] as const).map(([k, label]) => (
-              <button key={k} type="button" onClick={() => onTheme({ iconColor: k === "theme" ? undefined : k })} className={segBtn((t.iconColor ?? "theme") === k)}>{label}</button>
-            ))}
-          </div>
-        </div>
-      </DesignSection>
-      <DesignSection title="Font">
+
+      <DesignSection title="Font" sub="for your whole page">
         <div className="grid grid-cols-3 gap-2.5">
           {(Object.entries(FONTS) as [FontKey, (typeof FONTS)[FontKey]][]).map(([k, f]) => (
-            <button key={k} type="button" onClick={() => onTheme({ font: k })} className={choice(t.font === k)}>
+            <Choice key={k} on={t.font === k} onClick={() => onTheme({ font: k })} label={f.label}>
               <span className="text-2xl leading-none" style={{ fontFamily: f.stack }}>Aa</span>
-              <span className="truncate text-[11px] font-medium text-muted">{f.label}</span>
-            </button>
+            </Choice>
           ))}
         </div>
       </DesignSection>
-      <DesignSection title="Corners">
+
+      <DesignSection title="Corners" sub="how round your cards are">
         <div className="grid grid-cols-4 gap-2">
           {([["Square", 0], ["Slight", 8], ["Round", 18], ["Pill", 32]] as const).map(([n, r]) => (
-            <button key={n} type="button" onClick={() => onTheme({ radius: r })} className={choice(t.radius === r)}>
+            <Choice key={n} on={t.radius === r} onClick={() => onTheme({ radius: r })} label={n}>
               <i className="block h-6 w-11 bg-line" style={{ borderRadius: Math.min(r, 13) }} />
-              <span className="text-[11px] font-medium">{n}</span>
-            </button>
+            </Choice>
           ))}
         </div>
       </DesignSection>
-      <DesignSection title="Buttons">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <p className="mb-1.5 text-xs font-semibold text-ink/75">Style</p>
-            <div className="flex rounded-xl bg-subtle p-1">
-              {([["solid", "Solid"], ["outline", "Outline"], ["soft", "Soft"]] as const).map(([k, n]) => (
-                <button key={k} type="button" onClick={() => onTheme({ btnStyle: k })} className={segBtn((t.btnStyle ?? "solid") === k)}>{n}</button>
-              ))}
-            </div>
+
+      <DesignSection title="Buttons" sub="how your cards look">
+        <SubLabel>Style</SubLabel>
+        <div className="grid grid-cols-3 gap-2.5">
+          {([["solid", "Solid"], ["outline", "Outline"], ["soft", "Soft"]] as const).map(([k, n]) => (
+            <Choice key={k} on={(t.btnStyle ?? "solid") === k} onClick={() => onTheme({ btnStyle: k })} label={n}>
+              <span className="rounded-md px-2.5 py-1 text-[10px] font-semibold"
+                style={k === "solid" ? { background: t.button, color: t.buttonText } : k === "outline" ? { border: `1.5px solid ${t.outlineColor ?? t.buttonText}`, color: t.buttonText } : { background: `color-mix(in srgb, ${t.buttonText} 11%, transparent)`, color: t.buttonText }}>Link</span>
+            </Choice>
+          ))}
+        </div>
+        {(t.btnStyle ?? "solid") === "outline" && (
+          <div className="mt-3">
+            <Swatches label="Outline colour" value={t.outlineColor ?? ""} options={SHADOW_COLOURS} onPick={(c) => onTheme({ outlineColor: c || undefined })} />
           </div>
-          <div>
-            <p className="mb-1.5 text-xs font-semibold text-ink/75">Shadow</p>
-            <div className="flex rounded-xl bg-subtle p-1">
-              {([["none", "None"], ["soft", "Soft"], ["hard", "Hard"]] as const).map(([k, n]) => (
-                <button key={k} type="button" onClick={() => onTheme({ shadow: k })} className={segBtn((t.shadow ?? "none") === k)}>{n}</button>
-              ))}
-            </div>
-          </div>
+        )}
+        <SubLabel>Shadow</SubLabel>
+        <div className="grid grid-cols-3 gap-2.5">
+          {([["none", "None", undefined], ["soft", "Soft", "0 6px 14px rgba(0,0,0,0.18)"], ["hard", "Hard", "3px 3px 0 #14130F"]] as const).map(([k, n, sh]) => (
+            <Choice key={k} on={(t.shadow ?? "none") === k} onClick={() => onTheme({ shadow: k })} label={n}>
+              <span className="h-5 w-10 rounded-md border border-line bg-surface" style={sh ? { boxShadow: sh } : undefined} />
+            </Choice>
+          ))}
         </div>
         {(t.shadow ?? "none") !== "none" && (
           <div className="mt-3">
@@ -1526,19 +1563,18 @@ function DesignPanel({
           </div>
         )}
       </DesignSection>
+
       <DesignSection title="Themes" sub="a full look in one tap">
         <div className="grid grid-cols-4 gap-2">
           {VIBES.map((v) => {
             const on = t.bg === v.theme.bg && t.button === v.theme.button && t.font === v.theme.font;
             return (
-              <button key={v.key} type="button" onClick={() => onTheme(v.theme)}
-                className={cx("flex flex-col items-center gap-1 rounded-xl border bg-surface p-1.5 text-center", on ? "border-2 border-ink" : "row-tap border-line")}>
-                <span className="flex h-[46px] w-full flex-col items-center gap-1 rounded-lg p-1.5" style={{ background: v.theme.bg }}>
+              <Choice key={v.key} on={on} onClick={() => onTheme(v.theme)} label={<span style={{ fontFamily: FONTS[v.theme.font]?.stack }}>{v.name}</span>}>
+                <span className="flex h-10 w-full flex-col items-center justify-center gap-1 rounded-lg px-1.5" style={{ background: v.theme.bg }}>
                   <i className="block h-2.5 w-2.5 rounded-full" style={{ background: v.theme.accent }} />
-                  {[0, 1].map((i) => <i key={i} className="block h-2 w-full" style={{ background: v.theme.button, borderRadius: Math.min(v.theme.radius, 6) }} />)}
+                  {[0, 1].map((i) => <i key={i} className="block h-1.5 w-full" style={{ background: v.theme.button, borderRadius: Math.min(v.theme.radius, 6) }} />)}
                 </span>
-                <span className="text-[10px] font-semibold leading-none" style={{ fontFamily: FONTS[v.theme.font]?.stack }}>{v.name}</span>
-              </button>
+              </Choice>
             );
           })}
         </div>
