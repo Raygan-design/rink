@@ -4,7 +4,7 @@ import { useActionState, useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { CreditCard, Globe, LogOut, User } from "lucide-react";
 import { connectGoogle, signOut } from "@/app/(auth)/actions";
-import { deleteAccount, sendPasswordLink, type SettingsState } from "@/app/dashboard/settings/actions";
+import { changePassword, deleteAccount, sendPasswordLink, type SettingsState } from "@/app/dashboard/settings/actions";
 import { GoogleIcon } from "@/components/GoogleIcon";
 import type { Currency } from "@/lib/currency";
 import { bestSavingFor, PLANS, priceLabel } from "@/lib/plans";
@@ -91,6 +91,11 @@ export function PasswordField({ lastChanged, hasPassword, phone, demo }: { lastC
   const [state, setState] = useState<SettingsState>(none);
   const [open, setOpen] = useState(false);
   const send = () => start(async () => setState(demo ? { message: "Sample data: no email was sent." } : await sendPasswordLink()));
+  const [saved, formAction, saving] = useActionState(async (prev: SettingsState, fd: FormData) => {
+    const r = demo ? { message: "Sample data: nothing was changed." } : await changePassword(prev, fd);
+    if (r.message) setOpen(false);
+    return r;
+  }, none);
   const label = hasPassword ? "Change password" : "Set a password";
   if (phone) {
     return (
@@ -114,8 +119,24 @@ export function PasswordField({ lastChanged, hasPassword, phone, demo }: { lastC
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-1 sm:flex-nowrap">
         <span className="w-full shrink-0 text-[13px] font-semibold sm:w-[120px]">Password</span>
         <span className="min-w-0 flex-1 text-[13px] text-muted sm:truncate">{hasPassword ? (lastChanged ? `Last changed ${lastChanged}` : "Set") : "You sign in with Google"}</span>
-        <button type="button" disabled={pending} onClick={send} className={btn}>{pending ? "Sending…" : label}</button>
+        {!open && <button type="button" onClick={() => { setOpen(true); setState(none); }} className={btn}>{label}</button>}
       </div>
+      {open && (
+        // change it right here while logged in; a link by email is the fallback
+        <form action={formAction} className="mt-2 grid gap-2 sm:pl-[132px]">
+          <input name="password" type="password" autoComplete="new-password" required minLength={8} placeholder="New password (8 or more characters)"
+            className="h-11 rounded-xl border border-line bg-surface px-3 text-sm focus:border-ink" />
+          <input name="again" type="password" autoComplete="new-password" required minLength={8} placeholder="Type it again"
+            className="h-11 rounded-xl border border-line bg-surface px-3 text-sm focus:border-ink" />
+          <div className="flex flex-wrap items-center gap-2">
+            <button disabled={saving} className="h-10 rounded-xl bg-ink px-4 text-[13px] font-semibold text-white disabled:opacity-60">{saving ? "Saving…" : "Save password"}</button>
+            <button type="button" onClick={() => setOpen(false)} className="h-10 rounded-xl px-3 text-[13px] font-semibold text-muted hover:text-ink">Cancel</button>
+            <button type="button" disabled={pending} onClick={send} className="ml-auto h-10 rounded-xl px-3 text-[13px] font-semibold text-accent hover:underline">{pending ? "Sending…" : "Email me a link instead"}</button>
+          </div>
+          {saved.error && <p role="alert" className="text-xs font-medium text-danger">{saved.error}</p>}
+        </form>
+      )}
+      {saved.message && !open && <Note s={saved} className="pt-1 sm:pl-[132px]" />}
       <Note s={state} className="pt-1 sm:pl-[132px]" />
     </div>
   );

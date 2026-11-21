@@ -8,6 +8,11 @@ export async function GET(request: NextRequest) {
   const raw = searchParams.get("next") ?? "/dashboard";
   const next = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/dashboard";
 
+  // a secure email change: the first of its two links says to open the other one too
+  if (!code && /other email|both/i.test(searchParams.get("message") ?? "")) {
+    return NextResponse.redirect(`${origin}/dashboard/settings?changed=half`);
+  }
+
   if (code) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);

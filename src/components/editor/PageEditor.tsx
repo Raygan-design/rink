@@ -539,6 +539,7 @@ export function PageEditor({
       onSocials={setSocials}
       onMakeCard={(x) => { pickerApi.addLink(x.url, titleFor(platformByKey(x.platform), x.url)); }}
       editIcon={iconToEdit}
+      onTheme={patchTheme}
       onSelect={(id) => setSelected(id)} onAdd={() => setPicking(true)} onToggle={(id, v) => patchBlock(id, { visible: v })}
       armed={armed} onArm={setArmed} onDragStart={(id) => { dragId.current = id; dragFrom.current = blocksRef.current.map((b) => b.id); }} onDragEnter={onDragEnter}
       onDragEnd={() => {
@@ -797,13 +798,15 @@ const inputCls = "w-full rounded-xl border border-line bg-app px-3.5 py-2.5 text
 
 /** Nothing selected: the page's own details and the list of cards. */
 function PagePanel({
-  page, blocks, onPatchPage, onAvatar, onSocials, onMakeCard, editIcon, onSelect, onAdd, onToggle, armed, onArm, onDragStart, onDragEnter, onDragEnd, track,
+  page, blocks, onPatchPage, onAvatar, onSocials, onMakeCard, editIcon, onTheme, onSelect, onAdd, onToggle, armed, onArm, onDragStart, onDragEnter, onDragEnd, track,
 }: {
   page: PageState; blocks: BlockRow[]; onPatchPage: (p: Partial<PageState>) => void; onAvatar: (u: string) => void; onSocials: (s: Social[]) => void;
   /** an icon under the name becomes a card on the page */
   onMakeCard?: (s: Social) => void;
   /** open this icon's edit row (tapped on the page) */
   editIcon?: { i: number; at: number } | null;
+  /** the name and bio colours live in the theme */
+  onTheme?: (t: Partial<Theme>) => void;
   onSelect: (id: string) => void; onAdd: () => void; onToggle: (id: string, v: boolean) => void;
   armed: string | null; onArm: (id: string | null) => void; onDragStart: (id: string) => void; onDragEnter: (id: string) => void; onDragEnd: () => void; track: Track;
 }) {
@@ -820,6 +823,7 @@ function PagePanel({
           <span className="mb-1.5 flex text-xs font-semibold">Bio <span className="ml-auto font-normal text-muted">{page.bio.length} / 160</span></span>
           <textarea value={page.bio} maxLength={160} rows={2} placeholder="Say what you do in a line or two" onChange={(e) => onPatchPage({ bio: e.target.value })} className={cx(inputCls, "resize-none")} />
         </label>
+        {onTheme && <HeaderColours t={page.theme} onTheme={onTheme} />}
       </section>
 
       <section>
@@ -1211,6 +1215,25 @@ function CardShadow({ b, onPatch }: { b: BlockRow; onPatch: (p: BlockPatch) => v
   );
 }
 
+/**
+ * Name and bio colours on their own (Figma B · Header colours), so they can be
+ * read over a dark photo or a busy background. "Theme" goes back to the page's
+ * text colour.
+ */
+function HeaderColours({ t, onTheme }: { t: Theme; onTheme: (p: Partial<Theme>) => void }) {
+  const opts = ["#14130F", "#FFFFFF", "#FF5A36", "#FFE9E3", "#F59E0B", "#3B82F6", "#8B5CF6"];
+  return (
+    <div className="space-y-2.5 rounded-2xl bg-app p-3">
+      <p className="text-xs font-semibold text-ink/75">Colours <span className="font-normal text-muted">for your name and bio only</span></p>
+      <Swatches label="Name" value={t.nameColor ?? ""} options={opts} onPick={(c) => onTheme({ nameColor: c || undefined })} />
+      <Swatches label="Bio" value={t.bioColor ?? ""} options={opts} onPick={(c) => onTheme({ bioColor: c || undefined })} />
+      {(t.nameColor || t.bioColor) && (
+        <button type="button" onClick={() => onTheme({ nameColor: undefined, bioColor: undefined })} className="text-xs font-semibold text-accent hover:underline">Back to the page&apos;s text colour</button>
+      )}
+    </div>
+  );
+}
+
 /** Colours offered for shadows: ink, the brand orange, and a few that read well on most pages. */
 const SHADOW_COLOURS = ["#14130F", "#FF5A36", "#8B5CF6", "#3B82F6", "#1ED760", "#F59E0B", "#E1306C"];
 
@@ -1468,6 +1491,7 @@ function DesignPanel({
             <span className="flex flex-col items-center gap-1">{bar("40px")}{bar("28px", false)}</span>
           </Choice>
         </div>
+        <div className="mt-4"><HeaderColours t={t} onTheme={onTheme} /></div>
       </DesignSection>
 
       <DesignSection title="Profile picture" sub="its shape">

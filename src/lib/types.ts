@@ -40,6 +40,9 @@ export interface Theme {
   iconAlign?: IconAlign;
   /** icons under the name: the theme's button colours (default) or each app's real logo */
   iconColor?: "brand" | "theme";
+  /** the name and the bio at the top, on their own (e.g. over a dark photo); unset: the page's text colour */
+  nameColor?: string;
+  bioColor?: string;
   /** colour of the line around Outline buttons; unset: button text */
   outlineColor?: string;
   /** colour of card shadows; unset: dark for soft, button text for hard */

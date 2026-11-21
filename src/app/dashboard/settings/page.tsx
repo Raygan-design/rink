@@ -11,7 +11,7 @@ export const metadata = { title: "Settings" };
 /** "Ayo Rivers" → "ayorivers.com", for the example in "Your own domain". */
 const domainIdea = (name: string, username: string) => `${(name.toLowerCase().replace(/[^a-z0-9]/g, "") || username.replace(/[^a-z0-9]/g, "")).slice(0, 24)}.com`;
 
-export default async function Settings({ searchParams }: { searchParams: Promise<{ tab?: string; plans?: string }> }) {
+export default async function Settings({ searchParams }: { searchParams: Promise<{ tab?: string; plans?: string; changed?: string }> }) {
   const sp = await searchParams;
   const { supabase, user, page } = await requirePage();
   const [plan, used, { count: bios }] = await Promise.all([
@@ -24,7 +24,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const providers = new Set((user.identities ?? []).map((i) => i.provider));
 
   return (
-    <SettingsScreen tab={sp.plans === "1" || sp.tab === "billing" ? "billing" : sp.tab === "domain" ? "domain" : "account"} d={{
+    <SettingsScreen notice={sp.changed === "email" ? "done" : sp.changed === "half" ? "half" : undefined} tab={sp.plans === "1" || sp.tab === "billing" ? "billing" : sp.tab === "domain" ? "domain" : "account"} d={{
       user: { name: page.display_name || page.username, avatar: page.avatar_url, accent: page.theme.accent, plan: PLAN_NAME[plan] },
       name: page.display_name,
       email: user.email ?? "",

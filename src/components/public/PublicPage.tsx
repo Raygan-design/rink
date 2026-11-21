@@ -444,8 +444,9 @@ export function PublicPage({ page, blocks, tag, preview, greeting, greetingStyle
             <div className={`grid h-16 w-16 shrink-0 place-items-center text-2xl font-bold ${pictureCls}`} style={{ background: t.accent, color: readableOn(t.accent) }}>{initial}</div>
           ))}
           <div className="min-w-0">
-            <h1 className={`text-[22px] font-bold leading-tight ${headStyle === "row" ? "truncate" : ""}`} style={{ letterSpacing: "-0.03em" }}>{page.display_name || `@${page.username}`}</h1>
-            {page.bio && <p className="mt-1 text-[13px] leading-snug opacity-70">{page.bio}</p>}
+            {/* the name and bio can have their own colours (Figma B · Header colours), e.g. over a photo */}
+            <h1 className={`text-[22px] font-bold leading-tight ${headStyle === "row" ? "truncate" : ""}`} style={{ letterSpacing: "-0.03em", color: safeColour(t.nameColor) }}>{page.display_name || `@${page.username}`}</h1>
+            {page.bio && <p className={`mt-1 text-[13px] leading-snug ${safeColour(t.bioColor) ? "" : "opacity-70"}`} style={{ color: safeColour(t.bioColor) }}>{page.bio}</p>}
           </div>
         </header>
         {socials.length > 0 && (

@@ -63,6 +63,8 @@ export async function saveDesign(input: { layout: Layout; theme: Theme }): Promi
     iconColor: t.iconColor === "brand" ? "brand" : undefined,
     shadowColor: t.shadowColor && HEX.test(t.shadowColor) ? t.shadowColor : undefined,
     outlineColor: t.outlineColor && HEX.test(t.outlineColor) ? t.outlineColor : undefined,
+    nameColor: t.nameColor && HEX.test(t.nameColor) ? t.nameColor : undefined,
+    bioColor: t.bioColor && HEX.test(t.bioColor) ? t.bioColor : undefined,
     bgBlur: Math.min(20, Math.max(0, Math.round(Number(t.bgBlur) || 0))) || undefined,
     bgDim: Math.min(0.7, Math.max(0, Number(t.bgDim) || 0)) || undefined,
   };
