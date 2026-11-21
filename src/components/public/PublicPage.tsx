@@ -407,11 +407,19 @@ export function PublicPage({ page, blocks, tag, preview, greeting, greetingStyle
   const background = pageBackground(t);
   const socials = page.socials ?? [];
 
+  // a background photo can be blurred and darkened (Figma B · Design: Blur, Darken)
+  const photoFx = t.bgMode === "image" && t.bgImage && ((t.bgBlur ?? 0) > 0 || (t.bgDim ?? 0) > 0);
   const page_ = (
     <div
-      className={preview ? "page-preview min-h-full px-5 py-9" : "page-preview min-h-dvh px-5 pb-12 pt-[18px] md:min-h-full"}
-      style={{ background, color: textOnBg, fontFamily: FONTS[t.font]?.stack }}
+      className={[preview ? "page-preview min-h-full px-5 py-9" : "page-preview min-h-dvh px-5 pb-12 pt-[18px] md:min-h-full", photoFx ? "relative isolate overflow-hidden" : ""].join(" ")}
+      style={{ background: photoFx ? t.bg : background, color: textOnBg, fontFamily: FONTS[t.font]?.stack }}
     >
+      {photoFx && (
+        <>
+          <div aria-hidden className="absolute inset-0 -z-10 bg-cover bg-center" style={{ backgroundImage: `url(${t.bgImage})`, filter: t.bgBlur ? `blur(${t.bgBlur}px)` : undefined, transform: t.bgBlur ? "scale(1.08)" : undefined }} />
+          {(t.bgDim ?? 0) > 0 && <div aria-hidden className="absolute inset-0 -z-10" style={{ background: `rgba(0,0,0,${t.bgDim})` }} />}
+        </>
+      )}
       <div className="mx-auto max-w-[440px]">
         {/* what visitors see (Figma P1): the Rink logo and Share on top, the name a little lower */}
         {!preview && <PageTopBar url={pageUrl(page.username)} name={page.display_name || page.username} />}
@@ -438,9 +446,12 @@ export function PublicPage({ page, blocks, tag, preview, greeting, greetingStyle
         {socials.length > 0 && (
           <div className={["mb-6 flex flex-wrap gap-2.5", iconAlign === "centre" ? "justify-center" : iconAlign === "right" ? "justify-end" : ""].join(" ")}>
             {socials.map((x, i) => {
-              const icon = BRAND[x.platform] ? <BrandGlyph k={x.platform} size={20} color={t.buttonText} /> : <Globe size={20} color={t.buttonText} aria-hidden />;
+              // each app in its own colour (default), or the theme's buttons when they chose "Match my theme"
+              const brand = t.iconColor !== "theme" && BRAND[x.platform];
+              const fg = brand ? (x.platform === "snapchat" ? "#14130F" : "#FFFFFF") : t.buttonText;
+              const icon = BRAND[x.platform] ? <BrandGlyph k={x.platform} size={20} color={fg} /> : <Globe size={20} color={fg} aria-hidden />;
               const cls = "grid h-10 w-10 place-items-center rounded-full";
-              const st = { background: t.button };
+              const st = { background: brand ? BRAND[x.platform].hex : t.button };
               return preview
                 ? <span key={i} className={cls} style={st}>{icon}</span>
                 : /^mailto:/i.test(x.url)

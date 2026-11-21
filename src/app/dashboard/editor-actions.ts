@@ -60,6 +60,10 @@ export async function saveDesign(input: { layout: Layout; theme: Theme }): Promi
     header: ["row", "stacked", "name"].includes(t.header ?? "") ? t.header : "row",
     avatar: ["circle", "rounded", "none"].includes(t.avatar ?? "") ? t.avatar : "circle",
     headerAlign: ["left", "centre"].includes(t.headerAlign ?? "") ? t.headerAlign : undefined,
+    iconColor: t.iconColor === "theme" ? "theme" : undefined,
+    shadowColor: t.shadowColor && HEX.test(t.shadowColor) ? t.shadowColor : undefined,
+    bgBlur: Math.min(20, Math.max(0, Math.round(Number(t.bgBlur) || 0))) || undefined,
+    bgDim: Math.min(0.7, Math.max(0, Number(t.bgDim) || 0)) || undefined,
   };
   const { error } = await supabase.from("pages").update({ layout: input.layout, theme }).eq("id", page.id);
   if (error) return fail(error.message);
@@ -173,6 +177,7 @@ export async function updateBlock(id: string, patch: BlockPatch): Promise<Result
   pick("fg", (v) => /^#[0-9a-f]{3,8}$/i.test(v));
   pick("font", (v) => v in FONTS);
   pick("shadow", (v) => ["none", "soft", "hard"].includes(v));
+  pick("shadowColor", (v) => /^#[0-9a-f]{3,8}$/i.test(v));
   pick("hsize", (v) => ["s", "m", "l"].includes(v));
   pick("align", (v) => ["left", "centre", "right"].includes(v));
   // a note's text (Figma "Note · Style")

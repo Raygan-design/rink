@@ -18,10 +18,12 @@ export const cardFont = (b: BlockRow) => {
   return k && FONTS[k] ? FONTS[k].stack : undefined;
 };
 
+/** The card's shadow; its colour is the card's own, else the page's, else a sensible one. */
 export const cardShadow = (b: BlockRow, t: Theme): string | undefined => {
   const s = (["none", "soft", "hard"].includes(b.data.shadow) ? b.data.shadow : t.shadow ?? "none") as ShadowKind;
-  if (s === "soft") return "0 8px 22px rgba(0,0,0,0.14)";
-  if (s === "hard") return `4px 4px 0 ${t.buttonText}`;
+  const c = safeColour(b.data.shadowColor) ?? safeColour(t.shadowColor);
+  if (s === "soft") return `0 8px 22px ${c ? `color-mix(in srgb, ${c} 35%, transparent)` : "rgba(0,0,0,0.14)"}`;
+  if (s === "hard") return `4px 4px 0 ${c ?? t.buttonText}`;
   return undefined;
 };
 

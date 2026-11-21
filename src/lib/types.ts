@@ -38,6 +38,13 @@ export interface Theme {
   avatar?: AvatarShape;
   headerAlign?: HeaderAlign;
   iconAlign?: IconAlign;
+  /** icons under the name: each app's own colour (default) or the theme's button colours */
+  iconColor?: "brand" | "theme";
+  /** colour of card shadows; unset: dark for soft, button text for hard */
+  shadowColor?: string;
+  /** background photo effects: blur in px (0–20) and how much it's darkened (0–0.7) */
+  bgBlur?: number;
+  bgDim?: number;
 }
 
 export interface Social { platform: string; url: string }

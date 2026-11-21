@@ -25,6 +25,7 @@ import { FIELDS, LOOKS } from "@/lib/blocks";
 import { embedFor } from "@/lib/embeds";
 import { videoThumb, wantsSitePreview } from "@/lib/thumbs";
 import { shortUrl } from "@/lib/brand";
+import { LINK_PLATFORMS, platformByKey, titleFor } from "@/lib/platforms";
 import { FONTS } from "@/lib/font-stacks";
 import { PAGE_COLOURS, VIBES } from "@/lib/presets";
 import { BLOCK_KIND_LABEL, isHalfWidth, type BlockKind, type BlockRow, type BlockSize, type FontKey, type Layout, type Social, type Theme } from "@/lib/types";
@@ -479,13 +480,30 @@ export function PageEditor({
       onBack={() => setSelected(null)} onPatch={(p) => patchBlock(sel.id, p)} onDelete={() => removeBlock(sel.id)}
       onDuplicate={() => duplicate(sel.id)} track={track} finding={finding === sel.id} onFind={() => findPreview(sel.id, true)}
       onSmart={() => { setSelected(null); setMode("smart"); }}
+      onMakeIcon={(() => {
+        const dest = sel.kind === "link" ? sel.link?.destination ?? "" : "";
+        const k = dest ? brandKeyForUrl(dest) : null;
+        if (!k || !LINK_PLATFORMS.some((p) => p.key === k)) return undefined;
+        return {
+          platform: k,
+          run: () => {
+            const socials = pageRef.current.socials;
+            if (socials.length >= 10) { say("You can show up to 10 icons under your name."); return; }
+            setSocials([...socials, { platform: k, url: dest }]);
+            removeBlock(sel.id);
+            say("Moved under your name", { label: "Undo", run: () => { undo(); undo(); } });
+          },
+        };
+      })()}
     />
   );
 
   const pagePanel = (
     <PagePanel
       page={page} blocks={blocks} onPatchPage={(p) => patchPage(p, "profile")} onAvatar={(u) => { pageRef.current = { ...pageRef.current, avatar_url: u }; setPage(pageRef.current); }}
-      onSocials={setSocials} onSelect={(id) => setSelected(id)} onAdd={() => setPicking(true)} onToggle={(id, v) => patchBlock(id, { visible: v })}
+      onSocials={setSocials}
+      onMakeCard={(x) => { pickerApi.addLink(x.url, titleFor(platformByKey(x.platform), x.url)); }}
+      onSelect={(id) => setSelected(id)} onAdd={() => setPicking(true)} onToggle={(id, v) => patchBlock(id, { visible: v })}
       armed={armed} onArm={setArmed} onDragStart={(id) => { dragId.current = id; dragFrom.current = blocksRef.current.map((b) => b.id); }} onDragEnter={onDragEnter}
       onDragEnd={() => {
         dragId.current = null; setArmed(null);
@@ -723,9 +741,11 @@ const inputCls = "w-full rounded-xl border border-line bg-app px-3.5 py-2.5 text
 
 /** Nothing selected: the page's own details and the list of cards. */
 function PagePanel({
-  page, blocks, onPatchPage, onAvatar, onSocials, onSelect, onAdd, onToggle, armed, onArm, onDragStart, onDragEnter, onDragEnd, track,
+  page, blocks, onPatchPage, onAvatar, onSocials, onMakeCard, onSelect, onAdd, onToggle, armed, onArm, onDragStart, onDragEnter, onDragEnd, track,
 }: {
   page: PageState; blocks: BlockRow[]; onPatchPage: (p: Partial<PageState>) => void; onAvatar: (u: string) => void; onSocials: (s: Social[]) => void;
+  /** an icon under the name becomes a card on the page */
+  onMakeCard?: (s: Social) => void;
   onSelect: (id: string) => void; onAdd: () => void; onToggle: (id: string, v: boolean) => void;
   armed: string | null; onArm: (id: string | null) => void; onDragStart: (id: string) => void; onDragEnter: (id: string) => void; onDragEnd: () => void; track: Track;
 }) {
@@ -746,7 +766,7 @@ function PagePanel({
 
       <section>
         <PanelTitle title="Icons under your name" />
-        <SocialsEditor socials={page.socials} onChange={onSocials} bare />
+        <SocialsEditor socials={page.socials} onChange={onSocials} bare onMakeCard={onMakeCard} />
       </section>
 
       <section>
@@ -795,10 +815,12 @@ const HINT: Partial<Record<BlockKind, string>> = {
 
 /** A card is selected: its settings in three tabs. */
 function CardInspector({
-  block: b, layout, index, count, onBack, onPatch, onDelete, onDuplicate, track, finding, onFind, onSmart,
+  block: b, layout, index, count, onBack, onPatch, onDelete, onDuplicate, track, finding, onFind, onSmart, onMakeIcon,
 }: {
   block: BlockRow; layout: Layout; index: number; count: number; onBack: () => void; onPatch: (p: BlockPatch) => void; onDelete: () => void; onDuplicate: () => void;
   track: Track; finding: boolean; onFind: () => Promise<"found" | "none" | "error">; onSmart: () => void;
+  /** a link to Instagram, TikTok and so on: move it under the name as an icon */
+  onMakeIcon?: { platform: string; run: () => void };
 }) {
   const [tab, setTab] = useState<"content" | "style" | "visibility">("content");
   const fields = FIELDS[b.kind];
@@ -848,6 +870,17 @@ function CardInspector({
                 } : undefined} />
             ))}
             {HINT[b.kind] && <p className="text-xs text-muted">{HINT[b.kind]}</p>}
+            {onMakeIcon && (
+              // Figma B · card to icon: one tap moves it under the name (undo brings it back)
+              <button type="button" onClick={onMakeIcon.run} className="flex w-full items-center gap-3 rounded-2xl bg-accent-soft p-3 text-left hover:brightness-[0.98] active:scale-[0.99]">
+                <BrandTile k={onMakeIcon.platform} size={30} radius={9} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] font-semibold">Show as an icon under your name</span>
+                  <span className="block text-xs text-muted">The card goes, the link stays.</span>
+                </span>
+                <ChevronRight size={16} className="row-chev text-muted" />
+              </button>
+            )}
             {b.link && (
               <div className="space-y-2 rounded-2xl bg-app p-4">
                 <div className="flex items-center gap-2">
@@ -1111,9 +1144,17 @@ function CardShadow({ b, onPatch }: { b: BlockRow; onPatch: (p: BlockPatch) => v
           </button>
         ))}
       </div>
+      {now !== "none" && (
+        <div className="mt-3">
+          <Swatches label="Shadow colour" value={b.data.shadowColor ?? ""} options={SHADOW_COLOURS} onPick={(c) => onPatch({ data: { shadowColor: c } })} />
+        </div>
+      )}
     </div>
   );
 }
+
+/** Colours offered for shadows: ink, the brand orange, and a few that read well on most pages. */
+const SHADOW_COLOURS = ["#14130F", "#FF5A36", "#8B5CF6", "#3B82F6", "#1ED760", "#F59E0B", "#E1306C"];
 
 /** Headings get their own small set: colour, font, size and where they sit. */
 /** A note's text: size, alignment, weight, italic, quote mark and border (Figma "Note · Style"). */
@@ -1237,10 +1278,112 @@ function DesignPanel({
   const t = page.theme;
   const [busyBg, setBusyBg] = useState(false);
   const [cropDialog, crop] = useCrop();
-  const [colours, setColours] = useState(false);
+  // open from the start, right under Background (Figma B · Design)
+  const [colours, setColours] = useState(true);
   const segBtn = (on: boolean) => cx("flex-1 rounded-[9px] px-2 py-2 text-xs", on ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted");
   return (
     <div className="space-y-7">
+      <section>
+        <PanelTitle title="Themes" sub="a full look in one tap" />
+        <div className="grid grid-cols-4 gap-2">
+          {VIBES.map((v) => {
+            const on = t.bg === v.theme.bg && t.button === v.theme.button && t.font === v.theme.font;
+            return (
+              <button key={v.key} type="button" onClick={() => onTheme(v.theme)}
+                className={cx("flex flex-col items-center gap-1 rounded-xl border bg-surface p-1.5 text-center", on ? "border-2 border-ink" : "row-tap border-line")}>
+                <span className="flex h-[46px] w-full flex-col items-center gap-1 rounded-lg p-1.5" style={{ background: v.theme.bg }}>
+                  <i className="block h-2.5 w-2.5 rounded-full" style={{ background: v.theme.accent }} />
+                  {[0, 1].map((i) => <i key={i} className="block h-2 w-full" style={{ background: v.theme.button, borderRadius: Math.min(v.theme.radius, 6) }} />)}
+                </span>
+                <span className="text-[10px] font-semibold leading-none" style={{ fontFamily: FONTS[v.theme.font]?.stack }}>{v.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+      <section>
+        {cropDialog}
+        <PanelTitle title="Background" />
+        <div className="flex rounded-xl bg-subtle p-1">
+          {([["solid", "Colour"], ["gradient", "Gradient"], ["image", "Photo"]] as const).map(([k, n]) => (
+            <button key={k} type="button" onClick={() => onTheme({ bgMode: k, ...(k === "gradient" && !t.bg2 ? { bg2: t.accent } : {}) })} className={segBtn((t.bgMode ?? "solid") === k)}>{n}</button>
+          ))}
+        </div>
+        {(t.bgMode ?? "solid") === "solid" && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {PAGE_COLOURS.map((c) => (
+              <button key={c} type="button" aria-label={`Background ${c}`} onClick={() => onTheme({ bg: c })}
+                className={cx("h-8 w-8 rounded-full border", t.bg.toUpperCase() === c ? "border-[3px] border-ink" : "border-line")} style={{ background: c }} />
+            ))}
+            <label className="relative h-8 w-8 cursor-pointer overflow-hidden rounded-full border border-line" style={{ background: "conic-gradient(#ff4d4d, #ffd23f, #1ed760, #3b82f6, #8b5cf6, #ff4d4d)" }} aria-label="Any colour">
+              <input type="color" value={t.bg} onChange={(e) => onTheme({ bg: e.target.value.toUpperCase() })} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+            </label>
+          </div>
+        )}
+        {t.bgMode === "gradient" && (
+          <div className="mt-3 grid grid-cols-2 gap-2.5">
+            <ColourField label="Top colour" value={t.bg} onChange={(v) => onTheme({ bg: v })} />
+            <ColourField label="Bottom colour" value={t.bg2 ?? t.accent} onChange={(v) => onTheme({ bg2: v })} />
+          </div>
+        )}
+        {t.bgMode === "image" && (
+          <div className="mt-3 flex items-center gap-3">
+            {t.bgImage
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={t.bgImage} alt="" className="h-16 w-16 rounded-xl object-cover" />
+              : <span className="grid h-16 w-16 place-items-center rounded-xl bg-app text-muted"><ImageIcon size={22} /></span>}
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm font-semibold hover:bg-subtle">
+              {busyBg ? <Loader2 size={15} className="animate-spin" /> : <Camera size={15} />} {t.bgImage ? "Change photo" : "Upload a photo"}
+              <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={async (e) => {
+                const picked = e.target.files?.[0];
+                e.target.value = "";
+                if (!picked) return;
+                const file = await crop(picked, { shape: "tall", shapes: ["tall", "square", "wide"], title: "Crop the background" });
+                if (!file) return;
+                setBusyBg(true);
+                const fd = new FormData(); fd.set("file", file);
+                const r = await track(uploadBlockImage(fd));
+                setBusyBg(false);
+                if (r.ok && "url" in r) onTheme({ bgImage: (r as { url: string }).url, bgMode: "image" });
+              }} />
+            </label>
+          </div>
+        )}
+        {t.bgMode === "image" && t.bgImage && (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div>
+              <p className="mb-1.5 text-xs text-muted">Blur</p>
+              <div className="flex rounded-xl bg-subtle p-1">
+                {([[0, "None"], [6, "Light"], [14, "Strong"]] as const).map(([v, n]) => (
+                  <button key={n} type="button" onClick={() => onTheme({ bgBlur: v || undefined })} className={segBtn((t.bgBlur ?? 0) === v)}>{n}</button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="mb-1.5 text-xs text-muted">Darken</p>
+              <div className="flex rounded-xl bg-subtle p-1">
+                {([[0, "None"], [0.25, "Light"], [0.5, "Strong"]] as const).map(([v, n]) => (
+                  <button key={n} type="button" onClick={() => onTheme({ bgDim: v || undefined })} className={segBtn((t.bgDim ?? 0) === v)}>{n}</button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+      <section>
+        <button type="button" onClick={() => setColours(!colours)} className="flex w-full items-center text-sm font-semibold">
+          Fine-tune colours <ChevronRight size={16} className={cx("ml-auto text-muted transition", colours && "rotate-90")} />
+        </button>
+        {colours && (
+          <div className="mt-3 grid grid-cols-2 gap-2.5">
+            <ColourField label="Background" value={t.bg} onChange={(v) => onTheme({ bg: v })} />
+            <ColourField label="Text" value={t.text} onChange={(v) => onTheme({ text: v })} />
+            <ColourField label="Accent" value={t.accent} onChange={(v) => onTheme({ accent: v })} />
+            <ColourField label="Buttons" value={t.button} onChange={(v) => onTheme({ button: v })} />
+            <ColourField label="Button text" value={t.buttonText} onChange={(v) => onTheme({ buttonText: v })} />
+          </div>
+        )}
+      </section>
       <section>
         <PanelTitle title="Header" sub="how your name shows" />
         <div className="grid grid-cols-3 gap-2.5">
@@ -1291,77 +1434,15 @@ function DesignPanel({
             ))}
           </div>
         </div>
-      </section>
-
-      <section>
-        <PanelTitle title="Layout" />
-        <div className="grid grid-cols-3 gap-2.5">
-          {([["list", "List", "One per row", false], ["bento", "Bento", "Coming soon", true], ["featured", "Featured", "Coming soon", true]] as const).map(([k, n, hint, soon]) => (
-            <button key={k} type="button" disabled={soon} title={soon ? "Coming soon" : undefined}
-              onClick={() => { if (!soon) onLayout(k); }}
-              className={cx(choice(page.layout === k), soon && "cursor-not-allowed opacity-55")}>
-              <span className="flex h-12 w-16 flex-col gap-1">
-                {k === "list" && [0, 1, 2].map((i) => <i key={i} className="block h-3 w-full rounded-sm bg-line" />)}
-                {k === "bento" && <><span className="flex gap-1"><i className="block h-[22px] flex-1 rounded-sm bg-line" /><i className="block h-[22px] flex-1 rounded-sm bg-line" /></span><i className="block h-[18px] w-full rounded-sm bg-line" /></>}
-                {k === "featured" && <><i className="block h-6 w-full rounded-sm bg-accent" /><i className="block h-2 w-full rounded-sm bg-line" /><i className="block h-2 w-full rounded-sm bg-line" /></>}
-              </span>
-              <span className="text-xs font-semibold">{n}</span>
-              <span className="text-[10px] font-medium text-muted">{hint}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section>
-        {cropDialog}
-        <PanelTitle title="Background" />
-        <div className="flex rounded-xl bg-subtle p-1">
-          {([["solid", "Colour"], ["gradient", "Gradient"], ["image", "Photo"]] as const).map(([k, n]) => (
-            <button key={k} type="button" onClick={() => onTheme({ bgMode: k, ...(k === "gradient" && !t.bg2 ? { bg2: t.accent } : {}) })} className={segBtn((t.bgMode ?? "solid") === k)}>{n}</button>
-          ))}
-        </div>
-        {(t.bgMode ?? "solid") === "solid" && (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {PAGE_COLOURS.map((c) => (
-              <button key={c} type="button" aria-label={`Background ${c}`} onClick={() => onTheme({ bg: c })}
-                className={cx("h-8 w-8 rounded-full border", t.bg.toUpperCase() === c ? "border-[3px] border-ink" : "border-line")} style={{ background: c }} />
+        <div className="mt-3">
+          <p className="mb-1.5 text-xs text-muted">Icon colours</p>
+          <div className="flex rounded-xl bg-subtle p-1">
+            {([["brand", "Brand colours"], ["theme", "Match my theme"]] as const).map(([k, label]) => (
+              <button key={k} type="button" onClick={() => onTheme({ iconColor: k === "brand" ? undefined : k })} className={segBtn((t.iconColor ?? "brand") === k)}>{label}</button>
             ))}
-            <label className="relative h-8 w-8 cursor-pointer overflow-hidden rounded-full border border-line" style={{ background: "conic-gradient(#ff4d4d, #ffd23f, #1ed760, #3b82f6, #8b5cf6, #ff4d4d)" }} aria-label="Any colour">
-              <input type="color" value={t.bg} onChange={(e) => onTheme({ bg: e.target.value.toUpperCase() })} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
-            </label>
           </div>
-        )}
-        {t.bgMode === "gradient" && (
-          <div className="mt-3 grid grid-cols-2 gap-2.5">
-            <ColourField label="Top colour" value={t.bg} onChange={(v) => onTheme({ bg: v })} />
-            <ColourField label="Bottom colour" value={t.bg2 ?? t.accent} onChange={(v) => onTheme({ bg2: v })} />
-          </div>
-        )}
-        {t.bgMode === "image" && (
-          <div className="mt-3 flex items-center gap-3">
-            {t.bgImage
-              // eslint-disable-next-line @next/next/no-img-element
-              ? <img src={t.bgImage} alt="" className="h-16 w-16 rounded-xl object-cover" />
-              : <span className="grid h-16 w-16 place-items-center rounded-xl bg-app text-muted"><ImageIcon size={22} /></span>}
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm font-semibold hover:bg-subtle">
-              {busyBg ? <Loader2 size={15} className="animate-spin" /> : <Camera size={15} />} {t.bgImage ? "Change photo" : "Upload a photo"}
-              <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={async (e) => {
-                const picked = e.target.files?.[0];
-                e.target.value = "";
-                if (!picked) return;
-                const file = await crop(picked, { shape: "tall", shapes: ["tall", "square", "wide"], title: "Crop the background" });
-                if (!file) return;
-                setBusyBg(true);
-                const fd = new FormData(); fd.set("file", file);
-                const r = await track(uploadBlockImage(fd));
-                setBusyBg(false);
-                if (r.ok && "url" in r) onTheme({ bgImage: (r as { url: string }).url, bgMode: "image" });
-              }} />
-            </label>
-          </div>
-        )}
+        </div>
       </section>
-
       <section>
         <PanelTitle title="Font" />
         <div className="grid grid-cols-3 gap-2.5">
@@ -1373,7 +1454,6 @@ function DesignPanel({
           ))}
         </div>
       </section>
-
       <section>
         <PanelTitle title="Corners" />
         <div className="grid grid-cols-4 gap-2">
@@ -1385,7 +1465,6 @@ function DesignPanel({
           ))}
         </div>
       </section>
-
       <section>
         <PanelTitle title="Buttons" />
         <div className="grid gap-3 sm:grid-cols-2">
@@ -1406,38 +1485,9 @@ function DesignPanel({
             </div>
           </div>
         </div>
-      </section>
-
-      <section>
-        <PanelTitle title="Themes" sub="a full look in one tap" />
-        <div className="grid grid-cols-4 gap-2">
-          {VIBES.map((v) => {
-            const on = t.bg === v.theme.bg && t.button === v.theme.button && t.font === v.theme.font;
-            return (
-              <button key={v.key} type="button" onClick={() => onTheme(v.theme)}
-                className={cx("flex flex-col items-center gap-1 rounded-xl border bg-surface p-1.5 text-center", on ? "border-2 border-ink" : "row-tap border-line")}>
-                <span className="flex h-[46px] w-full flex-col items-center gap-1 rounded-lg p-1.5" style={{ background: v.theme.bg }}>
-                  <i className="block h-2.5 w-2.5 rounded-full" style={{ background: v.theme.accent }} />
-                  {[0, 1].map((i) => <i key={i} className="block h-2 w-full" style={{ background: v.theme.button, borderRadius: Math.min(v.theme.radius, 6) }} />)}
-                </span>
-                <span className="text-[10px] font-semibold leading-none" style={{ fontFamily: FONTS[v.theme.font]?.stack }}>{v.name}</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <section>
-        <button type="button" onClick={() => setColours(!colours)} className="flex w-full items-center text-sm font-semibold">
-          Fine-tune colours <ChevronRight size={16} className={cx("ml-auto text-muted transition", colours && "rotate-90")} />
-        </button>
-        {colours && (
-          <div className="mt-3 grid grid-cols-2 gap-2.5">
-            <ColourField label="Background" value={t.bg} onChange={(v) => onTheme({ bg: v })} />
-            <ColourField label="Text" value={t.text} onChange={(v) => onTheme({ text: v })} />
-            <ColourField label="Accent" value={t.accent} onChange={(v) => onTheme({ accent: v })} />
-            <ColourField label="Buttons" value={t.button} onChange={(v) => onTheme({ button: v })} />
-            <ColourField label="Button text" value={t.buttonText} onChange={(v) => onTheme({ buttonText: v })} />
+        {(t.shadow ?? "none") !== "none" && (
+          <div className="mt-3">
+            <Swatches label="Shadow colour" value={t.shadowColor ?? ""} options={SHADOW_COLOURS} onPick={(c) => onTheme({ shadowColor: c || undefined })} />
           </div>
         )}
       </section>

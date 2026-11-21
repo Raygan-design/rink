@@ -15,7 +15,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
  *
  * Cards are found by their `data-card` id inside `root`.
  */
-export function useCardDrag({ root, scroller, enabled, onMove, onDrop }: {
+export function useCardDrag({ root, scroller, enabled, onMove, onDrop, attr = "card" }: {
   root: RefObject<HTMLElement | null>;
   /** the box that scrolls on a computer; the window scrolls on a phone */
   scroller: RefObject<HTMLElement | null>;
@@ -23,6 +23,8 @@ export function useCardDrag({ root, scroller, enabled, onMove, onDrop }: {
   /** put `id` just before (or after) the card `over` */
   onMove: (id: string, over: string, after: boolean) => void;
   onDrop: (id: string) => void;
+  /** what marks a draggable thing: data-card (cards on the page) or e.g. data-chip (icons) */
+  attr?: string;
 }) {
   const [dragging, setDragging] = useState<string | null>(null);
   const cbs = useRef({ onMove, onDrop });
@@ -63,7 +65,7 @@ export function useCardDrag({ root, scroller, enabled, onMove, onDrop }: {
       } as CSSStyleDeclaration);
       s.el.classList.remove("card-holding");
       const copy = s.el.cloneNode(true) as HTMLElement;
-      copy.removeAttribute("data-card");
+      copy.removeAttribute(`data-${attr}`);
       copy.querySelectorAll("[data-no-drag]").forEach((n) => n.remove());
       copy.style.margin = "0";
       copy.style.outline = "none";
@@ -89,12 +91,12 @@ export function useCardDrag({ root, scroller, enabled, onMove, onDrop }: {
     // where the dragged card should go, from the card under the pointer
     const hover = () => {
       if (!s?.live) return;
-      const under = document.elementFromPoint(s.x, s.y)?.closest<HTMLElement>("[data-card]");
-      if (!under || !host.contains(under) || under.dataset.card === s.id) return;
+      const under = document.elementFromPoint(s.x, s.y)?.closest<HTMLElement>(`[data-${attr}]`);
+      if (!under || !host.contains(under) || under.getAttribute(`data-${attr}`) === s.id) return;
       const r = under.getBoundingClientRect();
       const wide = r.width > host.getBoundingClientRect().width * 0.6;
       const after = wide ? s.y > r.top + r.height / 2 : s.x > r.left + r.width / 2;
-      cbs.current.onMove(s.id, under.dataset.card!, after);
+      cbs.current.onMove(s.id, under.getAttribute(`data-${attr}`)!, after);
     };
 
     // scroll by itself near the top and bottom edges
@@ -164,9 +166,10 @@ export function useCardDrag({ root, scroller, enabled, onMove, onDrop }: {
       if (e.button !== 0 || s) return;
       const t = e.target as HTMLElement;
       if (t.closest("[data-no-drag], input, textarea, select, button")) return;
-      const el = t.closest<HTMLElement>("[data-card]");
-      if (!el || !host.contains(el) || !el.dataset.card) return;
-      s = { id: el.dataset.card, el, type: e.pointerType, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, live: false, gx: 0, gy: 0, scale: 1 };
+      const el = t.closest<HTMLElement>(`[data-${attr}]`);
+      const elId = el?.getAttribute(`data-${attr}`);
+      if (!el || !host.contains(el) || !elId) return;
+      s = { id: elId, el, type: e.pointerType, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, live: false, gx: 0, gy: 0, scale: 1 };
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", up);
       window.addEventListener("pointercancel", cancel);
@@ -188,7 +191,7 @@ export function useCardDrag({ root, scroller, enabled, onMove, onDrop }: {
       host.removeEventListener("contextmenu", noMenu);
       host.removeEventListener("dragstart", noNative);
     };
-  }, [root, scroller, enabled]);
+  }, [root, scroller, enabled, attr]);
 
   return dragging;
 }
