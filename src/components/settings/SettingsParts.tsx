@@ -414,8 +414,8 @@ export function SettingsNav({ tab, base, demo }: { tab: SettingsTab; base: strin
   ];
   const item = "flex items-center gap-2.5 whitespace-nowrap rounded-[10px] px-3 py-2.5 text-left text-sm md:w-full";
   return (
-    // phone: the same pages, as a row that swipes; computer: the list on the left
-    <nav className="swipe-row -mx-5 gap-2 px-5 md:sticky md:top-[92px] md:mx-0 md:w-[200px] md:shrink-0 md:flex-col md:gap-1 md:self-start md:overflow-visible md:px-0">
+    // computer: the list on the left (a phone gets the list in SettingsList instead)
+    <nav className="hidden md:sticky md:top-[92px] md:flex md:w-[200px] md:shrink-0 md:flex-col md:gap-1 md:self-start">
       {items.map(({ id, label, Icon }) => (
         <Link key={id} href={`${base}/settings${id === "account" ? "" : `?tab=${id}`}`} aria-current={tab === id ? "page" : undefined} scroll={false}
           className={cx(item, tab === id ? "border border-line bg-surface font-semibold" : "border border-transparent font-medium text-muted hover:text-ink max-md:border-line/70 max-md:bg-surface/60")}>
@@ -672,5 +672,62 @@ export function DeleteAccount({ username, hasPassword = true, phone, demo }: { u
       {!open && <button type="button" onClick={() => setOpen(true)} className={btn}>Delete my account</button>}
       {form}
     </section>
+  );
+}
+
+/** Phone: the whole of Settings as a list (Figma "Phone · Settings"). Each row opens its own screen. */
+export function SettingsList({ name, address, avatar, accent, plan, email, twoStep, support, base, demo }: {
+  name: string; address: string; avatar: string | null; accent: string; plan: string; email: string; twoStep: boolean;
+  support?: string | null; base: string; demo?: boolean;
+}) {
+  const go = (tab: SettingsTab) => `${base}/settings?tab=${tab}`;
+  const row = "flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left hover:bg-app";
+  const Group = ({ title, children }: { title: string; children: React.ReactNode }) => (
+    <section>
+      <h2 className="px-1 pb-1.5 text-xs font-bold uppercase tracking-wide text-muted">{title}</h2>
+      <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">{children}</div>
+    </section>
+  );
+  const Row = ({ tab, label, value, pill }: { tab: SettingsTab; label: string; value?: string; pill?: React.ReactNode }) => (
+    <Link href={go(tab)} className={row}>
+      <span className="text-sm font-semibold">{label}</span>
+      <span className="ml-auto flex min-w-0 items-center gap-2">
+        {value && <span className="min-w-0 truncate text-[13px] text-muted">{value}</span>}
+        {pill}
+        <span aria-hidden className="text-lg leading-none text-muted">›</span>
+      </span>
+    </Link>
+  );
+  return (
+    <div className="flex flex-col gap-5 md:hidden">
+      <Link href={go("account")} className="flex items-center gap-3.5 rounded-2xl border border-line bg-surface p-4">
+        {avatar
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={avatar} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover" />
+          : <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full font-display text-xl font-bold text-white" style={{ background: accent }}>{(name || "?").slice(0, 1).toUpperCase()}</span>}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-display text-base font-bold">{name}</span>
+          <span className="block truncate text-[13px] text-muted">{address}</span>
+        </span>
+        <span className="rounded-full bg-subtle px-2.5 py-1 text-xs font-semibold">{plan}</span>
+      </Link>
+      <Group title="Account">
+        <Row tab="account" label="Name" value={name} />
+        <Row tab="account" label="Email" value={email} />
+        <Row tab="account" label="Your link" value={address} />
+      </Group>
+      <Group title="Security">
+        <Row tab="security" label="Password and log in" />
+        <Row tab="security" label="Two-step login" pill={<span className={cx("rounded-full px-2 py-[3px] text-xs font-semibold", twoStep ? "bg-ok-soft text-ok-ink" : "bg-subtle text-muted")}>{twoStep ? "On" : "Off"}</span>} />
+      </Group>
+      <Group title="Plan and domain">
+        <Row tab="billing" label="Plan and billing" value={plan} />
+        <Row tab="domain" label="Your own domain" />
+      </Group>
+      <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+        {support && <a href={`mailto:${support}`} className={row}><span className="text-sm font-semibold">Help and feedback</span><span aria-hidden className="ml-auto text-lg leading-none text-muted">›</span></a>}
+        <div className="text-danger"><LogOutItem demo={demo} /></div>
+      </div>
+    </div>
   );
 }

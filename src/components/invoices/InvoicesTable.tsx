@@ -60,7 +60,7 @@ function RowMenu({ r, base, demo }: { r: InvoiceListRow; base: string; demo?: bo
   );
 }
 
-export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, emptyTitle, emptyActions }: {
+export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, emptyTitle, emptyActions, fab }: {
   rows: InvoiceListRow[]; currency: Currency; base: string; demo?: boolean;
   /** paid all time, for "your totals go down" when deleting several */
   allTime?: number;
@@ -69,6 +69,8 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, e
   /** when the period has none: "No invoices in October", and its buttons */
   emptyTitle?: string;
   emptyActions?: ReactNode;
+  /** phones: the floating New invoice button (hidden while ticking several) */
+  fab?: ReactNode;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
@@ -189,6 +191,13 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, e
             <button type="button" disabled={!picked.size} onClick={() => setAsking(true)}
               className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-danger px-3.5 text-[13px] font-semibold disabled:opacity-40"><Trash2 size={15} /> Delete</button>
           </div>
+        )}
+        {fab && !selecting && (
+          <>
+            <div aria-hidden className="h-16 md:hidden" />
+            <div className="fixed right-4 z-30 md:hidden [&_a]:h-12 [&_a]:rounded-full [&_a]:px-5 [&_button]:h-12 [&_button]:rounded-full [&_button]:px-5"
+              style={{ bottom: "calc(var(--tabbar-h, 76px) + 12px)" }}>{fab}</div>
+          </>
         )}
         {asking && (
           <DeleteMany rows={rows.filter((r) => picked.has(r.id))} currency={currency} allTime={allTime} back={back ?? base} demo={demo}

@@ -2,9 +2,11 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { BarChart3, Copy, Globe, Lock, MoreHorizontal, Pause, Pencil, Play, Plus, QrCode, Search, Trash2 } from "lucide-react";
 import { BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
 import { createShortLink, deleteLink, renameLink, toggleLink } from "@/app/dashboard/actions";
+import { BottomSheet } from "@/components/BottomSheet";
 import { ShareModal } from "@/components/editor/extras";
 import { cx, fmtNumber } from "@/lib/utils";
 
@@ -33,24 +35,37 @@ export interface LinkItem {
 const placeholder = "placeholder:text-[#717680]";
 
 /** The shorten box. Expiry and password open under it, or show the plan they need. */
-export function CreateLinkForm({ host, protection, demo }: { host: string; protection: boolean; demo?: boolean }) {
+export function CreateLinkForm({ host, protection, demo, sheet, formId }: { host: string; protection: boolean; demo?: boolean; /** inside the phone sheet: no card, stacked, the button is in the sheet's footer (formId) */ sheet?: boolean; formId?: string }) {
   const [expiry, setExpiry] = useState(false);
   const [password, setPassword] = useState(false);
-  const chip = (on: boolean) => cx("inline-flex items-center gap-[5px] rounded-full px-2.5 py-[5px] text-xs font-medium", on ? "bg-ink text-white" : "bg-subtle text-muted hover:text-ink", !protection && "cursor-not-allowed hover:text-muted");
+  const [ending, setEnding] = useState("");
+  const chip = (on: boolean) => cx("inline-flex items-center gap-[5px] rounded-full px-2.5 py-[5px] text-xs font-medium", sheet && "min-h-11 px-3.5", on ? "bg-ink text-white" : "bg-subtle text-muted hover:text-ink", !protection && "cursor-not-allowed hover:text-muted");
   return (
-    <form action={demo ? undefined : createShortLink} className="flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-5">
-      <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
+    <form id={formId} action={demo ? undefined : createShortLink}
+      onSubmit={sheet ? async (e) => {
+        if (demo) { e.preventDefault(); return; }
+        // copy the new link when you chose the ending (otherwise Rink picks one, and it is on the list after)
+        if (ending.trim()) { try { await navigator.clipboard.writeText(`https://${host}/l/${ending.trim()}`); } catch { /* blocked */ } }
+      } : undefined}
+      className={cx("flex flex-col gap-3", !sheet && "rounded-[20px] border border-line bg-surface p-5")}>
+      <div className={cx("flex flex-col gap-2.5", !sheet && "md:flex-row md:items-center")}>
         <label className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-app px-3.5 py-3 focus-within:border-ink">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted" aria-hidden><path d="M9 17H7A5 5 0 0 1 7 7h2" /><path d="M15 7h2a5 5 0 1 1 0 10h-2" /><line x1="8" x2="16" y1="12" y2="12" /></svg>
           <input name="destination" required placeholder="Paste a long link to shorten it" aria-label="Long link"
-            className={cx("min-w-0 flex-1 bg-transparent text-sm outline-none", placeholder)} />
+            className={cx("min-w-0 flex-1 bg-transparent text-sm outline-none", sheet && "min-h-[22px] text-base", placeholder)} />
         </label>
-        <label className="flex items-center gap-0.5 rounded-xl border border-line bg-app p-3 text-sm focus-within:border-ink md:w-[220px]">
+        <label className={cx("flex items-center gap-0.5 rounded-xl border border-line bg-app p-3 text-sm focus-within:border-ink", sheet ? "min-h-12" : "md:w-[220px]")}>
           <span className="shrink-0 text-muted">{host}/l/</span>
           <input name="slug" placeholder="custom-ending" pattern="[A-Za-z0-9_-]{1,40}" aria-label="Custom ending (optional)"
-            className={cx("min-w-0 flex-1 bg-transparent outline-none", placeholder)} />
+            value={sheet ? ending : undefined} onChange={sheet ? (e) => setEnding(e.target.value) : undefined}
+            className={cx("min-w-0 flex-1 bg-transparent outline-none", sheet && "text-base", placeholder)} />
         </label>
-        <button type={demo ? "button" : "submit"} className="inline-flex h-[37px] items-center justify-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white hover:brightness-95">
+        {sheet && ending.trim() && (
+          /^[A-Za-z0-9_-]{1,40}$/.test(ending.trim())
+            ? <p className="-mt-1 px-1 text-xs text-muted">Your link will be <b className="font-semibold text-ink">{host}/l/{ending.trim()}</b></p>
+            : <p className="-mt-1 px-1 text-xs text-danger">Use letters, numbers, dashes or underscores.</p>
+        )}
+        <button type={demo ? "button" : "submit"} className={cx(sheet ? "hidden" : "inline-flex", "h-[37px] items-center justify-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white hover:brightness-95")}>
           <Plus size={16} strokeWidth={2.4} /> Shorten
         </button>
       </div>
@@ -65,12 +80,35 @@ export function CreateLinkForm({ host, protection, demo }: { host: string; prote
         {!protection && <span className="rounded-full bg-accent-soft px-2 py-[3px] text-xs font-semibold text-[#FF5A36]">Starter</span>}
       </div>
       {(expiry || password) && protection && (
-        <div className="grid gap-2.5 md:grid-cols-2">
+        <div className={cx("grid gap-2.5", !sheet && "md:grid-cols-2")}>
           {expiry && <label className="block text-xs font-semibold">Turn off on<input name="expires_at" type="datetime-local" className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm font-normal" /></label>}
           {password && <label className="block text-xs font-semibold">Ask for a password<input name="password" type="password" autoComplete="new-password" className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm font-normal" /></label>}
         </div>
       )}
     </form>
+  );
+}
+
+/** Phone: the orange "Shorten a link" bar above the tab bar, and the sheet it opens. */
+export function ShortenSheet({ host, protection, demo }: { host: string; protection: boolean; demo?: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="md:hidden">
+      <button type="button" onClick={() => setOpen(true)}
+        style={{ bottom: "calc(var(--tabbar-h, 76px) + 12px)" }}
+        className="fixed inset-x-4 z-40 inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-accent px-5 text-[15px] font-semibold text-white hover:brightness-95">
+        <Plus size={18} strokeWidth={2.4} /> Shorten a link
+      </button>
+      {open && (
+        <BottomSheet title="Shorten a link" half={520} onClose={() => setOpen(false)}
+          footer={<button type={demo ? "button" : "submit"} form="shorten-sheet-form" onClick={demo ? () => setOpen(false) : undefined}
+            className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-accent px-4 text-[15px] font-semibold text-white hover:brightness-95">Shorten and copy</button>}>
+          <div className="px-5 pb-4 pt-1">
+            <CreateLinkForm sheet formId="shorten-sheet-form" host={host} protection={protection} demo={demo} />
+          </div>
+        </BottomSheet>
+      )}
+    </div>
   );
 }
 
@@ -107,9 +145,35 @@ function MoreMenu({ l, base, demo, onQr, onDelete }: { l: LinkItem; base: string
   const act = (action: (f: FormData) => Promise<void>, children: React.ReactNode, extra?: Record<string, string>, cls?: string) => demo
     ? <button type="button" className={cx(item, cls)}>{children}</button>
     : <form action={action}><input type="hidden" name="id" value={l.id} />{Object.entries(extra ?? {}).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}<button className={cx(item, cls)}>{children}</button></form>;
+  const [sheet, setSheet] = useState(false);
+  const row = "flex min-h-[52px] w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-medium hover:bg-app";
+  const sheetAct = (action: (f: FormData) => Promise<void>, children: React.ReactNode, extra?: Record<string, string>, cls?: string) => demo
+    ? <button type="button" onClick={() => setSheet(false)} className={cx(row, cls)}>{children}</button>
+    : <form action={action}><input type="hidden" name="id" value={l.id} />{Object.entries(extra ?? {}).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}<button className={cx(row, cls)}>{children}</button></form>;
   return (
     <div ref={box} className="relative">
-      <button type="button" aria-label={`More for ${l.title}`} aria-expanded={open} onClick={() => setOpen((o) => !o)} className="grid h-9 w-9 place-items-center rounded-lg text-ink hover:bg-subtle md:h-7 md:w-7"><MoreHorizontal size={17} /></button>
+      <button type="button" aria-label={`More for ${l.title}`} aria-expanded={open || sheet} onClick={() => (window.matchMedia("(min-width: 768px)").matches ? setOpen((o) => !o) : setSheet(true))} className="grid h-11 w-11 place-items-center rounded-lg text-ink hover:bg-subtle md:h-7 md:w-7"><MoreHorizontal size={17} /></button>
+      {sheet && createPortal(
+        <BottomSheet title={l.title} sub={`${l.short.replace(/^https?:\/\//, "")} · ${fmtNumber(l.clicks)} ${l.clicks === 1 ? "click" : "clicks"}`} half={440} onClose={() => { setSheet(false); setRenaming(false); }}>
+          <div className="flex flex-col px-3 pb-4">
+            {renaming ? (
+              <form action={demo ? undefined : renameLink} onSubmit={demo ? (e) => { e.preventDefault(); setSheet(false); setRenaming(false); } : undefined} className="space-y-3 px-2 pt-1">
+                <input type="hidden" name="id" value={l.id} />
+                <input name="title" defaultValue={l.title} autoFocus maxLength={80} aria-label="Name" className="min-h-12 w-full rounded-xl border border-line px-3 text-base" />
+                <button className="min-h-12 w-full rounded-xl bg-ink text-[15px] font-semibold text-white">Save name</button>
+              </form>
+            ) : (<>
+              <button type="button" className={row} onClick={async () => { try { await navigator.clipboard.writeText(l.short); } catch { /* blocked */ } setSheet(false); }}><Copy size={19} className="text-muted" /> Copy link</button>
+              <button type="button" className={row} onClick={() => { setSheet(false); onQr(); }}><QrCode size={19} className="text-muted" /> Show QR code</button>
+              <Link href={`${base}/analytics/${l.id}`} className={row}><BarChart3 size={19} className="text-muted" /> See who clicked</Link>
+              <button type="button" className={row} onClick={() => setRenaming(true)}><Pencil size={19} className="text-muted" /> Rename it</button>
+              {sheetAct(toggleLink, <>{l.status === "Paused" ? <Play size={19} className="text-muted" /> : <Pause size={19} className="text-muted" />} {l.status === "Paused" ? "Turn on" : "Pause it"}</>, { active: String(l.status === "Paused") })}
+              <button type="button" className={cx(row, "text-danger")} onClick={() => { setSheet(false); onDelete(); }}><Trash2 size={19} /> Delete…</button>
+            </>)}
+          </div>
+        </BottomSheet>,
+        document.body,
+      )}
       {open && (
         <div role="menu" className="absolute right-0 top-full z-30 mt-1 w-52 rounded-[14px] border border-line bg-surface p-1.5 shadow-xl">
           {renaming ? (

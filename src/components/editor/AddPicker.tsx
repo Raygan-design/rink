@@ -64,6 +64,19 @@ const ICONABLE = new Set(["instagram", "tiktok", "youtube", "x", "facebook", "li
 
 const looksLikeLink = (v: string) => /^https?:\/\//i.test(v) || /^[\w-]+(\.[\w-]+)+(\/|$)/.test(v);
 
+/** Adds whatever link was pasted: a video or music link becomes its own card, the rest a link card. Returns an error message or null. */
+export async function addPasted(api: PickerApi, pasted: string): Promise<string | null> {
+  const v = pasted.trim();
+  if (!looksLikeLink(v)) return "Paste a link, like youtube.com/watch?v=…";
+  if (embedFor(v)) {
+    const kind: "video" | "music" = /spotify|soundcloud|music\.apple/i.test(v) ? "music" : "video";
+    return api.addBlock(kind, { url: v, title: "" });
+  }
+  const hit = LINK_PLATFORMS.find((x) => x.prefix && v.toLowerCase().includes(x.prefix.split("/")[0]));
+  const p = hit ?? platformByKey("website");
+  return api.addLink(buildUrl(p, v), titleFor(p, v));
+}
+
 export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; onClose: () => void; api: PickerApi; linksOnly?: boolean }) {
   const [query, setQuery] = useState("");
   const [step, setStep] = useState<Step | null>(null);

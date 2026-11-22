@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import {
   ArrowDown, ArrowRight, ArrowUp, Banknote, Check, Eye, ImageIcon, Landmark, Link2, Loader2, Pencil, Plus, Redo2, Search, Send, Smartphone, Trash2, Undo2, Wallet, X,
 } from "lucide-react";
@@ -9,6 +10,7 @@ import { InvoicePaper, type PaperOwner, type PaperPart } from "@/components/invo
 import { useCrop } from "@/components/PhotoCrop";
 import { InvoiceSwitcher, type SwitchItem } from "@/components/invoices/InvoiceSwitcher";
 import { SendSheet, Toggle } from "@/components/invoices/SendSheet";
+import { BottomSheet, type Snap } from "@/components/BottomSheet";
 import { StatusPill } from "@/components/invoices/StatusPill";
 import { CURRENCIES, CURRENCY_LIST, type Currency } from "@/lib/currency";
 import { FONTS } from "@/lib/font-stacks";
@@ -37,6 +39,46 @@ const NEXT_LABEL: Record<Step, string> = { 1: "Next: what you did", 2: "Next: ho
 const PART_STEP: Record<PaperPart, Step> = { who: 1, what: 2, pay: 3 };
 const KIND_ICON: Record<PayKind, React.ComponentType<{ size?: number }>> = { mobile_money: Smartphone, bank: Landmark, link: Link2, cash: Banknote, other: Wallet };
 
+/** a phone is narrower than md (768px); the editor lays itself out differently there */
+function usePhone() {
+  return useSyncExternalStore(
+    (cb) => { const m = window.matchMedia("(max-width: 767px)"); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); },
+    () => window.matchMedia("(max-width: 767px)").matches,
+    () => false,
+  );
+}
+
+/** The invoice, small, in a dark phone-shaped frame above the form. Not tappable; it follows every keystroke. */
+function LivePreview({ children }: { children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const H = Math.max(0, size.h - 16);
+  const W = Math.max(0, Math.min(size.w - 32, 340, H * 0.62));
+  const zoom = Math.max(0.2, (W - 12) / 420);
+  return (
+    <div ref={box} className="relative min-h-0 flex-1 overflow-hidden bg-[#F2F4F7]">
+      {H > 90 && (
+        <div className="absolute left-1/2 top-2 -translate-x-1/2 rounded-[28px] bg-ink p-1.5" style={{ width: W, height: H }} aria-label="Live preview of your invoice" role="img">
+          <div className="h-full overflow-y-auto overflow-x-hidden rounded-[22px] bg-[#F2F4F7]">
+            <div aria-hidden className="pointer-events-none select-none p-3" style={{ zoom, width: 420 }}>{children}</div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const SEGMENTS: [Step, string][] = [[1, "Client"], [2, "Items"], [3, "Pay"], [4, "Look"]];
+
 const field = "rounded-[11px] border border-line bg-surface px-3 py-2.5 text-[13px] placeholder:text-muted/70 focus:border-ink";
 const input = `w-full ${field}`;
 const label = "mb-1.5 block text-[13px] font-semibold";
@@ -63,6 +105,8 @@ export function InvoiceEditor({
   const [sending, setSending] = useState(false);
   // on a phone the form fills the screen; Preview swaps it for the invoice itself
   const [showPaper, setShowPaper] = useState(false);
+  const phone = usePhone();
+  const [snap, setSnap] = useState<Snap>("half");
 
   // ───── saving: typing waits for a pause, like the page editor
   const inflight = useRef(0);
@@ -179,6 +223,102 @@ export function InvoiceEditor({
     />
   );
 
+  const sendSheet = (
+    <SendSheet demo={demo} onClose={() => setSending(false)} onSent={() => setInvStatus("sent")}
+          info={{
+            id: initial.id, number: inv.number, url: publicUrl, total: money(inv.currency, t.total),
+            // "due 2 Dec" (Figma F7); paid or cancelled ones say so instead
+            due: invStatus === "paid" || invStatus === "cancelled" || !inv.due_date
+              ? dueText({ status: invStatus === "draft" ? "sent" : invStatus, due_date: inv.due_date, paid_at: initial.paid_at, cancelled_at: initial.cancelled_at })
+              : `due ${new Date(`${inv.due_date}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`,
+            status: invStatus, ownerName: owner.name, client, warnings,
+          }} />
+  );
+
+  const stepBody = (
+    <>
+            {step === 1 && <WhoStep inv={inv} patch={patch} clients={clients} client={client} demo={demo}
+              onClientAdded={(c) => { setClients((cs) => [...cs, c]); void pickClient(c.id); }} onPick={pickClient} />}
+            {step === 2 && <WhatStep inv={inv} patch={patch} total={t.total} deposit={t.deposit} />}
+            {step === 3 && <PayStep inv={inv} patch={patch} pay={pay} setPay={(p) => patchBilling({ pay: p })} />}
+            {step === 4 && <LookStep look={look} setLook={(l, ms) => patchBilling({ look: l }, ms)} tagline={tagline} setTagline={(v) => patchBilling({ tagline: v }, 700)} avatar={owner.avatar} demo={demo} track={track} />}
+    </>
+  );
+
+  if (phone) {
+    const listHref = demo ? "/demo/dash/invoices" : "/dashboard/invoices";
+    const paperOn = (
+      <InvoicePaper
+        inv={{ ...inv, status: invStatus }} client={client} owner={{ ...owner, tagline }} pay={payOn} look={look} paid={paid}
+      />
+    );
+    const pickSeg = (n: Step) => { setStep(n); if (snap === "peek") setSnap("half"); };
+    return (
+      <div className="fixed inset-0 z-40 flex flex-col bg-surface">
+        <header className="flex h-14 shrink-0 items-center gap-1.5 border-b border-line bg-surface px-2">
+          <Link href={listHref} aria-label="Close and go to all invoices" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink hover:bg-subtle"><X size={20} /></Link>
+          <div className="min-w-0 flex-1 leading-tight">
+            <p className="truncate font-display text-[15px] font-bold">{inv.number}</p>
+            <p className="flex min-w-0 items-center gap-1 text-xs">
+              {client && <span className="min-w-0 truncate text-muted">{client.name} ·</span>}
+              {status === "saving" ? <span className="inline-flex items-center gap-1 text-muted"><Loader2 size={12} className="animate-spin" /> Saving…</span>
+                : status === "error" ? <span role="alert" className="block truncate text-danger">Couldn’t save: {error}</span>
+                : <span className="inline-flex items-center gap-1 font-medium text-ok-ink"><Check size={12} /> Saved</span>}
+            </p>
+          </div>
+          {invStatus === "draft" && (
+            <DeleteInvoice id={initial.id} number={inv.number} demo={demo} aria-label="Delete draft"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted hover:bg-[#FEF3F2] hover:text-danger"><Trash2 size={18} /></DeleteInvoice>
+          )}
+          <button type="button" onClick={() => setShowPaper((v) => !v)} aria-pressed={showPaper}
+            className={cx("inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-sm font-semibold", showPaper ? "border-ink bg-ink text-white" : "border-line bg-surface")}>
+            {showPaper ? <><Pencil size={15} /> Edit</> : <><Eye size={16} /> Preview</>}
+          </button>
+          <button type="button" onClick={() => setSending(true)} aria-label="Send" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent text-white"><Send size={17} /></button>
+        </header>
+
+        {showPaper ? (
+          <div className="min-h-0 flex-1 overflow-y-auto bg-[#F2F4F7] px-4 pb-8 pt-5">
+            <p className="mb-3.5 text-center text-xs text-muted">This is what your client will see</p>
+            <div className="mx-auto w-full max-w-[520px]">
+              <InvoicePaper inv={{ ...inv, status: invStatus }} client={client} owner={{ ...owner, tagline }} pay={payOn} look={look} paid={paid}
+                highlight={null} onPick={(p) => { setStep(PART_STEP[p]); setShowPaper(false); }} />
+            </div>
+            <button type="button" onClick={() => setShowPaper(false)} className="mx-auto mt-4 flex min-h-11 items-center gap-1.5 rounded-full bg-ink px-5 text-sm font-semibold text-white"><Pencil size={15} /> Back to editing</button>
+          </div>
+        ) : (
+          <>
+            <LivePreview>{paperOn}</LivePreview>
+            <BottomSheet inline bare onClose={() => setSnap("peek")} snap={snap} onSnap={setSnap} half={Math.round((typeof window === "undefined" ? 812 : window.innerHeight) * 0.5)} peek={170} topGap={72}
+              footer={(
+                <div className="flex items-center gap-2.5">
+                  {step > 1 && <button type="button" onClick={() => setStep((x) => (x - 1) as Step)} className="inline-flex h-11 items-center rounded-xl border border-line px-4 text-sm font-semibold">Back</button>}
+                  <span className="min-w-0 flex-1 truncate text-right text-sm"><span className="text-muted">Total </span><span className="font-display font-bold">{money(inv.currency, t.total)}</span></span>
+                  <button type="button" onClick={goNext}
+                    className={cx("inline-flex h-11 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-white", step === 4 ? "bg-accent" : "bg-ink")}>
+                    {step === 4 ? <><Send size={15} /> Send it</> : <>Next <ArrowRight size={15} /></>}
+                  </button>
+                </div>
+              )}>
+              <div className="sticky top-0 z-10 flex items-center gap-1.5 bg-surface px-4 pb-2 pt-1">
+                <div className="flex min-w-0 flex-1 rounded-xl bg-subtle p-1" role="tablist">
+                  {SEGMENTS.map(([n, l]) => (
+                    <button key={n} type="button" role="tab" aria-selected={step === n} onClick={() => pickSeg(n)}
+                      className={cx("h-9 min-w-0 flex-1 rounded-[9px] text-[13px]", step === n ? "bg-surface font-semibold" : "font-medium text-muted")}>{l}</button>
+                  ))}
+                </div>
+                {undoBtns("flex items-center gap-1")}
+              </div>
+              <div className="min-w-0 space-y-4 overflow-x-hidden px-5 pb-6 pt-2">{stepBody}</div>
+            </BottomSheet>
+          </>
+        )}
+
+        {sending && sendSheet}
+      </div>
+    );
+  }
+
   return (
     <div className="-mb-24 md:mb-0 lg:flex lg:h-dvh lg:flex-col">
       {/* top bar */}
@@ -221,11 +361,7 @@ export function InvoiceEditor({
             <StepTabs step={step} onStep={setStep} />
           </div>
           <div className="min-w-0 flex-1 space-y-4 overflow-x-hidden px-5 pb-6 lg:min-h-0 lg:overflow-y-auto">
-            {step === 1 && <WhoStep inv={inv} patch={patch} clients={clients} client={client} demo={demo}
-              onClientAdded={(c) => { setClients((cs) => [...cs, c]); void pickClient(c.id); }} onPick={pickClient} />}
-            {step === 2 && <WhatStep inv={inv} patch={patch} total={t.total} deposit={t.deposit} />}
-            {step === 3 && <PayStep inv={inv} patch={patch} pay={pay} setPay={(p) => patchBilling({ pay: p })} />}
-            {step === 4 && <LookStep look={look} setLook={(l, ms) => patchBilling({ look: l }, ms)} tagline={tagline} setTagline={(v) => patchBilling({ tagline: v }, 700)} avatar={owner.avatar} demo={demo} track={track} />}
+            {stepBody}
           </div>
           <div className="sticky bottom-0 flex items-center gap-2.5 border-t border-line bg-surface px-5 pb-[max(env(safe-area-inset-bottom),18px)] pt-3.5 lg:static">
             <span className="text-xs text-muted">Step {step} of 4</span>
@@ -240,17 +376,7 @@ export function InvoiceEditor({
         </aside>
       </div>
 
-      {sending && (
-        <SendSheet demo={demo} onClose={() => setSending(false)} onSent={() => setInvStatus("sent")}
-          info={{
-            id: initial.id, number: inv.number, url: publicUrl, total: money(inv.currency, t.total),
-            // "due 2 Dec" (Figma F7); paid or cancelled ones say so instead
-            due: invStatus === "paid" || invStatus === "cancelled" || !inv.due_date
-              ? dueText({ status: invStatus === "draft" ? "sent" : invStatus, due_date: inv.due_date, paid_at: initial.paid_at, cancelled_at: initial.cancelled_at })
-              : `due ${new Date(`${inv.due_date}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`,
-            status: invStatus, ownerName: owner.name, client, warnings,
-          }} />
-      )}
+      {sending && sendSheet}
     </div>
   );
 }

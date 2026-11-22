@@ -10,8 +10,8 @@ import type { BlockRow } from "@/lib/types";
 
 export const metadata = { title: "Page" };
 
-export default async function PageEditorRoute({ searchParams }: { searchParams: Promise<{ welcome?: string; mode?: string }> }) {
-  const { welcome, mode } = await searchParams;
+export default async function PageEditorRoute({ searchParams }: { searchParams: Promise<{ welcome?: string; mode?: string; add?: string }> }) {
+  const { welcome, mode, add } = await searchParams;
   const { supabase, page, user } = await requirePage();
   const { data } = await supabase
     .from("blocks")
@@ -45,6 +45,7 @@ export default async function PageEditorRoute({ searchParams }: { searchParams: 
       suggestion={suggestion}
       ruleCap={PLAN_LIMITS[plan].smartRules}
       welcome={Boolean(welcome)}
+      initialAdd={add && add.length < 2000 ? add : undefined}
       initialMode={mode === "design" || mode === "smart" ? mode : "content"}
       initialBlocks={blocks}
       initialPage={{

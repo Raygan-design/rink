@@ -1,10 +1,12 @@
+import Link from "next/link";
 import { changeUsername, saveName } from "@/app/dashboard/settings/actions";
 import type { NavUser } from "@/components/dashboard/DashNav";
 import { DashPage } from "@/components/dashboard/DashPage";
 import {
-  DeleteAccount, EmailField, FieldRow, GoogleField, LogOutItem, PasswordField, PlanCard, PlansGrid, SettingsNav, TwoStepField,
+  DeleteAccount, EmailField, FieldRow, GoogleField, LogOutItem, PasswordField, PlanCard, PlansGrid, SettingsList, SettingsNav, TwoStepField,
   type FieldProps, type SettingsTab, type Usage,
 } from "@/components/settings/SettingsParts";
+import { cx } from "@/lib/utils";
 import { CURRENCIES } from "@/lib/currency";
 import type { Currency } from "@/lib/currency";
 
@@ -33,10 +35,14 @@ export interface SettingsData {
   /** "ayorivers.com", made from the name, for the domain card */
   domainIdea: string;
   currency: Currency;
+  /** where "Help and feedback" writes to (env SUPPORT_EMAIL); no row without one */
+  support?: string | null;
 }
 
-export function SettingsScreen({ d, tab = "account", base = "/dashboard", demo, notice }: {
+export function SettingsScreen({ d, tab = "account", phoneList, base = "/dashboard", demo, notice }: {
   d: SettingsData; tab?: SettingsTab; base?: string; demo?: boolean;
+  /** phone: no screen was picked, so show the list. A computer always shows the tab. */
+  phoneList?: boolean;
   /** after an email-change link: "done" or "half" (secure change wants the other link opened too) */
   notice?: "done" | "half";
 }) {
@@ -46,15 +52,33 @@ export function SettingsScreen({ d, tab = "account", base = "/dashboard", demo, 
     link: { label: "Your link", value: link, name: "username", prefix: d.host, maxLength: 30, action: changeUsername, demo,
       warn: `Your old link, ${link}, stops working. You can change your link once every 21 days.`, locked: d.linkLocked ?? undefined },
   };
+  const TITLES: Record<SettingsTab, string> = { account: "Account", security: "Security", billing: "Plan and billing", domain: "Your domain" };
+  const title = (
+    <>
+      {phoneList
+        ? <span className="md:hidden">Settings</span>
+        : (
+          <span className="flex min-w-0 items-center md:hidden">
+            <Link href={`${base}/settings`} aria-label="Back to Settings" className="-ml-3 mr-0.5 grid h-11 w-11 shrink-0 place-items-center text-[28px] leading-none text-ink">‹</Link>
+            <span className="truncate">{TITLES[tab]}</span>
+          </span>
+        )}
+      <span className="hidden md:inline">Settings</span>
+    </>
+  );
   return (
-    <DashPage demo={demo} title="Settings" max="max-w-none" lead={notice && (
+    <DashPage demo={demo} title={title} max="max-w-none" lead={notice && (
       <p role="status" className={notice === "done" ? "mb-4 rounded-2xl bg-ok-soft px-4 py-3 text-sm font-medium text-ok-ink" : "mb-4 rounded-2xl bg-[#FFF4D6] px-4 py-3 text-sm font-medium text-[#7A5A00]"}>
         {notice === "done" ? "Your email is changed. Use the new one to log in from now on." : "Half done: open the link we sent to your other email too, and the change is finished."}
       </p>
     )}>
       {/* one layout on every screen (Figma D6, D6b, D6c and Phone · Settings): the pages (Account,
           Security, Plan and billing, Your domain) are a list on the left on a computer and a row of tabs on a phone */}
-      <div className="flex flex-col gap-4 md:flex-row md:gap-6">
+      {phoneList && (
+        <SettingsList name={d.user.name} address={link} avatar={d.user.avatar} accent={d.user.accent} plan={d.plan} email={d.email}
+          twoStep={d.twoStep} support={d.support} base={base} demo={demo} />
+      )}
+      <div className={cx("flex-col gap-4 md:flex md:flex-row md:gap-6", phoneList ? "hidden" : "flex")}>
         <SettingsNav tab={tab} base={base} demo={demo} />
         <div className="flex w-full max-w-[700px] min-w-0 flex-col gap-4">
           {tab === "account" && (

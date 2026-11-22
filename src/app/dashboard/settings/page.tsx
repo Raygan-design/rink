@@ -28,7 +28,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
 
   return (
     // "changed=email" only counts if no new email is still waiting (the other link may be unopened)
-    <SettingsScreen notice={sp.changed === "half" || (sp.changed === "email" && user.new_email) ? "half" : sp.changed === "email" ? "done" : undefined} tab={sp.plans === "1" || sp.tab === "billing" ? "billing" : sp.tab === "domain" ? "domain" : sp.tab === "security" ? "security" : "account"} d={{
+    <SettingsScreen phoneList={!sp.tab && !sp.plans && !sp.changed} notice={sp.changed === "half" || (sp.changed === "email" && user.new_email) ? "half" : sp.changed === "email" ? "done" : undefined} tab={sp.plans === "1" || sp.tab === "billing" ? "billing" : sp.tab === "domain" ? "domain" : sp.tab === "security" ? "security" : "account"} d={{
       user: { name: page.display_name || page.username, avatar: page.avatar_url, accent: page.theme.accent, plan: PLAN_NAME[plan] },
       name: page.display_name,
       email: user.email ?? "",
@@ -48,6 +48,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         { label: "Smart page rules", used: (page.smart_rules ?? []).length, of: limits.smartRules },
       ],
       domainIdea: domainIdea(page.display_name, page.username),
+      support: process.env.SUPPORT_EMAIL || null,
       currency: currencyForCountry((await headers()).get("x-vercel-ip-country")),
     }} />
   );

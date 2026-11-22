@@ -27,6 +27,14 @@ V3 is now the live design (V2 stays in Figma as history). Same screens and flows
 - **In Figma V3 but not in code yet**: Home on the first day, the account menu, the Help and feedback card in Settings (needs a real support address first), the Insights "make a rule" tip, phone Design with the page still visible.
 - **Change email**: with Supabase "Secure email change" on, both links must be opened. `/auth/confirm` now says "One more step" after the first one instead of "Email changed". Consider turning "Secure email change" off (see `supabase/email-templates/README.md`).
 
+## The phone app (Figma "M · Mobile app (V3)", in code since 2026-11-22)
+- **Nav:** bottom tab bar (Home, Page, Links, Invoices, Insights); no sidebar on phones. The picture top right opens an account menu (Settings, notifications, help, log out). Settings is a list on phones; computers keep tabs.
+- **Page tab** (`/dashboard/page`, `PageLanding.tsx`): your live page, Edit page, Share, QR, paste-to-add. Edit page opens `/dashboard/editor` full screen (no tab bar); the ‹ goes back. `?add=<link>` on the editor adds that card on open.
+- **Page editor on a phone** (`PageEditor.tsx`, `MobileDock.tsx`): one screen, no Content/Design/Smart tabs. The same phone frame as on computer, shrunk to fit above a bottom bar: paste a link (+ More for everything else) and the design tools (Theme, Header, Background, Font, Buttons, Colours, Smart). Tapping a card, a tool or the profile opens a panel from the bottom (`BottomSheet.tsx`, inline mode); drag its bar for peek / half / full. The eye button opens the real page in a new tab.
+- **BottomSheet** (`src/components/BottomSheet.tsx`) is the shared panel: overlay (add, choose, confirm) or `inline` (the page or invoice stays visible above it).
+- Also phone-only: Home (live page card + paste bar), Links (Shorten a link + row menu as sheets), Insights (period sheet, metric chips), Invoices (floating New invoice, editor with live invoice preview), sign-up "Pick a look" with a live page.
+- Not done: live "is this ending free" check on Shorten; "Edit ending or destination" (only Rename exists); Figma frames for Security tab etc. still to add.
+
 ## Security (added 2026-11-22)
 
 - **Invoice links are private.** A link is `rinkbio.com/i/<12 random characters>` (for example `/i/k3m9x2qp4wzc`), letters and numbers only (a URL can only safely carry those; strength comes from length). 12 stays safe well past a million users; adding a limit on repeated wrong guesses (a Vercel rule on /i/) is the next layer (`src/lib/invoice-link.ts`, made with node:crypto). Before this, links ended in the invoice number and could be guessed. Old invoices keep their old (guessable) link until the owner taps **Make them private** on the Invoices screen (`PrivateLinksNotice`, action `makeInvoiceLinksPrivate`); clients holding an old link then need the new one. No migration is needed.
@@ -71,6 +79,7 @@ Migrations in `supabase/migrations/` are run by hand in the Supabase SQL editor,
 | `0004_plans_and_protection.sql` | accounts and plans, limit functions and triggers, link rate limits and lock flags, reports, blocked domains | applied |
 | `0005_free_short_links.sql` | free short links with no account (nullable `links.owner`, `maker_hash`, 10 a day per person) | **not run yet** |
 | `0006_invoicing.sql` | `invoice_clients`, `invoices`, `invoice_payments`, `pages.billing` (ways to pay + invoice look), RLS, 200 invoices a day cap | applied (2026-11-18) |
+| `0009_tidy_security_advisor.sql` | locks internal functions away from the public API, pins two search paths, stops anyone listing the avatars bucket | **run it** (nothing in the app depends on it) |
 
 A new migration must be a new numbered file, and the owner must run it before the code that needs it ships.
 

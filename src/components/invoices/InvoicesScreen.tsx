@@ -50,7 +50,8 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
       max={max}
       title="Invoices"
       centre={<SectionTabs items={INVOICE_TABS("invoices", base)} />}
-      actions={<NewInvoiceButton demo={demo} />}
+      // on a phone the New invoice button floats above the tab bar instead
+      actions={<div className="max-md:hidden"><NewInvoiceButton demo={demo} /></div>}
     >
       {inner}
     </DashPage>
@@ -133,7 +134,7 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
 
       {/* the list comes first; the side panels sit beside it only when there's room for both */}
       <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_328px]">
-        <InvoicesTable rows={rows} currency={summary.currency} base={base} demo={demo} allTime={summary.allTime}
+        <InvoicesTable fab={<NewInvoiceButton demo={demo} />} rows={rows} currency={summary.currency} base={base} demo={demo} allTime={summary.allTime}
           emptyTitle={period ? `No invoices in ${period.period.key === "all" ? "Rink yet" : /^\d{4}-\d{2}$/.test(period.period.key) || period.period.key.endsWith("month") ? period.period.label.split(" ")[0] : period.period.label.toLowerCase()}` : undefined}
           emptyActions={<>
             <NewInvoiceButton demo={demo} className="h-9 rounded-xl px-3.5 text-[13px]" />

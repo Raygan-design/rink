@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import {
   AlignLeft, ArrowDown, ArrowUp, Camera, Check, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, Eye, EyeOff, GripVertical, Heart, Hourglass, Move,
   ChevronDown, Image as ImageIcon, Link2, Loader2, Lock, MapPin, MessageCircle, Music, Play, Plus, Redo2, Share2, Trash2, Type, Undo2, X,
@@ -11,7 +12,9 @@ import {
 } from "@/app/dashboard/editor-actions";
 import { BrandGlyph, BrandTile, brandKeyForUrl, RealBrandIcon } from "@/components/BrandIcon";
 import { CopyButton } from "@/components/CopyButton";
-import { AddPicker } from "@/components/editor/AddPicker";
+import { AddPicker, addPasted } from "@/components/editor/AddPicker";
+import { BottomSheet, type Snap } from "@/components/BottomSheet";
+import { MobileDock, TOOLS, type ToolKey } from "@/components/editor/MobileDock";
 import { useCardDrag } from "@/components/editor/useCardDrag";
 import { useHistory, useUndoKeys } from "@/components/editor/useHistory";
 import { ShareModal, SocialsEditor } from "@/components/editor/extras";
@@ -86,8 +89,12 @@ function CardIcon({ b, size = 28 }: { b: BlockRow; size?: number }) {
 }
 
 export function PageEditor({
-  initialPage, initialBlocks, welcome, initialMode = "content", initialRules = [], suggestion = null, ruleCap = null, barEnd,
+  initialPage, initialBlocks, welcome, initialMode = "content", initialRules = [], suggestion = null, ruleCap = null, barEnd, backHref = "/dashboard/page", initialAdd,
 }: {
+  /** phones: where the ‹ in the top bar goes (the Page tab) */
+  backHref?: string;
+  /** a link to add as soon as the editor opens (pasted on the Page or Home screen) */
+  initialAdd?: string;
   initialPage: PageState; initialBlocks: BlockRow[]; welcome?: boolean; initialMode?: Mode;
   /** the bell (and your picture on a phone), drawn by the server, at the end of the top bar */
   barEnd?: React.ReactNode;
@@ -96,6 +103,10 @@ export function PageEditor({
   const [page, setPage] = useState<PageState>(initialPage);
   const [blocks, setBlocks] = useState<BlockRow[]>(initialBlocks);
   const [mode, setMode] = useState<Mode>(initialMode);
+  // phones: the design tool that is open (each opens a panel from the bottom), the panel's height, and how much the page is shrunk to fit above it
+  const [tool, setTool] = useState<ToolKey | null>(initialMode === "smart" ? "smart" : initialMode === "design" ? "theme" : null);
+  const [snap, setSnap] = useState<Snap>("half");
+  const [fit, setFit] = useState(1);
   const [status, setStatus] = useState<Status>("saved"); // the page is saved as it stands (Figma B1 "Saved")
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
@@ -387,9 +398,25 @@ export function PageEditor({
   const [picking, setPicking] = useState(false);
   const closePicker = useCallback(() => setPicking(false), []);
   const canvasRef = useRef<HTMLDivElement>(null);
+  // phones: shrink the phone frame so the whole page fits in the space above the panel (the frame is 340 wide, about 724 tall)
+  useLayoutEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    const calc = () => {
+      if (window.innerWidth >= 1024) { setFit(1); return; }
+      const w = el.clientWidth - 24, h = el.clientHeight - 20;
+      setFit(Math.max(0.38, Math.min(1, w / 340, h / 724)));
+    };
+    calc();
+    const ro = new ResizeObserver(calc);
+    ro.observe(el);
+    window.addEventListener("resize", calc);
+    return () => { ro.disconnect(); window.removeEventListener("resize", calc); };
+  }, []);
   const added = (b: BlockRow) => {
     setBlocks((bs) => [b, ...bs]);
     setMode("content");
+    setTool(null);
     setSelected(b.id);
     setFlash(b.id);
     setTimeout(() => setFlash((f) => (f === b.id ? null : f)), 2400);
@@ -421,6 +448,16 @@ export function PageEditor({
     },
   };
 
+  // a link pasted on the Page or Home screen: add it and open its settings
+  const addedFromUrl = useRef(false);
+  useEffect(() => {
+    if (!initialAdd || addedFromUrl.current) return;
+    addedFromUrl.current = true;
+    try { window.history.replaceState(null, "", window.location.pathname); } catch { /* ignore */ }
+    addPasted(pickerApi, initialAdd).then((err) => { if (err) say(err); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // keyboard: Escape closes, Delete removes the selected card (with undo)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -439,6 +476,16 @@ export function PageEditor({
 
   const sel = blocks.find((b) => b.id === selected) ?? null;
   const selIndex = sel ? blocks.indexOf(sel) : -1;
+  const openTool = (k: ToolKey) => { setSelected(null); setProfileSheet(false); setTool(k); setMode(k === "smart" ? "smart" : "content"); setSnap("half"); };
+  const closeTool = () => { setTool(null); setMode((m) => (m === "smart" ? "content" : m)); };
+  // phones: keep the card you are editing in view above the panel
+  useEffect(() => {
+    if (!selected || typeof window === "undefined" || window.innerWidth >= 1024) return;
+    const t = setTimeout(() => {
+      pageRoot.current?.querySelector(`[data-card="${selected}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }, 280);
+    return () => clearTimeout(t);
+  }, [selected, snap]);
   const publicUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/${page.username}`;
 
   const toolbar = (b: BlockRow) => {
@@ -500,10 +547,10 @@ export function PageEditor({
 
   const edit = {
     selected, flash, dragging, iconDragging,
-    onSelect: (id: string) => { setSelected(id); setMode("content"); setProfileSheet(false); },
-    onProfile: () => { setSelected(null); setMode("content"); setProfileSheet(true); document.getElementById("panel-profile")?.scrollIntoView({ behavior: "smooth", block: "start" }); },
+    onSelect: (id: string) => { setSelected(id); setMode("content"); setProfileSheet(false); setTool(null); },
+    onProfile: () => { setSelected(null); setMode("content"); setTool(null); setProfileSheet(true); document.getElementById("panel-profile")?.scrollIntoView({ behavior: "smooth", block: "start" }); },
     onIcon: (i: number) => {
-      setSelected(null); setMode("content"); setProfileSheet(true);
+      setSelected(null); setMode("content"); setTool(null); setProfileSheet(true);
       setIconToEdit({ i, at: Date.now() });
     },
     toolbar,
@@ -514,7 +561,7 @@ export function PageEditor({
       key={sel.id} block={sel} layout={page.layout} index={selIndex} count={blocks.length}
       onBack={() => setSelected(null)} onPatch={(p) => patchBlock(sel.id, p)} onDelete={() => removeBlock(sel.id)}
       onDuplicate={() => duplicate(sel.id)} track={track} finding={finding === sel.id} onFind={() => findPreview(sel.id, true)}
-      onSmart={() => { setSelected(null); setMode("smart"); }}
+      onSmart={() => { setSelected(null); setMode("smart"); setTool("smart"); setSnap("half"); }}
       onMakeIcon={(() => {
         const dest = sel.kind === "link" ? sel.link?.destination ?? "" : "";
         const k = dest ? brandKeyForUrl(dest) : null;
@@ -556,47 +603,53 @@ export function PageEditor({
 
   const designPanel = <DesignPanel page={page} onLayout={(l) => patchPage({ layout: l }, "design")} onTheme={patchTheme} track={track} />;
 
+  const sheetHalf: Record<ToolKey, number> = { theme: 360, header: 460, background: 400, font: 380, buttons: 440, colours: 420, smart: 460 };
+  const toolDef = TOOLS.find((t) => t.key === tool);
+  const toolPanel = (only: string[]) => <DesignPanel page={page} onLayout={(l) => patchPage({ layout: l }, "design")} onTheme={patchTheme} track={track} only={only} />;
+  const toolBody: Record<Exclude<ToolKey, "smart">, string[]> = {
+    theme: ["Themes"], header: ["Header", "Profile picture", "Alignment", "Icons under your name"], background: ["Background"],
+    font: ["Font"], buttons: ["Buttons", "Corners"], colours: ["Fine-tune colours"],
+  };
   return (
-    <div className="-mb-24 md:mb-0 lg:flex lg:h-dvh lg:flex-col">
+    // phones: the editor fills the screen (no tab bar): the page above, a bar or panel below. Computer: as before.
+    <div className="fixed inset-0 z-40 flex flex-col bg-surface md:static md:z-auto md:h-dvh">
       <AddPicker open={picking} onClose={closePicker} api={pickerApi} />
 
       {/* top bar */}
-      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-surface px-4 py-3 md:px-6 lg:static lg:h-16 lg:gap-3 lg:py-0">
-        <h1 className="font-display text-xl font-bold">Page</h1>
-        <SaveStatus status={status} error={error} />
-        <span className="hidden items-center gap-1.5 lg:flex">
+      <header className="z-30 flex shrink-0 items-center gap-1 border-b border-line bg-surface py-1.5 pl-1.5 pr-3 md:gap-2 md:px-6 md:py-3 lg:h-16 lg:gap-3 lg:py-0">
+        <Link href={backHref} aria-label="Back to Page" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-ink active:bg-subtle md:hidden"><ChevronLeft size={26} /></Link>
+        <div className="flex min-w-0 flex-col md:flex-row md:items-center md:gap-3">
+          <h1 className="truncate font-display text-[15px] font-bold leading-tight md:text-xl"><span className="md:hidden">Your page</span><span className="hidden md:inline">Page</span></h1>
+          <SaveStatus status={status} error={error} />
+        </div>
+        <span className="flex items-center gap-1 md:ml-1 lg:gap-1.5">
           <UndoButtons undo={undo} redo={redo} canUndo={hist.canUndo} canRedo={hist.canRedo} />
         </span>
         <span className="flex-1" />
-        <a href={`/${page.username}`} target="_blank" rel="noopener noreferrer" aria-label="View page"
-          className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold hover:bg-subtle md:px-4">
-          <ExternalLink size={16} /> <span className="hidden sm:inline">View page</span>
+        <a href={`/${page.username}`} target="_blank" rel="noopener noreferrer" aria-label="View your page full screen"
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-sm font-semibold hover:bg-subtle md:h-auto md:w-auto md:gap-2 md:px-4 md:py-2">
+          <Eye size={18} className="md:hidden" /><ExternalLink size={16} className="hidden md:block" /> <span className="hidden sm:inline">View page</span>
         </a>
-        <button onClick={() => setSharing(true)} className="inline-flex items-center gap-2 rounded-xl bg-accent px-3 py-2 text-sm font-semibold text-white hover:brightness-95 md:px-4">
+        <button onClick={() => setSharing(true)} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-accent px-3 text-sm font-semibold text-white hover:brightness-95 md:h-auto md:gap-2 md:px-4 md:py-2">
           <Share2 size={16} /> Share
         </button>
-        {barEnd}
+        <div className="hidden md:contents">{barEnd}</div>
       </header>
 
       {banner && (
-        <div className="flex flex-wrap items-center gap-3 bg-gradient-to-r from-accent to-[#C2410C] px-4 py-3 text-white md:px-6">
+        <div className="flex shrink-0 flex-wrap items-center gap-3 bg-gradient-to-r from-accent to-[#C2410C] px-4 py-3 text-white md:px-6">
           <p className="min-w-0 flex-1 text-sm font-semibold">Your page is live. Put {publicUrl.replace(/^https?:\/\//, "")} in your Instagram and TikTok bios to start getting clicks.</p>
           <CopyButton text={publicUrl} label="Copy link" className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-ink" />
           <button aria-label="Dismiss" onClick={() => setBanner(false)} className="rounded-lg p-1 text-white/80 hover:bg-white/15"><X size={18} /></button>
         </div>
       )}
 
-      {/* mode tabs on phones (the inspector has its own on large screens) */}
-      <div className="sticky top-[57px] z-20 border-b border-line bg-surface px-4 py-2.5 lg:hidden">
-        <ModeTabs mode={mode} onMode={(m) => { setMode(m); setSelected(null); }} />
-      </div>
-
-      <div className="flex flex-col lg:min-h-0 lg:flex-1 lg:flex-row">
-        {/* canvas: the page itself is the editor */}
-        <div ref={canvasRef} className={cx("relative bg-[#F2F4F7] lg:block lg:flex-1 lg:overflow-y-auto", mode === "design" && "hidden")}
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        {/* canvas: the page itself is the editor. On a phone it is the same phone frame as on a computer, shrunk to fit above the panel. */}
+        <div ref={canvasRef} className="relative min-h-0 flex-1 overflow-y-auto bg-[#F2F4F7]"
           onClick={() => setSelected(null)}>
           {smartView ? (
-            <div className="px-4 pt-5 lg:pt-6" onClick={(e) => e.stopPropagation()}>
+            <div className="hidden px-4 lg:block lg:pt-6" onClick={(e) => e.stopPropagation()}>
               <PreviewAs v={visitor} onChange={setVisitor} matched={smartView.matched} />
             </div>
           ) : <div className="hidden items-center justify-center gap-2 pt-9 text-xs text-muted lg:flex" onClick={(e) => e.stopPropagation()}>
@@ -609,19 +662,20 @@ export function PageEditor({
               <Move size={13} /> Hold a card to move it
             </span>
           )}
-          <div className={cx("mx-auto lg:mb-5 lg:mt-3.5 lg:w-[340px] lg:overflow-hidden lg:rounded-[44px] lg:border-8 lg:border-ink lg:bg-ink lg:shadow-xl",
-            smartView && "my-4 w-[min(380px,calc(100%-32px))] overflow-hidden rounded-[34px] border-[7px] border-ink bg-ink shadow-xl")}>
-            {/* the page is laid out at real phone width (390) and shrunk to fit the 340 frame, as in Figma B1 */}
-            <div ref={pageRoot} className={cx("edit-canvas grid lg:min-h-[847px] lg:w-[390px] lg:overflow-hidden lg:rounded-[43px] lg:[zoom:0.8308]", smartView ? "min-h-[560px] overflow-hidden rounded-[27px]" : "min-h-[calc(100dvh-170px)]")} onClick={(e) => e.stopPropagation()}>
-              {smartView
-                ? <PublicPage page={page} blocks={smartView.blocks} greeting={smartView.greeting} greetingStyle={smartView.greetingStyle} preview />
-                : <PublicPage page={page} blocks={blocks} preview edit={edit} />}
+          <div style={fit < 1 ? { zoom: fit } : undefined}>
+            <div className="mx-auto my-2.5 w-[340px] overflow-hidden rounded-[44px] border-8 border-ink bg-ink shadow-xl lg:mb-5 lg:mt-3.5">
+              {/* the page is laid out at real phone width (390) and shrunk to fit the 340 frame, as in Figma B1 */}
+              <div ref={pageRoot} className="edit-canvas grid min-h-[847px] w-[390px] overflow-hidden rounded-[43px] [zoom:0.8308]" onClick={(e) => e.stopPropagation()}>
+                {smartView
+                  ? <PublicPage page={page} blocks={smartView.blocks} greeting={smartView.greeting} greetingStyle={smartView.greetingStyle} preview />
+                  : <PublicPage page={page} blocks={blocks} preview edit={edit} />}
+              </div>
             </div>
           </div>
           {blocks.length === 0 && !smartView && (
-            <p className="px-6 pb-10 text-center text-sm text-muted lg:pb-6">Your page is empty. Tap <b>Add</b> to put your first link on it.</p>
+            <p className="px-6 pb-6 text-center text-sm text-muted">Your page is empty. Paste a link below, or tap <b>More</b>, to put your first card on it.</p>
           )}
-          <div className="h-24 lg:h-6" />
+          <div className="h-4 lg:h-6" />
         </div>
 
         {/* inspector (large screens) */}
@@ -634,36 +688,23 @@ export function PageEditor({
           )}
         </aside>
 
-        {/* design on phones: the panel takes the screen */}
-        {mode === "design" && <div className="bg-app p-4 pb-32 lg:hidden">{designPanel}</div>}
-        {/* smart on phones: rules first, the preview below them */}
-        {mode === "smart" && <div className="order-first bg-app p-4 lg:hidden">{smartPanel}</div>}
       </div>
 
-      {/* phones: a bar just above the tab bar with undo, redo and Add, so nothing ever
-          covers it (Figma B · Phone · Edit on the page); bottom sheets for a card or the profile */}
-      {!sel && !profileSheet && (
-        <div className="fixed inset-x-0 z-30 flex items-center gap-2 border-t border-line bg-surface px-4 py-2 lg:hidden"
-          style={{ bottom: "var(--tabbar-h, 76px)" }}>
-          <UndoButtons undo={undo} redo={redo} canUndo={hist.canUndo} canRedo={hist.canRedo} big />
-          <span className="flex-1" />
-          {mode === "content" && (
-            <button type="button" onClick={() => setPicking(true)}
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-[15px] font-semibold text-white active:scale-[0.97]">
-              <Plus size={18} /> Add a card
-            </button>
-          )}
-        </div>
-      )}
-      {(sel || profileSheet) && (
-        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true">
-          <button type="button" aria-label="Close" className="absolute inset-0 bg-ink/30" onClick={() => { setSelected(null); setProfileSheet(false); }} />
-          <div className={cx("absolute inset-x-0 bottom-0 max-h-[82dvh] overflow-y-auto rounded-t-[26px] bg-surface shadow-2xl", sel && "pb-[max(env(safe-area-inset-bottom),16px)]")}>
-            <div className="sticky top-0 z-10 flex justify-center bg-surface pb-1 pt-2.5"><i className="block h-1.5 w-10 rounded-full bg-line" /></div>
-            {sel ? cardInspector : <div className="px-5">{pagePanel}</div>}
-          </div>
-        </div>
-      )}
+      {/* phones: a bar to paste a link and pick a design tool; a card, your profile or a tool opens a panel from the bottom.
+          Drag the panel's bar to make it bigger or smaller. The page above it shrinks and stays in view. */}
+      <div className="shrink-0 lg:hidden">
+        {sel || profileSheet ? (
+          <BottomSheet inline bare snap={snap} onSnap={setSnap} onClose={() => { setSelected(null); setProfileSheet(false); }}>
+            {sel ? cardInspector : <div className="px-5 pb-6 pt-1">{pagePanel}</div>}
+          </BottomSheet>
+        ) : tool && toolDef ? (
+          <BottomSheet inline title={toolDef.title} sub={toolDef.sub} snap={snap} onSnap={setSnap} half={sheetHalf[tool]} onClose={closeTool}>
+            <div className="px-5 pb-6 pt-1">{tool === "smart" ? <>{smartView && <div className="mb-4" onClick={(e) => e.stopPropagation()}><PreviewAs v={visitor} onChange={setVisitor} matched={smartView.matched} /></div>}{smartPanel}</> : toolPanel(toolBody[tool])}</div>
+          </BottomSheet>
+        ) : (
+          <MobileDock onPaste={(v) => addPasted(pickerApi, v)} onMore={() => setPicking(true)} onTool={openTool} />
+        )}
+      </div>
 
       {toast && (
         <div role="status" className="toast-above-bar fixed left-1/2 z-50 flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-4 rounded-2xl bg-ink py-3 pl-4 pr-3 text-sm font-medium text-white shadow-2xl">
@@ -777,6 +818,16 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
  */
 function DesignSection({ title, sub, startOpen = false, children }: { title: string; sub?: string; startOpen?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(startOpen);
+  const only = useContext(OnlySections);
+  if (only && !only.includes(title)) return null;
+  if (only) {
+    return (
+      <section className="pb-2 pt-1">
+        {only.length > 1 && <p className="mb-2 flex items-baseline gap-2 text-sm font-semibold">{title}{sub && <span className="text-xs font-normal text-muted">{sub}</span>}</p>}
+        {children}
+      </section>
+    );
+  }
   return (
     <section className="border-b border-line pb-3 last:border-b-0">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
@@ -897,14 +948,15 @@ function CardInspector({
   void index; void count;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="space-y-3.5 border-b border-line px-5 pb-4 pt-4">
-        <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-[13px] font-medium text-muted hover:text-ink"><ChevronLeft size={16} /> All cards</button>
+      <div className="sticky top-0 z-10 space-y-3.5 border-b border-line bg-surface px-5 pb-4 pt-2 lg:static lg:pt-4">
+        <button type="button" onClick={onBack} className="hidden items-center gap-1 text-[13px] font-medium text-muted hover:text-ink lg:inline-flex"><ChevronLeft size={16} /> All cards</button>
         <div className="flex items-center gap-3">
           <CardIcon b={b} size={36} />
           <div className="min-w-0 flex-1">
             <p className="truncate font-display text-lg font-bold">{titleOf(b)}</p>
             <p className="truncate text-xs text-muted">{BLOCK_KIND_LABEL[b.kind]}{b.kind === "link" ? " · opens in a new tab" : ""}</p>
           </div>
+          <button type="button" onClick={onBack} aria-label="Close" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-subtle text-muted lg:hidden"><X size={18} /></button>
         </div>
         <div className="flex rounded-xl bg-subtle p-1">{t("content", "Content")}{hasStyle && t("style", "Style")}{t("visibility", "Visibility")}</div>
       </div>
@@ -1383,9 +1435,12 @@ function ChoiceChip({ on, onClick, children }: { on: boolean; onClick: () => voi
 
 const SubLabel = ({ children }: { children: ReactNode }) => <p className="mb-2 mt-3.5 text-xs font-semibold text-ink/75 first:mt-1">{children}</p>;
 
+/** On a phone each design tool shows only its own sections (and opens them all). */
+const OnlySections = createContext<string[] | null>(null);
+
 function DesignPanel({
-  page, onLayout, onTheme, track,
-}: { page: PageState; onLayout: (l: Layout) => void; onTheme: (t: Partial<Theme>) => void; track: Track }) {
+  page, onLayout, onTheme, track, only,
+}: { page: PageState; onLayout: (l: Layout) => void; onTheme: (t: Partial<Theme>) => void; track: Track; only?: string[] }) {
   const t = page.theme;
   const [busyBg, setBusyBg] = useState(false);
   const [cropDialog, crop] = useCrop();
@@ -1395,6 +1450,7 @@ function DesignPanel({
   const iconAlign = t.iconAlign ?? (nameAlign === "centre" ? "centre" : "left");
   const bar = (w: string, dark = true) => <i className={cx("block h-1.5 rounded", dark ? "bg-ink" : "h-1 bg-line")} style={{ width: w }} />;
   return (
+    <OnlySections.Provider value={only ?? null}>
     <div className="space-y-3">
       <DesignSection title="Background" sub="what's behind your page" startOpen>
         {cropDialog}
@@ -1591,7 +1647,7 @@ function DesignPanel({
       </DesignSection>
 
       <DesignSection title="Themes" sub="a full look in one tap">
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-3 gap-2 lg:grid-cols-4">
           {VIBES.map((v) => {
             const on = t.bg === v.theme.bg && t.button === v.theme.button && t.font === v.theme.font;
             return (
@@ -1606,16 +1662,17 @@ function DesignPanel({
         </div>
       </DesignSection>
     </div>
+    </OnlySections.Provider>
   );
 }
 
 /** ↶ ↷ for the page editor's top bar (computer) and its bottom bar (phone). */
-function UndoButtons({ undo, redo, canUndo, canRedo, big }: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean; big?: boolean }) {
-  const btn = cx("grid place-items-center rounded-xl border border-line bg-surface text-ink hover:bg-subtle disabled:opacity-35", big ? "h-11 w-11" : "h-9 w-9");
+function UndoButtons({ undo, redo, canUndo, canRedo }: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean }) {
+  const btn = cx("grid place-items-center rounded-xl border border-line bg-surface text-ink hover:bg-subtle disabled:opacity-35", "h-10 w-10 lg:h-9 lg:w-9");
   return (
     <>
-      <button type="button" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo (⌘Z)" className={btn}><Undo2 size={big ? 19 : 17} /></button>
-      <button type="button" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo (⇧⌘Z)" className={btn}><Redo2 size={big ? 19 : 17} /></button>
+      <button type="button" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo (⌘Z)" className={btn}><Undo2 size={17} /></button>
+      <button type="button" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo (⇧⌘Z)" className={btn}><Redo2 size={17} /></button>
     </>
   );
 }

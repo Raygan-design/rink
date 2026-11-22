@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { ArrowLeft, Check, ChevronRight, Eye, Loader2, Plus, Sparkles, X } from "lucide-react";
 import { checkUsername, completeOnboarding } from "@/app/onboarding/actions";
 import { BrandTile } from "@/components/BrandIcon";
@@ -17,6 +17,44 @@ import { cx, hostOf } from "@/lib/utils";
 
 const STEPS = ["Your link", "Your profiles", "Your look"] as const;
 const PROFILES = ["instagram", "tiktok", "youtube", "whatsapp", "x", "spotify", "facebook", "snapchat"];
+
+/** a phone is narrower than md (768px) */
+function usePhone() {
+  return useSyncExternalStore(
+    (cb) => { const m = window.matchMedia("(max-width: 767px)"); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); },
+    () => window.matchMedia("(max-width: 767px)").matches,
+    () => false,
+  );
+}
+
+/** Your real page in a small dark phone frame; it changes the moment you pick a look. */
+function PagePreview({ children }: { children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const H = Math.max(0, size.h - 12);
+  const W = Math.max(0, Math.min(size.w - 32, 300, H * 0.5));
+  const zoom = Math.max(0.2, (W - 12) / 390);
+  return (
+    <div ref={box} className="relative min-h-0 flex-1 overflow-hidden bg-[#F2F4F7]">
+      {H > 90 && (
+        <div className="absolute left-1/2 top-1.5 -translate-x-1/2 rounded-[28px] bg-ink p-1.5" style={{ width: W, height: H }} role="img" aria-label="Your page, with the look you picked">
+          <div className="overflow-hidden rounded-[22px]" style={{ height: H - 12 }}>
+            <div aria-hidden className="pointer-events-none select-none overflow-hidden" style={{ zoom, width: 390, height: (H - 12) / zoom }}>{children}</div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 type Avail = { state: "idle" | "checking" | "ok" | "bad"; reason?: string };
 interface DraftLink { title: string; url: string }
@@ -45,6 +83,7 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const [picking, setPicking] = useState(false);
+  const phone = usePhone();
 
   // a name picked on the landing page comes along through sign-up
   useEffect(() => {
@@ -109,6 +148,57 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
 
   const toggle = (k: string) => setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
   const last = step === STEPS.length - 1;
+
+  // phones, last step: your real page above, the looks in a panel below (Figma "Pick a look · live")
+  if (phone && step === 2) {
+    return (
+      <main className="fixed inset-0 z-40 flex flex-col bg-surface">
+        <div className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-4">
+          <Logo />
+          <div className="ml-auto flex items-center gap-1.5">
+            {STEPS.map((s, i) => <i key={s} className={cx("h-1.5 rounded-full transition-all", i === step ? "w-9 bg-accent" : i < step ? "w-5 bg-accent" : "w-5 bg-subtle")} />)}
+          </div>
+          <span className="whitespace-nowrap text-[13px] font-medium text-muted">Step {step + 1} of {STEPS.length}</span>
+        </div>
+        <PagePreview><PublicPage page={previewPage} blocks={previewBlocks} preview /></PagePreview>
+        <section className="shrink-0 rounded-t-[24px] border-t border-line bg-surface">
+          <div className="px-5 pb-1 pt-4">
+            <h1 className="font-display text-xl font-bold leading-tight">Pick a look</h1>
+            <p className="mt-0.5 text-[13px] text-muted">Tap one to try it on. You can change everything later.</p>
+          </div>
+          <div className="swipe-row gap-3 px-5 py-3">
+            {FIRST_LOOKS.map((v) => {
+              const on = vibe === v.key;
+              const dark = v.theme.text === "#FFFFFF";
+              return (
+                <button key={v.key} type="button" onClick={() => setVibe(v.key)} aria-pressed={on} className="flex w-[96px] shrink-0 flex-col items-center gap-1.5 text-left">
+                  <span className={cx("flex h-[104px] w-full flex-col items-center gap-1.5 rounded-2xl p-2.5", on ? "border-[3px] border-ink" : "border border-line")} style={{ background: v.theme.bg }}>
+                    <span className="grid h-6 w-6 place-items-center rounded-full font-display text-xs font-bold text-white" style={{ background: v.theme.accent }}>{(name || "A").slice(0, 1).toUpperCase()}</span>
+                    {[0, 1, 2].map((k) => (
+                      <span key={k} className="flex h-4 w-full items-center rounded-md px-1.5" style={{ background: v.theme.button }}>
+                        <i className={cx("block h-1 w-8 rounded-sm", dark ? "bg-white/35" : "bg-ink/35")} />
+                      </span>
+                    ))}
+                  </span>
+                  <span className={cx("flex min-h-6 items-center gap-1 text-[13px]", on ? "font-semibold" : "font-medium")}>
+                    {on && <span className="grid h-4 w-4 place-items-center rounded-full bg-ok text-white"><Check size={10} strokeWidth={3} /></span>}{v.name}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {error && <p role="alert" className="mx-5 mb-2 rounded-xl bg-[#FEF3F2] px-4 py-2.5 text-sm font-medium text-danger">{error}</p>}
+          <div className="flex items-center gap-2.5 border-t border-line px-4 pb-[max(env(safe-area-inset-bottom),14px)] pt-3">
+            <button type="button" onClick={() => { setError(""); setStep(step - 1); }} className="inline-flex h-12 items-center gap-1 rounded-xl border border-line px-4 text-[15px] font-semibold"><ArrowLeft size={16} /> Back</button>
+            <button type="button" onClick={next} disabled={pending}
+              className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-[15px] font-semibold text-white disabled:opacity-60">
+              {pending ? <><Loader2 size={16} className="animate-spin" /> Publishing…</> : <><Sparkles size={16} /> Finish and go live</>}
+            </button>
+          </div>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className={cx("grid min-h-dvh grid-cols-[minmax(0,1fr)]", step === 2 ? "lg:grid-cols-[minmax(0,1fr)_520px]" : "lg:grid-cols-[minmax(0,1fr)_560px]")}>

@@ -3,6 +3,7 @@ import { ArrowUpRight, Bell, MousePointerClick, Palette, Plus, Sparkles } from "
 import { createInvoice } from "@/app/dashboard/invoices/actions";
 import { BrandTile } from "@/components/BrandIcon";
 import { ShareButton } from "@/components/ShareButton";
+import { AddLinkBar } from "@/components/dashboard/AddLinkBar";
 import { CopyBtn } from "@/components/dashboard/CopyBtn";
 import { DashPage } from "@/components/dashboard/DashPage";
 import { HomeChart, type DayPoint } from "@/components/dashboard/HomeChart";
@@ -77,6 +78,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
     <DashPage
       demo={demo}
       title={d.title}
+      actionsOnPhone={false}
       actions={<>
         {d.planChip && (
           <Link href={`${base}/settings?tab=billing`} className="hidden rounded-full bg-subtle px-2 py-[3px] text-xs font-semibold text-muted hover:text-ink lg:block">{d.planChip}</Link>
@@ -85,6 +87,27 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
       </>}
     >
       <div className="-mt-1 flex flex-col gap-4">
+        {/* phone only: paste a link to add it, then your live page with its preview */}
+        <AddLinkBar base={base} />
+        <section className={cx(card, "flex gap-3.5 p-3.5 md:hidden")}>
+          <div className="relative w-[84px] shrink-0 self-start overflow-hidden rounded-[18px] bg-ink p-[3px]" aria-hidden>
+            <div className="pointer-events-none h-[172px] select-none overflow-hidden rounded-[15px]" style={{ background: d.page.theme.bg }}>
+              <div style={{ zoom: 0.2, width: 390, height: 860 }}><PublicPage page={d.page} blocks={d.blocks} preview /></div>
+            </div>
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <span className="w-fit rounded-full bg-ok-soft px-2 py-[3px] text-xs font-semibold text-ok-ink">● Live</span>
+            <p className="font-display text-base font-bold leading-tight">Your page is live</p>
+            <a href={d.url} target="_blank" rel="noopener noreferrer" className="-my-1 truncate py-1 text-sm font-semibold hover:underline">{d.url.replace(/^https?:\/\//, "")}</a>
+            <p className="text-xs text-muted">{d.cardsLine.split(" · ")[0]} · {d.tiles[0]?.value ?? "0"} visits this week</p>
+            <Link href={`${base}/editor`} className="mt-1 inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] bg-ink px-3 text-[13px] font-semibold text-white hover:bg-ink/90"><Palette size={15} /> Edit page</Link>
+            <div className="grid grid-cols-2 gap-2">
+              <CopyBtn text={d.url} className={ghostBtn} />
+              <div className="grid [&>button]:h-11"><ShareButton url={d.url} name={d.name} kind="ghost" label="Share" /></div>
+            </div>
+          </div>
+        </section>
+
         {/* 1 · four numbers (Figma V3 number cards: name, number, change; no bars or icons) */}
         <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
           {d.tiles.map((t) => (
@@ -98,7 +121,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
             <HomeChart days={d.days} />
           </section>
 
-          <section className={cx(card, "flex min-w-0 flex-col gap-3 p-[18px] lg:h-[280px]")}>
+          <section className={cx(card, "hidden min-w-0 flex-col gap-3 p-[18px] md:flex lg:h-[280px]")}>
             <div className="flex items-center gap-3">
               <div className="relative h-[104px] w-16 shrink-0 overflow-hidden rounded-xl border-[3px] border-ink" style={{ background: d.page.theme.bg }}>
                 <div className="pointer-events-none absolute left-0 top-0 w-[390px] origin-top-left scale-[0.149]" aria-hidden>

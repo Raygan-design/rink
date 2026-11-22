@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { DayCount } from "@/lib/insights";
 import { cx, fmtNumber } from "@/lib/utils";
 
@@ -28,8 +28,36 @@ export function Overview({ views, taps, people, change, days, before }: {
   const series = days.map((d) => on === "views" ? d.visits : on === "taps" ? d.taps : on === "people" ? (d.people ?? 0) : d.visits ? Math.round((d.taps / d.visits) * 100) : 0);
   const cur = metrics.find((m) => m.key === on)!;
 
+  const deltaPill = (m: typeof cur) => m.delta !== null && (
+    <span className={cx("rounded-full px-[7px] py-0.5 text-xs font-semibold", m.delta >= 0 ? "bg-ok-soft text-ok-ink" : "bg-[#FEF3F2] text-danger")}>
+      {m.delta >= 0 ? "↑" : "↓"} {Math.abs(m.delta)}{m.unit}
+    </span>
+  );
+  const changeLine = `${cur.delta !== null ? `${cur.delta >= 0 ? "Up" : "Down"} ${Math.abs(cur.delta)}${cur.unit.trim() === "pts" ? " points" : "%"} on ${before}` : cur.note}`;
+
   return (
-    <section className="min-w-0 rounded-[20px] border border-line bg-surface">
+    <>
+    {/* phone: chips that swipe sideways, then one chart card for the chosen one */}
+    <div className="md:hidden">
+      <div role="tablist" aria-label="What to show" className="swipe-row -mx-5 gap-2 px-5">
+        {metrics.map((m) => (
+          <button key={m.key} type="button" role="tab" aria-selected={on === m.key} onClick={() => setOn(m.key)}
+            className={cx("min-h-11 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold", on === m.key ? "bg-ink text-white" : "border border-line bg-surface")}>
+            {m.label}
+          </button>
+        ))}
+      </div>
+      <section className="mt-3 min-w-0 rounded-[20px] border border-line bg-surface p-5">
+        <p className="text-xs font-medium text-muted">{cur.label}</p>
+        <p className="mt-1 flex flex-wrap items-center gap-2">
+          <span className="font-display text-[32px] font-bold leading-10">{cur.value}</span>
+          {deltaPill(cur)}
+        </p>
+        <p className="mt-0.5 text-xs text-muted">{changeLine}</p>
+        <div className="pt-4"><AreaChart values={series} labels={days.map((d) => d.label)} name={cur.label} unit={on === "rate" ? "%" : ""} /></div>
+      </section>
+    </div>
+    <section className="hidden min-w-0 rounded-[20px] border border-line bg-surface md:block">
       <div className="flex items-center gap-2 px-5 pt-[18px]">
         <h2 className="text-[15px] font-semibold">Overview</h2>
         <span className="text-xs text-muted">tap a number to see it by day</span>
@@ -59,11 +87,13 @@ export function Overview({ views, taps, people, change, days, before }: {
         <p className="mt-2 text-xs text-muted">{cur.label}{cur.delta !== null ? `, ${cur.delta >= 0 ? "up" : "down"} ${Math.abs(cur.delta)}${cur.unit.trim() === "pts" ? " points" : "%"} on ${before}` : ""}.</p>
       </div>
     </section>
+    </>
   );
 }
 
 /** A soft area under a line, the latest day marked, light grid lines and day labels. */
 function AreaChart({ values, labels, name, unit }: { values: number[]; labels: string[]; name: string; unit: string }) {
+  const gid = `ov-fill-${useId().replace(/:/g, "")}`;
   const W = 640, H = 200, pad = 6;
   const top = Math.max(1, ...values);
   const nice = Math.ceil(top / 4) * 4 || 4;
@@ -79,13 +109,13 @@ function AreaChart({ values, labels, name, unit }: { values: number[]; labels: s
       <div className="relative">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-[180px] w-full md:h-[220px]" role="img" aria-label={`${name} per day`}>
           <defs>
-            <linearGradient id="ov-fill" x1="0" x2="0" y1="0" y2="1">
+            <linearGradient id={gid} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0" stopColor="#FF5A36" stopOpacity="0.22" />
               <stop offset="1" stopColor="#FF5A36" stopOpacity="0" />
             </linearGradient>
           </defs>
           {[0, 1, 2, 3, 4].map((k) => <line key={k} x1="0" x2={W} y1={y((nice / 4) * k)} y2={y((nice / 4) * k)} stroke="#F2F4F7" strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
-          <path d={area} fill="url(#ov-fill)" />
+          <path d={area} fill={`url(#${gid})`} />
           <path d={line} fill="none" stroke="#FF5A36" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           {values.map((v, i) => <rect key={i} x={x(i) - W / n / 2} y="0" width={W / n} height={H} fill="transparent"><title>{`${labels[i]}: ${fmtNumber(v)}${unit}`}</title></rect>)}
         </svg>

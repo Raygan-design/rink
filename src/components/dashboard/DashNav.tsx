@@ -126,7 +126,9 @@ export function TabBar({ counts = {}, demo = false }: { counts?: NavCounts; demo
   // the tab you tap lights up straight away, before its screen has loaded
   const [tapped, setTapped] = useState<{ href: string; from: string } | null>(null);
   const tappedHref = tapped && tapped.from === path ? tapped.href : null;
-  const tabs = NAV.filter((n) => n.href !== "/dashboard/settings");
+  // on a phone the Page tab opens the Page screen (your page, share, quick add); Edit page goes on from there
+  const tabs = NAV.filter((n) => n.href !== "/dashboard/settings")
+    .map((n) => (n.href === "/dashboard/editor" ? { ...n, href: "/dashboard/page", also: [...n.also, "/dashboard/editor"] } : n));
   // tell bars that sit on top of this one (the page editor's) how tall it is
   const bar = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -139,7 +141,8 @@ export function TabBar({ counts = {}, demo = false }: { counts?: NavCounts; demo
     return () => ro.disconnect();
   });
   // the invoice editor fills the screen on a phone and has its own bar at the bottom
-  if (/\/invoices\/[^/]+\/edit$/.test(path)) return null;
+  // the page editor fills the screen too, with its own bar and panels
+  if (/\/invoices\/[^/]+\/edit$/.test(path) || /\/editor$/.test(path)) return null;
   return (
     <nav ref={bar} aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface px-2 pb-[max(env(safe-area-inset-bottom),24px)] pt-2 md:hidden">
       {tabs.map((n) => {

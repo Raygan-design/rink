@@ -1,7 +1,7 @@
 import { DashPage } from "@/components/dashboard/DashPage";
 import { LinksExplainer } from "@/components/links/LinksExplainer";
 import { LINK_TABS, SectionTabs } from "@/components/dashboard/SectionTabs";
-import { CreateLinkForm, LinksList, type LinkItem } from "@/components/links/LinksList";
+import { CreateLinkForm, LinksList, ShortenSheet, type LinkItem } from "@/components/links/LinksList";
 import { PlanNotice } from "@/components/PlanNotice";
 import { Empty } from "@/components/ui";
 import type { PlanKey } from "@/lib/plan-limits";
@@ -17,7 +17,7 @@ export function LinksScreen({
 }) {
   return (
     <DashPage demo={demo} title="Links" centre={<SectionTabs items={LINK_TABS("short", base)} />}>
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 pb-20 md:pb-0">
         {error && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{error}</p>}
         {reported > 0 && (
           <p role="alert" className="rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">
@@ -29,10 +29,11 @@ export function LinksScreen({
             Your links keep working for everyone. New clicks are not counted until next month, or until you move to a bigger plan.
           </PlanNotice>
         )}
-        <LinksExplainer kind="short" base={base} />
-        <CreateLinkForm host={host} protection={protection} demo={demo} />
+        <div className="hidden md:block"><LinksExplainer kind="short" base={base} /></div>
+        <div className="hidden md:block"><CreateLinkForm host={host} protection={protection} demo={demo} /></div>
+        <ShortenSheet host={host} protection={protection} demo={demo} />
         {links.length === 0
-          ? <Empty title="No short links yet" body="Paste a web address above. Every link on your page also shows up here." />
+          ? <Empty title="No short links yet" body="Paste a web address with the Shorten button. Every link on your page also shows up here." />
           : <LinksList links={links} base={base} demo={demo} />}
       </div>
     </DashPage>
