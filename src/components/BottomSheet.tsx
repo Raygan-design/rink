@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cx } from "@/lib/utils";
 
@@ -19,7 +19,7 @@ export type Snap = "peek" | "half" | "full";
 
 export function BottomSheet({
   open = true, onClose, title, sub, bare, snap: snapProp, onSnap, start = "half", half, peek, topGap = 56,
-  inline, footer, className, children,
+  inline, footer, className, children, onHeight,
 }: {
   open?: boolean;
   onClose: () => void;
@@ -36,6 +36,8 @@ export function BottomSheet({
   /** space kept above the sheet when it is full */
   topGap?: number;
   inline?: boolean;
+  /** told the height the panel is heading to (and whether it is gliding there or following a finger), so what is behind it can move with it */
+  onHeight?: (height: number, animate: boolean) => void;
   /** stays at the bottom while the content scrolls */
   footer?: ReactNode;
   className?: string;
@@ -166,6 +168,9 @@ export function BottomSheet({
     el.addEventListener("touchcancel", end);
     return () => { el.removeEventListener("touchstart", start); el.removeEventListener("touchmove", move); el.removeEventListener("touchend", end); el.removeEventListener("touchcancel", end); };
   }, [open]);
+
+  const target = !entered ? (inline ? 150 : 0) : drag ?? heights[snap];
+  useLayoutEffect(() => { if (open) onHeight?.(target, drag === null); }, [open, target, drag, onHeight]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!open) return null;
 

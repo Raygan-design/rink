@@ -108,6 +108,7 @@ export function PageEditor({
   const [snap, setSnap] = useState<Snap>("half");
   const fitBox = useRef<HTMLDivElement>(null);
   const fitInner = useRef<HTMLDivElement>(null);
+  const dockBox = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<Status>("saved"); // the page is saved as it stands (Figma B1 "Saved")
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
@@ -399,28 +400,37 @@ export function PageEditor({
   const [picking, setPicking] = useState(false);
   const closePicker = useCallback(() => setPicking(false), []);
   const canvasRef = useRef<HTMLDivElement>(null);
-  // phones: shrink the phone frame so the whole page fits in the space above the panel (the frame is 340 wide, about 724 tall).
-  // Done straight on the elements, not through React, so dragging a panel up and down stays smooth.
+  // phones: the panel sits over the bottom of the screen and the page shrinks to fit above it. The shrink is one smooth
+  // scale (done on the elements, not through React) that runs alongside the panel's own slide, so nothing re-lays out frame by frame.
+  const bottomRef = useRef(150);
+  const applyFit = useCallback((bottom: number, animate?: boolean) => {
+    const el = canvasRef.current, inner = fitInner.current, outer = fitBox.current;
+    if (!el || !inner || !outer) return;
+    bottomRef.current = bottom;
+    if (window.innerWidth >= 1024) { inner.style.transform = ""; outer.style.height = ""; el.style.paddingBottom = ""; return; }
+    // fits the whole page when there is room; when a panel covers half the screen it stays readable (about 55%) and the page scrolls
+    const f = Math.min(1, (el.clientWidth - 24) / 340, Math.max(0.55, (el.clientHeight - bottom - 20) / 724));
+    if (animate !== undefined) { // (a plain resize leaves a slide that is already running alone)
+      const ease = "280ms cubic-bezier(0.22, 1, 0.36, 1)";
+      inner.style.transition = animate ? `transform ${ease}` : "none";
+      outer.style.transition = animate ? `height ${ease}` : "none";
+    }
+    inner.style.transformOrigin = "top center";
+    inner.style.transform = f < 1 ? `scale(${f})` : "";
+    outer.style.height = f < 1 ? `${inner.offsetHeight * f}px` : "";
+    el.style.paddingBottom = `${bottom}px`;
+  }, []);
   useLayoutEffect(() => {
     const el = canvasRef.current;
     if (!el) return;
-    const calc = () => {
-      const inner = fitInner.current, outer = fitBox.current;
-      if (!inner || !outer) return;
-      if (window.innerWidth >= 1024) { inner.style.transform = ""; outer.style.height = ""; return; }
-      // fits the whole page when there is room; when a panel covers half the screen it stays readable (about 55%) and the page scrolls
-      const f = Math.min(1, (el.clientWidth - 24) / 340, Math.max(0.55, (el.clientHeight - 20) / 724));
-      inner.style.transformOrigin = "top center";
-      inner.style.transform = f < 1 ? `scale(${f})` : "";
-      outer.style.height = f < 1 ? `${inner.offsetHeight * f}px` : "";
-    };
-    calc();
-    const ro = new ResizeObserver(calc);
+    applyFit(dockBox.current?.offsetHeight ?? 150, false);
+    const again = () => applyFit(bottomRef.current);
+    const ro = new ResizeObserver(again);
     ro.observe(el);
     if (fitInner.current) ro.observe(fitInner.current);
-    window.addEventListener("resize", calc);
-    return () => { ro.disconnect(); window.removeEventListener("resize", calc); };
-  }, []);
+    window.addEventListener("resize", again);
+    return () => { ro.disconnect(); window.removeEventListener("resize", again); };
+  }, [applyFit]);
   // phones: the editor fills the screen, so the browser's own pull-to-refresh can't reach the page.
   // Pulling the page down from the top refreshes it here instead (waiting for any edit still being saved first).
   const [pull, setPull] = useState(0);
@@ -535,6 +545,12 @@ export function PageEditor({
   // every panel opens at half height; you drag it bigger (or smaller) from there
   const panelKey = sel ? `c:${sel.id}` : profileSheet ? "profile" : tool ? `t:${tool}` : "";
   useEffect(() => { if (panelKey) setSnap("half"); }, [panelKey]);
+  // back to the bar at the bottom (a panel closed): the page grows back to fit above it
+  const firstDock = useRef(true);
+  useLayoutEffect(() => {
+    if (firstDock.current) { firstDock.current = false; return; }
+    if (!panelKey && dockBox.current) applyFit(dockBox.current.offsetHeight, true);
+  }, [panelKey, applyFit]);
   const closeTool = () => { setTool(null); setMode((m) => (m === "smart" ? "content" : m)); };
   // phones: keep the card you are editing in view above the panel
   useEffect(() => {
@@ -676,7 +692,7 @@ export function PageEditor({
   };
   return (
     // phones: the editor fills the screen (no tab bar): the page above, a bar or panel below. Computer: as before.
-    <div className="fixed inset-0 z-40 flex flex-col bg-surface md:static md:z-auto md:h-dvh">
+    <div className="fixed inset-0 z-40 flex flex-col bg-surface md:relative md:inset-auto md:z-auto md:h-dvh">
       <AddPicker open={picking} onClose={closePicker} api={pickerApi} />
 
       {/* top bar */}
@@ -765,21 +781,21 @@ export function PageEditor({
 
       {/* phones: a bar to paste a link and pick a design tool; a card, your profile or a tool opens a panel from the bottom.
           Drag the panel's bar to make it bigger or smaller. The page above it shrinks and stays in view. */}
-      <div className="shrink-0 lg:hidden">
+      <div className="absolute inset-x-0 bottom-0 z-20 lg:hidden">
         {sel ? (
-          <BottomSheet inline bare snap={snap} onSnap={setSnap} onClose={() => setSelected(null)}>
+          <BottomSheet inline bare snap={snap} onSnap={setSnap} onHeight={applyFit} onClose={() => setSelected(null)}>
             {cardInspector}
           </BottomSheet>
         ) : profileSheet ? (
-          <BottomSheet inline title="Your profile" sub="Name, photo, bio and the icons under your name" snap={snap} onSnap={setSnap} half={460} onClose={() => setProfileSheet(false)}>
+          <BottomSheet inline title="Your profile" sub="Name, photo, bio and the icons under your name" snap={snap} onSnap={setSnap} onHeight={applyFit} half={460} onClose={() => setProfileSheet(false)}>
             <div className="px-5 pb-6 pt-1">{pagePanel}</div>
           </BottomSheet>
         ) : tool && toolDef ? (
-          <BottomSheet inline title={toolDef.title} sub={toolDef.sub} snap={snap} onSnap={setSnap} half={sheetHalf[tool]} onClose={closeTool}>
+          <BottomSheet inline title={toolDef.title} sub={toolDef.sub} snap={snap} onSnap={setSnap} onHeight={applyFit} half={sheetHalf[tool]} onClose={closeTool}>
             <div className="px-5 pb-6 pt-1">{tool === "smart" ? <>{smartView && <div className="mb-4" onClick={(e) => e.stopPropagation()}><PreviewAs v={visitor} onChange={setVisitor} matched={smartView.matched} /></div>}{smartPanel}</> : toolPanel(toolBody[tool])}</div>
           </BottomSheet>
         ) : (
-          <MobileDock onPaste={(v) => addPasted(pickerApi, v)} onMore={() => setPicking(true)} onTool={openTool} />
+          <div ref={dockBox}><MobileDock onPaste={(v) => addPasted(pickerApi, v)} onMore={() => setPicking(true)} onTool={openTool} /></div>
         )}
       </div>
 
