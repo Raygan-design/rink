@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { checkUsername } from "@/app/onboarding/actions";
+import { emailChangeStartedHere, endEmailChange, startEmailChange } from "@/lib/email-change-flow";
 import { dayMonth, LINK_EVERY_DAYS, nextLinkChange } from "@/lib/link-rule";
 import { maskEmail } from "@/lib/mask";
 import { requirePage } from "@/lib/session";
@@ -96,8 +97,9 @@ export async function changeEmail(_: SettingsState, formData: FormData): Promise
   if (!c) return { error: "Please log in again, then try." };
   const { error } = await c.auth.updateUser({ email }, { emailRedirectTo: linkTo("/dashboard/settings?changed=email") });
   if (error) return emailError(error.message);
+  await startEmailChange(user.id, email);
   revalidatePath("/dashboard/settings");
-  return { message: `We sent a link to ${maskEmail(email)}.`, sent: email };
+  return { message: `We sent a code to ${maskEmail(email)}.`, sent: email };
 }
 
 /**
@@ -113,6 +115,8 @@ export async function verifyEmailCode(_: SettingsState, formData: FormData): Pro
   if (code.length !== 6) return { error: "Type the 6 numbers from the email." };
   const waiting = user.new_email;
   if (!waiting) return { error: "There's no change waiting. Start again." };
+  // only the change started in this window, in the last 15 minutes: anything older starts again
+  if (!(await emailChangeStartedHere(user.id, waiting))) return { error: "For your safety, please start again: close this window, tap Change and type your new email and password." };
   const supabase = await createClient();
   const { data, error } = await supabase.auth.verifyOtp({ email: waiting, token: code, type: "email_change" });
   if (error) {
@@ -122,6 +126,7 @@ export async function verifyEmailCode(_: SettingsState, formData: FormData): Pro
   }
   // with "Secure email change" on, the new address alone isn't enough: nothing has changed yet
   if (!data.session && data.user?.email !== waiting) return { error: "Almost: your account also wants a code from your old email. Please contact support." };
+  await endEmailChange();
   revalidatePath("/dashboard", "layout");
   return { message: "Your email is changed.", changed: waiting };
 }
@@ -131,11 +136,18 @@ export async function resendEmailChange(): Promise<SettingsState> {
   const { user } = await requirePage();
   const waiting = user.new_email;
   if (!waiting) return { error: "There's no change waiting. Start again." };
+  if (!(await emailChangeStartedHere(user.id, waiting))) return { error: "For your safety, please start again: tap Change and type your new email and password." };
   const c = await linkClientAsUser();
   if (!c) return { error: "Please log in again, then try." };
   const { error } = await c.auth.resend({ type: "email_change", email: waiting, options: { emailRedirectTo: linkTo("/dashboard/settings?changed=email") } });
   if (error) return emailError(error.message);
+  await startEmailChange(user.id, waiting);
   return { message: `Sent again to ${maskEmail(waiting)}.`, sent: waiting };
+}
+
+/** Closing the window ends the change: the code stops working and they start again. */
+export async function cancelEmailChange(): Promise<void> {
+  await endEmailChange();
 }
 
 /**

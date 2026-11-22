@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Check, CreditCard, Globe, LogOut, Mail, User, X } from "lucide-react";
 import { connectGoogle } from "@/app/(auth)/actions";
 import { LogOutDialog } from "@/components/LogOutDialog";
-import { changeEmail, changePassword, deleteAccount, resendEmailChange, sendPasswordLink, verifyEmailCode, type SettingsState } from "@/app/dashboard/settings/actions";
+import { cancelEmailChange, changeEmail, changePassword, deleteAccount, resendEmailChange, sendPasswordLink, verifyEmailCode, type SettingsState } from "@/app/dashboard/settings/actions";
 import { maskEmail } from "@/lib/mask";
 import { GoogleIcon } from "@/components/GoogleIcon";
 import type { Currency } from "@/lib/currency";
@@ -121,14 +121,15 @@ export function FieldRow(f: FieldProps) {
 }
 
 /**
- * Email (Figma D6 · Change email): the row, a note while a change is waiting,
- * and "Change" opens a small window (a sheet on a phone) in three steps:
+ * Email (Figma D6 · Change email): the row, and "Change" opens a small window (a sheet on
+ * a phone) in three steps:
  * 1 · the new email and your password, 2 · the 6-digit code sent to the new email,
  * 3 · "Your email is changed".
+ * It is one sitting: the window always starts at step 1, and closing it ends the change
+ * (a change started earlier is never picked up again; they start fresh, with the password).
  */
-export function EmailField({ email, waiting, hasPassword, demo }: { email: string; waiting: string | null; hasPassword: boolean; demo?: boolean }) {
+export function EmailField({ email, hasPassword, demo }: { email: string; hasPassword: boolean; demo?: boolean }) {
   const [open, setOpen] = useState(false);
-  const [resent, resend, resending] = useActionState(async (): Promise<SettingsState> => demo ? { message: "Sample data: no email was sent." } : resendEmailChange(), none);
   return (
     <div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-1 sm:flex-nowrap">
@@ -136,21 +137,12 @@ export function EmailField({ email, waiting, hasPassword, demo }: { email: strin
         <span className="min-w-0 flex-1 truncate rounded-xl border border-line bg-app px-3 py-2.5 text-sm">{email}</span>
         <button type="button" onClick={() => setOpen(true)} className="-my-2 min-h-11 w-[52px] shrink-0 text-left text-[13px] font-semibold text-accent hover:underline sm:min-h-0">Change</button>
       </div>
-      {waiting && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-[#FFF4D6] px-3 py-2 text-xs font-medium text-[#7A5A00] sm:ml-[132px]">
-          <Mail size={14} className="shrink-0" />
-          <span className="min-w-0 flex-1">Waiting for the code we sent to {maskEmail(waiting)}.</span>
-          <button type="button" onClick={() => setOpen(true)} className="font-semibold underline-offset-2 hover:underline">Enter code</button>
-          <form action={resend}><button disabled={resending} className="font-semibold underline-offset-2 hover:underline disabled:opacity-60">{resending ? "Sending…" : "Send a new code"}</button></form>
-        </div>
-      )}
-      <Note s={resent} className="pt-1 sm:pl-[132px]" />
-      {open && <ChangeEmail current={email} waiting={waiting} hasPassword={hasPassword} demo={demo} onClose={() => setOpen(false)} />}
+      {open && <ChangeEmail current={email} hasPassword={hasPassword} demo={demo} onClose={() => setOpen(false)} />}
     </div>
   );
 }
 
-function ChangeEmail({ current, waiting, hasPassword, demo, onClose }: { current: string; waiting: string | null; hasPassword: boolean; demo?: boolean; onClose: () => void }) {
+function ChangeEmail({ current, hasPassword, demo, onClose: closed }: { current: string; hasPassword: boolean; demo?: boolean; onClose: () => void }) {
   const [state, run, pending] = useActionState(async (prev: SettingsState, fd: FormData) => {
     if (demo) return { message: "Sample data", sent: String(fd.get("email") ?? "you@example.com") };
     return changeEmail(prev, fd);
@@ -160,12 +152,14 @@ function ChangeEmail({ current, waiting, hasPassword, demo, onClose }: { current
     if (demo) return String(fd.get("code") ?? "").replace(/\D/g, "").length === 6 ? { message: "Sample data", changed: "you@example.com" } : { error: "Type the 6 numbers from the email." };
     return verifyEmailCode(prev, fd);
   }, none);
-  // a change already waiting (the window was closed): go straight to the code
-  const [step, setStep] = useState<"form" | "code" | "done">(waiting ? "code" : "form");
+  // always starts at the beginning: a change is never picked up half-way
+  const [step, setStep] = useState<"form" | "code" | "done">("form");
   const [code, setCode] = useState("");
   const [wait, setWait] = useState(0);
   const [mounted, setMounted] = useState(false);
-  const newEmail = state.sent ?? waiting ?? "";
+  const newEmail = state.sent ?? "";
+  // closing the window ends the change, so the code stops working
+  const onClose = () => { if (step === "code" && !demo) void cancelEmailChange(); closed(); };
   useEffect(() => setMounted(true), []);
   useEffect(() => { if (state.sent) { setStep("code"); setCode(""); setWait(45); } }, [state]);
   useEffect(() => { if (again.message) { setWait(45); setCode(""); } }, [again]);
@@ -225,6 +219,7 @@ function ChangeEmail({ current, waiting, hasPassword, demo, onClose }: { current
             <div>
               <h2 className="font-display text-[24px] font-bold leading-tight">Type your code</h2>
               <p className="mt-1 text-sm text-muted">We sent 6 numbers to <b className="font-semibold text-ink">{maskEmail(newEmail)}</b>. It can take a minute. Check spam too.</p>
+              <p className="mt-2 text-xs text-muted">For your safety, if you close this window you will start again.</p>
             </div>
             <input name="code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" pattern="[0-9]*" maxLength={6}
               autoComplete="one-time-code" autoFocus required aria-label="6-digit code" placeholder="••••••"

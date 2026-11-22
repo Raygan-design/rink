@@ -60,7 +60,7 @@ export function SettingsScreen({ d, tab = "account", base = "/dashboard", demo, 
               <section className="flex flex-col gap-3.5 rounded-[20px] border border-line bg-surface p-5">
                 <h2 className="text-base font-semibold leading-[19px]">Account</h2>
                 <FieldRow {...fields.name} />
-                <EmailField email={d.email} waiting={d.newEmail} hasPassword={d.hasPassword} demo={demo} />
+                <EmailField email={d.email} hasPassword={d.hasPassword} demo={demo} />
                 <FieldRow {...fields.link} />
                 <PasswordField lastChanged={d.lastChanged} hasPassword={d.hasPassword} demo={demo} />
                 <GoogleField connected={d.hasGoogle} demo={demo} />

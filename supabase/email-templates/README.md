@@ -43,3 +43,14 @@ Two settings in Supabase make that work. Do both before this ships:
 
 Optional: Authentication → Providers → Email → "Email OTP expiration" is how long
 a code works (default 1 hour). 10 minutes (600) is common.
+
+### It is one sitting (for safety)
+
+The "Change your email" window always starts at the first step, and closing it
+ends the change. When the code is sent, the browser gets a short-lived signed
+cookie (15 minutes); the code is only accepted while that cookie is there, for
+that account and that new email (`src/lib/email-change-flow.ts`). So a change
+started earlier (an old link from before this update, a closed tab, another day)
+is never picked up again: the person taps Change and starts fresh, with their
+password. Settings no longer shows a "waiting" note for an old request.
+
