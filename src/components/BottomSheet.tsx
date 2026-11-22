@@ -50,6 +50,7 @@ export function BottomSheet({
   const [drag, setDrag] = useState<number | null>(null);
   const press = useRef<{ y: number; h: number; moved: boolean } | null>(null);
   const body = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   // slide up when it opens, and remember the last few finger positions to tell a flick from a slow drag
   const [entered, setEntered] = useState(false);
   useEffect(() => { const t = setTimeout(() => setEntered(true), 20); return () => clearTimeout(t); }, []);
@@ -97,8 +98,10 @@ export function BottomSheet({
     setSnap(order.reduce((a, b) => (Math.abs(heights[b] - heading) < Math.abs(heights[a] - heading) ? b : a)));
   };
 
-  // the bar and title: hold and drag (a plain tap steps between half and full)
+  // the bar and title with a mouse: hold and drag. (Fingers are handled by the touch code below, for the whole panel:
+  // pointer events on a phone's browser can be taken over by the browser part way through a drag.)
   const down = (e: React.PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
     samples.current = [];
     press.current = { y: e.clientY, h: heights[snap], moved: false };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -131,7 +134,8 @@ export function BottomSheet({
   api.current = { snap, heights, lowest, fullH, finish, setDrag, sample };
   useEffect(() => {
     const el = body.current;
-    if (!el) return;
+    const root = panelRef.current;
+    if (!el || !root) return;
     let t: { x: number; y: number; h: number; mode: "wait" | "sheet" | "scroll"; last: number; head: boolean } | null = null;
     const start = (e: TouchEvent) => {
       const target = e.target as HTMLElement;
@@ -163,11 +167,11 @@ export function BottomSheet({
       if (t && t.mode === "sheet") api.current.finish(t.last);
       t = null;
     };
-    el.addEventListener("touchstart", start, { passive: true });
-    el.addEventListener("touchmove", move, { passive: false });
-    el.addEventListener("touchend", end);
-    el.addEventListener("touchcancel", end);
-    return () => { el.removeEventListener("touchstart", start); el.removeEventListener("touchmove", move); el.removeEventListener("touchend", end); el.removeEventListener("touchcancel", end); };
+    root.addEventListener("touchstart", start, { passive: true });
+    root.addEventListener("touchmove", move, { passive: false });
+    root.addEventListener("touchend", end);
+    root.addEventListener("touchcancel", end);
+    return () => { root.removeEventListener("touchstart", start); root.removeEventListener("touchmove", move); root.removeEventListener("touchend", end); root.removeEventListener("touchcancel", end); };
   }, [open]);
 
   const target = !entered ? (inline ? 150 : 0) : drag ?? heights[snap];
@@ -176,7 +180,7 @@ export function BottomSheet({
   if (!open) return null;
 
   const bar = (
-    <div role="button" tabIndex={0} aria-label={snap === "full" ? "Make the panel smaller" : "Make the panel bigger"}
+    <div role="button" tabIndex={0} data-sheet-drag aria-label={snap === "full" ? "Make the panel smaller" : "Make the panel bigger"}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSnap(snap === "half" ? "full" : "half"); } if (e.key === "ArrowUp") setSnap(snap === "peek" ? "half" : "full"); if (e.key === "ArrowDown") setSnap(snap === "full" ? "half" : "peek"); }}
       className="flex shrink-0 cursor-grab touch-none flex-col outline-offset-[-2px]">
@@ -195,7 +199,7 @@ export function BottomSheet({
   );
 
   const panel = (
-    <div data-sheet={snap} style={{ height }}
+    <div ref={panelRef} data-sheet={snap} style={{ height }}
       className={cx("flex flex-col overflow-hidden rounded-t-[24px] border-t border-line bg-surface", drag === null && "transition-[height] duration-[380ms] ease-[cubic-bezier(0.32,0.72,0,1)]", inline ? "shrink-0" : "absolute inset-x-0 bottom-0", className)}>
       {bar}
       <div ref={body} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
