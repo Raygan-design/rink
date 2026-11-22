@@ -27,7 +27,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const providers = new Set((user.identities ?? []).map((i) => i.provider));
 
   return (
-    <SettingsScreen notice={sp.changed === "email" ? "done" : sp.changed === "half" ? "half" : undefined} tab={sp.plans === "1" || sp.tab === "billing" ? "billing" : sp.tab === "domain" ? "domain" : "account"} d={{
+    // "changed=email" only counts if no new email is still waiting (the other link may be unopened)
+    <SettingsScreen notice={sp.changed === "half" || (sp.changed === "email" && user.new_email) ? "half" : sp.changed === "email" ? "done" : undefined} tab={sp.plans === "1" || sp.tab === "billing" ? "billing" : sp.tab === "domain" ? "domain" : "account"} d={{
       user: { name: page.display_name || page.username, avatar: page.avatar_url, accent: page.theme.accent, plan: PLAN_NAME[plan] },
       name: page.display_name,
       email: user.email ?? "",

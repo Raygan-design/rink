@@ -109,7 +109,7 @@ export function EmailField({ email, waiting, hasPassword, demo }: { email: strin
       {waiting && (
         <form action={resend} className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-[#FFF4D6] px-3 py-2 text-xs font-medium text-[#7A5A00] sm:ml-[132px]">
           <Mail size={14} className="shrink-0" />
-          <span className="min-w-0 flex-1">Waiting for you to confirm {maskEmail(waiting)}. Open the link we sent there.</span>
+          <span className="min-w-0 flex-1">Waiting for you to confirm {maskEmail(waiting)}. Open the link we sent there. You may also have one at your old email: open that one too.</span>
           <button disabled={resending} className="font-semibold underline-offset-2 hover:underline disabled:opacity-60">{resending ? "Sending…" : "Resend"}</button>
         </form>
       )}

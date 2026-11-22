@@ -20,8 +20,13 @@ export async function GET(request: NextRequest) {
 
   if (tokenHash && type && TYPES.includes(type)) {
     const supabase = await createClient();
-    const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
-    if (!error) return NextResponse.redirect(`${origin}${next}`);
+    const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
+    if (!error) {
+      // "Secure email change" sends a link to the old AND the new email. Opening the first one
+      // is accepted but changes nothing yet (no login comes back), so don't say "changed".
+      if (type === "email_change" && !data?.session) return NextResponse.redirect(`${origin}/dashboard/settings?changed=half`);
+      return NextResponse.redirect(`${origin}${next}`);
+    }
     // with "Secure email change" on, the first of the two links only half-finishes it
     if (type === "email_change" && /confirm.*other|both/i.test(error.message)) {
       return NextResponse.redirect(`${origin}/dashboard/settings?changed=half`);
