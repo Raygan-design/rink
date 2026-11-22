@@ -52,8 +52,8 @@ export function SettingsScreen({ d, tab = "account", base = "/dashboard", demo, 
         {notice === "done" ? "Your email is changed. Use the new one to log in from now on." : "Half done: open the link we sent to your other email too, and the change is finished."}
       </p>
     )}>
-      {/* one layout on every screen (Figma D6, D6b, D6c and Phone · Settings): the three
-          pages are a list on the left on a computer and a row of tabs on a phone */}
+      {/* one layout on every screen (Figma D6, D6b, D6c and Phone · Settings): the pages (Account,
+          Security, Plan and billing, Your domain) are a list on the left on a computer and a row of tabs on a phone */}
       <div className="flex flex-col gap-4 md:flex-row md:gap-6">
         <SettingsNav tab={tab} base={base} demo={demo} />
         <div className="flex w-full max-w-[700px] min-w-0 flex-col gap-4">
@@ -64,13 +64,29 @@ export function SettingsScreen({ d, tab = "account", base = "/dashboard", demo, 
                 <FieldRow {...fields.name} />
                 <EmailField email={d.email} hasPassword={d.hasPassword} demo={demo} />
                 <FieldRow {...fields.link} />
-                <PasswordField lastChanged={d.lastChanged} hasPassword={d.hasPassword} demo={demo} />
-                <GoogleField connected={d.hasGoogle} demo={demo} />
-                <TwoStepField on={d.twoStep} hasPassword={d.hasPassword} demo={demo} />
               </section>
               <DeleteAccount username={d.username} hasPassword={d.hasPassword} demo={demo} />
               {/* phones: Log out lives here, the computer has it in the list on the left */}
               <div className="overflow-hidden rounded-[20px] border border-line bg-surface text-danger md:hidden"><LogOutItem demo={demo} /></div>
+            </>
+          )}
+          {tab === "security" && (
+            <>
+              <section className="flex flex-col gap-3.5 rounded-[20px] border border-line bg-surface p-5">
+                <div>
+                  <h2 className="text-base font-semibold leading-[19px]">How you log in</h2>
+                  <p className="mt-1 text-[13px] text-muted">Keep your password to yourself. You can also log in with Google.</p>
+                </div>
+                <PasswordField lastChanged={d.lastChanged} hasPassword={d.hasPassword} demo={demo} />
+                <GoogleField connected={d.hasGoogle} demo={demo} />
+              </section>
+              <section className="flex flex-col gap-3.5 rounded-[20px] border border-line bg-surface p-5">
+                <div>
+                  <h2 className="text-base font-semibold leading-[19px]">Extra protection</h2>
+                  <p className="mt-1 text-[13px] text-muted">Even if someone learns your password, they can&apos;t get in without the code from your phone.</p>
+                </div>
+                <TwoStepField on={d.twoStep} hasPassword={d.hasPassword} demo={demo} />
+              </section>
             </>
           )}
           {tab === "billing" && (

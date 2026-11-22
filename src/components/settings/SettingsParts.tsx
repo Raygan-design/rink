@@ -403,17 +403,18 @@ export function PlanCard({ plan, usage }: { plan: string; usage: Usage[] }) {
 
 
 /** Computer: the list on the left. Each item opens its own page of Settings (Figma D6, D6b, D6c). */
-export type SettingsTab = "account" | "billing" | "domain";
+export type SettingsTab = "account" | "security" | "billing" | "domain";
 export function SettingsNav({ tab, base, demo }: { tab: SettingsTab; base: string; demo?: boolean }) {
   const [ask, setAsk] = useState(false);
   const items: { id: SettingsTab; label: string; Icon: typeof User }[] = [
     { id: "account", label: "Account", Icon: User },
+    { id: "security", label: "Security", Icon: ShieldCheck },
     { id: "billing", label: "Plan and billing", Icon: CreditCard },
     { id: "domain", label: "Your domain", Icon: Globe },
   ];
   const item = "flex items-center gap-2.5 whitespace-nowrap rounded-[10px] px-3 py-2.5 text-left text-sm md:w-full";
   return (
-    // phone: the same three, as a row that swipes; computer: the list on the left
+    // phone: the same pages, as a row that swipes; computer: the list on the left
     <nav className="swipe-row -mx-5 gap-2 px-5 md:sticky md:top-[92px] md:mx-0 md:w-[200px] md:shrink-0 md:flex-col md:gap-1 md:self-start md:overflow-visible md:px-0">
       {items.map(({ id, label, Icon }) => (
         <Link key={id} href={`${base}/settings${id === "account" ? "" : `?tab=${id}`}`} aria-current={tab === id ? "page" : undefined} scroll={false}
