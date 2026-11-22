@@ -147,7 +147,7 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/45 sm:items-start sm:p-4 sm:pt-[8vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div role="dialog" aria-label="Add to your page" className="flex max-h-[88dvh] w-full max-w-[720px] flex-col rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-2xl sm:max-h-[84vh] sm:rounded-[24px] sm:p-7">
+      <div role="dialog" aria-modal="true" aria-label="Add to your page" className="flex max-h-[88dvh] w-full max-w-[720px] flex-col rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-2xl sm:max-h-[84vh] sm:rounded-[24px] sm:p-7">
         <div className="mb-4 flex items-center gap-2">
           {step && <button type="button" aria-label="Back" onClick={() => { setStep(null); setError(""); }} className="rounded-lg p-1.5 hover:bg-app"><ArrowLeft size={18} /></button>}
           <h2 className="flex-1 font-display text-xl font-bold">

@@ -184,7 +184,7 @@ function RuleModal({ rule, blocks, theme, onClose, onSave }: { rule: SmartRule; 
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/45 p-4 pt-[6vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div role="dialog" aria-label="Smart page rule" className="w-full max-w-[640px] rounded-[24px] bg-surface p-6 shadow-2xl sm:p-7">
+      <div role="dialog" aria-modal="true" aria-label="Smart page rule" className="w-full max-w-[640px] rounded-[24px] bg-surface p-6 shadow-2xl sm:p-7">
         <div className="mb-4 flex items-center"><h2 className="flex-1 font-display text-xl font-bold">{rule.then.length ? "Edit rule" : "New rule"}</h2>
           <button type="button" aria-label="Close" onClick={onClose} className="rounded-lg p-1.5 hover:bg-app"><X size={20} /></button></div>
 

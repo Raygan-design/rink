@@ -56,6 +56,17 @@ export function BottomSheet({
     return () => { window.removeEventListener("resize", set); window.visualViewport?.removeEventListener("resize", set); };
   }, []);
 
+  // while a panel is open, pulling down must not refresh the page (see globals.css)
+  useEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    root.setAttribute("data-panel-open", String(Number(root.getAttribute("data-panel-open") || 0) + 1));
+    return () => {
+      const n = Number(root.getAttribute("data-panel-open") || 1) - 1;
+      if (n <= 0) root.removeAttribute("data-panel-open"); else root.setAttribute("data-panel-open", String(n));
+    };
+  }, [open]);
+
   // Escape closes an overlay sheet
   useEffect(() => {
     if (!open || inline) return;

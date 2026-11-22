@@ -33,7 +33,8 @@ V3 is now the live design (V2 stays in Figma as history). Same screens and flows
 - **Page editor on a phone** (`PageEditor.tsx`, `MobileDock.tsx`): one screen, no Content/Design/Smart tabs. The same phone frame as on computer, shrunk to fit above a bottom bar: paste a link (+ More for everything else) and the design tools (Theme, Header, Background, Font, Buttons, Colours, Smart). Tapping a card, a tool or the profile opens a panel from the bottom (`BottomSheet.tsx`, inline mode); drag its bar for peek / half / full. The eye button opens the real page in a new tab.
 - **BottomSheet** (`src/components/BottomSheet.tsx`) is the shared panel: overlay (add, choose, confirm) or `inline` (the page or invoice stays visible above it).
 - Also phone-only: Home (live page card + paste bar), Links (Shorten a link + row menu as sheets), Insights (period sheet, metric chips), Invoices (floating New invoice, editor with live invoice preview), sign-up "Pick a look" with a live page.
-- Not done: live "is this ending free" check on Shorten; "Edit ending or destination" (only Rename exists); Figma frames for Security tab etc. still to add.
+- Short links: the ending box checks live whether it is free (`checkEnding`, server action using the service role, answers yes/no only); each link can be edited (name, destination, ending) from its menu (`updateLink`). Changing an ending breaks old copies of the link, and the box says so.
+- Not done: Figma frames for the Security tab, two-step windows and the delete-account password field still to add.
 
 ## Security (added 2026-11-22)
 

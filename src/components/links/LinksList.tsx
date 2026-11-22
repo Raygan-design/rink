@@ -3,9 +3,9 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
-import { BarChart3, Copy, Globe, Lock, MoreHorizontal, Pause, Pencil, Play, Plus, QrCode, Search, Trash2 } from "lucide-react";
+import { BarChart3, Copy, Globe, Link2, Lock, MoreHorizontal, Pause, Pencil, Play, Plus, QrCode, Search, Trash2 } from "lucide-react";
 import { BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
-import { createShortLink, deleteLink, renameLink, toggleLink } from "@/app/dashboard/actions";
+import { checkEnding, createShortLink, deleteLink, renameLink, toggleLink, updateLink } from "@/app/dashboard/actions";
 import { BottomSheet } from "@/components/BottomSheet";
 import { ShareModal } from "@/components/editor/extras";
 import { cx, fmtNumber } from "@/lib/utils";
@@ -34,11 +34,95 @@ export interface LinkItem {
 
 const placeholder = "placeholder:text-[#717680]";
 
+type EndState = "idle" | "checking" | "free" | "taken" | "bad" | "unknown";
+
+/** The line under an ending box: free, taken, or what the link will be. */
+function EndingNote({ state, host, ending }: { state: EndState; host: string; ending: string }) {
+  const cls = "-mt-1 px-1 text-xs";
+  if (state === "bad") return <p className={cx(cls, "text-danger")}>Use letters, numbers, dashes or underscores.</p>;
+  if (state === "taken") return <p role="alert" className={cx(cls, "font-medium text-danger")}>That ending is taken. Try another.</p>;
+  if (state === "free") return <p className={cx(cls, "text-ok-ink")}>✓ <b className="font-semibold">{host}/l/{ending}</b> is free</p>;
+  if (state === "checking") return <p className={cx(cls, "text-muted")}>Checking…</p>;
+  return <p className={cx(cls, "text-muted")}>Your link will be <b className="font-semibold text-ink">{host}/l/{ending}</b></p>;
+}
+
+/** Edit a short link: name, where it goes, and its ending. A sheet on a phone, a window on a computer. */
+function EditLinkDialog({ l, demo, onClose }: { l: LinkItem; demo?: boolean; onClose: () => void }) {
+  const prefix = l.short.slice(0, l.short.lastIndexOf("/") + 1).replace(/^https?:\/\//, "");
+  const [title, setTitle] = useState(l.title);
+  const [dest, setDest] = useState(l.destination);
+  const [slug, setSlug] = useState(l.slug);
+  const [state, setState] = useState<EndState>("idle");
+  const [phone] = useState(() => typeof window !== "undefined" && !window.matchMedia("(min-width: 768px)").matches);
+  const slugInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const v = slug.trim().toLowerCase();
+    if (v === l.slug) { setState("idle"); return; }
+    if (!/^[a-z0-9_-]{1,40}$/.test(v)) { setState("bad"); return; }
+    if (demo) { setState("free"); return; }
+    setState("checking");
+    const t = setTimeout(async () => { try { setState((await checkEnding(v, l.id)).state); } catch { setState("unknown"); } }, 400);
+    return () => clearTimeout(t);
+  }, [slug, l.slug, l.id, demo]);
+  useEffect(() => { slugInput.current?.setCustomValidity(state === "taken" ? "That ending is taken. Try another." : state === "bad" ? "Use letters, numbers, dashes or underscores." : ""); }, [state]);
+  useEffect(() => {
+    if (phone) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [phone, onClose]);
+  const box = "min-h-12 w-full rounded-xl border border-line bg-app px-3.5 text-base outline-none focus:border-ink md:min-h-11 md:text-sm";
+  const changed = slug.trim().toLowerCase() !== l.slug;
+  const form = (
+    <form action={demo ? undefined : updateLink} onSubmit={demo ? (e) => { e.preventDefault(); onClose(); } : undefined} className="space-y-4">
+      <input type="hidden" name="id" value={l.id} />
+      <label className="block"><span className="mb-1.5 block text-xs font-semibold">Name</span>
+        <input name="title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} className={box} /></label>
+      <label className="block"><span className="mb-1.5 block text-xs font-semibold">Where it goes</span>
+        <input name="destination" value={dest} onChange={(e) => setDest(e.target.value)} required inputMode="url" autoCapitalize="none" spellCheck={false} className={box} /></label>
+      <div>
+        <span className="mb-1.5 block text-xs font-semibold">Ending</span>
+        <label className="flex min-h-12 items-center gap-0.5 rounded-xl border border-line bg-app px-3.5 text-sm focus-within:border-ink md:min-h-11">
+          <span className="shrink-0 text-muted">{prefix}</span>
+          <input ref={slugInput} name="slug" value={slug} onChange={(e) => setSlug(e.target.value)} required maxLength={40} autoCapitalize="none" spellCheck={false} aria-label="Ending" className="min-w-0 flex-1 bg-transparent text-base outline-none md:text-sm" />
+        </label>
+        <div className="mt-1.5">{changed ? <EndingNote state={state} host={prefix.replace(/\/l\/$/, "")} ending={slug.trim().toLowerCase()} /> : null}</div>
+        {changed && <p className="mt-1 px-1 text-xs text-muted">Copies of the old link (flyers, posts) will stop working.</p>}
+      </div>
+      <button disabled={state === "checking" || state === "taken"} className="min-h-12 w-full rounded-xl bg-ink text-[15px] font-semibold text-white disabled:opacity-50">Save changes</button>
+    </form>
+  );
+  if (phone) return createPortal(<BottomSheet title="Edit link" sub={l.title} half={520} onClose={onClose}><div className="px-5 pb-6 pt-1">{form}</div></BottomSheet>, document.body);
+  return createPortal(
+    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4" onMouseDown={onClose}>
+      <div role="dialog" aria-modal="true" aria-label="Edit link" onMouseDown={(e) => e.stopPropagation()} className="w-full max-w-md rounded-[20px] bg-surface p-6">
+        <div className="mb-4 flex items-center"><h2 className="font-display text-lg font-bold">Edit link</h2><button type="button" onClick={onClose} aria-label="Close" className="ml-auto rounded-lg px-2 py-1 text-xl leading-none text-muted hover:text-ink">×</button></div>
+        {form}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 /** The shorten box. Expiry and password open under it, or show the plan they need. */
 export function CreateLinkForm({ host, protection, demo, sheet, formId }: { host: string; protection: boolean; demo?: boolean; /** inside the phone sheet: no card, stacked, the button is in the sheet's footer (formId) */ sheet?: boolean; formId?: string }) {
   const [expiry, setExpiry] = useState(false);
   const [password, setPassword] = useState(false);
   const [ending, setEnding] = useState("");
+  // phone sheet: is the ending free? (endings are shared by everyone, so the server checks)
+  const [endState, setEndState] = useState<EndState>("idle");
+  const slugInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!sheet) return;
+    const v = ending.trim().toLowerCase();
+    if (!v) { setEndState("idle"); return; }
+    if (!/^[a-z0-9_-]{1,40}$/.test(v)) { setEndState("bad"); return; }
+    if (demo) { setEndState("free"); return; }
+    setEndState("checking");
+    const t = setTimeout(async () => { try { setEndState((await checkEnding(v)).state); } catch { setEndState("unknown"); } }, 400);
+    return () => clearTimeout(t);
+  }, [ending, sheet, demo]);
+  useEffect(() => { slugInput.current?.setCustomValidity(endState === "taken" ? "That ending is taken. Try another." : ""); }, [endState]);
   const chip = (on: boolean) => cx("inline-flex items-center gap-[5px] rounded-full px-2.5 py-[5px] text-xs font-medium", sheet && "min-h-11 px-3.5", on ? "bg-ink text-white" : "bg-subtle text-muted hover:text-ink", !protection && "cursor-not-allowed hover:text-muted");
   return (
     <form id={formId} action={demo ? undefined : createShortLink}
@@ -56,15 +140,11 @@ export function CreateLinkForm({ host, protection, demo, sheet, formId }: { host
         </label>
         <label className={cx("flex items-center gap-0.5 rounded-xl border border-line bg-app p-3 text-sm focus-within:border-ink", sheet ? "min-h-12" : "md:w-[220px]")}>
           <span className="shrink-0 text-muted">{host}/l/</span>
-          <input name="slug" placeholder="custom-ending" pattern="[A-Za-z0-9_-]{1,40}" aria-label="Custom ending (optional)"
+          <input ref={slugInput} name="slug" placeholder="custom-ending" pattern="[A-Za-z0-9_-]{1,40}" aria-label="Custom ending (optional)"
             value={sheet ? ending : undefined} onChange={sheet ? (e) => setEnding(e.target.value) : undefined}
             className={cx("min-w-0 flex-1 bg-transparent outline-none", sheet && "text-base", placeholder)} />
         </label>
-        {sheet && ending.trim() && (
-          /^[A-Za-z0-9_-]{1,40}$/.test(ending.trim())
-            ? <p className="-mt-1 px-1 text-xs text-muted">Your link will be <b className="font-semibold text-ink">{host}/l/{ending.trim()}</b></p>
-            : <p className="-mt-1 px-1 text-xs text-danger">Use letters, numbers, dashes or underscores.</p>
-        )}
+        {sheet && ending.trim() && <EndingNote state={endState} host={host} ending={ending.trim()} />}
         <button type={demo ? "button" : "submit"} className={cx(sheet ? "hidden" : "inline-flex", "h-[37px] items-center justify-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white hover:brightness-95")}>
           <Plus size={16} strokeWidth={2.4} /> Shorten
         </button>
@@ -134,6 +214,7 @@ function LinkIcon({ l }: { l: LinkItem }) {
 function MoreMenu({ l, base, demo, onQr, onDelete }: { l: LinkItem; base: string; demo?: boolean; onQr: () => void; onDelete: () => void }) {
   const [open, setOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [editing, setEditing] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -166,7 +247,7 @@ function MoreMenu({ l, base, demo, onQr, onDelete }: { l: LinkItem; base: string
               <button type="button" className={row} onClick={async () => { try { await navigator.clipboard.writeText(l.short); } catch { /* blocked */ } setSheet(false); }}><Copy size={19} className="text-muted" /> Copy link</button>
               <button type="button" className={row} onClick={() => { setSheet(false); onQr(); }}><QrCode size={19} className="text-muted" /> Show QR code</button>
               <Link href={`${base}/analytics/${l.id}`} className={row}><BarChart3 size={19} className="text-muted" /> See who clicked</Link>
-              <button type="button" className={row} onClick={() => setRenaming(true)}><Pencil size={19} className="text-muted" /> Rename it</button>
+              <button type="button" className={row} onClick={() => { setSheet(false); setEditing(true); }}><Pencil size={19} className="text-muted" /> Edit name, ending or link</button>
               {sheetAct(toggleLink, <>{l.status === "Paused" ? <Play size={19} className="text-muted" /> : <Pause size={19} className="text-muted" />} {l.status === "Paused" ? "Turn on" : "Pause it"}</>, { active: String(l.status === "Paused") })}
               <button type="button" className={cx(row, "text-danger")} onClick={() => { setSheet(false); onDelete(); }}><Trash2 size={19} /> Delete…</button>
             </>)}
@@ -174,6 +255,7 @@ function MoreMenu({ l, base, demo, onQr, onDelete }: { l: LinkItem; base: string
         </BottomSheet>,
         document.body,
       )}
+      {editing && <EditLinkDialog l={l} demo={demo} onClose={() => setEditing(false)} />}
       {open && (
         <div role="menu" className="absolute right-0 top-full z-30 mt-1 w-52 rounded-[14px] border border-line bg-surface p-1.5 shadow-xl">
           {renaming ? (
@@ -187,6 +269,7 @@ function MoreMenu({ l, base, demo, onQr, onDelete }: { l: LinkItem; base: string
             <button type="button" className={item} onClick={() => { setOpen(false); onQr(); }}><QrCode size={15} className="text-muted" /> QR code</button>
             <Link href={`${base}/analytics/${l.id}`} className={item}><BarChart3 size={15} className="text-muted" /> See insights</Link>
             <button type="button" className={item} onClick={() => setRenaming(true)}><Pencil size={15} className="text-muted" /> Rename</button>
+            <button type="button" className={item} onClick={() => { setOpen(false); setEditing(true); }}><Link2 size={15} className="text-muted" /> Edit ending or link</button>
             {act(toggleLink, <>{l.status === "Paused" ? <Play size={15} className="text-muted" /> : <Pause size={15} className="text-muted" />} {l.status === "Paused" ? "Turn back on" : "Pause"}</>, { active: String(l.status === "Paused") })}
             <button type="button" className={cx(item, "text-danger")} onClick={() => { setOpen(false); onDelete(); }}><Trash2 size={15} /> Delete</button>
           </>)}

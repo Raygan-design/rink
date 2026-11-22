@@ -44,7 +44,7 @@ export function MobileDock({ onPaste, onMore, onTool }: { onPaste: (v: string) =
         <div className={cx("flex items-center gap-1.5 rounded-2xl border bg-surface py-1 pl-3.5 pr-1", error ? "border-danger" : "border-line focus-within:border-ink")}>
           <input ref={input} value={value} onChange={(e) => { setValue(e.target.value); setError(""); }} placeholder="Paste a link or add"
             inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-label="Paste a link to add it"
-            className="h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted" />
+            className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted" />
           <button type="button" onClick={onMore} className="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl bg-subtle px-3 text-[13px] font-semibold">
             More <ChevronDown size={15} strokeWidth={2.4} />
           </button>

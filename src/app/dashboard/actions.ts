@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { guessTitle } from "@/lib/blocks";
 import { insertShortLink } from "@/lib/links";
+import { assertDestination } from "@/lib/safe-url";
+import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { hashPassword } from "@/lib/password";
 import { friendlyDbError, getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
 import { PLATFORMS } from "@/lib/presets";
@@ -40,6 +42,46 @@ export async function createShortLink(formData: FormData) {
     password_hash: password ? hashPassword(password) : null,
   });
   done("/dashboard/links", error);
+}
+
+/**
+ * Is this ending free? Endings are shared by everyone (rinkbio.com/l/<ending>), so every
+ * account's links count. Only a yes/no comes back, never whose link it is.
+ */
+export async function checkEnding(raw: string, exceptId?: string): Promise<{ state: "free" | "taken" | "bad" | "unknown" }> {
+  await requirePage();
+  const slug = String(raw ?? "").trim().toLowerCase();
+  if (!/^[a-z0-9_-]{1,40}$/.test(slug)) return { state: "bad" };
+  if (!hasAdmin()) return { state: "unknown" };
+  const { data, error } = await createAdmin().from("links").select("id").eq("slug", slug).limit(1);
+  if (error) return { state: "unknown" };
+  const hit = data?.[0]?.id as string | undefined;
+  return { state: hit && hit !== exceptId ? "taken" : "free" };
+}
+
+/** Edit a short link: its name, where it goes, and its ending. Old copies of the old ending stop working. */
+export async function updateLink(formData: FormData) {
+  const { supabase, user } = await requirePage();
+  const id = str(formData, "id");
+  const patch: Record<string, string> = {};
+  const title = str(formData, "title").slice(0, 80);
+  if (title) patch.title = title;
+  const destination = normaliseUrl(str(formData, "destination"));
+  if (destination) {
+    if (!isHttpUrl(destination)) return done("/dashboard/links", "That link isn't valid.");
+    const unsafe = await assertDestination(destination, { email: true });
+    if (unsafe) return done("/dashboard/links", unsafe);
+    patch.destination = destination;
+  }
+  const slug = str(formData, "slug").toLowerCase();
+  if (slug) {
+    if (!/^[a-z0-9_-]{1,40}$/.test(slug)) return done("/dashboard/links", "Use letters, numbers, dashes or underscores for the short name.");
+    patch.slug = slug;
+  }
+  if (!Object.keys(patch).length) return done("/dashboard/links");
+  const { error } = await supabase.from("links").update(patch).eq("id", id).eq("owner", user.id);
+  if (error) return done("/dashboard/links", error.code === "23505" ? "That short link name is already taken." : friendlyDbError(error.message) ?? error.message);
+  done("/dashboard/links");
 }
 
 export async function toggleLink(formData: FormData) {
