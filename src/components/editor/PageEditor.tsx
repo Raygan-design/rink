@@ -411,7 +411,7 @@ export function PageEditor({
     // fits the whole page when there is room; when a panel covers half the screen it stays readable (about 55%) and the page scrolls
     const f = Math.min(1, (el.clientWidth - 24) / 340, Math.max(0.55, (el.clientHeight - bottom - 20) / 724));
     if (animate !== undefined) { // (a plain resize leaves a slide that is already running alone)
-      const ease = "280ms cubic-bezier(0.22, 1, 0.36, 1)";
+      const ease = "380ms cubic-bezier(0.32, 0.72, 0, 1)"; // the same curve as the panel (what Linktree's panel uses)
       inner.style.transition = animate ? `transform ${ease}` : "none";
       outer.style.transition = animate ? `height ${ease}` : "none";
     }
@@ -1041,7 +1041,7 @@ function CardInspector({
   void index; void count;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="sticky top-0 z-10 space-y-3.5 border-b border-line bg-surface px-5 pb-4 pt-2 lg:static lg:pt-4">
+      <div data-sheet-drag className="sticky top-0 z-10 space-y-3.5 border-b border-line bg-surface px-5 pb-4 pt-2 lg:static lg:pt-4">
         <button type="button" onClick={onBack} className="hidden items-center gap-1 text-[13px] font-medium text-muted hover:text-ink lg:inline-flex"><ChevronLeft size={16} /> All cards</button>
         <div className="flex items-center gap-3">
           <CardIcon b={b} size={36} />

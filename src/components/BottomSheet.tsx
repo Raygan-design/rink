@@ -132,13 +132,13 @@ export function BottomSheet({
   useEffect(() => {
     const el = body.current;
     if (!el) return;
-    let t: { x: number; y: number; h: number; mode: "wait" | "sheet" | "scroll"; last: number } | null = null;
+    let t: { x: number; y: number; h: number; mode: "wait" | "sheet" | "scroll"; last: number; head: boolean } | null = null;
     const start = (e: TouchEvent) => {
       const target = e.target as HTMLElement;
       if (e.touches.length !== 1 || target.closest("input, textarea, select, [contenteditable], [data-no-sheet-drag]")) { t = null; return; }
       const h = api.current.heights[api.current.snap];
       api.current.sample(h);
-      t = { x: e.touches[0].clientX, y: e.touches[0].clientY, h, mode: "wait", last: h };
+      t = { x: e.touches[0].clientX, y: e.touches[0].clientY, h, mode: "wait", last: h, head: Boolean(target.closest("[data-sheet-drag]")) };
     };
     const move = (e: TouchEvent) => {
       if (!t) return;
@@ -149,7 +149,8 @@ export function BottomSheet({
         if (Math.abs(dy) < 6 && dx < 6) return;
         if (dx > Math.abs(dy)) { t.mode = "scroll"; return; }
         const up = dy > 0;
-        t.mode = (up && a.snap !== "full") || (!up && el.scrollTop <= 0) ? "sheet" : "scroll";
+        // a title area (data-sheet-drag) always moves the panel; the rest moves it only when it is not scrolling
+        t.mode = t.head || (up && a.snap !== "full") || (!up && el.scrollTop <= 0) ? "sheet" : "scroll";
       }
       if (t.mode === "sheet") {
         if (e.cancelable) e.preventDefault();
@@ -179,7 +180,7 @@ export function BottomSheet({
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSnap(snap === "half" ? "full" : "half"); } if (e.key === "ArrowUp") setSnap(snap === "peek" ? "half" : "full"); if (e.key === "ArrowDown") setSnap(snap === "full" ? "half" : "peek"); }}
       className="flex shrink-0 cursor-grab touch-none flex-col outline-offset-[-2px]">
-      <span className="flex justify-center pb-1 pt-2.5"><i className="block h-1.5 w-10 rounded-full bg-[#D5D7DA]" /></span>
+      <span className={cx("flex justify-center", bare ? "pb-2 pt-3" : "pb-1 pt-2.5")}><i className="block h-1.5 w-10 rounded-full bg-[#D5D7DA]" /></span>
       {!bare && (
         <span className="flex items-center gap-3 px-5 pb-2 pt-1">
           <span className="min-w-0 flex-1">
@@ -195,7 +196,7 @@ export function BottomSheet({
 
   const panel = (
     <div data-sheet={snap} style={{ height }}
-      className={cx("flex flex-col overflow-hidden rounded-t-[24px] border-t border-line bg-surface", drag === null && "transition-[height] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]", inline ? "shrink-0" : "absolute inset-x-0 bottom-0", className)}>
+      className={cx("flex flex-col overflow-hidden rounded-t-[24px] border-t border-line bg-surface", drag === null && "transition-[height] duration-[380ms] ease-[cubic-bezier(0.32,0.72,0,1)]", inline ? "shrink-0" : "absolute inset-x-0 bottom-0", className)}>
       {bar}
       <div ref={body} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
       {footer && <div className="shrink-0 border-t border-line bg-surface px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3">{footer}</div>}
