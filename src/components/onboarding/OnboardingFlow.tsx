@@ -138,7 +138,7 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
                     placeholder="yourname" className="min-w-0 flex-1 bg-transparent font-semibold outline-none" maxLength={30} />
                   {avail.state === "checking" && <Loader2 size={16} className="animate-spin text-muted" />}
                 </div>
-                {avail.state === "ok" && <p className="mt-2 flex items-center gap-1 text-xs font-medium text-ok"><Check size={14} /> {BRAND.host}/{username} is yours</p>}
+                {avail.state === "ok" && <p className="mt-2 flex items-center gap-1 text-xs font-medium text-ok-ink"><Check size={14} /> {BRAND.host}/{username} is yours</p>}
                 {avail.state === "bad" && <p className="mt-2 text-[13px] font-medium text-danger">{avail.reason}</p>}
                 {free.length > 0 && (
                   <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
@@ -261,9 +261,9 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
         </div>
       )}
 
-      <aside className="hidden items-center justify-center bg-[#ECEAE3] lg:flex">
+      <aside className="hidden items-center justify-center bg-[#F2F4F7] lg:flex">
         <div>
-          <p className="mx-auto mb-3 w-fit rounded-full bg-surface px-3 py-1 text-[11px] font-semibold"><span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-ok align-middle" />Live preview</p>
+          <p className="mx-auto mb-3 w-fit rounded-full bg-surface px-3 py-1 text-xs font-semibold"><span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-ok align-middle" />Live preview</p>
           {/* a 390-wide page in a 320 phone, as in Figma E1 */}
           <div className="w-[320px] overflow-hidden rounded-[40px] border-8 border-ink bg-ink">
             <div className="h-[800px] w-[390px] overflow-y-auto rounded-[41px] [zoom:0.7795]">

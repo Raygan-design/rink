@@ -46,7 +46,7 @@ export function PreviewAs({ v, onChange, matched }: { v: Visitor; onChange: (v: 
       <label className={cx(pill, "inline-flex cursor-pointer items-center gap-1.5")}>
         <input type="checkbox" checked={v.returning} onChange={(e) => onChange({ ...v, returning: e.target.checked })} className="accent-[#FF5A36]" /> Been here before
       </label>
-      <span className="w-full text-center text-[11px] text-muted">{matched ? `${matched} ${matched === 1 ? "rule changes" : "rules change"} what this visitor sees` : "No rules apply to this visitor"}</span>
+      <span className="w-full text-center text-xs text-muted">{matched ? `${matched} ${matched === 1 ? "rule changes" : "rules change"} what this visitor sees` : "No rules apply to this visitor"}</span>
     </div>
   );
 }
@@ -125,11 +125,11 @@ export function SmartPanel({
       {rules.length > 0 && (
         <div className="rounded-2xl border border-line bg-app p-3.5">
           <p className="text-[12px] font-semibold">Test a rule</p>
-          <p className="mt-1 text-[11px] leading-relaxed text-muted">Use <b>Viewing as</b> above to preview any visitor. To try it for real, open your page with <b>?ref=tiktok</b> on the end, or share the matching link under <b>Links → Link tracking</b>. Country and “been here before” rules fire on their own.</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted">Use <b>Viewing as</b> above to preview any visitor. To try it for real, open your page with <b>?ref=tiktok</b> on the end, or share the matching link under <b>Links → Link tracking</b>. Country and “been here before” rules fire on their own.</p>
         </div>
       )}
 
-      <p className="text-[11px] leading-relaxed text-muted">We work out where visitors come from using the link they tapped, the app they opened it in, and where they clicked from. Some apps (like WhatsApp on iPhone) hide this, so for those share your tagged link under <b>Links → Link tracking</b>. We never store anyone’s IP address.</p>
+      <p className="text-xs leading-relaxed text-muted">We work out where visitors come from using the link they tapped, the app they opened it in, and where they clicked from. Some apps (like WhatsApp on iPhone) hide this, so for those share your tagged link under <b>Links → Link tracking</b>. We never store anyone’s IP address.</p>
 
       {editing && <RuleModal rule={editing} blocks={blocks} theme={theme} onClose={() => setEditing(null)} onSave={save} />}
     </div>
@@ -189,7 +189,7 @@ function RuleModal({ rule, blocks, theme, onClose, onSave }: { rule: SmartRule; 
           <button type="button" aria-label="Close" onClick={onClose} className="rounded-lg p-1.5 hover:bg-app"><X size={20} /></button></div>
 
         <section className="rounded-2xl bg-app p-4">
-          <p className="mb-3 flex items-center gap-2 text-sm font-semibold"><span className="rounded-md bg-ink px-2 py-0.5 text-[11px] font-bold text-white">IF</span> the visitor…</p>
+          <p className="mb-3 flex items-center gap-2 text-sm font-semibold"><span className="rounded-md bg-ink px-2 py-0.5 text-xs font-bold text-white">IF</span> the visitor…</p>
           <div className="space-y-2">
             {when.length === 0 && <p className="text-[13px] text-muted">Any visitor. Add a condition to narrow it down.</p>}
             {when.map((c, i) => (
@@ -209,7 +209,7 @@ function RuleModal({ rule, blocks, theme, onClose, onSave }: { rule: SmartRule; 
         </section>
 
         <section className="mt-3 rounded-2xl bg-accent-soft p-4">
-          <p className="mb-3 flex items-center gap-2 text-sm font-semibold"><span className="rounded-md bg-accent px-2 py-0.5 text-[11px] font-bold text-white">THEN</span> show…</p>
+          <p className="mb-3 flex items-center gap-2 text-sm font-semibold"><span className="rounded-md bg-accent px-2 py-0.5 text-xs font-bold text-white">THEN</span> show…</p>
           <div className="space-y-2">
             {then.map((a, i) => (
               <div key={i} className="rounded-xl bg-surface p-2.5">
@@ -304,7 +304,7 @@ function MessageStyle({ text, s, theme, onChange }: { text: string; s: MsgStyle;
         <button type="button" onClick={() => set({ fg: undefined })} aria-pressed={!s.fg} className={chip(!s.fg)}>Theme</button>
         {MSG_FG.map((c) => dot(c, s.fg?.toLowerCase() === c.toLowerCase(), () => set({ fg: c }), `Text ${c}`))}
         <label className="relative h-8 w-8 cursor-pointer overflow-hidden rounded-full border border-line" style={{ background: "conic-gradient(red, yellow, lime, cyan, blue, magenta, red)" }} aria-label="Pick any text colour">
-          <input type="color" value={s.fg ?? "#14130f"} onChange={(e) => set({ fg: e.target.value })} className="absolute inset-0 cursor-pointer opacity-0" />
+          <input type="color" value={s.fg ?? "#181D27"} onChange={(e) => set({ fg: e.target.value })} className="absolute inset-0 cursor-pointer opacity-0" />
         </label>
       </div>
       <div className={row}><span className={label}>Font</span>

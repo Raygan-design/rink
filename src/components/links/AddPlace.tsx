@@ -41,7 +41,7 @@ export function AddPlaceButton({ platforms, disabled, plansHref, demo }: { platf
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
                 {platforms.map((p) => (
                   <button key={p.key} type="button" onClick={() => setPick(p.key)} aria-pressed={pick === p.key}
-                    className={cx("flex flex-col items-center gap-1.5 rounded-xl border px-1.5 py-3 text-center text-[11px] font-medium", pick === p.key ? "border-ink bg-app" : "border-line bg-surface hover:bg-app")}>
+                    className={cx("flex flex-col items-center gap-1.5 rounded-xl border px-1.5 py-3 text-center text-xs font-medium", pick === p.key ? "border-ink bg-app" : "border-line bg-surface hover:bg-app")}>
                     <PlaceTile k={p.key} size={28} abbr={p.abbr} color={p.color} />
                     <span className="leading-tight">{p.label}</span>
                   </button>
@@ -51,7 +51,7 @@ export function AddPlaceButton({ platforms, disabled, plansHref, demo }: { platf
             <label className="block">
               <span className="mb-1.5 block text-[13px] font-semibold">Name <span className="font-normal text-muted">(optional)</span></span>
               <input name="label" maxLength={40} placeholder={platforms.find((p) => p.key === pick)?.label}
-                className="w-full rounded-xl border border-line bg-surface px-3.5 py-3 text-sm placeholder:text-[#A3A198] focus:border-ink" />
+                className="w-full rounded-xl border border-line bg-surface px-3.5 py-3 text-sm placeholder:text-[#717680] focus:border-ink" />
             </label>
             <button type={demo ? "button" : "submit"} className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-accent text-sm font-semibold text-white hover:brightness-95">
               <Plus size={16} strokeWidth={2.4} /> Add place

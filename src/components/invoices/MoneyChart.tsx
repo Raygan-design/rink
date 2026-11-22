@@ -64,11 +64,11 @@ export function MoneyChart({ months, currency }: { months: ChartMonth[]; currenc
         <div className="px-5 pb-4 pt-5">
           {/* money up the side, the bars, and the months under them, all lined up */}
           <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2">
-            <div className="flex h-[200px] flex-col-reverse justify-between text-right text-[11px] text-muted">
+            <div className="flex h-[200px] flex-col-reverse justify-between text-right text-xs text-muted">
               {ticks.map((t) => <span key={t} className="-my-[7px] leading-[14px]">{short(currency, t)}</span>)}
             </div>
             <div className="relative h-[200px] min-w-0" onMouseLeave={() => setHover(null)}>
-              {ticks.map((t) => <i key={t} className={cx("absolute inset-x-0 block border-t", t === 0 ? "border-line" : "border-dashed border-[#EEEDE7]")} style={{ bottom: `${(t / top) * 100}%` }} />)}
+              {ticks.map((t) => <i key={t} className={cx("absolute inset-x-0 block border-t", t === 0 ? "border-line" : "border-dashed border-[#F2F4F7]")} style={{ bottom: `${(t / top) * 100}%` }} />)}
               <div className="absolute inset-0 flex">
                 {months.map((x, i) => {
                   const faded = anyOn && !x.on && hover !== i;
@@ -88,7 +88,7 @@ export function MoneyChart({ months, currency }: { months: ChartMonth[]; currenc
             </div>
             <span />
             <div className="flex">
-              {months.map((x, i) => <span key={x.key} className={cx("flex-1 text-center text-[11px]", hover === i || (hover === null && x.on) ? "font-semibold text-ink" : "text-muted")}>{x.label}</span>)}
+              {months.map((x, i) => <span key={x.key} className={cx("flex-1 text-center text-xs", hover === i || (hover === null && x.on) ? "font-semibold text-ink" : "text-muted")}>{x.label}</span>)}
             </div>
           </div>
           {cur && (

@@ -81,14 +81,14 @@ export function Stat({ label, value, delta }: { label: string; value: string; de
       <p className="text-[13px] font-medium text-muted">{label}</p>
       <div className="mt-2 flex items-center gap-2.5">
         <span className="font-display text-3xl font-bold leading-none">{value}</span>
-        {delta && <span className="rounded-full bg-ok-soft px-2 py-0.5 text-xs font-semibold text-ok">{delta}</span>}
+        {delta && <span className="rounded-full bg-ok-soft px-2 py-0.5 text-xs font-semibold text-ok-ink">{delta}</span>}
       </div>
     </div>
   );
 }
 
 export function Chip({ children, tone = "accent" }: { children: ReactNode; tone?: "accent" | "ok" | "muted" }) {
-  const t = { accent: "bg-accent-soft text-accent", ok: "bg-ok-soft text-ok", muted: "bg-subtle text-ink" }[tone];
+  const t = { accent: "bg-accent-soft text-accent", ok: "bg-ok-soft text-ok-ink", muted: "bg-subtle text-ink" }[tone];
   return <span className={cx("inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-semibold", t)}>{children}</span>;
 }
 

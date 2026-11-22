@@ -56,7 +56,7 @@ export function Hero({ sample }: { sample: { page: PageRow; blocks: BlockRow[]; 
         <div className="rk-after w-full lg:w-[560px]" style={{ ["--d" as string]: "500ms" }}><ClaimForm /></div>
         <div className="rk-after flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-muted" style={{ ["--d" as string]: "580ms" }}>
           {["Free to start", "No card needed"].map((t) => (
-            <span key={t} className="flex items-center gap-1.5 font-medium"><span className="grid h-[18px] w-[18px] place-items-center rounded-full bg-ok-soft text-ok"><Check size={10} strokeWidth={3.5} /></span>{t}</span>
+            <span key={t} className="flex items-center gap-1.5 font-medium"><span className="grid h-[18px] w-[18px] place-items-center rounded-full bg-ok-soft text-ok-ink"><Check size={10} strokeWidth={3.5} /></span>{t}</span>
           ))}
         </div>
       </div>
@@ -111,11 +111,11 @@ export function Hero({ sample }: { sample: { page: PageRow; blocks: BlockRow[]; 
             <div><p className="text-[15px] font-bold">1,284 taps this week</p><p className="text-xs text-muted">Up 32% · most from Accra and Lagos</p></div>
           </div>
           <div className="rk-drift absolute left-0 top-[330px] z-20 flex items-center gap-2.5 rounded-2xl bg-surface px-3 py-2.5 shadow-[0_12px_32px_rgba(20,19,15,0.12)] lg:left-[330px] lg:top-[408px] lg:px-3.5 lg:py-3" style={{ ["--d" as string]: "750ms" }}>
-            <span className="grid h-[26px] w-[26px] place-items-center rounded-full bg-ok-soft text-ok lg:h-[34px] lg:w-[34px]"><Eye size={15} /></span>
+            <span className="grid h-[26px] w-[26px] place-items-center rounded-full bg-ok-soft text-ok-ink lg:h-[34px] lg:w-[34px]"><Eye size={15} /></span>
             <div className="whitespace-nowrap"><p className="text-xs font-semibold lg:text-[13px]">INV-0012 · seen by Kwame Studios</p><p className="hidden text-[11px] text-muted lg:block">2 min ago · GH₵1,800 · due in 6 days</p></div>
           </div>
           <div className="rk-drift absolute left-[162px] top-[400px] z-20 min-[390px]:left-[192px] flex flex-col gap-1 rounded-2xl bg-ink px-3.5 py-3 shadow-[0_14px_36px_rgba(20,19,15,0.18)] lg:left-[400px] lg:top-[520px] lg:px-4 lg:py-3.5" style={{ ["--d" as string]: "900ms" }}>
-            <span className="text-[10px] font-medium text-[#A9A79E] lg:text-[11px]">Paid this month</span>
+            <span className="text-[10px] font-medium text-[#A4A7AE] lg:text-[11px]">Paid this month</span>
             <span className="flex items-center gap-2">
               <CountUp value={4250} format={(n) => `GH₵${n.toLocaleString("en-US")}`} className="font-display text-[21px] font-bold tracking-[-0.01em] text-white lg:text-[26px]" />
               <span className="hidden rounded-full bg-[#1F3B2E] px-2 py-[3px] text-[11px] font-semibold text-[#7CE3A9] lg:inline">+18%</span>

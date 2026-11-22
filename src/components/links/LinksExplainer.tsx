@@ -30,7 +30,7 @@ export function LinksExplainer({ kind, base, pageHost, action }: {
         </p>
       </div>
       {action ?? (
-        <Link href={short ? `${base}/bio-links` : `${base}/links`} className="-my-2.5 shrink-0 py-2.5 text-xs font-semibold text-[#C2371A] hover:underline">
+        <Link href={short ? `${base}/bio-links` : `${base}/links`} className="-my-2.5 shrink-0 py-2.5 text-xs font-semibold text-[#FF5A36] hover:underline">
           {short ? "Which bio brings people? Link tracking →" : "Need a short link for something else? Short links →"}
         </Link>
       )}
@@ -50,20 +50,20 @@ export function LinksExplainer({ kind, base, pageHost, action }: {
               {/* on a phone the link sits under the name, so neither gets squashed */}
               <span className="flex min-w-0 flex-col sm:flex-row sm:items-center sm:gap-2">
                 <span className="whitespace-nowrap font-semibold">{label}</span>
-                <span className="truncate font-medium text-[#C2371A]">{page}/{tag}</span>
+                <span className="truncate font-medium text-[#FF5A36]">{page}/{tag}</span>
               </span>
             </li>
           ))}
         </ul>
-        <span aria-hidden className="-my-1 text-center text-base font-semibold text-[#C2371A] md:my-0 md:text-xl"><span className="md:hidden">↓</span><span className="hidden md:inline">→</span></span>
+        <span aria-hidden className="-my-1 text-center text-base font-semibold text-[#FF5A36] md:my-0 md:text-xl"><span className="md:hidden">↓</span><span className="hidden md:inline">→</span></span>
         <div className="rounded-xl bg-surface px-3.5 py-2.5">
           <p className="text-[13px] font-semibold">Same page</p>
           <p className="text-xs text-muted">{page}</p>
         </div>
-        <span aria-hidden className="-my-1 text-center text-base font-semibold text-[#C2371A] md:my-0 md:text-xl"><span className="md:hidden">↓</span><span className="hidden md:inline">→</span></span>
+        <span aria-hidden className="-my-1 text-center text-base font-semibold text-[#FF5A36] md:my-0 md:text-xl"><span className="md:hidden">↓</span><span className="hidden md:inline">→</span></span>
         <div className="rounded-xl bg-ink px-3.5 py-2.5 text-white">
           <p className="text-[13px] font-semibold">You see which place works</p>
-          <p className="text-xs text-[#A9A79E]">Visits, taps and tap rate for each</p>
+          <p className="text-xs text-[#A4A7AE]">Visits, taps and tap rate for each</p>
         </div>
       </div>
     </section>

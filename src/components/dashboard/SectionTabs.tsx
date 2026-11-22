@@ -8,7 +8,7 @@ export function SectionTabs({ items, className }: { items: { href: string; label
     <div className={cx("inline-flex rounded-xl bg-subtle p-1", className)}>
       {items.map((x) => (
         <Link key={x.href} href={x.href}
-          className={cx("flex items-center justify-center gap-1.5 rounded-[9px] px-4 py-2 text-[13px]", x.on ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted hover:text-ink")}>
+          className={cx("flex items-center justify-center gap-1.5 rounded-[9px] px-4 py-2.5 text-[13px] md:py-2", x.on ? "bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>
           {x.label}
         </Link>
       ))}

@@ -33,7 +33,7 @@ type Line = { id: number; title: string; q: number; base: number };
 type Client = { name: string; email: string; color: string };
 const RATE: Record<Cur, number> = { GHS: 1, NGN: 100, USD: 0.08 };
 const DOT_COLORS = ["#2563EB", "#1F9D6B", "#DB2777", "#C2410C", "#0891B2", "#0F766E"];
-const LOOK_COLOURS = ["#FF5A36", "#14130F", "#1F9D6B", "#2563EB", "#8B5CF6", "#DB2777"];
+const LOOK_COLOURS = ["#FF5A36", "#181D27", "#1F9D6B", "#2563EB", "#8B5CF6", "#DB2777"];
 type Template = "Bold" | "Clean" | "Classic";
 const STEPS = ["Who", "What", "Pay", "Look"] as const;
 let nextId = 10;
@@ -77,13 +77,13 @@ export function Invoicing() {
   const who = clients[client];
 
   // the look: Bold = coloured band, Clean = white with a coloured line, Classic = dark band
-  const band = template === "Bold" ? { background: colour, color: "#FFFFFF" } : template === "Classic" ? { background: "#14130F", color: "#FFFFFF" } : { background: "#FFFFFF", color: "#14130F", borderTop: `5px solid ${colour}` };
+  const band = template === "Bold" ? { background: colour, color: "#FFFFFF" } : template === "Classic" ? { background: "#181D27", color: "#FFFFFF" } : { background: "#FFFFFF", color: "#181D27", borderTop: `5px solid ${colour}` };
   const numColour = template === "Bold" ? "#FFFFFF" : colour;
 
   const paper = (
     <div className="w-full overflow-hidden rounded-[18px] bg-surface shadow-[0_14px_36px_rgba(20,19,15,0.12)] lg:w-[400px]">
       <div className="flex items-center gap-2.5 px-[22px] py-[18px] transition-colors duration-300" style={band}>
-        <span className="grid h-[34px] w-[34px] place-items-center rounded-full font-display text-[15px] font-bold" style={{ background: template === "Clean" ? colour : "#FFFFFF", color: template === "Clean" ? "#FFFFFF" : template === "Classic" ? "#14130F" : colour }}>Z</span>
+        <span className="grid h-[34px] w-[34px] place-items-center rounded-full font-display text-[15px] font-bold" style={{ background: template === "Clean" ? colour : "#FFFFFF", color: template === "Clean" ? "#FFFFFF" : template === "Classic" ? "#181D27" : colour }}>Z</span>
         <span><span className="block font-display text-[15px] font-bold">Zuri Bloom</span><span className="block text-[10px] opacity-85">Photographer · Accra</span></span>
         <span className="ml-auto text-right"><span className="block text-[9px] font-semibold tracking-[0.08em] opacity-85">INVOICE</span><span className="block font-display text-sm font-bold" style={{ color: numColour }}>INV-0012</span></span>
       </div>
@@ -201,7 +201,7 @@ export function Invoicing() {
             <button key={t} type="button" onClick={(e) => { setTemplate(t); spring(e.currentTarget); }} aria-pressed={template === t}
               className={cx("flex flex-col items-center gap-1.5 rounded-xl border p-2 text-[11px] font-semibold", template === t ? "border-ink ring-1 ring-ink" : "border-line")}>
               <span className="block h-10 w-full overflow-hidden rounded-md border border-line bg-white">
-                <span className="block h-3" style={t === "Bold" ? { background: colour } : t === "Classic" ? { background: "#14130F" } : { borderTop: `3px solid ${colour}` }} />
+                <span className="block h-3" style={t === "Bold" ? { background: colour } : t === "Classic" ? { background: "#181D27" } : { borderTop: `3px solid ${colour}` }} />
               </span>{t}
             </button>
           ))}
@@ -248,7 +248,7 @@ export function Invoicing() {
             <div key={step} className="rk-up lg:min-h-[300px] lg:flex-1">{panels[step]}</div>
             <button type="button" onClick={(e) => { setSheet(true); spring(e.currentTarget); }} className="hidden rounded-xl bg-accent py-[13px] text-sm font-semibold text-white hover:brightness-95 lg:mt-auto lg:block">Send it</button>
           </div>
-          <div className="relative flex flex-1 flex-col items-center justify-center gap-4 bg-[#ECEAE3] p-4 sm:p-6 lg:p-10">
+          <div className="relative flex flex-1 flex-col items-center justify-center gap-4 bg-[#F2F4F7] p-4 sm:p-6 lg:p-10">
             {paper}
             <button type="button" onClick={(e) => { setSheet(true); spring(e.currentTarget); }} className={cx("min-h-12 w-full rounded-xl bg-accent text-sm font-semibold text-white lg:hidden", sheet && "hidden")}>Send it</button>
             {sheet && (
@@ -279,10 +279,10 @@ export function Invoicing() {
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ok text-white"><Check size={14} strokeWidth={3} /></span>
             <div className="flex flex-col gap-[3px]">
               <p className="text-[13px] font-semibold">Kwame Studios says they’ve paid</p>
-              <p className="text-[11px] text-ok">INV-0012 · GH₵1,800</p>
+              <p className="text-[11px] text-ok-ink">INV-0012 · GH₵1,800</p>
               {paid
-                ? <span className="rk-pop mt-1.5 w-fit rounded-full bg-surface px-2.5 py-[5px] text-[11px] font-semibold text-ok">Paid ✓</span>
-                : <div className="mt-1.5 flex gap-1.5"><button type="button" onClick={(e) => { setPaid(true); spring(e.currentTarget); }} className="min-h-11 rounded-full bg-ok px-3.5 text-[11px] font-semibold text-white lg:min-h-0 lg:px-2.5 lg:py-[5px]">Mark as paid</button><span className="rounded-full bg-surface px-2.5 py-[5px] text-[11px] font-semibold text-ok">Not yet</span></div>}
+                ? <span className="rk-pop mt-1.5 w-fit rounded-full bg-surface px-2.5 py-[5px] text-[11px] font-semibold text-ok-ink">Paid ✓</span>
+                : <div className="mt-1.5 flex gap-1.5"><button type="button" onClick={(e) => { setPaid(true); spring(e.currentTarget); }} className="min-h-11 rounded-full bg-ok px-3.5 text-[11px] font-semibold text-white lg:min-h-0 lg:px-2.5 lg:py-[5px]">Mark as paid</button><span className="rounded-full bg-surface px-2.5 py-[5px] text-[11px] font-semibold text-ok-ink">Not yet</span></div>}
             </div>
           </div>
         </div>
@@ -303,9 +303,9 @@ export function Invoicing() {
             <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#FF8A6B]">Every invoice, at a glance</p>
             <p className="w-[240px] text-[15px] leading-[22px] text-white">Rink keeps a running total of what you’ve invoiced and marked paid.</p>
           </div>
-          {([["Paid this month", 4250, "+18% vs last month", "#7CE3A9", "+18%"], ["Waiting to be paid", 2100, "3 invoices out", "#A9A79E", "3 out"], ["Overdue", 600, "1 invoice · 4 days late", "#FF8A6B", "4 days late"], ["Paid all time", 38900, "since June 2026", "#A9A79E", "since June"]] as const).map(([l, v, note, col, short]) => (
+          {([["Paid this month", 4250, "+18% vs last month", "#7CE3A9", "+18%"], ["Waiting to be paid", 2100, "3 invoices out", "#A4A7AE", "3 out"], ["Overdue", 600, "1 invoice · 4 days late", "#FF8A6B", "4 days late"], ["Paid all time", 38900, "since June 2026", "#A4A7AE", "since June"]] as const).map(([l, v, note, col, short]) => (
             <div key={l} className="flex flex-col gap-0.5 lg:flex-1 lg:gap-1 lg:border-l lg:border-[#33312C] lg:pl-6">
-              <span className="text-[11px] font-medium text-[#A9A79E] lg:text-xs">{l === "Waiting to be paid" ? <><span className="lg:hidden">Waiting</span><span className="hidden lg:inline">{l}</span></> : l === "Paid all time" ? <><span className="lg:hidden">All time</span><span className="hidden lg:inline">{l}</span></> : l}</span>
+              <span className="text-[11px] font-medium text-[#A4A7AE] lg:text-xs">{l === "Waiting to be paid" ? <><span className="lg:hidden">Waiting</span><span className="hidden lg:inline">{l}</span></> : l === "Paid all time" ? <><span className="lg:hidden">All time</span><span className="hidden lg:inline">{l}</span></> : l}</span>
               <CountUp value={v} format={(n) => `GH₵${n.toLocaleString("en-US")}`} className={cx("font-display text-[22px] font-bold tracking-[-0.01em] lg:text-[30px]", l === "Overdue" ? "text-[#FF8A6B]" : "text-white")} />
               <span className="text-[11px]" style={{ color: col }}><span className="lg:hidden">{short}</span><span className="hidden lg:inline">{note}</span></span>
             </div>

@@ -38,7 +38,7 @@ export function AuthShell({
           {children}
         </div>
       </div>
-      <aside className="relative hidden items-center justify-center overflow-hidden bg-gradient-to-br from-[#FFE9E3] to-[#FFB36B] lg:flex">
+      <aside className="relative hidden items-center justify-center overflow-hidden bg-gradient-to-br from-[#FFF1EC] to-[#FFB36B] lg:flex">
         {/* a 390-wide page shrunk into a 310 phone, as in Figma E0 */}
         <div className="w-[310px] overflow-hidden rounded-[44px] border-8 border-ink bg-ink shadow-2xl">
           <div className="h-[838px] w-[390px] overflow-hidden rounded-[48px] [zoom:0.7538]">
@@ -56,7 +56,7 @@ export function AuthSwitch({ mode, claim }: { mode: "signup" | "login"; claim?: 
   const tab = (on: boolean) => cx("flex-1 rounded-full py-2.5 text-center text-sm font-semibold transition",
     on ? "bg-surface text-ink shadow-[0_1px_3px_rgba(0,0,0,0.08)]" : "text-muted hover:text-ink");
   return (
-    <nav aria-label="Create account or log in" className="mb-7 flex gap-1 rounded-full bg-[#ECE9E4] p-1">
+    <nav aria-label="Create account or log in" className="mb-7 flex gap-1 rounded-full bg-[#F2F4F7] p-1">
       <Link href={`/signup${q}`} aria-current={mode === "signup" ? "page" : undefined} className={tab(mode === "signup")}>Create account</Link>
       <Link href={`/login${q}`} aria-current={mode === "login" ? "page" : undefined} className={tab(mode === "login")}>Log in</Link>
     </nav>

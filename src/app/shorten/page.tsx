@@ -15,10 +15,10 @@ export default async function ShortenPage({ searchParams }: { searchParams: Prom
   const sample = process.env.NODE_ENV !== "production" && (await searchParams).sample === "result"
     ? { ok: true as const, slug: "k3x9p", url: `https://${BRAND.host}/l/k3x9p` } : undefined;
   return (
-    <main className="flex min-h-dvh flex-col overflow-x-clip bg-app">
+    <main className="flex min-h-dvh flex-col overflow-x-clip bg-surface">
       <MarketingNav page="shorten" />
       <section className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col items-center gap-[18px] px-6 pb-12 pt-7 text-center lg:gap-7 lg:px-[120px] lg:pb-[120px] lg:pt-[72px]">
-        <span className="rk-after inline-flex items-center gap-1.5 rounded-full bg-ok-soft px-2.5 py-[5px] text-[11px] font-semibold text-ok lg:text-xs" style={{ ["--d" as string]: "0ms" }}>
+        <span className="rk-after inline-flex items-center gap-1.5 rounded-full bg-ok-soft px-2.5 py-[5px] text-xs font-semibold text-ok-ink lg:text-xs" style={{ ["--d" as string]: "0ms" }}>
           <i className="block h-[7px] w-[7px] rounded-full bg-ok" /> Free · No account needed
         </span>
         <h1 className="font-display text-[38px] font-bold leading-[41px] tracking-[-0.02em] lg:text-[68px] lg:leading-[70px]">

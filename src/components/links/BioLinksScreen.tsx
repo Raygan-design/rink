@@ -76,10 +76,10 @@ export function BioLinksScreen({
               <span className="flex min-w-0 items-center gap-2.5">
                 <PlaceTile k={p.key} size={32} abbr={p.abbr} color={p.color} />
                 <span className="truncate text-sm font-semibold">{p.label}</span>
-                {best?.id === p.id && <span className="shrink-0 rounded-full bg-ok-soft px-2 py-[3px] text-[11px] font-semibold text-ok">Best tap rate</span>}
+                {best?.id === p.id && <span className="shrink-0 rounded-full bg-ok-soft px-2 py-[3px] text-xs font-semibold text-ok-ink">Best tap rate</span>}
               </span>
               <span className="col-span-2 row-start-2 lg:col-span-1 lg:row-start-auto">
-                <CopyBtn text={p.url} icon={false} className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-accent-soft px-2.5 py-[5px] text-xs font-semibold text-[#C2371A] hover:brightness-95">
+                <CopyBtn text={p.url} icon={false} className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-accent-soft px-2.5 py-[5px] text-xs font-semibold text-[#FF5A36] hover:brightness-95">
                   <span className="truncate">{p.url.replace(/^https?:\/\//, "")}</span>
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></svg>
                 </CopyBtn>
@@ -92,16 +92,16 @@ export function BioLinksScreen({
               {!demo && (
                 <form action={deleteBioLink} className="absolute right-3 top-1/2 -translate-y-1/2 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100">
                   <input type="hidden" name="id" value={p.id} />
-                  <button aria-label={`Remove ${p.label}`} title="Remove this place" className="grid h-8 w-8 place-items-center rounded-lg bg-surface text-danger shadow-sm hover:bg-[#FEF3F2]"><Trash2 size={15} /></button>
+                  <button aria-label={`Remove ${p.label}`} title="Remove this place" className="grid h-8 w-8 place-items-center rounded-lg bg-surface text-danger border border-line hover:bg-[#FEF3F2]"><Trash2 size={15} /></button>
                 </form>
               )}
             </div>
           ))}
           <div className="flex items-center gap-2.5 border-t border-line px-5 py-3.5">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-[#B9B6A8] text-sm font-bold text-white">?</span>
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-[#D5D7DA] text-sm font-bold text-white">?</span>
             <span className="min-w-0">
               <span className="block text-sm font-semibold">Everything else</span>
-              <span className="mt-px block text-[11px] text-muted">Your main link. We guess the place from where people came from.</span>
+              <span className="mt-px block text-xs text-muted">Your main link. We guess the place from where people came from.</span>
             </span>
           </div>
         </div>

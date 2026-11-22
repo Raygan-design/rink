@@ -593,7 +593,7 @@ export function PageEditor({
 
       <div className="flex flex-col lg:min-h-0 lg:flex-1 lg:flex-row">
         {/* canvas: the page itself is the editor */}
-        <div ref={canvasRef} className={cx("relative bg-[#ECEAE3] lg:block lg:flex-1 lg:overflow-y-auto", mode === "design" && "hidden")}
+        <div ref={canvasRef} className={cx("relative bg-[#F2F4F7] lg:block lg:flex-1 lg:overflow-y-auto", mode === "design" && "hidden")}
           onClick={() => setSelected(null)}>
           {smartView ? (
             <div className="px-4 pt-5 lg:pt-6" onClick={(e) => e.stopPropagation()}>
@@ -704,7 +704,7 @@ function ViewingAs({ onPick }: { onPick: (v: Visitor) => void }) {
 }
 
 function ModeTabs({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => void }) {
-  const tab = (on: boolean) => cx("flex flex-1 items-center justify-center gap-1.5 rounded-[9px] py-2 text-[13px]", on ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted hover:text-ink");
+  const tab = (on: boolean) => cx("flex flex-1 items-center justify-center gap-1.5 rounded-[9px] py-3 text-[13px] lg:py-2", on ? "bg-surface font-semibold" : "font-medium text-muted hover:text-ink");
   return (
     <div className="flex rounded-xl bg-subtle p-1">
       <button type="button" onClick={() => onMode("content")} className={tab(mode === "content")}>Content</button>
@@ -716,7 +716,7 @@ function ModeTabs({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => void }) {
 
 function SaveStatus({ status, error }: { status: Status; error: string }) {
   if (status === "saving") return <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted"><Loader2 size={14} className="animate-spin" /> Saving…</span>;
-  if (status === "saved") return <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ok"><Check size={14} /> Saved</span>;
+  if (status === "saved") return <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ok-ink"><Check size={14} /> Saved</span>;
   if (status === "error") return <span role="alert" className="max-w-xs truncate text-xs font-medium text-danger">Couldn’t save: {error}</span>;
   return null;
 }
@@ -848,7 +848,7 @@ function PagePanel({
                   <CardIcon b={b} />
                   <span className="min-w-0 flex-1">
                     <span className={cx("block truncate text-[13px] font-semibold", !b.visible && "text-muted")}>{titleOf(b)}</span>
-                    <span className={cx("block truncate text-[11px]", b.visible ? "text-muted" : "font-semibold text-[#C2371A]")}>{metaOf(b, page.layout)}</span>
+                    <span className={cx("block truncate text-xs", b.visible ? "text-muted" : "font-semibold text-[#FF5A36]")}>{metaOf(b, page.layout)}</span>
                   </span>
                 </button>
                 <button type="button" aria-label={b.visible ? "Hide card" : "Show card"} onClick={() => onToggle(b.id, !b.visible)} className="rounded-lg p-1.5 text-muted hover:bg-app hover:text-ink">
@@ -892,7 +892,7 @@ function CardInspector({
   const restFields = fields.filter((f) => f.key !== "title");
   const hasStyle = true;
   const t = (k: typeof tab, label: string) => (
-    <button type="button" onClick={() => setTab(k)} className={cx("flex-1 rounded-[9px] py-2 text-[13px]", tab === k ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted hover:text-ink")}>{label}</button>
+    <button type="button" onClick={() => setTab(k)} className={cx("flex-1 rounded-[9px] py-2.5 text-[13px]", tab === k ? "bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>{label}</button>
   );
   void index; void count;
   return (
@@ -979,7 +979,7 @@ function CardInspector({
             <div className="space-y-3 rounded-2xl border border-line p-4">
               <div className="flex items-center gap-2">
                 <div className="min-w-0 flex-1"><p className="text-sm font-semibold">Schedule</p><p className="text-xs text-muted">Show it only for a while, then it hides itself.</p></div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-semibold text-[#c2371a]"><Lock size={11} /> Starter · soon</span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-[#FF5A36]"><Lock size={11} /> Starter · soon</span>
               </div>
               <div className="grid grid-cols-2 gap-2 opacity-60">
                 <span className="rounded-xl bg-app px-3 py-2.5 text-xs text-muted">Show from: now</span>
@@ -1035,7 +1035,7 @@ function Swatches({ label, value, options, onPick }: { label: string; value?: st
         <button key={c} type="button" aria-label={`${label} ${c}`} onClick={() => onPick(c)}
           className={cx("h-7 w-7 rounded-full border", (value ?? "").toUpperCase() === c ? "border-[3px] border-ink" : "border-line")} style={{ background: c }} />
       ))}
-      <label className="flex cursor-pointer items-center gap-1.5 rounded-full border border-line bg-surface py-1 pl-1.5 pr-3 text-[11px] font-semibold">
+      <label className="flex cursor-pointer items-center gap-1.5 rounded-full border border-line bg-surface py-1 pl-1.5 pr-3 text-xs font-semibold">
         <span className="relative h-[18px] w-[18px] overflow-hidden rounded-full" style={{ background: value || "conic-gradient(#ff4d4d, #ffd23f, #1ed760, #3b82f6, #8b5cf6, #ff4d4d)" }}>
           <input type="color" value={value || "#FFFFFF"} onChange={(e) => onPick(e.target.value.toUpperCase())} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
         </span>
@@ -1090,12 +1090,12 @@ function StylePanel({ block: b, layout, onPatch, track, finding = false, onFind 
                   className={cx("flex flex-col items-center gap-2 rounded-2xl border bg-surface px-2.5 py-3 text-center", on ? "border-2 border-ink" : "row-tap border-line")}>
                   <WidthDiagram half={o.value === "s"} />
                   <span className={cx("text-[13px]", on ? "font-semibold" : "font-medium")}>{o.label}</span>
-                  <span className="text-[11px] leading-snug text-muted">{o.hint}</span>
+                  <span className="text-xs leading-snug text-muted">{o.hint}</span>
                 </button>
               );
             })}
           </div>
-          <p className="mt-2 rounded-xl bg-app px-3 py-2 text-[11px] leading-relaxed text-muted">Every card can be full or half width. Two halves in a row sit beside each other.</p>
+          <p className="mt-2 rounded-xl bg-app px-3 py-2 text-xs leading-relaxed text-muted">Every card can be full or half width. Two halves in a row sit beside each other.</p>
         </div>
       )}
       {looks.length > 1 && (
@@ -1107,12 +1107,12 @@ function StylePanel({ block: b, layout, onPatch, track, finding = false, onFind 
                 className={cx("flex flex-col items-center gap-2 rounded-2xl border bg-surface px-2.5 py-3 text-center", current === l.value ? "border-2 border-ink" : "border-line hover:bg-app")}>
                 <MiniLook value={l.value} />
                 <span className={cx("text-[13px]", current === l.value ? "font-semibold" : "font-medium")}>{l.label}</span>
-                <span className="text-[11px] leading-snug text-muted">{l.hint}</span>
+                <span className="text-xs leading-snug text-muted">{l.hint}</span>
               </button>
             ))}
           </div>
           {current === "player" && b.link && (
-            <p className="mt-2 text-[11px] text-muted">It plays on your page, so taps on it aren&apos;t counted as clicks. Pick Slim row or Picture card to count them.</p>
+            <p className="mt-2 text-xs text-muted">It plays on your page, so taps on it aren&apos;t counted as clicks. Pick Slim row or Picture card to count them.</p>
           )}
         </div>
       )}
@@ -1132,7 +1132,7 @@ function StylePanel({ block: b, layout, onPatch, track, finding = false, onFind 
                   Website preview
                 </button>
                 <button type="button" onClick={() => { onPatch({ data: { preview: "", ...(pictureNow === "site" ? { thumb: "icon" } : {}) } }); setFindNote(""); }}
-                  className="text-[11px] font-semibold text-[#C2371A] hover:underline">Remove</button>
+                  className="text-xs font-semibold text-[#FF5A36] hover:underline">Remove</button>
               </div>
             )}
             {canSite && !sitePic && onFind && (
@@ -1159,7 +1159,7 @@ function StylePanel({ block: b, layout, onPatch, track, finding = false, onFind 
               <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
             </label>
           </div>
-          <p className="mt-2 text-[11px] text-muted">{findNote ? `${findNote} ` : ""}{thumb ? "Video links pick up their thumbnail on their own. " : canSite ? "We look for the website’s own picture when you add a link. " : ""}Square images look best. PNG, JPG or WebP up to 5 MB.</p>
+          <p className="mt-2 text-xs text-muted">{findNote ? `${findNote} ` : ""}{thumb ? "Video links pick up their thumbnail on their own. " : canSite ? "We look for the website’s own picture when you add a link. " : ""}Square images look best. PNG, JPG or WebP up to 5 MB.</p>
         </div>
       )}
       <div className="space-y-2.5">
@@ -1347,7 +1347,7 @@ function ColourField({ label, value, onChange }: { label: string; value: string;
       <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-black/10" style={{ background: value }}>
         <input type="color" value={value} onChange={(e) => onChange(e.target.value.toUpperCase())} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
       </span>
-      <span className="min-w-0 flex-1"><span className="block text-xs font-semibold">{label}</span><span className="text-[11px] uppercase text-muted">{value}</span></span>
+      <span className="min-w-0 flex-1"><span className="block text-xs font-semibold">{label}</span><span className="text-xs uppercase text-muted">{value}</span></span>
     </label>
   );
 }
@@ -1565,7 +1565,7 @@ function DesignPanel({
         <div className="grid grid-cols-3 gap-2.5">
           {([["solid", "Solid"], ["outline", "Outline"], ["soft", "Soft"]] as const).map(([k, n]) => (
             <Choice key={k} on={(t.btnStyle ?? "solid") === k} onClick={() => onTheme({ btnStyle: k })} label={n}>
-              <span className="rounded-md px-2.5 py-1 text-[10px] font-semibold"
+              <span className="rounded-md px-2.5 py-1 text-xs font-semibold"
                 style={k === "solid" ? { background: t.button, color: t.buttonText } : k === "outline" ? { border: `1.5px solid ${t.outlineColor ?? t.buttonText}`, color: t.buttonText } : { background: `color-mix(in srgb, ${t.buttonText} 11%, transparent)`, color: t.buttonText }}>Link</span>
             </Choice>
           ))}

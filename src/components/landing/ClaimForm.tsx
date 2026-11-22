@@ -84,10 +84,10 @@ export function ClaimForm({ dark, className }: { dark?: boolean; className?: str
             placeholder="yourname"
             aria-label="Your name for your link"
             autoCapitalize="none" autoCorrect="off" spellCheck={false}
-            className="min-w-0 flex-1 bg-transparent font-semibold text-ink outline-none placeholder:text-[#B5B3AA]"
+            className="min-w-0 flex-1 bg-transparent font-semibold text-ink outline-none placeholder:text-[#717680]"
           />
           {state.k === "checking" && <Loader2 size={18} className="shrink-0 animate-spin text-muted" />}
-          {state.k === "ok" && <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ok-soft text-ok"><Check size={14} strokeWidth={3} /></span>}
+          {state.k === "ok" && <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ok-soft text-ok-ink"><Check size={14} strokeWidth={3} /></span>}
           {state.k === "bad" && <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#FDE7E6] text-danger"><X size={14} strokeWidth={3} /></span>}
         </label>
         <button type="submit" disabled={going} className={cx("inline-flex items-center justify-center gap-2 rounded-xl px-5 py-[13px] text-sm font-semibold text-white transition active:scale-[0.97] hover:brightness-95 disabled:opacity-70 sm:py-3.5", dark ? "bg-ink" : "bg-accent")}>
@@ -96,7 +96,7 @@ export function ClaimForm({ dark, className }: { dark?: boolean; className?: str
       </form>
 
       {state.k === "ok" && (
-        <p className={cx("mt-2 text-sm font-semibold", dark ? "text-white" : "text-ok")}>{BRAND.host}/{name} is free. Grab it.</p>
+        <p className={cx("mt-2 text-sm font-semibold", dark ? "text-white" : "text-ok-ink")}>{BRAND.host}/{name} is free. Grab it.</p>
       )}
       {state.k === "bad" && (
         <div className="mt-2">

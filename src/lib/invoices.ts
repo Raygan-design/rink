@@ -1,6 +1,7 @@
 import { CURRENCIES, CURRENCY_LIST, type Currency } from "@/lib/currency";
 import { FONTS } from "@/lib/font-stacks";
 import type { FontKey } from "@/lib/types";
+import { compactNumber } from "@/lib/utils";
 
 /**
  * Invoicing: plain data and rules shared by the dashboard, the editor and the
@@ -146,6 +147,14 @@ export const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
 export function money(currency: Currency, n: number) {
   const sym = CURRENCIES[currency]?.symbol ?? "";
   return `${n < 0 ? "-" : ""}${sym}${fmt(Math.abs(round2(n)))}`;
+}
+
+/** An amount for a number card: GH₵4,250, then GH₵900K, GH₵1.2M (see compactNumber). */
+export function moneyCompact(currency: Currency, n: number) {
+  const sym = CURRENCIES[currency]?.symbol ?? "";
+  const a = Math.abs(round2(n));
+  if (a < 100_000) return money(currency, n);
+  return `${n < 0 ? "-" : ""}${sym}${compactNumber(a)}`;
 }
 
 export interface Totals { subtotal: number; discount: number; tax: number; total: number; deposit: number }

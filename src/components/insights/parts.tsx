@@ -25,8 +25,8 @@ export function Stat({ label, value, note, phoneNote, big = true }: { label: str
     <div className="flex min-w-0 flex-col gap-1 rounded-[20px] border border-line bg-surface p-4">
       <p className="text-xs font-medium text-muted">{label}</p>
       <p className={cx("truncate font-display font-bold", big ? "text-[26px] leading-[33px]" : "text-[22px] leading-[28px]")}>{value}</p>
-      {note && <p className={cx("text-[11px] text-muted", phoneNote && "hidden md:block")}>{note}</p>}
-      {phoneNote && <p className="text-[11px] text-muted md:hidden">{phoneNote}</p>}
+      {note && <p className={cx("text-xs text-muted", phoneNote && "hidden md:block")}>{note}</p>}
+      {phoneNote && <p className="text-xs text-muted md:hidden">{phoneNote}</p>}
     </div>
   );
 }
@@ -50,7 +50,7 @@ export function Bars({ rows, empty = "Nothing yet." }: { rows: BarRow[]; empty?:
           <span className="block h-1.5 rounded-[3px] bg-subtle">
             <i className="block h-full rounded-[3px] bg-accent" style={{ width: `${r.pct ? Math.max(1.5, (r.pct / top) * 78.5) : 0}%` }} />
           </span>
-          {r.note && <p className="text-[11px] text-muted">{r.note}</p>}
+          {r.note && <p className="text-xs text-muted">{r.note}</p>}
         </div>
       ))}
     </div>

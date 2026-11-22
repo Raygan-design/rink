@@ -11,7 +11,7 @@ export function BarChart({ data, height = 150 }: { data: { label: string; count:
             className={`w-full rounded-md ${i === data.length - 1 ? "bg-accent" : "bg-subtle group-hover:bg-line"}`}
             style={{ height: Math.max(4, Math.round((d.count / max) * height)) }}
           />
-          <span className="h-3 text-[10px] leading-3 text-muted">{i % step === 0 ? d.label : ""}</span>
+          <span className="h-3 text-xs leading-3 text-muted">{i % step === 0 ? d.label : ""}</span>
         </div>
       ))}
     </div>

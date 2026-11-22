@@ -167,7 +167,7 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
                             </span>
                           </>
                         ) : (
-                          <span className="flex items-center gap-2 rounded-lg bg-white px-2.5 py-2 text-[11px] font-semibold"><BrandTile k={step.p.key} size={18} radius={5} /> {step.p.key === "email" ? "Email me" : `Follow me on ${step.p.label}`}</span>
+                          <span className="flex items-center gap-2 rounded-lg bg-white px-2.5 py-2 text-xs font-semibold"><BrandTile k={step.p.key} size={18} radius={5} /> {step.p.key === "email" ? "Email me" : `Follow me on ${step.p.label}`}</span>
                         )}
                       </span>
                       <span className="mt-3 block text-[13px] font-semibold">{v ? "Icon under your name" : "A card on the page"}</span>
@@ -238,7 +238,7 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
                         <button type="button" onClick={() => choose(o)} disabled={busy}
                           className="group flex w-full flex-col items-center gap-2 card-tap rounded-2xl bg-app px-1 py-3 hover:bg-subtle">
                           <BrandTile k={o.platform!.key} size={44} />
-                          <span className="max-w-full truncate px-1 text-[11px] font-semibold">{o.label}</span>
+                          <span className="max-w-full truncate px-1 text-xs font-semibold">{o.label}</span>
                         </button>
                       </li>
                     ))}

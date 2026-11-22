@@ -15,7 +15,7 @@ export function SaysPaidNotice({ rows, demo, back }: { rows: SaysPaid[]; demo?: 
   if (rows.length === 0) return null;
   return (
     <section role="status" className="mb-4 overflow-hidden rounded-2xl border border-ok bg-ok-soft">
-      <p className="flex items-center gap-2 px-4 pt-3.5 text-[13px] font-semibold text-ok md:px-5">
+      <p className="flex items-center gap-2 px-4 pt-3.5 text-[13px] font-semibold text-ok-ink md:px-5">
         <BellRing size={15} />
         {rows.length === 1 ? "Someone says they have paid you" : `${rows.length} people say they have paid you`}
       </p>
@@ -26,7 +26,7 @@ export function SaysPaidNotice({ rows, demo, back }: { rows: SaysPaid[]; demo?: 
               <Link href={r.href} className="block text-sm font-semibold text-ink hover:underline">
                 {r.client || "Your client"} · {r.amount}
               </Link>
-              <span className="block text-[11px] text-ok">{r.number} · marked paid on {niceDate(r.at)}. Check it landed, then record it.</span>
+              <span className="block text-xs text-ok-ink">{r.number} · marked paid on {niceDate(r.at)}. Check it landed, then record it.</span>
             </span>
             {r.left > 0 && (
               <MarkPaidButton demo={demo} info={{ id: r.id, number: r.number, client: r.client, currency: r.currency, left: r.left }}
@@ -35,12 +35,12 @@ export function SaysPaidNotice({ rows, demo, back }: { rows: SaysPaid[]; demo?: 
               </MarkPaidButton>
             )}
             {demo ? (
-              <span className="shrink-0 whitespace-nowrap rounded-[10px] px-2.5 py-2 text-xs font-semibold text-ok">Not yet</span>
+              <span className="shrink-0 whitespace-nowrap rounded-[10px] px-2.5 py-2 text-xs font-semibold text-ok-ink">Not yet</span>
             ) : (
               <form action={clearSaysPaid}>
                 <input type="hidden" name="id" value={r.id} />
                 {back && <input type="hidden" name="back" value={back} />}
-                <button className="shrink-0 whitespace-nowrap rounded-[10px] px-2.5 py-2 text-xs font-semibold text-ok hover:bg-ok/10">Not yet</button>
+                <button className="shrink-0 whitespace-nowrap rounded-[10px] px-2.5 py-2 text-xs font-semibold text-ok-ink hover:bg-ok/10">Not yet</button>
               </form>
             )}
           </li>

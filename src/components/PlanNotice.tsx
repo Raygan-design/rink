@@ -28,5 +28,5 @@ export function PlanNotice({ title, children, plan, className, bar }: { title: s
 
 /** Small tag for a feature that needs a bigger plan. */
 export function PlanTag({ plan }: { plan: PlanKey }) {
-  return <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-semibold text-[#c2371a]"><Lock size={11} /> {PLAN_NAME[plan]}</span>;
+  return <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-[#FF5A36]"><Lock size={11} /> {PLAN_NAME[plan]}</span>;
 }

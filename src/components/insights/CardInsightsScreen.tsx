@@ -9,7 +9,7 @@ import type { CardInsightsData } from "@/lib/insights";
 import { cx, fmtNumber } from "@/lib/utils";
 
 const STATUS = {
-  Active: "bg-ok-soft text-ok",
+  Active: "bg-ok-soft text-ok-ink",
   Paused: "bg-subtle text-muted",
   Expired: "bg-[#FEF3F2] text-danger",
 } as const;
@@ -37,7 +37,7 @@ export function CardInsightsScreen({ d, slug, base = "/dashboard", error, demo }
             <p className="truncate text-[15px] font-semibold text-accent">{d.short.replace(/^https?:\/\//, "")}</p>
             <p className="truncate text-xs text-muted">{d.line}</p>
           </div>
-          <span className={cx("shrink-0 rounded-full px-2 py-[3px] text-[11px] font-semibold leading-[13px]", STATUS[d.status])}>{d.status}</span>
+          <span className={cx("shrink-0 rounded-full px-2 py-[3px] text-xs font-semibold leading-[13px]", STATUS[d.status])}>{d.status}</span>
         </section>
 
         <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">

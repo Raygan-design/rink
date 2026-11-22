@@ -64,12 +64,12 @@ export function PublicInvoice({
         {inv.status === "cancelled" ? (
           <p className="rounded-xl bg-subtle px-4 py-3 text-center text-sm font-semibold text-muted print:hidden">This invoice was cancelled. There’s nothing to pay.</p>
         ) : inv.status === "paid" ? (
-          <p className="flex items-center justify-center gap-2 rounded-xl bg-ok-soft px-4 py-3 text-sm font-semibold text-ok print:hidden"><Check size={16} /> Paid in full. Thank you!</p>
+          <p className="flex items-center justify-center gap-2 rounded-xl bg-ok-soft px-4 py-3 text-sm font-semibold text-ok-ink print:hidden"><Check size={16} /> Paid in full. Thank you!</p>
         ) : null}
 
         <InvoicePaper inv={inv} client={client} owner={owner} pay={pay} look={look} paid={paid} copyable className="print-sheet"
           badge={inv.status === "sent" && (
-            <span className={cx("mt-1 inline-block rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold print:hidden", status === "overdue" ? "text-danger" : "text-accent")}>
+            <span className={cx("mt-1 inline-block rounded-full bg-white px-2 py-0.5 text-xs font-semibold print:hidden", status === "overdue" ? "text-danger" : "text-accent")}>
               {left < total && left > 0 ? `${money(inv.currency, left)} left · ` : ""}{due}
             </span>
           )}
@@ -80,7 +80,7 @@ export function PublicInvoice({
               <div className="flex flex-col gap-2.5 print:hidden sm:flex-row">
                 {canSay && (
                   said ? (
-                    <p className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-ok-soft px-5 py-3 text-sm font-semibold text-ok"><BellRing size={16} /> {first} has been told. Thank you!</p>
+                    <p className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-ok-soft px-5 py-3 text-sm font-semibold text-ok-ink"><BellRing size={16} /> {first} has been told. Thank you!</p>
                   ) : (
                     <button type="button" onClick={tell} disabled={busy}
                       className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-60">
@@ -95,8 +95,8 @@ export function PublicInvoice({
                   </button>
                 )}
               </div>
-              {canSay && !said && <p className="text-center text-[11px] text-muted print:hidden">Tapping “I have paid this” lets {first} know to check. It does not move any money.</p>}
-              <p className="pt-3 text-center text-[11px] text-muted">Made with Rink<span className="print:hidden"> · <a href="/" className="-my-3 inline-block py-3 font-semibold text-accent hover:underline">Make your own invoice</a></span></p>
+              {canSay && !said && <p className="text-center text-xs text-muted print:hidden">Tapping “I have paid this” lets {first} know to check. It does not move any money.</p>}
+              <p className="pt-3 text-center text-xs text-muted">Made with Rink<span className="print:hidden"> · <a href="/" className="-my-3 inline-block py-3 font-semibold text-accent hover:underline">Make your own invoice</a></span></p>
             </div>
           } />
       </div>

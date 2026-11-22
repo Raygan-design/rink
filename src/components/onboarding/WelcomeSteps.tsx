@@ -92,7 +92,7 @@ export function WelcomeModal({ url, name, steps }: { url: string; name: string; 
                 <BrandTile k={s.k} size={32} radius={9} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold">{s.title}</span>
-                  <span className="block text-xs text-muted">{note?.k === s.k ? <span className="text-ok">{note.text}</span> : s.body}</span>
+                  <span className="block text-xs text-muted">{note?.k === s.k ? <span className="text-ok-ink">{note.text}</span> : s.body}</span>
                 </span>
                 {ticked ? <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ok text-white"><Check size={14} strokeWidth={3} /></span> : <ChevronRight size={16} className="shrink-0 text-muted" />}
               </>

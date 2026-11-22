@@ -44,18 +44,18 @@ export function Pricing() {
               <div className="flex h-7 items-center"><p className="font-display text-xl font-bold tracking-[-0.01em]">{p.name}</p>{dk && <span className="ml-auto rounded-full bg-accent px-[9px] py-1 text-[11px] font-semibold text-white">Most popular</span>}</div>
               <div className="mt-2 flex items-end gap-2 lg:mt-4 lg:flex-col lg:items-start lg:gap-0">
                 <p className="font-display text-[34px] font-bold tracking-[-0.015em] lg:text-[40px]"><Tween value={yearly ? p.yearly : p.monthly} format={cedi} /></p>
-                <p className={cx("pb-1.5 text-xs lg:pb-0", dk ? "text-[#A9A79E]" : "text-muted")}>{p.name === "Free" ? "forever" : yearly ? "/ month, billed yearly" : "/ month, billed monthly"}</p>
+                <p className={cx("pb-1.5 text-xs lg:pb-0", dk ? "text-[#A4A7AE]" : "text-muted")}>{p.name === "Free" ? "forever" : yearly ? "/ month, billed yearly" : "/ month, billed monthly"}</p>
               </div>
               <p className={cx("min-h-[15px] text-[11px] font-semibold", dk ? "text-[#FFB4A3]" : "text-accent")}>
                 {p.name === "Free" ? "" : yearly ? `${cedi(p.monthly)} billed monthly` : `Save ${Math.round((1 - p.yearly / p.monthly) * 100)}% billed yearly`}
               </p>
               <div className="mt-3 flex flex-1 flex-col gap-2 lg:mt-[18px] lg:gap-[9px]">
-                {p.lead && <p className={cx("text-xs font-semibold", dk ? "text-[#A9A79E]" : "text-muted")}>{p.lead}</p>}
+                {p.lead && <p className={cx("text-xs font-semibold", dk ? "text-[#A4A7AE]" : "text-muted")}>{p.lead}</p>}
                 {p.features.map(([f, soon]) => (
                   <p key={f} className="flex items-start gap-2 text-[13px] leading-[18px]">
-                    <Check size={13} strokeWidth={3} className={cx("mt-[3px] shrink-0", dk ? "text-accent" : "text-ok")} />
+                    <Check size={13} strokeWidth={3} className={cx("mt-[3px] shrink-0", dk ? "text-accent" : "text-ok-ink")} />
                     <span className="flex-1">{f}</span>
-                    {soon && <span className={cx("shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold", dk ? "bg-[#2E2D29] text-[#A9A79E]" : "bg-subtle text-muted")}>Soon</span>}
+                    {soon && <span className={cx("shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold", dk ? "bg-[#2E2D29] text-[#A4A7AE]" : "bg-subtle text-muted")}>Soon</span>}
                   </p>
                 ))}
               </div>
@@ -81,7 +81,7 @@ const QS: [string, string][] = [
 export function Questions() {
   const [open, setOpen] = useState(0);
   return (
-    <section id="questions" className="bg-surface">
+    <section id="questions" className="bg-app">
       <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-6 py-14 lg:flex-row lg:items-start lg:gap-16 lg:px-[120px] lg:py-[104px]">
         <Reveal className="flex flex-col gap-3 lg:w-[420px] lg:shrink-0 lg:gap-4">
           <Eyebrow>Before you get started</Eyebrow>
@@ -93,7 +93,7 @@ export function Questions() {
             <div key={q} className={cx("py-4 lg:py-[22px]", i > 0 && "border-t border-line")}>
               <button type="button" onClick={() => setOpen(open === i ? -1 : i)} aria-expanded={open === i} className="flex min-h-11 w-full items-center gap-3 text-left">
                 <span className="flex-1 text-[15px] font-semibold lg:text-[19px]">{q}</span>
-                <span className={cx("grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full transition-colors", open === i ? "bg-ink text-white" : "bg-app")}>{open === i ? <Minus size={14} /> : <Plus size={14} />}</span>
+                <span className={cx("grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full transition-colors", open === i ? "bg-ink text-white" : "bg-surface")}>{open === i ? <Minus size={14} /> : <Plus size={14} />}</span>
               </button>
               <div className="rk-acc" data-open={open === i}><div><p className="pt-2.5 text-sm leading-[21px] text-muted lg:max-w-[640px] lg:text-[15px] lg:leading-[23px]">{a}</p></div></div>
             </div>

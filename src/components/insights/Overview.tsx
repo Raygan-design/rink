@@ -44,19 +44,19 @@ export function Overview({ views, taps, people, change, days, before }: {
             <span className="flex flex-wrap items-center gap-2">
               <span className="font-display text-2xl font-bold leading-8 md:text-[28px]">{m.value}</span>
               {m.delta !== null && (
-                <span className={cx("rounded-full px-[7px] py-0.5 text-[11px] font-semibold", m.delta >= 0 ? "bg-ok-soft text-ok" : "bg-[#FEF3F2] text-danger")}>
+                <span className={cx("rounded-full px-[7px] py-0.5 text-xs font-semibold", m.delta >= 0 ? "bg-ok-soft text-ok-ink" : "bg-[#FEF3F2] text-danger")}>
                   {m.delta >= 0 ? "↑" : "↓"} {Math.abs(m.delta)}{m.unit}
                 </span>
               )}
             </span>
-            <span className="hidden text-[11px] text-muted md:block">{m.note}</span>
+            <span className="hidden text-xs text-muted md:block">{m.note}</span>
             {on === m.key && <i aria-hidden className="absolute inset-x-3 -bottom-px hidden h-[3px] rounded-full bg-accent md:block" />}
           </button>
         ))}
       </div>
       <div className="px-5 pb-5 pt-4">
         <AreaChart values={series} labels={days.map((d) => d.label)} name={cur.label} unit={on === "rate" ? "%" : ""} />
-        <p className="mt-2 text-[11px] text-muted">{cur.label}{cur.delta !== null ? `, ${cur.delta >= 0 ? "up" : "down"} ${Math.abs(cur.delta)}${cur.unit.trim() === "pts" ? " points" : "%"} on ${before}` : ""}.</p>
+        <p className="mt-2 text-xs text-muted">{cur.label}{cur.delta !== null ? `, ${cur.delta >= 0 ? "up" : "down"} ${Math.abs(cur.delta)}${cur.unit.trim() === "pts" ? " points" : "%"} on ${before}` : ""}.</p>
       </div>
     </section>
   );
@@ -84,7 +84,7 @@ function AreaChart({ values, labels, name, unit }: { values: number[]; labels: s
               <stop offset="1" stopColor="#FF5A36" stopOpacity="0" />
             </linearGradient>
           </defs>
-          {[0, 1, 2, 3, 4].map((k) => <line key={k} x1="0" x2={W} y1={y((nice / 4) * k)} y2={y((nice / 4) * k)} stroke="#EEEDE7" strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
+          {[0, 1, 2, 3, 4].map((k) => <line key={k} x1="0" x2={W} y1={y((nice / 4) * k)} y2={y((nice / 4) * k)} stroke="#F2F4F7" strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
           <path d={area} fill="url(#ov-fill)" />
           <path d={line} fill="none" stroke="#FF5A36" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           {values.map((v, i) => <rect key={i} x={x(i) - W / n / 2} y="0" width={W / n} height={H} fill="transparent"><title>{`${labels[i]}: ${fmtNumber(v)}${unit}`}</title></rect>)}
@@ -93,9 +93,9 @@ function AreaChart({ values, labels, name, unit }: { values: number[]; labels: s
           <span className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-surface bg-accent shadow"
             style={{ left: `${(x(last) / W) * 100}%`, top: `${(y(values[last]) / H) * 100}%` }} />
         )}
-        <span className="absolute right-0 top-0 rounded-md bg-surface/90 px-1.5 text-[11px] font-medium text-muted">{fmtNumber(nice)}{unit}</span>
+        <span className="absolute right-0 top-0 rounded-md bg-surface/90 px-1.5 text-xs font-medium text-muted">{fmtNumber(nice)}{unit}</span>
       </div>
-      <div className="mt-2 flex justify-between text-[11px] text-muted">
+      <div className="mt-2 flex justify-between text-xs text-muted">
         {labels.map((l, i) => (i % step === 0 || i === last ? <span key={i} className={cx(i === last && "font-semibold text-ink")}>{l}</span> : null))}
       </div>
     </div>

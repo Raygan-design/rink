@@ -4,7 +4,7 @@ import { cx } from "@/lib/utils";
 const TONE: Record<ShownStatus, string> = {
   draft: "bg-subtle text-muted",
   sent: "bg-accent-soft text-accent",
-  paid: "bg-ok-soft text-ok",
+  paid: "bg-ok-soft text-ok-ink",
   overdue: "bg-[#FEF3F2] text-danger",
   cancelled: "bg-subtle text-muted line-through",
 };

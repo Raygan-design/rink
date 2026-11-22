@@ -20,7 +20,7 @@ export function CopyButton({ text, label, className }: { text: string; label?: s
         }
       }}
     >
-      {done ? <Check size={15} className="text-ok" /> : <Copy size={15} strokeWidth={1.8} />}
+      {done ? <Check size={15} className="text-ok-ink" /> : <Copy size={15} strokeWidth={1.8} />}
       {label && <span className="text-xs font-semibold">{done ? "Copied" : label}</span>}
     </button>
   );

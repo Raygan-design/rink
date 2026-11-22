@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "One link for everything you do, and invoices for everyone you work with. A link in bio that looks like you, plus invoices you can create, send and track.",
 };
 
-export const viewport: Viewport = { themeColor: "#F6F5F1", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#FFFFFF", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -14,7 +14,7 @@ import { cx } from "@/lib/utils";
 
 /**
  * The moving parts of Settings (Figma D6 on a computer, Phone · Settings on a
- * phone). Every "Change" opens a small form in place.
+ * phone). Every "Change" opens a small window (a sheet on a phone).
  */
 
 type Act = (s: SettingsState, f: FormData) => Promise<SettingsState>;
@@ -24,7 +24,7 @@ const btn = "inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-[10px] b
 
 function Note({ s, className }: { s: SettingsState; className?: string }) {
   if (s.error) return <p role="alert" className={cx("text-xs font-medium text-danger", className)}>{s.error}</p>;
-  if (s.message) return <p className={cx("text-xs font-medium text-ok", className)}>{s.message}</p>;
+  if (s.message) return <p className={cx("text-xs font-medium text-ok-ink", className)}>{s.message}</p>;
   return null;
 }
 
@@ -54,19 +54,50 @@ export interface FieldProps {
   demo?: boolean;
 }
 
-function EditForm({ f, e, phone }: { f: FieldProps; e: ReturnType<typeof useEdit>; phone?: boolean }) {
+/**
+ * "Change your name" / "Change your link" (Figma V3 · Change name, Change link): the same small window
+ * as Change email (a sheet on a phone). The same save action as before; it closes once saved.
+ */
+function FieldModal({ f, e }: { f: FieldProps; e: ReturnType<typeof useEdit> }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    const esc = (ev: KeyboardEvent) => { if (ev.key === "Escape") e.setOpen(false); };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [e]);
+  if (!mounted) return null;
   const start = f.prefix && f.value.startsWith(f.prefix) ? f.value.slice(f.prefix.length) : f.value;
-  return (
-    <form action={e.run} className={cx("flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2", phone && "px-4 pb-3.5")}>
-      {f.warn && <p className="w-full text-xs text-muted">{f.warn}</p>}
-      <span className="flex min-w-0 flex-1 items-center rounded-xl border border-ink bg-surface px-3 py-2.5 text-sm">
-        {f.prefix && <span className="shrink-0 text-muted">{f.prefix}</span>}
-        <input name={f.name} type={f.type ?? "text"} defaultValue={start} maxLength={f.maxLength} autoFocus required aria-label={f.label}
-          className="min-w-0 flex-1 bg-transparent outline-none" />
-      </span>
-      <button disabled={e.pending} className="text-[13px] font-semibold text-accent disabled:opacity-60">{e.pending ? "Saving…" : "Save"}</button>
-      <button type="button" onClick={() => e.setOpen(false)} className="text-[13px] font-semibold text-muted hover:text-ink">Cancel</button>
-    </form>
+  const what = (f.phoneLabel ?? f.label).toLowerCase().replace(/^(display |your )/, "");
+  const intro = f.warn ?? (f.name === "name" ? "This is the name on your page and on your invoices." : undefined);
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end justify-center font-sans text-ink sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={`Change your ${what}`}>
+      <button type="button" aria-label="Close" onClick={() => e.setOpen(false)} className="absolute inset-0 bg-ink/40" />
+      <div className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(24,29,39,0.25)] sm:max-w-[520px] sm:rounded-3xl sm:p-7">
+        <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-line sm:hidden" />
+        <button type="button" onClick={() => e.setOpen(false)} aria-label="Close" className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-app hover:text-ink"><X size={20} /></button>
+        <form action={e.run} className="flex flex-col gap-4">
+          <div>
+            <h2 className="font-display text-[24px] font-bold leading-tight">Change your {what}</h2>
+            {intro && <p className="mt-1 text-sm text-muted">{intro}</p>}
+          </div>
+          <label className="block">
+            <span className="mb-1.5 block text-[13px] font-semibold">Your new {what}</span>
+            <span className="flex h-12 items-center rounded-xl border border-ink bg-surface px-3.5 text-[15px]">
+              {f.prefix && <span className="shrink-0 text-muted">{f.prefix}</span>}
+              <input name={f.name} type={f.type ?? "text"} defaultValue={start} maxLength={f.maxLength} autoFocus required
+                className="min-w-0 flex-1 bg-transparent outline-none" />
+            </span>
+          </label>
+          {e.state.error && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{e.state.error}</p>}
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button type="button" onClick={() => e.setOpen(false)} className="min-h-12 rounded-xl px-4 text-sm font-semibold text-muted hover:bg-app hover:text-ink">Cancel</button>
+            <button disabled={e.pending} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white disabled:opacity-60">{e.pending ? "Saving…" : `Save ${what}`}</button>
+          </div>
+        </form>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -77,16 +108,13 @@ export function FieldRow(f: FieldProps) {
     <div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-1 sm:flex-nowrap">
         <span className="w-full shrink-0 text-[13px] font-semibold sm:w-[120px]">{f.label}</span>
-        {e.open ? <EditForm f={f} e={e} /> : (
-          <>
-            <span className="min-w-0 flex-1 truncate rounded-xl border border-line bg-app px-3 py-2.5 text-sm">{f.value}</span>
-            <button type="button" onClick={() => e.setOpen(true)} disabled={!!f.locked}
-              className="-my-2 min-h-11 w-[52px] shrink-0 text-left text-[13px] font-semibold text-accent hover:underline disabled:text-muted disabled:no-underline sm:min-h-0">Change</button>
-          </>
-        )}
+        <span className="min-w-0 flex-1 truncate rounded-xl border border-line bg-app px-3 py-2.5 text-sm">{f.value}</span>
+        <button type="button" onClick={() => e.setOpen(true)} disabled={!!f.locked}
+          className="-my-2 min-h-11 w-[52px] shrink-0 text-left text-[13px] font-semibold text-accent hover:underline disabled:text-muted disabled:no-underline sm:min-h-0">Change</button>
       </div>
       {f.locked && !e.open && !e.state.message && <p className="pt-1 text-xs text-muted sm:pl-[132px]">{f.locked}</p>}
       <Note s={e.state} className="pt-1 sm:pl-[132px]" />
+      {e.open && <FieldModal f={f} e={e} />}
     </div>
   );
 }
@@ -147,7 +175,7 @@ function ChangeEmail({ current, hasPassword, demo, onClose }: { current: string;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center font-sans text-ink sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Change your email">
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink/40" />
-      <div className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(20,19,15,0.25)] sm:max-w-[520px] sm:rounded-3xl sm:p-7">
+      <div className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(24,29,39,0.25)] sm:max-w-[520px] sm:rounded-3xl sm:p-7">
         <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-line sm:hidden" />
         <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-app hover:text-ink"><X size={20} /></button>
 
@@ -314,7 +342,7 @@ export function PlanCard({ plan, usage }: { plan: string; usage: Usage[] }) {
             <div key={u.label} className="flex flex-col gap-1.5">
               <div className="flex text-[13px]">
                 <span className="flex-1 font-medium">{u.label}</span>
-                <span className={cx("font-semibold", full && "text-[#C2371A]")}>{u.of === null ? `${n(u.used)} · no limit` : `${n(u.used)} of ${n(u.of)}`}</span>
+                <span className={cx("font-semibold", full && "text-[#FF5A36]")}>{u.of === null ? `${n(u.used)} · no limit` : `${n(u.used)} of ${n(u.of)}`}</span>
               </div>
               <span className="block h-1.5 rounded-[3px] bg-subtle">
                 {u.of !== null && <i className={cx("block h-full rounded-[3px]", full ? "bg-[#C99A00]" : "bg-accent")} style={{ width: `${Math.min(100, (u.used / Math.max(1, u.of)) * 100)}%` }} />}
@@ -373,7 +401,7 @@ export function PlansGrid({ currency, current }: { currency: Currency; current: 
         <div className="ml-auto inline-flex gap-0.5 rounded-[10px] bg-subtle p-[3px]" role="group" aria-label="Billing period">
           <button type="button" onClick={() => setYearly(false)} aria-pressed={!yearly} className={cx("rounded-lg px-3 py-1.5 text-xs", !yearly ? "bg-surface font-semibold" : "font-medium text-muted")}>Monthly</button>
           <button type="button" onClick={() => setYearly(true)} aria-pressed={yearly} className={cx("flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs", yearly ? "bg-surface font-semibold" : "font-medium text-muted")}>
-            Yearly <span className="rounded-full bg-ok-soft px-2 py-[3px] text-[11px] font-semibold text-ok">save {best}%</span>
+            Yearly <span className="rounded-full bg-ok-soft px-2 py-[3px] text-xs font-semibold text-ok-ink">save {best}%</span>
           </button>
         </div>
       </div>
@@ -384,15 +412,15 @@ export function PlansGrid({ currency, current }: { currency: Currency; current: 
             <div key={p.key} className={cx("flex flex-col gap-2 rounded-2xl p-4", hot ? "bg-ink text-white" : you ? "border-2 border-ink bg-surface" : "border border-line bg-surface")}>
               <p className="flex items-center gap-1.5 text-[15px] font-semibold">
                 {p.name}
-                {hot && <span className="rounded-full bg-accent px-2 py-[3px] text-[11px] font-semibold text-white">Most picked</span>}
-                {you && <span className="rounded-full bg-subtle px-2 py-[3px] text-[11px] font-semibold text-ink">You</span>}
+                {hot && <span className="rounded-full bg-accent px-2 py-[3px] text-xs font-semibold text-white">Most picked</span>}
+                {you && <span className="rounded-full bg-subtle px-2 py-[3px] text-xs font-semibold text-ink">You</span>}
               </p>
               <p className="flex items-baseline gap-1.5">
                 <span className="font-display text-[26px] font-bold leading-8">{priceLabel(p, currency, yearly)}</span>
-                <span className={cx("text-[11px]", hot ? "text-[#A9A79E]" : "text-muted")}>{p.key === "free" ? "forever" : yearly ? "a month, billed yearly" : "a month, billed monthly"}</span>
+                <span className={cx("text-xs", hot ? "text-[#A4A7AE]" : "text-muted")}>{p.key === "free" ? "forever" : yearly ? "a month, billed yearly" : "a month, billed monthly"}</span>
               </p>
               <ul className="flex flex-col gap-2">
-                {SHORT[p.key].map((f) => <li key={f} className="flex gap-1.5 text-xs"><span className={cx("font-semibold", hot ? "text-accent" : "text-ok")}>✓</span>{f}</li>)}
+                {SHORT[p.key].map((f) => <li key={f} className="flex gap-1.5 text-xs"><span className={cx("font-semibold", hot ? "text-accent" : "text-ok-ink")}>✓</span>{f}</li>)}
               </ul>
               <span className={cx("mt-auto grid h-9 place-items-center rounded-[10px] text-[13px] font-semibold", hot ? "bg-accent text-white opacity-75" : "border border-line", !hot && !you && "opacity-75", you && "text-muted")}>
                 {you ? "Current plan" : "Coming soon"}

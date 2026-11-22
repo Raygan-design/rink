@@ -72,14 +72,14 @@ export function InvoiceSwitcher({ current, items, demo }: { current: string; ite
               if (!rows.length) return null;
               return (
                 <div key={g.title}>
-                  <p className="px-2.5 pb-1 pt-2.5 text-[11px] font-semibold text-muted">{g.title}</p>
+                  <p className="px-2.5 pb-1 pt-2.5 text-xs font-semibold text-muted">{g.title}</p>
                   {rows.map((i) => (
                     <Link key={i.id} href={i.href} onClick={() => setOpen(false)} role="option" aria-selected={i.id === current}
                       className={cx("flex items-center gap-2.5 rounded-[10px] px-2.5 py-2", i.id === current ? "bg-subtle" : "row-tap")}>
                       <ClientDot name={i.client} size={28} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] font-semibold">{i.client || "No client yet"}</span>
-                        <span className="block text-[11px] text-muted">{i.number}{i.id === current ? " · you are here" : ""}</span>
+                        <span className="block text-xs text-muted">{i.number}{i.id === current ? " · you are here" : ""}</span>
                       </span>
                       <span className="shrink-0 font-display text-[13px] font-bold">{i.amount}</span>
                       <StatusPill status={i.status} />

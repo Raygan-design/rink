@@ -14,7 +14,7 @@ const input = "h-12 w-full rounded-xl border border-line bg-surface px-3.5 text-
 
 function Notice({ state }: { state: FormState }) {
   if (state.error) return <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{state.error}</p>;
-  if (state.message) return <p className="rounded-xl bg-ok-soft px-3.5 py-2.5 text-sm font-medium text-ok">{state.message}</p>;
+  if (state.message) return <p className="rounded-xl bg-ok-soft px-3.5 py-2.5 text-sm font-medium text-ok-ink">{state.message}</p>;
   return null;
 }
 
@@ -171,7 +171,7 @@ function SignupInner({ claim, host, onReset, children }: { claim?: string; host:
           <p className="flex items-center gap-2 rounded-xl bg-accent-soft px-4 py-3 text-sm">
             <Link2 size={14} className="shrink-0 text-muted" />
             <b className="min-w-0 flex-1 truncate font-semibold">{host}/{claim}</b>
-            <span className="shrink-0 text-xs font-semibold text-ok">free right now</span>
+            <span className="shrink-0 text-xs font-semibold text-ok-ink">free right now</span>
           </p>
         )}
         {children}

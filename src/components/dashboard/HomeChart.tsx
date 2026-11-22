@@ -55,12 +55,12 @@ export function HomeChart({ days }: { days: DayPoint[] }) {
               <stop offset="1" stopColor="#FF5A36" stopOpacity="0" />
             </linearGradient>
           </defs>
-          {[0, 1, 2, 3].map((i) => <line key={i} x1="0" x2={W} y1={(i * H) / 3} y2={(i * H) / 3} stroke="#EEEDE7" strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
+          {[0, 1, 2, 3].map((i) => <line key={i} x1="0" x2={W} y1={(i * H) / 3} y2={(i * H) / 3} stroke="#F2F4F7" strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
           {shown.length > 1 && <>
             <polygon points={`0,${H} ${line("visits")} ${W},${H}`} fill="url(#home-area)" />
             <polyline points={line("visits")} fill="none" stroke="#FF5A36" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-            <polyline points={line("taps")} fill="none" stroke="#14130F" strokeOpacity="0.85" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-            {hover !== null && <line x1={x(hover)} x2={x(hover)} y1="0" y2={H} stroke="#14130F" strokeOpacity="0.2" vectorEffect="non-scaling-stroke" />}
+            <polyline points={line("taps")} fill="none" stroke="#181D27" strokeOpacity="0.85" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            {hover !== null && <line x1={x(hover)} x2={x(hover)} y1="0" y2={H} stroke="#181D27" strokeOpacity="0.2" vectorEffect="non-scaling-stroke" />}
           </>}
         </svg>
         {/* the dot for today, drawn in HTML so it stays round */}
@@ -70,7 +70,7 @@ export function HomeChart({ days }: { days: DayPoint[] }) {
         )}
         <div className="absolute inset-x-0 bottom-0 h-4">
           {labels.map(({ i, text }) => (
-            <span key={i} className={cx("absolute text-[11px] text-muted", i === 0 ? "" : i === shown.length - 1 ? "-translate-x-full" : "-translate-x-1/2")}
+            <span key={i} className={cx("absolute text-xs text-muted", i === 0 ? "" : i === shown.length - 1 ? "-translate-x-full" : "-translate-x-1/2")}
               style={{ left: `${(x(i) / W) * 100}%` }}>{text}</span>
           ))}
         </div>

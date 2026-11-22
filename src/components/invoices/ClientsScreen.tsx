@@ -65,16 +65,16 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice }
                 <ClientDot name={selected.stat.name} size={44} />
                 <span className="min-w-0">
                   <span className="block truncate font-display text-lg font-bold">{selected.stat.name}</span>
-                  <span className="block truncate text-[11px] text-muted">{[selected.stat.email, selected.stat.phone].filter(Boolean).join(" · ") || "No email or phone yet"}</span>
+                  <span className="block truncate text-xs text-muted">{[selected.stat.email, selected.stat.phone].filter(Boolean).join(" · ") || "No email or phone yet"}</span>
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="rounded-[14px] bg-app px-3.5 py-3">
-                  <p className="text-[11px] font-medium text-muted">Paid you</p>
+                  <p className="text-xs font-medium text-muted">Paid you</p>
                   <p className="mt-0.5 break-words font-display text-xl font-bold">{selected.stat.paid}</p>
                 </div>
                 <div className="rounded-[14px] bg-app px-3.5 py-3">
-                  <p className="text-[11px] font-medium text-muted">Still owes</p>
+                  <p className="text-xs font-medium text-muted">Still owes</p>
                   <p className={cx("mt-0.5 break-words font-display text-xl font-bold", selected.stat.owes !== "—" && (selected.stat.late ? "text-danger" : "text-accent"))}>{selected.stat.owes}</p>
                 </div>
               </div>
@@ -91,7 +91,7 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice }
                         <Link href={r.href} className="flex items-center gap-2.5 py-2.5">
                           <span className="min-w-0 flex-1">
                             <span className="block text-xs font-semibold">{r.number}</span>
-                            <span className="block truncate text-[11px] text-muted">{r.what}</span>
+                            <span className="block truncate text-xs text-muted">{r.what}</span>
                           </span>
                           <span className="font-display text-[13px] font-bold">{r.amount}</span>
                           <StatusPill status={r.status} />

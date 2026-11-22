@@ -39,7 +39,7 @@ export function BuiltFor() {
   );
 }
 
-const STATUS: Record<string, string> = { Sent: "bg-accent-soft text-accent", Overdue: "bg-[#FEF3F2] text-danger", Paid: "bg-ok-soft text-ok" };
+const STATUS: Record<string, string> = { Sent: "bg-accent-soft text-accent", Overdue: "bg-[#FEF3F2] text-danger", Paid: "bg-ok-soft text-ok-ink" };
 
 export function Everything() {
   return (
@@ -61,13 +61,13 @@ export function Everything() {
           <div className="flex items-center gap-4 rounded-2xl bg-accent-soft p-3.5 lg:h-[236px] lg:rounded-[18px] lg:p-[22px]">
             <div className="flex w-full flex-col gap-2 lg:w-[250px]">
               <div className="flex flex-col gap-1.5 rounded-xl bg-ink px-3.5 py-3 lg:rounded-[14px]">
-                <p className="text-[9px] font-bold uppercase tracking-[0.08em] text-[#A9A79E]">New single</p>
+                <p className="text-[9px] font-bold uppercase tracking-[0.08em] text-[#A4A7AE]">New single</p>
                 <p className="font-display text-[15px] font-bold tracking-[-0.01em] text-white lg:text-base">Midnight in Lagos</p>
-                <div className="hidden gap-1.5 lg:flex">{["02", "13", "59", "50"].map((v) => <span key={v} className="rounded-[7px] bg-[#2A2926] px-[9px] py-[5px] font-display text-[13px] font-bold text-white">{v}</span>)}</div>
+                <div className="hidden gap-1.5 lg:flex">{["02", "13", "59", "50"].map((v) => <span key={v} className="rounded-[7px] bg-[#252B37] px-[9px] py-[5px] font-display text-[13px] font-bold text-white">{v}</span>)}</div>
               </div>
               <div className="flex gap-2 lg:flex-col">
                 <span className="flex flex-1 flex-col gap-2 rounded-xl bg-[#1ED760] p-2.5 text-[11px] font-semibold lg:flex-row lg:items-center lg:rounded-[14px] lg:px-3 lg:py-[11px] lg:text-xs"><BrandTile k="spotify" size={20} radius={10} />Listen on Spotify</span>
-                <span className="flex flex-1 flex-col gap-2 rounded-xl bg-[#2A2926] p-2.5 text-[11px] font-semibold text-white lg:hidden"><BrandTile k="youtube" size={20} radius={6} />Watch the video</span>
+                <span className="flex flex-1 flex-col gap-2 rounded-xl bg-[#252B37] p-2.5 text-[11px] font-semibold text-white lg:hidden"><BrandTile k="youtube" size={20} radius={6} />Watch the video</span>
                 <span className="hidden items-center gap-2 rounded-[14px] bg-surface px-3 py-[11px] text-xs font-semibold lg:flex"><BrandTile k="whatsapp" size={22} radius={11} />Book me for shows</span>
               </div>
             </div>
@@ -78,7 +78,7 @@ export function Everything() {
                 <div className="mt-1 flex h-[34px] items-end gap-1">{[12, 18, 15, 24, 20, 28, 34].map((h, i) => <i key={i} className={cx("block w-4 rounded-[3px]", i === 6 ? "bg-accent" : "bg-[#FFC7B8]")} style={{ height: h }} />)}</div>
               </div>
               <div className="rounded-[14px] bg-ink px-3.5 py-3">
-                <p className="text-[11px] font-medium text-[#A9A79E]">Smart greeting</p>
+                <p className="text-[11px] font-medium text-[#A4A7AE]">Smart greeting</p>
                 <p className="mt-1 text-xs font-semibold leading-[17px] text-white">From TikTok → “Hey TikTok fam, the new single is out”</p>
               </div>
             </div>
@@ -121,7 +121,7 @@ function Top({ tag }: { tag: string }) {
   return (
     <div className="flex items-center">
       <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-muted lg:text-xs">{tag}</span>
-      <Pill className="ml-auto bg-ok-soft !py-[3px] text-[11px] text-ok" dot="#1F9D6B">Live</Pill>
+      <Pill className="ml-auto bg-ok-soft !py-[3px] text-[11px] text-ok-ink" dot="#1F9D6B">Live</Pill>
     </div>
   );
 }

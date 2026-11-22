@@ -70,7 +70,7 @@ export function Sidebar({ pageUrl, display, user, counts = {}, demo = false }: {
               className={cx("flex h-9 items-center gap-2.5 rounded-[10px] px-2.5 text-sm", on ? "bg-subtle font-semibold text-ink" : "font-medium text-muted hover:bg-app hover:text-ink")}>
               <n.icon size={18} strokeWidth={on ? 2.1 : 1.8} /> {n.label}
               {count > 0 && (
-                <span aria-label={`${count} needing a look`} className="ml-auto grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ok px-1.5 text-[11px] font-bold text-white">{count}</span>
+                <span aria-label={`${count} needing a look`} className="ml-auto grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ok px-1.5 text-xs font-bold text-white">{count}</span>
               )}
             </Link>
           );
@@ -90,12 +90,12 @@ function LiveCard({ pageUrl, display, name }: { pageUrl: string; display: string
   const btn = "inline-flex h-[34px] items-center justify-center gap-1.5 rounded-[10px] border border-line bg-surface text-[13px] font-semibold hover:bg-subtle";
   return (
     <div className="flex flex-col gap-2 rounded-[14px] bg-app p-3">
-      <p className="text-xs font-semibold text-ok">Your page is live</p>
+      <p className="text-xs font-semibold text-ok-ink">Your page is live</p>
       <a href={pageUrl} target="_blank" rel="noopener noreferrer" className="truncate text-[13px] font-semibold hover:underline">{display}</a>
       <div className="flex gap-1.5">
         <button type="button" className={cx(btn, "flex-1")}
           onClick={async () => { try { await navigator.clipboard.writeText(pageUrl); setCopied(true); setTimeout(() => setCopied(false), 1400); } catch { /* blocked */ } }}>
-          {copied ? <Check size={15} className="text-ok" /> : <Copy size={15} />} {copied ? "Copied" : "Copy"}
+          {copied ? <Check size={15} className="text-ok-ink" /> : <Copy size={15} />} {copied ? "Copied" : "Copy"}
         </button>
         <button type="button" onClick={() => setQr(true)} className={cx(btn, "w-[45px]")} aria-label="Show the QR code">QR</button>
       </div>
@@ -111,7 +111,7 @@ function UserMenu({ user, demo }: { user: NavUser; demo: boolean }) {
     <div className="flex w-full items-center gap-2 px-2 pt-3">
       <Avatar user={user} />
       <span className="min-w-0 truncate text-[13px] font-semibold">{user.name}</span>
-      <span className="shrink-0 rounded-full bg-app px-2 py-[3px] text-[10px] font-semibold text-muted">{user.plan}</span>
+      <span className="shrink-0 rounded-full bg-app px-2 py-[3px] text-xs font-semibold text-muted">{user.plan}</span>
       {demo
         ? <span aria-label="Log out" title="Log out" className={out}><LogOut size={16} /></span>
         : <form action={signOut} className="ml-auto"><button type="submit" aria-label="Log out" title="Log out" className={out}><LogOut size={16} /></button></form>}
@@ -147,7 +147,7 @@ export function TabBar({ counts = {}, demo = false }: { counts?: NavCounts; demo
         const on = tappedHref ? tappedHref === href : active(n);
         return (
           <Link key={n.href} href={href} aria-current={on ? "page" : undefined} onClick={() => setTapped({ href, from: path })}
-            className={cx("flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-[11px]", on ? "font-semibold text-ink" : "font-medium text-muted")}>
+            className={cx("flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-xs", on ? "font-semibold text-ink" : "font-medium text-muted")}>
             <span className="relative">
               <n.icon size={24} strokeWidth={on ? 2.1 : 1.8} />
               {(counts[n.href] ?? 0) > 0 && <i aria-hidden className="absolute -right-1.5 -top-0.5 block h-2.5 w-2.5 rounded-full border-2 border-surface bg-ok" />}

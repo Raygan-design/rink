@@ -39,7 +39,7 @@ export function Pill({ children, className, dot }: { children: ReactNode; classN
 export function Tick({ children, dark, muted }: { children: ReactNode; dark?: boolean; muted?: boolean }) {
   return (
     <span className="flex items-center gap-2">
-      <span className={cx("grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full", dark ? "bg-[#1F3B2E] text-[#7CE3A9]" : muted ? "bg-subtle text-muted" : "bg-ok-soft text-ok")}>
+      <span className={cx("grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full", dark ? "bg-[#1F3B2E] text-[#7CE3A9]" : muted ? "bg-subtle text-muted" : "bg-ok-soft text-ok-ink")}>
         {muted ? <span className="text-[10px] font-bold">–</span> : <Check size={10} strokeWidth={3.5} />}
       </span>
       <span className={cx("font-medium", dark ? "text-white" : muted ? "text-muted" : "")}>{children}</span>
@@ -53,7 +53,7 @@ export function Heading({ eyebrow, title, sub, className, center, dark }: { eyeb
     <div className={cx("flex flex-col gap-3 lg:gap-4", center && "items-center text-center", className)}>
       <Eyebrow>{eyebrow}</Eyebrow>
       <h2 className={cx("font-display text-[34px] font-bold leading-[37px] tracking-[-0.02em] lg:text-[52px] lg:leading-[56px]", dark ? "text-white" : "text-ink")}>{title}</h2>
-      {sub && <p className={cx("text-base leading-6 lg:text-lg lg:leading-7", dark ? "text-[#A9A79E]" : "text-muted")}>{sub}</p>}
+      {sub && <p className={cx("text-base leading-6 lg:text-lg lg:leading-7", dark ? "text-[#A4A7AE]" : "text-muted")}>{sub}</p>}
     </div>
   );
 }

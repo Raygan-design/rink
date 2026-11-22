@@ -30,7 +30,7 @@ export interface LinkItem {
   destination: string;
 }
 
-const placeholder = "placeholder:text-[#A3A198]";
+const placeholder = "placeholder:text-[#717680]";
 
 /** The shorten box. Expiry and password open under it, or show the plan they need. */
 export function CreateLinkForm({ host, protection, demo }: { host: string; protection: boolean; demo?: boolean }) {
@@ -62,7 +62,7 @@ export function CreateLinkForm({ host, protection, demo }: { host: string; prote
         <button type="button" disabled={!protection} onClick={() => setPassword((v) => !v)} className={chip(password)} title={protection ? undefined : "On the Starter plan and up"}>
           <Lock size={12} /> Password
         </button>
-        {!protection && <span className="rounded-full bg-accent-soft px-2 py-[3px] text-[11px] font-semibold text-[#C2371A]">Starter</span>}
+        {!protection && <span className="rounded-full bg-accent-soft px-2 py-[3px] text-xs font-semibold text-[#FF5A36]">Starter</span>}
       </div>
       {(expiry || password) && protection && (
         <div className="grid gap-2.5 md:grid-cols-2">
@@ -93,7 +93,7 @@ function LinkIcon({ l }: { l: LinkItem }) {
   return <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-[#3B82F6] text-white"><Globe size={16} /></span>;
 }
 
-function MoreMenu({ l, base, demo, onQr }: { l: LinkItem; base: string; demo?: boolean; onQr: () => void }) {
+function MoreMenu({ l, base, demo, onQr, onDelete }: { l: LinkItem; base: string; demo?: boolean; onQr: () => void; onDelete: () => void }) {
   const [open, setOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -124,7 +124,7 @@ function MoreMenu({ l, base, demo, onQr }: { l: LinkItem; base: string; demo?: b
             <Link href={`${base}/analytics/${l.id}`} className={item}><BarChart3 size={15} className="text-muted" /> See insights</Link>
             <button type="button" className={item} onClick={() => setRenaming(true)}><Pencil size={15} className="text-muted" /> Rename</button>
             {act(toggleLink, <>{l.status === "Paused" ? <Play size={15} className="text-muted" /> : <Pause size={15} className="text-muted" />} {l.status === "Paused" ? "Turn back on" : "Pause"}</>, { active: String(l.status === "Paused") })}
-            {act(deleteLink, <><Trash2 size={15} /> Delete</>, undefined, "text-danger")}
+            <button type="button" className={cx(item, "text-danger")} onClick={() => { setOpen(false); onDelete(); }}><Trash2 size={15} /> Delete</button>
           </>)}
         </div>
       )}
@@ -136,6 +136,13 @@ export function LinksList({ links, base = "/dashboard", demo }: { links: LinkIte
   const [filter, setFilter] = useState<"all" | "page" | "own" | "paused">("all");
   const [q, setQ] = useState("");
   const [qr, setQr] = useState<LinkItem | null>(null);
+  const [del, setDel] = useState<LinkItem | null>(null);
+  useEffect(() => {
+    if (!del) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setDel(null); };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [del]);
 
   const isPaused = (l: LinkItem) => l.status !== "Active";
   const counts = { all: links.length, page: links.filter((l) => l.onPage).length, own: links.filter((l) => !l.onPage).length, paused: links.filter(isPaused).length };
@@ -150,8 +157,8 @@ export function LinksList({ links, base = "/dashboard", demo }: { links: LinkIte
         <div className="swipe-row -mx-5 gap-2 px-5 sm:mx-0 sm:px-0">
         {([["all", "All"], ["page", "On your page"], ["own", "Your own"], ["paused", "Paused"]] as const).map(([k, n]) => (
           <button key={k} type="button" onClick={() => setFilter(k)}
-            className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-semibold sm:py-[7px]", filter === k ? "bg-ink text-white" : "border border-line bg-surface hover:bg-app")}>
-            {n} <span className={cx("text-xs font-normal", filter === k ? "text-[#C9C7BE]" : "text-muted")}>{counts[k]}</span>
+            className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2.5 text-[13px] font-semibold sm:py-[7px]", filter === k ? "bg-ink text-white" : "border border-line bg-surface hover:bg-app")}>
+            {n} <span className={cx("text-xs font-normal", filter === k ? "text-[#D5D7DA]" : "text-muted")}>{counts[k]}</span>
           </button>
         ))}
         </div>
@@ -179,7 +186,7 @@ export function LinksList({ links, base = "/dashboard", demo }: { links: LinkIte
                 <span className="truncate text-sm font-semibold">{l.title}</span>
                 <span className="pointer-events-auto relative z-10 flex w-fit min-w-0 max-w-full items-center gap-1.5">
                   <span className="truncate text-xs font-medium text-accent">{l.short.replace(/^https?:\/\//, "")}</span>
-                  <button type="button" aria-label="Copy short link" onClick={async () => { try { await navigator.clipboard.writeText(l.short); } catch { /* blocked */ } }} className="-m-2 shrink-0 p-2 text-muted hover:text-ink"><Copy size={13} /></button>
+                  <button type="button" aria-label="Copy short link" onClick={async () => { try { await navigator.clipboard.writeText(l.short); } catch { /* blocked */ } }} className="-m-3 shrink-0 p-3 text-muted hover:text-ink"><Copy size={13} /></button>
                   {l.locked && <Lock size={12} className="text-muted" aria-label="Password protected" />}
                 </span>
               </div>
@@ -188,15 +195,43 @@ export function LinksList({ links, base = "/dashboard", demo }: { links: LinkIte
                 <span className="text-sm font-semibold">{fmtNumber(l.clicks)}</span>
                 <span className="hidden md:block"><RowSpark values={l.spark} /></span>
               </span>
-              <span className={cx("pointer-events-none hidden shrink-0 rounded-full px-2 py-[3px] text-[11px] font-semibold sm:block", l.status === "Active" ? "bg-ok-soft text-ok" : "bg-subtle text-muted")}>{l.status}</span>
+              <span className={cx("pointer-events-none hidden shrink-0 rounded-full px-2 py-[3px] text-xs font-semibold sm:block", l.status === "Active" ? "bg-ok-soft text-ok-ink" : "bg-subtle text-muted")}>{l.status}</span>
               <span className="relative z-10 ml-auto flex shrink-0 items-center gap-1">
                 <button type="button" aria-label="Show QR code" onClick={() => setQr(l)} className="hidden h-7 w-7 place-items-center rounded-lg hover:bg-subtle md:grid"><QrCode size={17} /></button>
-                <MoreMenu l={l} base={base} demo={demo} onQr={() => setQr(l)} />
+                <MoreMenu l={l} base={base} demo={demo} onQr={() => setQr(l)} onDelete={() => setDel(l)} />
               </span>
             </div>
           </Fragment>
         ))}
       </div>
+      {del && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Delete this short link?">
+          <button type="button" aria-label="Close" onClick={() => setDel(null)} className="absolute inset-0 bg-ink/40" />
+          <div className="rise relative flex w-full flex-col gap-4 rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(24,29,39,0.25)] sm:max-w-[480px] sm:rounded-3xl sm:p-7">
+            <span className="mx-auto block h-1.5 w-10 rounded-full bg-line sm:hidden" />
+            <div>
+              <h2 className="font-display text-[24px] font-bold leading-tight">Delete this short link?</h2>
+              <p className="mt-2 text-sm text-muted">
+                {del.short.replace(/^https?:\/\//, "")} will stop working everywhere you shared it, and its {fmtNumber(del.clicks)} {del.clicks === 1 ? "tap" : "taps"} of history go too.
+                {del.status === "Active" ? " Just want a break? Pause it instead." : ""}
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row-reverse">
+              <form action={demo ? undefined : deleteLink} onSubmit={(e) => { if (demo) { e.preventDefault(); setDel(null); } }} className="sm:flex-1">
+                <input type="hidden" name="id" value={del.id} />
+                <button className="min-h-12 w-full rounded-xl bg-danger px-5 text-sm font-semibold text-white hover:brightness-95">Delete link</button>
+              </form>
+              {del.status === "Active" && (
+                <form action={demo ? undefined : toggleLink} onSubmit={(e) => { if (demo) { e.preventDefault(); setDel(null); } }} className="sm:flex-1">
+                  <input type="hidden" name="id" value={del.id} /><input type="hidden" name="active" value="false" />
+                  <button className="min-h-12 w-full rounded-xl border border-line bg-surface px-5 text-sm font-semibold hover:bg-subtle">Pause it instead</button>
+                </form>
+              )}
+              <button type="button" onClick={() => setDel(null)} className="min-h-12 rounded-xl px-5 text-sm font-semibold text-muted hover:bg-app hover:text-ink sm:flex-none">Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
       {qr && <ShareModal url={qr.short} name={qr.slug} title="Short link QR" tip={false} onClose={() => setQr(null)} />}
     </>
   );

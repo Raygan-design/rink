@@ -27,10 +27,10 @@ export default async function DemoHome({ searchParams }: { searchParams: Promise
         { done: false, label: "Get your first click", action: { kind: "share", label: "Share" } },
       ],
       tiles: [
-        { label: "Page views", value: "1,284", spark: [8, 10, 9, 14, 12, 15, 18], delta: { text: "+18%", good: true, after: "vs last week" } },
-        { label: "Link taps", value: "312", spark: [5, 6, 8, 7, 9, 8, 11], delta: { text: "+9%", good: true, after: "vs last week" } },
-        { label: "Money in this month", value: "GH₵4,250", spark: [2100, 3000, 6100, 2600, 3600, 4250], sparkTone: "ok", delta: { text: "+18%", good: true, after: "vs last month" } },
-        { label: "Waiting to be paid", value: "GH₵2,700", icon: "invoice", note: "3 invoices · 1 late", noteTone: "bad" },
+        { label: "Page views", value: "1,284", delta: { text: "+18%", good: true, after: "vs last week" } },
+        { label: "Link taps", value: "312", delta: { text: "+9%", good: true, after: "vs last week" } },
+        { label: "Money in this month", value: "GH₵4,250", delta: { text: "+18%", good: true, after: "vs last month" } },
+        { label: "Waiting to be paid", value: "GH₵2,700", note: "3 invoices · 1 late", noteTone: "bad" },
       ],
       days: Array.from({ length: 30 }, (_, i) => {
         const v = [40, 44, 38, 47, 50, 46, 52, 49, 55, 53, 58, 56, 61, 66, 52, 61, 58, 70, 66, 74, 80, 77, 88, 85, 96, 92, 104, 110, 106, 118][i];

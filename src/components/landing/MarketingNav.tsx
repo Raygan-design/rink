@@ -81,7 +81,7 @@ export function MarketingNav({ page }: { page: "landing" | "shorten" }) {
   return (
     <>
       <header data-marketing-nav
-        className={cx("sticky top-0 z-40 transition-[background-color,box-shadow] duration-200", scrolled ? "bg-surface shadow-[0_6px_24px_rgba(20,19,15,0.08)]" : "bg-app")}>
+        className={cx("sticky top-0 z-40 transition-[background-color,box-shadow] duration-200", scrolled ? "bg-surface shadow-[0_6px_24px_rgba(20,19,15,0.08)]" : "bg-surface")}>
         <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-2 px-4 min-[390px]:px-5 lg:h-[76px] lg:px-[120px]">
           <Logo />
           <nav aria-label="Main" className="hidden flex-1 items-center justify-center gap-8 lg:flex">

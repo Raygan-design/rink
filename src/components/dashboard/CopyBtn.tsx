@@ -9,7 +9,7 @@ export function CopyBtn({ text, label = "Copy", done = "Copied", className, icon
   return (
     <button type="button" className={className}
       onClick={async () => { try { await navigator.clipboard.writeText(text); setOk(true); setTimeout(() => setOk(false), 1400); } catch { /* blocked */ } }}>
-      {icon && (ok ? <Check size={15} className="text-ok" /> : <Copy size={15} />)}
+      {icon && (ok ? <Check size={15} className="text-ok-ink" /> : <Copy size={15} />)}
       {children ?? (ok ? done : label)}
     </button>
   );

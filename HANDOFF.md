@@ -2,7 +2,7 @@
 
 Read this first if you are picking up the project. It says what Rink is, how it is set up, what is finished, what is left, and the rules the owner works by. No secrets are in this file or the repo; keys live in Vercel and in a local `.env.local` (see `.env.example`).
 
-_Last updated: 2026-11-18._
+_Last updated: 2026-11-22._
 
 ## What Rink is
 
@@ -14,6 +14,18 @@ A link-in-bio product for creators and small businesses in Africa, at **rinkbio.
 4. **Invoices:** make an invoice in four steps, send the link (`rinkbio.com/i/slug`) on WhatsApp or email, tick it off when the money lands, and see what you have earned and who still owes you. Rink records payments; it never moves money.
 
 The owner is a non-developer creator. Talk to them in plain words and show designs before building.
+
+## The V3 look (Figma page "V3 · Fresh look", in code since 2026-11-22)
+
+V3 is now the live design (V2 stays in Figma as history). Same screens and flows, new look:
+
+- **Colours** (`globals.css` `@theme`): white page (`surface`), soft grey for tiles and fields (`app` #F9FAFB), chips and tab tracks (`subtle` #F2F4F7), thin borders (`line` #E9EAEB), ink #181D27, muted #535862. Orange `#FF5A36` is unchanged and is the button colour. Small green text uses `text-ok-ink` (#067647); fills use `ok` (#17B26A). No shadows on cards (only on windows and menus that float).
+- **Creators' own colours are untouched**: public pages, presets (`lib/presets.ts`), swatch lists in the editor and the client's invoice paper keep their old values, so saved pages look the same.
+- **Number cards** (`components/StatCard.tsx`, used on Home and Invoices): name, the number on its own line, then the change (arrow, %, "vs last week"). Same height on every card. Big numbers are shortened by `compactNumber` / `moneyCompact` (100,000 → 100K, 1,200,000 → 1.2M; under 100,000 every digit). No bars or icons.
+- **Landing**: sections alternate white and grey (`bg-app` bands on Everything, Invoicing, Questions).
+- **New in code**: Change your name / Change your link open the same small window as Change email; deleting a short link asks first (with "Pause it instead"); `app/error.tsx` is the "Something went wrong" page; text is never under 12px in the dashboard; bigger phone tap targets.
+- **In Figma V3 but not in code yet**: Home on the first day, the account menu, the Help and feedback card in Settings (needs a real support address first), the Insights "make a rule" tip, phone Design with the page still visible.
+- **Change email**: with Supabase "Secure email change" on, both links must be opened. `/auth/confirm` now says "One more step" after the first one instead of "Email changed". Consider turning "Secure email change" off (see `supabase/email-templates/README.md`).
 
 ## Stack and services
 

@@ -57,7 +57,7 @@ export function NotificationBell({ notes, newCount }: { notes: ShownNote[]; newC
   const fresh = shown.filter((n) => n.isNew);
   const older = shown.filter((n) => !n.isNew);
   const close = () => { setOpen(false); setAll(false); };
-  const label = "bg-app px-4 py-[7px] text-[11px] font-bold text-muted";
+  const label = "bg-app px-4 py-[7px] text-xs font-bold text-muted";
 
   return (
     <div className="relative">

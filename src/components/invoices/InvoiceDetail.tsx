@@ -114,7 +114,7 @@ export function InvoiceDetail({
               <div className="min-w-0 flex-1 md:pt-6">
                 <p className="text-xs font-medium text-muted">{inv.status === "paid" ? "Paid in full" : inv.status === "cancelled" ? "Cancelled" : "Still owed"}</p>
                 <p className={cx("mt-1 font-display text-4xl font-bold md:text-[40px]", inv.status === "cancelled" && "text-muted line-through")}>{m(inv.status === "paid" ? t.total : left)}</p>
-                <p className={cx("mt-1 text-[13px] font-semibold", status === "overdue" ? "text-danger" : inv.status === "paid" ? "text-ok" : "text-muted")}>
+                <p className={cx("mt-1 text-[13px] font-semibold", status === "overdue" ? "text-danger" : inv.status === "paid" ? "text-ok-ink" : "text-muted")}>
                   {status === "overdue" && inv.due_date ? `${dueText(inv, today)} · was due ${niceDate(inv.due_date)}` : dueText(inv, today)}
                 </p>
               </div>
@@ -138,14 +138,14 @@ export function InvoiceDetail({
                 <li key={i} className="flex gap-3">
                   <span className="flex flex-col items-center">
                     <span className={cx("grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full",
-                      e.tone === "ok" ? "bg-ok-soft text-ok" : e.tone === "bad" ? "bg-[#FEF3F2] text-danger" : e.tone === "info" ? "bg-accent-soft text-accent" : "bg-subtle")}>
+                      e.tone === "ok" ? "bg-ok-soft text-ok-ink" : e.tone === "bad" ? "bg-[#FEF3F2] text-danger" : e.tone === "info" ? "bg-accent-soft text-accent" : "bg-subtle")}>
                       {e.tone === "ok" ? <Check size={11} strokeWidth={3} /> : e.tone === "bad" ? <X size={10} strokeWidth={3} /> : e.tone === "info" ? <BellRing size={10} /> : null}
                     </span>
                     {i < events.length - 1 && <i className="block w-0.5 flex-1 bg-line" />}
                   </span>
                   <span className={cx("min-w-0", i < events.length - 1 && "pb-4")}>
                     <span className={cx("block text-[13px] font-semibold", e.tone === "todo" && "text-muted")}>{e.title}</span>
-                    <span className={cx("block text-[11px]", e.tone === "bad" ? "text-danger" : "text-muted")}>{e.sub}</span>
+                    <span className={cx("block text-xs", e.tone === "bad" ? "text-danger" : "text-muted")}>{e.sub}</span>
                   </span>
                 </li>
               ))}
@@ -170,10 +170,10 @@ export function InvoiceDetail({
                 <ul className="divide-y divide-line">
                   {(inv.payments ?? []).map((p) => (
                     <li key={p.id} className="flex items-center gap-3 py-2.5">
-                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-ok-soft text-ok"><Check size={15} /></span>
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-ok-soft text-ok-ink"><Check size={15} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-[13px] font-semibold">{m(p.amount)} · {PAID_BY.find((x) => x.value === p.method)?.label}</span>
-                        <span className="block truncate text-[11px] text-muted">{niceDate(p.paid_on)}{p.note ? ` · ${p.note}` : ""}</span>
+                        <span className="block truncate text-xs text-muted">{niceDate(p.paid_on)}{p.note ? ` · ${p.note}` : ""}</span>
                       </span>
                       {demo ? null : (
                         <form action={deletePayment}>
@@ -209,7 +209,7 @@ export function InvoiceDetail({
                 <ClientDot name={clientStat.name} size={36} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{clientStat.name}</span>
-                  <span className="block truncate text-[11px] text-muted">{clientStat.email || clientStat.phone || "No email or phone yet"}</span>
+                  <span className="block truncate text-xs text-muted">{clientStat.email || clientStat.phone || "No email or phone yet"}</span>
                 </span>
               </Link>
               {([["Invoices", String(clientStat.invoices)], ["Paid all time", clientStat.paid], ["Late before", clientStat.lateCount === 0 ? "Never" : clientStat.lateCount === 1 ? "1 time" : `${clientStat.lateCount} times`], ["Usually pays in", clientStat.paysIn === null ? "—" : `${clientStat.paysIn} ${clientStat.paysIn === 1 ? "day" : "days"}`]] as const).map(([k, v]) => (
@@ -243,8 +243,8 @@ export function InvoiceDetail({
 function MiniPaper({ inv, owner, look }: { inv: InvoiceRow; owner: PaperOwner; look: InvoiceLook }) {
   const t = totals(inv);
   const first = inv.items.find((i) => i.title.trim());
-  const band = look.template === "bold" ? look.colour : look.template === "classic" ? "#14130F" : "#FFFFFF";
-  const on = look.template === "clean" ? "#14130F" : "#FFFFFF";
+  const band = look.template === "bold" ? look.colour : look.template === "classic" ? "#181D27" : "#FFFFFF";
+  const on = look.template === "clean" ? "#181D27" : "#FFFFFF";
   return (
     <span className="block w-[160px] overflow-hidden rounded-[10px] border border-line bg-white shadow-[0_6px_16px_rgba(0,0,0,0.08)]">
       <span className="flex items-center gap-1.5 px-2.5 py-2" style={{ background: band, color: on }}>
@@ -257,7 +257,7 @@ function MiniPaper({ inv, owner, look }: { inv: InvoiceRow; owner: PaperOwner; l
         {first && <span className="flex text-[6px]"><span className="flex-1 truncate text-muted">{first.title}</span><span className="font-semibold">{money(inv.currency, first.qty * first.price)}</span></span>}
         <i className="block h-[3px] w-4/5 rounded bg-subtle" />
         <i className="block h-[3px] w-3/5 rounded bg-subtle" />
-        <span className="flex items-baseline border-t border-subtle pt-1.5"><span className="flex-1 text-[6px] text-muted">Total</span><span className="font-display text-[10px] font-bold">{money(inv.currency, t.total)}</span></span>
+        <span className="flex items-baseline border-t border-subtle pt-1.5"><span className="flex-1 text-[6px] text-muted">Total</span><span className="font-display text-xs font-bold">{money(inv.currency, t.total)}</span></span>
       </span>
     </span>
   );

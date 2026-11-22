@@ -73,6 +73,18 @@ export function fmtNumber(n: number) {
   return new Intl.NumberFormat("en-US").format(n);
 }
 
+/**
+ * For number cards, so a figure never gets long: every digit under 100,000
+ * (99,999), then K (900K), M (1.2M) and B, with one decimal at most.
+ */
+export function compactNumber(n: number) {
+  const a = Math.abs(n);
+  if (a < 100_000) return fmtNumber(n);
+  const [div, unit] = a >= 1e9 ? [1e9, "B"] : a >= 1e6 ? [1e6, "M"] : [1e3, "K"];
+  const v = Math.round((a / div) * 10) / 10;
+  return `${n < 0 ? "-" : ""}${v}${unit}`;
+}
+
 export function readableOn(hex: string) {
   const h = hex.replace("#", "");
   const r = parseInt(h.slice(0, 2), 16) / 255, g = parseInt(h.slice(2, 4), 16) / 255, b = parseInt(h.slice(4, 6), 16) / 255;

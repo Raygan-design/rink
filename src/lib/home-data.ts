@@ -1,11 +1,11 @@
 import { brandKeyForUrl } from "@/components/BrandIcon";
 import type { HomeData, HomeMoney } from "@/components/dashboard/HomeScreen";
 import type { Summary } from "@/lib/invoice-summary";
-import { money } from "@/lib/invoices";
+import { money, moneyCompact } from "@/lib/invoices";
 import { pct, rollup } from "@/lib/analytics";
 import { PLATFORMS } from "@/lib/presets";
 import type { BlockRow } from "@/lib/types";
-import { countryName, fmtNumber, hostOf, shortAgo } from "@/lib/utils";
+import { compactNumber, countryName, fmtNumber, hostOf, shortAgo } from "@/lib/utils";
 
 type Ev = { ts: string; referrer: string | null; bio_tag: string | null; city: string | null; country: string | null };
 type Click = Ev & { link?: { title: string; destination?: string } | null };
@@ -13,6 +13,7 @@ type Click = Ev & { link?: { title: string; destination?: string } | null };
 /** The Invoices card and the two money tiles on Home, from the invoice summary. */
 export function homeMoney(s: Summary | null): { money: HomeMoney; tiles: HomeData["tiles"] } {
   const m = (n: number) => (s ? money(s.currency, n) : "—");
+  const mc = (n: number) => (s ? moneyCompact(s.currency, n) : "—");
   const onTime = s ? Math.max(0, s.waiting - s.overdue) : 0;
   const total = s ? s.paidThisMonth + s.waiting : 0;
   const lateCount = s?.overdueCount ?? 0;
@@ -24,11 +25,11 @@ export function homeMoney(s: Summary | null): { money: HomeMoney; tiles: HomeDat
       owing: (s?.owing ?? []).map((o) => ({ id: o.id, name: o.name, when: o.when, late: o.late, amount: m(o.amount) })),
     },
     tiles: [
-      { label: "Money in this month", value: m(s?.paidThisMonth ?? 0), spark: s?.months.map((x) => x.total), sparkTone: "ok",
+      { label: "Money in this month", value: mc(s?.paidThisMonth ?? 0), full: m(s?.paidThisMonth ?? 0),
         ...(s && s.change !== null
           ? { delta: { text: `${s.change >= 0 ? "+" : ""}${s.change}%`, good: s.change >= 0, after: "vs last month" } }
           : { note: "Marked paid on your invoices" }) },
-      { label: "Waiting to be paid", value: m(s?.waiting ?? 0), icon: "invoice",
+      { label: "Waiting to be paid", value: mc(s?.waiting ?? 0), full: m(s?.waiting ?? 0),
         note: s?.waitingCount ? `${s.waitingCount === 1 ? "1 invoice" : `${s.waitingCount} invoices`}${lateCount ? ` · ${lateCount} late` : ""}` : "Nothing out right now",
         noteTone: lateCount ? "bad" : "muted" },
     ],
@@ -93,8 +94,8 @@ export function homeData(x: {
     days,
     steps,
     tiles: [
-      { label: "Page views", value: fmtNumber(v.total), spark: v.byDay.map((b) => b.count), ...change(views.length, prevViews) },
-      { label: "Link taps", value: fmtNumber(c.total), spark: c.byDay.map((b) => b.count), ...change(clicks.length, prevClicks) },
+      { label: "Page views", value: compactNumber(v.total), full: fmtNumber(v.total), ...change(views.length, prevViews) },
+      { label: "Link taps", value: compactNumber(c.total), full: fmtNumber(c.total), ...change(clicks.length, prevClicks) },
     ],
     clicks: clicks.slice(0, 5).map((r) => ({
       title: r.link?.title || (r.link?.destination ? hostOf(r.link.destination) : "A link"),

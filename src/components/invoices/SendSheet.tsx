@@ -73,7 +73,7 @@ export function SendSheet({ info, onClose, onSent, demo }: { info: SendInfo; onC
           <label className="flex cursor-pointer items-center gap-3 rounded-[13px] bg-app px-3.5 py-3">
             <span className="min-w-0 flex-1">
               <span className="block text-[13px] font-semibold">Mark it as sent</span>
-              <span className="block text-[11px] text-muted">It leaves Drafts and starts counting down to the due date.</span>
+              <span className="block text-xs text-muted">It leaves Drafts and starts counting down to the due date.</span>
             </span>
             <Toggle on={mark} onChange={setMark} label="Mark it as sent" />
           </label>

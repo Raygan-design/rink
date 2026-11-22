@@ -54,7 +54,7 @@ export function PeriodBar({ base, current, label, line, months }: {
             {CHOICES.map(([k, l]) => item(k, l))}
             {months.length > 0 && <>
               <div className="mx-2 my-1.5 border-t border-line" />
-              <p className="px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted">Pick a month</p>
+              <p className="px-3 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-muted">Pick a month</p>
               {months.map((m) => item(m.key, m.label))}
             </>}
           </div>

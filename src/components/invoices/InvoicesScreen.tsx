@@ -8,7 +8,8 @@ import { SaysPaidNotice, type SaysPaid } from "@/components/invoices/SaysPaidNot
 import type { InvoiceListRow, PeriodSummary, Summary } from "@/lib/invoice-summary";
 import { PeriodBar } from "@/components/invoices/PeriodBar";
 import { MoneyChart } from "@/components/invoices/MoneyChart";
-import { money, niceDate } from "@/lib/invoices";
+import { money, moneyCompact, niceDate } from "@/lib/invoices";
+import { StatCard, type StatChange } from "@/components/StatCard";
 import { cx } from "@/lib/utils";
 import { ClientDot } from "@/components/invoices/ClientDot";
 
@@ -86,29 +87,27 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
     );
   }
 
-  const tiles: { label: string; value: string; note: React.ReactNode; bad?: boolean; icon: React.ReactNode; iconBg: string }[] = [
-    { label: "Paid this month", value: m(summary.paidThisMonth), note: summary.change === null ? "money recorded this month" : <><span className={cx("mr-1 rounded-full px-[7px] py-0.5 font-semibold", summary.change >= 0 ? "bg-ok-soft text-ok" : "bg-[#FEF3F2] text-danger")}>{summary.change >= 0 ? "+" : ""}{summary.change}%</span> vs last month</>,
-      icon: <path d="M4 17l6-6 4 4 6-7" stroke="#1F9D6B" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />, iconBg: "#DDF3EA" },
-    { label: "Waiting to be paid", value: m(summary.waiting), note: summary.waitingCount === 1 ? "1 invoice out" : `${summary.waitingCount} invoices out`,
-      icon: <><circle cx="12" cy="12" r="8" stroke="#C2371A" strokeWidth="2" fill="none" /><path d="M12 8v4l3 2" stroke="#C2371A" strokeWidth="2" fill="none" strokeLinecap="round" /></>, iconBg: "#FFE9E3" },
-    { label: "Overdue", value: m(summary.overdue), note: summary.overdueCount ? `${summary.overdueCount === 1 ? "1 invoice" : `${summary.overdueCount} invoices`} · up to ${summary.oldestLate} ${summary.oldestLate === 1 ? "day" : "days"} late` : "nothing late", bad: summary.overdueCount > 0,
-      icon: <><path d="M12 4l9 16H3z" stroke="#D92D20" strokeWidth="2" fill="none" strokeLinejoin="round" /><path d="M12 10v4M12 17v.01" stroke="#D92D20" strokeWidth="2.2" strokeLinecap="round" /></>, iconBg: "#FEF3F2" },
-    { label: "Paid all time", value: m(summary.allTime), note: summary.since ? `since ${niceDate(summary.since)}` : "nothing recorded yet",
-      icon: <><rect x="3" y="6" width="18" height="13" rx="3" stroke="#14130F" strokeWidth="2" fill="none" /><path d="M3 10h18" stroke="#14130F" strokeWidth="2" /></>, iconBg: "#EEEDE7" },
+  // number cards (Figma V3): name, number, change. Big numbers are shortened (900K, 1.2M); `full` is the whole figure.
+  type Tile = { label: string; value: string; full?: string; change?: StatChange | null; note?: string; bad?: boolean };
+  const change = (c: number | null, after: string): StatChange | null => c === null ? null : { text: `${c >= 0 ? "+" : ""}${c}%`, good: c >= 0, after: `vs ${after}` };
+  const late = (n: number, days: number) => n ? `${n === 1 ? "1 invoice" : `${n} invoices`} · ${days} ${days === 1 ? "day" : "days"} late` : "nothing late";
+  const mc = (n: number) => moneyCompact(summary.currency, n);
+  const tiles: Tile[] = [
+    { label: "Paid this month", value: mc(summary.paidThisMonth), full: m(summary.paidThisMonth), change: change(summary.change, "last month"), note: "money recorded this month" },
+    { label: "Waiting to be paid", value: mc(summary.waiting), full: m(summary.waiting), note: summary.waitingCount === 1 ? "1 invoice out" : `${summary.waitingCount} invoices out` },
+    { label: "Overdue", value: mc(summary.overdue), full: m(summary.overdue), note: late(summary.overdueCount, summary.oldestLate), bad: summary.overdueCount > 0 },
+    { label: "Paid all time", value: mc(summary.allTime), full: m(summary.allTime), note: summary.since ? `since ${niceDate(summary.since)}` : "nothing recorded yet" },
   ];
 
   if (period) {
     const p = period;
-    const vs = (c: number | null, before: string) => c === null ? null : <><span className={cx("mr-1 rounded-full px-[7px] py-0.5 font-semibold", c >= 0 ? "bg-ok-soft text-ok" : "bg-[#FEF3F2] text-danger")}>{c >= 0 ? "+" : ""}{c}%</span> vs {before}</>;
-    const pIcons = tiles.map((x) => ({ icon: x.icon, iconBg: x.iconBg }));
-    // the words under each number, as in Figma F2
     const made = /^\d{4}-\d{2}$/.test(p.period.key) || p.period.key.endsWith("month")
       ? `made in ${p.period.label.split(" ")[0]}` : p.period.key === "3m" ? "made in the last 3 months" : p.period.key === "year" ? "made this year" : "made so far";
     tiles.splice(0, tiles.length,
-      { label: "Money in", value: m(p.moneyIn), note: vs(p.moneyChange, p.period.before) ?? "money recorded in this period", ...pIcons[0] },
-      { label: "Invoices sent", value: p.sentCount ? `${p.sentCount} · ${m(p.sentTotal)}` : "0", note: made, ...pIcons[3] },
-      { label: "Still owed", value: m(p.owed), note: p.owedCount === 1 ? "1 invoice out" : `${p.owedCount} invoices out`, ...pIcons[1] },
-      { label: "Overdue", value: m(p.overdue), note: p.overdueCount ? `${p.overdueCount === 1 ? "1 invoice" : `${p.overdueCount} invoices`} · ${p.oldestLate} ${p.oldestLate === 1 ? "day" : "days"} late` : "nothing late", bad: p.overdueCount > 0, ...pIcons[2] },
+      { label: "Money in", value: mc(p.moneyIn), full: m(p.moneyIn), change: change(p.moneyChange, p.period.before), note: "money recorded in this period" },
+      { label: "Invoices sent", value: mc(p.sentTotal), full: m(p.sentTotal), note: `${p.sentCount === 1 ? "1 invoice" : `${p.sentCount} invoices`} · ${made}` },
+      { label: "Still owed", value: mc(p.owed), full: m(p.owed), note: p.owedCount === 1 ? "1 invoice out" : `${p.owedCount} invoices out` },
+      { label: "Overdue", value: mc(p.overdue), full: m(p.overdue), note: late(p.overdueCount, p.oldestLate), bad: p.overdueCount > 0 },
     );
   }
 
@@ -121,14 +120,7 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
 
       <div className="mb-4 grid grid-cols-2 gap-3 md:gap-3.5 xl:grid-cols-4">
         {tiles.map((t) => (
-          <div key={t.label} className={cx(card, "relative p-4 md:px-[18px]")}>
-            <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden className="absolute right-4 top-4 hidden sm:block">
-              <rect width="34" height="34" rx="10" fill={t.iconBg} /><g transform="translate(5 5)">{t.icon}</g>
-            </svg>
-            <p className="text-xs font-medium text-muted">{t.label}</p>
-            <p className={cx("mt-1.5 truncate font-display text-2xl font-bold md:text-[27px] md:leading-[34px]", t.value.length > 9 && "max-sm:text-lg max-sm:leading-8", t.bad && "text-danger")}>{t.value}</p>
-            <p className={cx("mt-1.5 text-[11px]", t.bad ? "text-danger" : "text-muted")}>{t.note}</p>
-          </div>
+          <StatCard key={t.label} label={t.label} value={t.value} full={t.full} change={t.change} note={t.note} noteTone={t.bad ? "bad" : "muted"} tone={t.bad ? "bad" : undefined} />
         ))}
       </div>
       {summary.others.length > 0 && <p className="-mt-2 mb-4 text-xs text-muted">Totals are in {summary.currency === "GHS" ? "cedis" : summary.currency === "NGN" ? "naira" : "US dollars"}. Also paid in other money: {summary.others.join(", ")}.</p>}
@@ -159,7 +151,7 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
                       <ClientDot name={o.name} size={30} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] font-semibold">{o.name}</span>
-                        <span className={cx("block text-[11px]", o.late ? "text-danger" : "text-muted")}>{o.when}</span>
+                        <span className={cx("block text-xs", o.late ? "text-danger" : "text-muted")}>{o.when}</span>
                       </span>
                       <span className="text-[13px] font-semibold">{m(o.amount)}</span>
                     </Link>
@@ -215,16 +207,16 @@ function MoneyCharts({ summary, period }: { summary: Summary; period?: PeriodSum
         <h2 className="text-[15px] font-semibold">Where your money stands</h2>
         <div className="flex items-center gap-4">
           <svg width="120" height="120" viewBox="0 0 120 120" className="shrink-0" aria-hidden>
-            <circle cx="60" cy="60" r={r} fill="none" stroke="#EEEDE7" strokeWidth="16" />
+            <circle cx="60" cy="60" r={r} fill="none" stroke="#F2F4F7" strokeWidth="16" />
             {arcs}
-            <text x="60" y="58" textAnchor="middle" className="font-display" fontWeight="700" fontSize="17" fill="#14130F">{paidPct}%</text>
-            <text x="60" y="74" textAnchor="middle" fontSize="10" fill="#6B6A63">paid</text>
+            <text x="60" y="58" textAnchor="middle" className="font-display" fontWeight="700" fontSize="17" fill="#181D27">{paidPct}%</text>
+            <text x="60" y="74" textAnchor="middle" fontSize="10" fill="#535862">paid</text>
           </svg>
           <ul className="flex flex-col gap-2.5">
             {parts.map(([k, v, c]) => (
               <li key={k} className="flex items-center gap-2">
                 <i className="block h-2 w-2 shrink-0 rounded-full" style={{ background: c }} />
-                <span><span className="block text-[11px] font-medium text-muted">{k}</span><span className="block font-display text-sm font-bold">{m(v)}</span></span>
+                <span><span className="block text-xs font-medium text-muted">{k}</span><span className="block font-display text-sm font-bold">{m(v)}</span></span>
               </li>
             ))}
           </ul>

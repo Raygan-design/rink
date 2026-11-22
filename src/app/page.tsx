@@ -16,13 +16,13 @@ export default function Landing() {
   const hero = authSample();
   const editor = authSample();
   return (
-    <main className="overflow-x-clip bg-app">
+    <main className="overflow-x-clip bg-surface">
       <MarketingNav page="landing" />
       <Hero sample={hero} />
       <BuiltFor />
-      <Everything />
+      <div className="bg-app"><Everything /></div>
       <LinkInBio sample={editor} />
-      <Invoicing />
+      <div className="bg-app"><Invoicing /></div>
       <Pricing />
       <Questions />
       <FinalCall />

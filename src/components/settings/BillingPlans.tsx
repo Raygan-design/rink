@@ -20,7 +20,7 @@ export function BillingPlans({ mode = "settings", currency = "GHS", narrow }: { 
               <button key={n} type="button" onClick={() => setYearly(v)}
                 className={cx("flex items-center gap-2 rounded-[10px] px-[18px] py-2.5 text-sm font-semibold", yearly === v ? "bg-ink text-white" : "text-muted")}>
                 {n}
-                {v && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-white">Save up to {best}%</span>}
+                {v && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-white">Save up to {best}%</span>}
               </button>
             ))}
           </div>
@@ -29,7 +29,7 @@ export function BillingPlans({ mode = "settings", currency = "GHS", narrow }: { 
             <div className="inline-flex rounded-xl bg-subtle p-1" role="group" aria-label="Billing period">
               {([[false, "Monthly"], [true, `Yearly · save up to ${best}%`]] as const).map(([v, n]) => (
                 <button key={n} type="button" onClick={() => setYearly(v)}
-                  className={cx("rounded-lg px-4 py-2 text-[13px]", yearly === v ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted")}>{n}</button>
+                  className={cx("rounded-lg px-4 py-2 text-[13px]", yearly === v ? "bg-surface font-semibold" : "font-medium text-muted")}>{n}</button>
               ))}
             </div>
             <p className="text-xs text-muted">Prices in {CURRENCIES[currency].label} ({CURRENCIES[currency].symbol}). Cancel any time.</p>
@@ -45,16 +45,16 @@ export function BillingPlans({ mode = "settings", currency = "GHS", narrow }: { 
               <div className="flex h-8 items-center justify-between"><h3 className="font-display text-xl font-bold">{p.name}</h3>{p.hot && <Chip>Most popular</Chip>}</div>
               <p className={cx("font-display font-bold", pub ? "mt-3 text-[44px] leading-none" : "mt-4 text-4xl")}>{priceLabel(p, currency, yearly)}</p>
               <p className={cx("text-xs", dark ? "text-white/60" : "text-muted")}>{p.key === "free" ? "forever" : yearly ? "/ month, billed yearly" : "/ month, billed monthly"}</p>
-              <p className={cx("mt-1 h-4 text-[11px] font-semibold", dark ? "text-[#FFB4A3]" : "text-accent")}>
+              <p className={cx("mt-1 h-4 text-xs font-semibold", dark ? "text-[#FFB4A3]" : "text-accent")}>
                 {p.key === "free" ? "" : yearly ? `${priceLabel(p, currency, false)} billed monthly` : `${priceLabel(p, currency, true)} / month if billed yearly`}
               </p>
               <ul className="mt-4 flex-1 space-y-2 text-[13px]">
                 {p.lead && <li className={cx("text-xs font-semibold", dark ? "text-white/60" : "text-muted")}>{p.lead}</li>}
                 {p.features.map((f) => (
                   <li key={f.t} className="flex items-start gap-2">
-                    <span className={cx("mt-px", dark ? "text-accent" : "text-ok")}>✓</span>
+                    <span className={cx("mt-px", dark ? "text-accent" : "text-ok-ink")}>✓</span>
                     <span className="flex-1">{f.t}</span>
-                    {f.soon && <span className={cx("rounded-md px-1.5 py-0.5 text-[9px] font-semibold", dark ? "bg-white/15" : "bg-subtle text-muted")}>Soon</span>}
+                    {f.soon && <span className={cx("rounded-md px-1.5 py-0.5 text-xs font-semibold", dark ? "bg-white/15" : "bg-subtle text-muted")}>Soon</span>}
                   </li>
                 ))}
               </ul>

@@ -203,7 +203,7 @@ export function InvoiceEditor({
 
       <div className="flex flex-col lg:min-h-0 lg:flex-1 lg:flex-row">
         {/* canvas: the invoice itself */}
-        <div className={cx("bg-[#ECEAE3] px-4 pb-8 pt-5 lg:flex-1 lg:overflow-y-auto lg:pb-10", !showPaper && "max-lg:hidden", showPaper && "max-lg:min-h-[calc(100dvh-61px)]")}>
+        <div className={cx("bg-[#F2F4F7] px-4 pb-8 pt-5 lg:flex-1 lg:overflow-y-auto lg:pb-10", !showPaper && "max-lg:hidden", showPaper && "max-lg:min-h-[calc(100dvh-61px)]")}>
           <p className="mb-3.5 text-center text-xs text-muted"><span className="hidden lg:inline">{STEPS[step - 1].hint}</span><span className="lg:hidden">This is what your client will see</span></p>
           <div className="relative mx-auto w-full max-w-[520px]">{paper}</div>
           <button type="button" onClick={() => setShowPaper(false)} className="mx-auto mt-4 flex items-center gap-1.5 rounded-full bg-ink px-5 py-3 text-sm font-semibold text-white lg:hidden"><Pencil size={15} /> Back to editing</button>
@@ -251,7 +251,7 @@ export function InvoiceEditor({
 
 function SaveStatus({ status, error }: { status: Status; error: string }) {
   if (status === "saving") return <span className="hidden items-center gap-1.5 text-xs font-medium text-muted sm:inline-flex"><Loader2 size={14} className="animate-spin" /> Saving…</span>;
-  if (status === "saved") return <span className="hidden items-center gap-1.5 text-xs font-medium text-ok sm:inline-flex"><Check size={14} /> Saved</span>;
+  if (status === "saved") return <span className="hidden items-center gap-1.5 text-xs font-medium text-ok-ink sm:inline-flex"><Check size={14} /> Saved</span>;
   if (status === "error") return <span role="alert" className="max-w-[40vw] truncate text-xs font-medium text-danger">Couldn’t save: {error}</span>;
   return null;
 }
@@ -263,8 +263,8 @@ function StepTabs({ step, onStep }: { step: Step; onStep: (s: Step) => void }) {
         const on = s.n === step, done = s.n < step;
         return (
           <button key={s.n} type="button" role="tab" aria-selected={on} onClick={() => onStep(s.n)}
-            className={cx("flex flex-1 items-center justify-center gap-1.5 rounded-[9px] py-[7px] text-[13px]", on ? "bg-surface font-semibold shadow-sm" : done ? "font-medium text-ink" : "font-medium text-muted hover:text-ink")}>
-            <span className={cx("grid h-[18px] w-[18px] place-items-center rounded-full text-[10px] font-bold", done ? "bg-ok text-white" : on ? "bg-ink text-white" : "bg-line text-muted")}>
+            className={cx("flex flex-1 items-center justify-center gap-1.5 rounded-[9px] py-[7px] text-[13px]", on ? "bg-surface font-semibold" : done ? "font-medium text-ink" : "font-medium text-muted hover:text-ink")}>
+            <span className={cx("grid h-[18px] w-[18px] place-items-center rounded-full text-xs font-bold", done ? "bg-ok text-white" : on ? "bg-ink text-white" : "bg-line text-muted")}>
               {done ? <Check size={11} strokeWidth={3} /> : s.n}
             </span>
             {s.label}
@@ -315,7 +315,7 @@ function WhoStep({ inv, patch, clients, client, onClientAdded, demo }: {
             <Avatar name={client.name} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold">{client.name}</span>
-              <span className="block truncate text-[11px] text-muted">{client.email || client.phone || "No email or phone yet"}</span>
+              <span className="block truncate text-xs text-muted">{client.email || client.phone || "No email or phone yet"}</span>
             </span>
             <button type="button" onClick={() => { setPicking(true); setQ(""); }} className="rounded-[9px] border border-line bg-surface px-3 py-2.5 text-xs font-semibold hover:bg-subtle sm:px-2.5 sm:py-1.5">Change</button>
           </div>
@@ -328,16 +328,16 @@ function WhoStep({ inv, patch, clients, client, onClientAdded, demo }: {
               {client && <button type="button" aria-label="Keep the current client" onClick={() => setPicking(false)} className="text-muted hover:text-ink"><X size={15} /></button>}
             </label>
             <div className="mt-1.5 rounded-xl border border-line bg-surface p-1.5 shadow-[0_6px_16px_rgba(0,0,0,0.06)]">
-              {found.length > 0 && <p className="px-2 pb-1 pt-1.5 text-[11px] font-medium text-muted">Your clients</p>}
+              {found.length > 0 && <p className="px-2 pb-1 pt-1.5 text-xs font-medium text-muted">Your clients</p>}
               {found.map((c) => (
                 <button key={c.id} type="button" onClick={() => { patch({ client_id: c.id }, 0); setPicking(false); }}
                   className={cx("flex w-full items-center gap-2.5 rounded-[9px] p-2 text-left", c.id === inv.client_id ? "bg-subtle" : "row-tap")}>
                   <Avatar name={c.name} size={30} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-semibold">{c.name}</span>
-                    <span className="block truncate text-[11px] text-muted">{c.email || c.phone}</span>
+                    <span className="block truncate text-xs text-muted">{c.email || c.phone}</span>
                   </span>
-                  <span className="shrink-0 text-[11px] text-muted">{c.invoices === 1 ? "1 invoice" : `${c.invoices} invoices`}</span>
+                  <span className="shrink-0 text-xs text-muted">{c.invoices === 1 ? "1 invoice" : `${c.invoices} invoices`}</span>
                 </button>
               ))}
               {found.length === 0 && !q.trim() && <p className="px-2 py-2 text-xs text-muted">Type their name. You only do this once: next time you just pick them.</p>}
@@ -358,7 +358,7 @@ function WhoStep({ inv, patch, clients, client, onClientAdded, demo }: {
                 </div>
               )}
             </div>
-            <p className="mt-1.5 text-[11px] text-muted">New clients are saved, so next time you just pick them.</p>
+            <p className="mt-1.5 text-xs text-muted">New clients are saved, so next time you just pick them.</p>
           </div>
         )}
       </div>
@@ -410,7 +410,7 @@ function WhatStep({ inv, patch, total, deposit }: { inv: Edit; patch: (p: Partia
           <li key={it.id} className="space-y-2 rounded-xl bg-app p-3">
             <div className="flex items-center gap-1.5">
               <span className="min-w-0 flex-1">
-                <span className="mb-1 block text-[11px] font-medium text-muted">Line {i + 1}</span>
+                <span className="mb-1 block text-xs font-medium text-muted">Line {i + 1}</span>
                 <input value={it.title} onChange={(e) => edit(it.id, { title: e.target.value })} placeholder="What did you do?" aria-label="What you did"
                   className={cx(field, "w-full font-semibold placeholder:font-normal")} />
               </span>
@@ -476,7 +476,7 @@ function Switch({ title, sub, on, onChange, children }: { title: string; sub: st
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2.5">
-        <span className="min-w-0 flex-1"><span className="block text-[13px] font-semibold">{title}</span><span className="block text-[11px] text-muted">{sub}</span></span>
+        <span className="min-w-0 flex-1"><span className="block text-[13px] font-semibold">{title}</span><span className="block text-xs text-muted">{sub}</span></span>
         <Toggle on={on} onChange={onChange} label={title} />
       </div>
       {children}
@@ -503,7 +503,7 @@ function PayStep({ inv, patch, pay, setPay }: { inv: Edit; patch: (p: Partial<Ed
     <>
       <div>
         <p className="text-[13px] font-semibold">Ways to pay you</p>
-        <p className="text-[11px] text-muted">Add as many as you like. Switch on the ones for this invoice.</p>
+        <p className="text-xs text-muted">Add as many as you like. Switch on the ones for this invoice.</p>
       </div>
       <ul className="space-y-2">
         {pay.map((m) => {
@@ -515,7 +515,7 @@ function PayStep({ inv, patch, pay, setPay }: { inv: Edit; patch: (p: Partial<Ed
                 <span className={cx("grid h-8 w-8 shrink-0 place-items-center rounded-[9px]", on ? "bg-accent-soft text-accent" : "bg-subtle text-muted")}><Icon size={16} /></span>
                 <button type="button" onClick={() => setOpen(open === m.id ? null : m.id)} className="min-w-0 flex-1 text-left">
                   <span className={cx("block truncate text-[13px] font-semibold", !on && "text-muted")}>{m.label || "Untitled"}</span>
-                  <span className="block truncate text-[11px] text-muted">{m.details || "Tap to add the details"}</span>
+                  <span className="block truncate text-xs text-muted">{m.details || "Tap to add the details"}</span>
                 </button>
                 <Toggle on={on} onChange={(v) => toggle(m.id, v)} label={`Show ${m.label} on this invoice`} />
               </div>
@@ -540,7 +540,7 @@ function PayStep({ inv, patch, pay, setPay }: { inv: Edit; patch: (p: Partial<Ed
         <Plus size={15} /> Add a way to pay
       </button>
       <div className="flex flex-wrap gap-1.5">
-        {PAY_KINDS.map((k) => <button key={k.value} type="button" onClick={() => add(k.value)} className="rounded-full bg-app px-2.5 py-1 text-[11px] font-medium text-muted hover:bg-subtle hover:text-ink">{k.label}</button>)}
+        {PAY_KINDS.map((k) => <button key={k.value} type="button" onClick={() => add(k.value)} className="rounded-full bg-app px-2.5 py-1 text-xs font-medium text-muted hover:bg-subtle hover:text-ink">{k.label}</button>)}
       </div>
       <label className="block pt-1"><span className={label}>Note at the bottom</span>
         <textarea value={inv.note} onChange={(e) => patch({ note: e.target.value })} maxLength={500} rows={2} placeholder="Thank you! Please use the invoice number as the reference."
@@ -568,7 +568,7 @@ function LookStep({ look, setLook, tagline, setTagline, avatar, demo, track }: {
     setBusy(false);
     if (r.ok && "url" in r) set({ logo: r.url }, 0);
   };
-  const thumbBand: Record<InvoiceLook["template"], string> = { clean: "#FFFFFF", bold: look.colour, classic: "#14130F" };
+  const thumbBand: Record<InvoiceLook["template"], string> = { clean: "#FFFFFF", bold: look.colour, classic: "#181D27" };
 
   return (
     <>
@@ -607,7 +607,7 @@ function LookStep({ look, setLook, tagline, setTagline, avatar, demo, track }: {
               </button>
               {look.logo && <button type="button" onClick={() => set({ logo: "" }, 0)} className="rounded-[10px] px-2.5 py-2 text-xs font-semibold text-muted hover:text-ink">Remove</button>}
             </span>
-            <span className="block text-[11px] text-muted">{look.logo ? "Shown at the top of every invoice." : "Or we use your page picture."}</span>
+            <span className="block text-xs text-muted">{look.logo ? "Shown at the top of every invoice." : "Or we use your page picture."}</span>
           </span>
           <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />
         </div>
@@ -641,7 +641,7 @@ function LookStep({ look, setLook, tagline, setTagline, avatar, demo, track }: {
         <div className="flex items-center gap-2.5"><span className="flex-1 text-[13px] font-semibold">Show a PAID stamp once it is paid</span><Toggle on={look.stamp} onChange={(v) => set({ stamp: v }, 0)} label="Show a paid stamp" /></div>
         <div className="flex items-center gap-2.5"><span className="flex-1 text-[13px] font-semibold">Let them download a PDF</span><Toggle on={look.pdf} onChange={(v) => set({ pdf: v }, 0)} label="Let them download a PDF" /></div>
       </div>
-      <p className="text-[11px] text-muted">This look is kept for every invoice you make.</p>
+      <p className="text-xs text-muted">This look is kept for every invoice you make.</p>
     </>
   );
 }

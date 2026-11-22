@@ -86,7 +86,7 @@ export function SocialsEditor({ socials, onChange, bare, onMakeCard, editAsk }: 
           <li><button type="button" onClick={() => { setAdding(true); setEditing(null); }} className="flex min-h-9 items-center gap-1 rounded-full bg-subtle px-3 text-xs font-semibold hover:bg-line"><Plus size={13} /> Add</button></li>
         )}
       </ul>
-      {socials.length > 1 && <p className="mt-2 text-[11px] text-muted">Tap an icon to change it. Drag to move it (hold it first on a phone).</p>}
+      {socials.length > 1 && <p className="mt-2 text-xs text-muted">Tap an icon to change it. Drag to move it (hold it first on a phone).</p>}
 
       {editing !== null && socials[editing] && (
         <IconForm key={`e${editing}`} start={socials[editing]} submitLabel="Save"
@@ -142,7 +142,7 @@ function IconForm({ start, submitLabel, onSubmit, onCancel, extra }: {
           onValue={(v) => { setValue(v); setErr(""); const hit = detectPlatform(v); if (hit && hit.key !== platform) setPlatform(hit.key); }} />
       </div>
       <div className="flex items-center gap-2">
-        <p className="min-w-0 flex-1 text-[11px] text-muted">Pick the app and type your name on it, or paste the whole link.</p>
+        <p className="min-w-0 flex-1 text-xs text-muted">Pick the app and type your name on it, or paste the whole link.</p>
         <button type="button" onClick={onCancel} className="h-9 shrink-0 rounded-xl px-3 text-[13px] font-semibold text-muted hover:bg-surface hover:text-ink">Cancel</button>
         <button disabled={!value.trim()} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-ink px-3.5 text-[13px] font-semibold text-white disabled:opacity-40">
           {submitLabel === "Add" && <Plus size={14} />}{submitLabel}
@@ -162,7 +162,7 @@ export function ShareModal({ url, name, onClose, title = "Share your page", tip 
   const [qr, setQr] = useState("");
   useEffect(() => {
     let live = true;
-    QRCode.toDataURL(url, { margin: 1, width: 560, color: { dark: "#14130F", light: "#FFFFFF" } }).then((d) => { if (live) setQr(d); }).catch(() => {});
+    QRCode.toDataURL(url, { margin: 1, width: 560, color: { dark: "#181D27", light: "#FFFFFF" } }).then((d) => { if (live) setQr(d); }).catch(() => {});
     return () => { live = false; };
   }, [url]);
   const file = (name || "page").toLowerCase().replace(/[^a-z0-9]+/g, "-");
@@ -172,12 +172,12 @@ export function ShareModal({ url, name, onClose, title = "Share your page", tip 
   const story = async () => {
     const c = document.createElement("canvas"); c.width = 1080; c.height = 1920;
     const g = c.getContext("2d"); if (!g) return;
-    g.fillStyle = "#FFE9E3"; g.fillRect(0, 0, 1080, 1920);
-    const img = new Image(); img.src = await QRCode.toDataURL(url, { margin: 2, width: 640, color: { dark: "#14130F", light: "#FFFFFF" } });
+    g.fillStyle = "#FFF1EC"; g.fillRect(0, 0, 1080, 1920);
+    const img = new Image(); img.src = await QRCode.toDataURL(url, { margin: 2, width: 640, color: { dark: "#181D27", light: "#FFFFFF" } });
     await img.decode();
     g.fillStyle = "#FFFFFF"; g.beginPath(); g.roundRect(180, 520, 720, 720, 48); g.fill();
     g.drawImage(img, 220, 560, 640, 640);
-    g.fillStyle = "#14130F"; g.textAlign = "center";
+    g.fillStyle = "#181D27"; g.textAlign = "center";
     g.font = "bold 72px sans-serif"; g.fillText(name || shown, 540, 400);
     g.font = "600 56px sans-serif"; g.fillStyle = "#FF5A36"; g.fillText(shown, 540, 1360);
     const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = `${file}-story.png`; a.click();
@@ -238,8 +238,8 @@ export function ShareModal({ url, name, onClose, title = "Share your page", tip 
                 <li key={k} className="flex items-center gap-2.5 rounded-xl bg-app px-2.5 py-2.5">
                   <BrandTile k={k} size={26} radius={7} />
                   <span className="min-w-0 flex-1 text-[13px] font-medium">{label}</span>
-                  <span className="truncate text-xs font-semibold text-[#C2371A]">{link.replace(/^https?:\/\//, "")}</span>
-                  <CopyButton text={link} className="inline-flex shrink-0 rounded-md p-1 text-[#C2371A] hover:bg-subtle" />
+                  <span className="truncate text-xs font-semibold text-[#FF5A36]">{link.replace(/^https?:\/\//, "")}</span>
+                  <CopyButton text={link} className="inline-flex shrink-0 rounded-md p-1 text-[#FF5A36] hover:bg-subtle" />
                 </li>
               ))}
             </ul>

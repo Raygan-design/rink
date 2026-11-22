@@ -96,7 +96,7 @@ export function MarkPaid({ info, onClose, demo }: { info: MarkPaidInfo; onClose:
         {error && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{error}</p>}
 
         <div className="flex flex-wrap items-center gap-2.5 pt-1">
-          <p className="min-w-[200px] flex-1 text-[11px] leading-relaxed text-muted">Rink does not move money. Recording it keeps your totals right.</p>
+          <p className="min-w-[200px] flex-1 text-xs leading-relaxed text-muted">Rink does not move money. Recording it keeps your totals right.</p>
           <button type="button" onClick={onClose} className="rounded-xl border border-line px-4 py-2.5 text-[13px] font-semibold hover:bg-subtle">Cancel</button>
           <button disabled={busy} className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-[13px] font-semibold text-white hover:brightness-95 disabled:opacity-60">
             {busy ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} {full ? "Mark as paid" : "Record payment"}

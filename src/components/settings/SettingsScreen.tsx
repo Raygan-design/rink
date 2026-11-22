@@ -46,7 +46,7 @@ export function SettingsScreen({ d, tab = "account", base = "/dashboard", demo, 
   };
   return (
     <DashPage demo={demo} title="Settings" max="max-w-none" lead={notice && (
-      <p role="status" className={notice === "done" ? "mb-4 rounded-2xl bg-ok-soft px-4 py-3 text-sm font-medium text-ok" : "mb-4 rounded-2xl bg-[#FFF4D6] px-4 py-3 text-sm font-medium text-[#7A5A00]"}>
+      <p role="status" className={notice === "done" ? "mb-4 rounded-2xl bg-ok-soft px-4 py-3 text-sm font-medium text-ok-ink" : "mb-4 rounded-2xl bg-[#FFF4D6] px-4 py-3 text-sm font-medium text-[#7A5A00]"}>
         {notice === "done" ? "Your email is changed. Use the new one to log in from now on." : "Half done: open the link we sent to your other email too, and the change is finished."}
       </p>
     )}>
@@ -77,7 +77,7 @@ export function SettingsScreen({ d, tab = "account", base = "/dashboard", demo, 
               <section className="flex flex-col gap-3.5 rounded-[20px] border border-line bg-surface p-5">
                 <div className="flex items-center gap-2">
                   <h2 className="text-base font-semibold leading-[19px]">How you pay</h2>
-                  <span className="rounded-full bg-accent-soft px-2 py-[3px] text-[11px] font-semibold leading-[13px] text-[#C2371A]">With paid plans</span>
+                  <span className="rounded-full bg-accent-soft px-2 py-[3px] text-xs font-semibold leading-[13px] text-[#FF5A36]">With paid plans</span>
                 </div>
                 {([["Mobile money", "MTN MoMo, Telecel Cash, AirtelTigo Money"], ["Card", "Visa and Mastercard"], ["Money", `${CURRENCIES[d.currency].symbol} ${CURRENCIES[d.currency].label.split(" ").pop()} · changes with your country`]] as const).map(([k, v]) => (
                   <p key={k} className="flex items-center gap-3 py-1 text-[13px]"><span className="font-semibold">{k}</span><span className="ml-auto text-right text-muted">{v}</span></p>
@@ -96,18 +96,18 @@ export function SettingsScreen({ d, tab = "account", base = "/dashboard", demo, 
             <section className="flex flex-col gap-3.5 rounded-[20px] border border-line bg-surface p-5">
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-semibold leading-[19px]">Your own domain</h2>
-                <span className="rounded-full bg-accent-soft px-2 py-[3px] text-[11px] font-semibold leading-[13px] text-[#C2371A]">Pro · soon</span>
+                <span className="rounded-full bg-accent-soft px-2 py-[3px] text-xs font-semibold leading-[13px] text-[#FF5A36]">Pro · soon</span>
               </div>
               <p className="text-[13px] text-muted">Use {d.domainIdea} instead of {link}. We will walk you through it step by step.</p>
               <div className="flex items-center gap-2.5">
-                <input disabled placeholder={d.domainIdea} aria-label="Your domain" className="min-w-0 flex-1 rounded-xl border border-line bg-app px-3 py-2.5 text-sm placeholder:text-[#A3A198]" />
+                <input disabled placeholder={d.domainIdea} aria-label="Your domain" className="min-w-0 flex-1 rounded-xl border border-line bg-app px-3 py-2.5 text-sm placeholder:text-[#717680]" />
                 <button type="button" disabled className="rounded-[10px] bg-ink px-3.5 py-2.5 text-[13px] font-semibold text-white opacity-40">Connect</button>
               </div>
               <div className="flex flex-col gap-3 rounded-[14px] bg-app p-4">
                 <p className="text-[13px] font-semibold">How it works</p>
                 {[["Type the domain you own", `Like ${d.domainIdea} or links.${d.domainIdea}.`], ["Add two records where you bought it", "We show you exactly what to copy. It takes five minutes."], ["We connect it and keep it secure", `Your page opens on your domain. ${link} keeps working too.`]].map(([t, x], i) => (
                   <div key={t} className="flex gap-3">
-                    <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-ink font-display text-[11px] font-bold text-white">{i + 1}</span>
+                    <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-ink font-display text-xs font-bold text-white">{i + 1}</span>
                     <span><span className="block text-[13px] font-semibold">{t}</span><span className="block text-xs text-muted">{x}</span></span>
                   </div>
                 ))}

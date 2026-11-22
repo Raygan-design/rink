@@ -15,7 +15,7 @@ export function clientColor(name: string) {
 export function ClientDot({ name, size = 34, className }: { name: string; size?: number; className?: string }) {
   return (
     <span aria-hidden className={cx("grid shrink-0 place-items-center rounded-full font-display font-bold text-white", className)}
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.41), background: name ? clientColor(name) : "#B9B6A8" }}>
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.41), background: name ? clientColor(name) : "#D5D7DA" }}>
       {(name || "?").slice(0, 1).toUpperCase()}
     </span>
   );

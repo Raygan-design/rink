@@ -31,7 +31,7 @@ export function InsightsScreen({ d, base = "/dashboard", demo }: { d: InsightsDa
           <div className="shrink-0">
             <span className="md:hidden"><RangeTabs short base={`${base}/analytics`} current={d.range} maxDays={d.maxDays} /></span>
             <span className="hidden md:block"><RangeTabs base={`${base}/analytics`} current={d.range} maxDays={d.maxDays} /></span>
-            <p className="mt-1.5 text-[11px] text-muted md:text-right">Compared with {words.before}</p>
+            <p className="mt-1.5 text-xs text-muted md:text-right">Compared with {words.before}</p>
           </div>
         </div>
 
@@ -68,7 +68,7 @@ function TopCards({ d, base, q }: { d: InsightsData; base: string; q: string }) 
         <p className="border-t border-line py-4 text-[13px] text-muted">No taps yet. When people tap your cards, the most tapped show here.</p>
       ) : (
         <div className="mt-1">
-          <div className="hidden grid-cols-[minmax(0,1fr)_120px_56px_16px] items-center gap-3 border-b border-line pb-2 text-[11px] font-medium text-muted md:grid">
+          <div className="hidden grid-cols-[minmax(0,1fr)_120px_56px_16px] items-center gap-3 border-b border-line pb-2 text-xs font-medium text-muted md:grid">
             <span>Card</span><span>Share of taps</span><span className="text-right">Taps</span><span />
           </div>
           {d.top.map((l) => {
@@ -83,10 +83,10 @@ function TopCards({ d, base, q }: { d: InsightsData; base: string; q: string }) 
                 </span>
                 <span className="hidden items-center gap-2 md:flex">
                   <span className="h-1.5 flex-1 rounded-full bg-subtle"><i className="block h-full rounded-full bg-accent" style={{ width: `${Math.max(3, share)}%` }} /></span>
-                  <span className="w-8 text-right text-[11px] text-muted">{share}%</span>
+                  <span className="w-8 text-right text-xs text-muted">{share}%</span>
                 </span>
                 <span className="text-right font-display text-[15px] font-bold">{fmtNumber(l.taps)}</span>
-                <ChevronRight size={15} className="row-chev text-[#A3A198]" />
+                <ChevronRight size={15} className="row-chev text-[#717680]" />
               </Link>
             );
           })}
@@ -96,7 +96,7 @@ function TopCards({ d, base, q }: { d: InsightsData; base: string; q: string }) 
   );
 }
 
-const RING = ["#FF5A36", "#14130F", "#FFA48C", "#A3A198", "#E2E0D8"];
+const RING = ["#FF5A36", "#181D27", "#FFA48C", "#717680", "#E9EAEB"];
 
 /** Where visits came from, as a ring with its legend. */
 function Sources({ rows, visits }: { rows: BarRow[]; visits: number }) {
@@ -108,7 +108,7 @@ function Sources({ rows, visits }: { rows: BarRow[]; visits: number }) {
       {rows.length === 0 ? <p className="py-2 text-[13px] text-muted">Nothing yet.</p> : (
         <div className="flex items-center gap-5">
           <svg width="128" height="128" viewBox="0 0 120 120" className="shrink-0" aria-hidden>
-            <circle cx="60" cy="60" r={r} fill="none" stroke="#EEEDE7" strokeWidth="16" />
+            <circle cx="60" cy="60" r={r} fill="none" stroke="#F2F4F7" strokeWidth="16" />
             {rows.map((x, i) => {
               const len = (x.pct / total) * C;
               const el = <circle key={x.label} cx="60" cy="60" r={r} fill="none" stroke={RING[i % RING.length]} strokeWidth="16"
@@ -116,8 +116,8 @@ function Sources({ rows, visits }: { rows: BarRow[]; visits: number }) {
               at += len;
               return el;
             })}
-            <text x="60" y="58" textAnchor="middle" className="font-display" fontWeight="700" fontSize="18" fill="#14130F">{fmtNumber(visits)}</text>
-            <text x="60" y="73" textAnchor="middle" fontSize="10" fill="#6B6A63">visits</text>
+            <text x="60" y="58" textAnchor="middle" className="font-display" fontWeight="700" fontSize="18" fill="#181D27">{fmtNumber(visits)}</text>
+            <text x="60" y="73" textAnchor="middle" fontSize="10" fill="#535862">visits</text>
           </svg>
           <ul className="flex min-w-0 flex-1 flex-col gap-2.5">
             {rows.map((x, i) => (
