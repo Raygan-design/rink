@@ -15,6 +15,9 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // logging out clears the login itself; refreshing it here could hand the cookies straight back
+  if (request.nextUrl.pathname === "/auth/signout") return NextResponse.next();
+
   const { response, user, configured } = await updateSession(request);
   if (!configured) return response;
 

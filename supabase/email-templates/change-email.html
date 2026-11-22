@@ -1,11 +1,12 @@
-<!-- Paste into Supabase → Authentication → Emails → Templates (see README.md here). -->
-<div style="background:#F6F5F1;padding:32px 16px;font-family:Inter,Helvetica,Arial,sans-serif;color:#14130F">
-  <div style="max-width:480px;margin:0 auto;background:#FFFFFF;border-radius:20px;padding:32px 28px">
+<!-- Paste into Supabase → Authentication → Emails → Templates → "Change Email Address" (see README.md here).
+     It shows a 6-digit code. The person types it into Rink's "Change your email" window. -->
+<div style="background:#F9FAFB;padding:32px 16px;font-family:Inter,Helvetica,Arial,sans-serif;color:#181D27">
+  <div style="max-width:480px;margin:0 auto;background:#FFFFFF;border:1px solid #E9EAEB;border-radius:20px;padding:32px 28px">
     <p style="margin:0 0 24px;font-size:22px;font-weight:800;letter-spacing:-0.5px;color:#FF5A36">rink</p>
-    <h1 style="margin:0 0 10px;font-size:22px;line-height:1.25;color:#14130F">Confirm your new email</h1>
-    <p style="margin:0 0 24px;font-size:15px;line-height:1.55;color:#4A4943">You asked to use <b>{{ .NewEmail }}</b> to log in to Rink instead of <b>{{ .Email }}</b>. Tap the button to confirm it.</p>
-    <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email_change&next=/dashboard/settings?changed=email" style="display:inline-block;background:#FF5A36;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:15px;padding:13px 22px;border-radius:12px">Confirm my new email</a>
-    <p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#6B6A63">If you didn't ask for this, ignore this email and nothing changes. The link works for 24 hours.</p>
+    <h1 style="margin:0 0 10px;font-size:22px;line-height:1.25;color:#181D27">Your code to change your email</h1>
+    <p style="margin:0 0 20px;font-size:15px;line-height:1.55;color:#535862">You asked to use <b>{{ .NewEmail }}</b> to log in to Rink. Type this code in Rink to finish:</p>
+    <p style="margin:0 0 24px;text-align:center;font-size:36px;font-weight:800;letter-spacing:10px;color:#181D27;background:#F9FAFB;border:1px solid #E9EAEB;border-radius:14px;padding:18px 0">{{ .Token }}</p>
+    <p style="margin:0;font-size:13px;line-height:1.5;color:#717680">The code works for a short time. If you didn't ask for this, ignore this email and nothing changes. Never share this code with anyone.</p>
   </div>
-  <p style="max-width:480px;margin:16px auto 0;text-align:center;font-size:12px;color:#A3A198">Rink · rinkbio.com</p>
+  <p style="max-width:480px;margin:16px auto 0;text-align:center;font-size:12px;color:#717680">Rink · rinkbio.com</p>
 </div>

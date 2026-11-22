@@ -11,7 +11,7 @@ import { linkClient, linkTo } from "@/lib/supabase/links";
 import { createClient } from "@/lib/supabase/server";
 
 /** `sent`: the email a change link just went to */
-export interface SettingsState { error?: string; message?: string; sent?: string }
+export interface SettingsState { error?: string; message?: string; sent?: string; /** the email that is now on the account */ changed?: string }
 
 export async function saveName(_: SettingsState, formData: FormData): Promise<SettingsState> {
   const { supabase, page } = await requirePage();
@@ -100,7 +100,33 @@ export async function changeEmail(_: SettingsState, formData: FormData): Promise
   return { message: `We sent a link to ${maskEmail(email)}.`, sent: email };
 }
 
-/** Send the change-email link again, to the email that's waiting. */
+/**
+ * The second step of changing email: the 6-digit code that went to the new
+ * address. It is checked against the email that is waiting on this account
+ * (never one the browser sends), and the email changes the moment it is right.
+ * Needs "Secure email change" switched off in Supabase, so the new address is
+ * the only one that has to be confirmed (see supabase/email-templates/README.md).
+ */
+export async function verifyEmailCode(_: SettingsState, formData: FormData): Promise<SettingsState> {
+  const { user } = await requirePage();
+  const code = String(formData.get("code") ?? "").replace(/\D/g, "");
+  if (code.length !== 6) return { error: "Type the 6 numbers from the email." };
+  const waiting = user.new_email;
+  if (!waiting) return { error: "There's no change waiting. Start again." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.verifyOtp({ email: waiting, token: code, type: "email_change" });
+  if (error) {
+    if (/rate|too many|seconds|security purposes/i.test(error.message)) return { error: "Too many tries. Please wait a minute and try again." };
+    if (/expired|invalid|not found|incorrect/i.test(error.message)) return { error: "That code isn't right, or it has run out. Check it, or send a new one." };
+    return { error: error.message };
+  }
+  // with "Secure email change" on, the new address alone isn't enough: nothing has changed yet
+  if (!data.session && data.user?.email !== waiting) return { error: "Almost: your account also wants a code from your old email. Please contact support." };
+  revalidatePath("/dashboard", "layout");
+  return { message: "Your email is changed.", changed: waiting };
+}
+
+/** Send a fresh code to the email that's waiting (the old one stops working). */
 export async function resendEmailChange(): Promise<SettingsState> {
   const { user } = await requirePage();
   const waiting = user.new_email;

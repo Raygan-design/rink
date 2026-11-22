@@ -7,7 +7,7 @@ Supabase → Authentication → Emails → Templates
 
 | Template in Supabase   | File                  | Subject to use                |
 |------------------------|-----------------------|-------------------------------|
-| Change Email Address   | `change-email.html`   | Confirm your new Rink email   |
+| Change Email Address   | `change-email.html`   | Your Rink code                |
 | Confirm signup         | `confirm-signup.html` | Confirm your Rink email       |
 | Reset Password         | `reset-password.html` | Set a new Rink password       |
 
@@ -23,8 +23,23 @@ Also check: Authentication → URL Configuration → Redirect URLs includes
 `https://rinkbio.com/**` (or at least `https://rinkbio.com/auth/confirm` and
 `https://rinkbio.com/auth/callback**`), and Site URL is `https://rinkbio.com`.
 
-With "Secure email change" on (Authentication → Providers → Email), Supabase
-sends the change link to both the old and the new address, and both must be
-opened. Settings explains that when only one has been opened. Changing email
-now asks for the password first, so you can turn "Secure email change" off and
-only the new address needs its link opened (simpler for people).
+## Changing email: a 6-digit code to the new address
+
+Changing email works like this: the person types the new email and their
+password in Settings, Rink emails a 6-digit code to the NEW address, they type
+the code in the same window, and the email changes. The old address is not asked
+to confirm anything.
+
+Two settings in Supabase make that work. Do both before this ships:
+
+1. **Authentication → Providers → Email → turn OFF "Secure email change".**
+   With it on, Supabase also wants a code from the old address, which people who
+   changed email because they lost the old one can never give. (Rink asks for the
+   password first, so the change is still protected.)
+2. **Paste the new `change-email.html`** into the "Change Email Address" template
+   (it shows `{{ .Token }}`, the 6 numbers). Until you do, people get the old
+   link email instead; Rink still understands that link, but it is the confusing
+   flow.
+
+Optional: Authentication → Providers → Email → "Email OTP expiration" is how long
+a code works (default 1 hour). 10 minutes (600) is common.

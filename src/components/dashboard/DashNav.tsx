@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BarChart3, Check, Copy, Home, Link2, LogOut, ReceiptText, Settings, Smartphone } from "lucide-react";
-import { signOut } from "@/app/(auth)/actions";
+import { LogOutDialog } from "@/components/LogOutDialog";
 import { Logo } from "@/components/Logo";
 import { ShareModal } from "@/components/editor/extras";
 import { cx } from "@/lib/utils";
@@ -106,15 +106,15 @@ function LiveCard({ pageUrl, display, name }: { pageUrl: string; display: string
 
 /** You at the bottom of the sidebar, with a log out button (Settings is already in the list above). */
 function UserMenu({ user, demo }: { user: NavUser; demo: boolean }) {
-  const out = "ml-auto grid h-7 w-6 shrink-0 place-items-center rounded-[8px] text-muted hover:bg-app hover:text-danger";
+  const [ask, setAsk] = useState(false);
+  const out = "ml-auto grid h-9 w-9 shrink-0 place-items-center rounded-[8px] text-danger hover:bg-[#FEF3F2]";
   return (
     <div className="flex w-full items-center gap-2 px-2 pt-3">
       <Avatar user={user} />
       <span className="min-w-0 truncate text-[13px] font-semibold">{user.name}</span>
       <span className="shrink-0 rounded-full bg-app px-2 py-[3px] text-xs font-semibold text-muted">{user.plan}</span>
-      {demo
-        ? <span aria-label="Log out" title="Log out" className={out}><LogOut size={16} /></span>
-        : <form action={signOut} className="ml-auto"><button type="submit" aria-label="Log out" title="Log out" className={out}><LogOut size={16} /></button></form>}
+      <button type="button" onClick={() => setAsk(true)} aria-label="Log out" title="Log out" className={out}><LogOut size={16} /></button>
+      <LogOutDialog open={ask} onClose={() => setAsk(false)} demo={demo} />
     </div>
   );
 }

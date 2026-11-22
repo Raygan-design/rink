@@ -130,8 +130,3 @@ export async function connectGoogle() {
   if (error || !data?.url) redirect("/dashboard/settings?error=google");
   redirect(data.url);
 }
-
-export async function signOut() {
-  if (hasSupabase()) await (await createClient()).auth.signOut();
-  redirect("/");
-}

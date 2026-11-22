@@ -3,9 +3,10 @@
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { CreditCard, Globe, LogOut, Mail, User, X } from "lucide-react";
-import { connectGoogle, signOut } from "@/app/(auth)/actions";
-import { changeEmail, changePassword, deleteAccount, resendEmailChange, sendPasswordLink, type SettingsState } from "@/app/dashboard/settings/actions";
+import { Check, CreditCard, Globe, LogOut, Mail, User, X } from "lucide-react";
+import { connectGoogle } from "@/app/(auth)/actions";
+import { LogOutDialog } from "@/components/LogOutDialog";
+import { changeEmail, changePassword, deleteAccount, resendEmailChange, sendPasswordLink, verifyEmailCode, type SettingsState } from "@/app/dashboard/settings/actions";
 import { maskEmail } from "@/lib/mask";
 import { GoogleIcon } from "@/components/GoogleIcon";
 import type { Currency } from "@/lib/currency";
@@ -121,8 +122,9 @@ export function FieldRow(f: FieldProps) {
 
 /**
  * Email (Figma D6 · Change email): the row, a note while a change is waiting,
- * and "Change" opens a small window (a sheet on a phone) in two steps:
- * 1 · the new email and your password, 2 · "Check your new email" with Resend.
+ * and "Change" opens a small window (a sheet on a phone) in three steps:
+ * 1 · the new email and your password, 2 · the 6-digit code sent to the new email,
+ * 3 · "Your email is changed".
  */
 export function EmailField({ email, waiting, hasPassword, demo }: { email: string; waiting: string | null; hasPassword: boolean; demo?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -135,30 +137,39 @@ export function EmailField({ email, waiting, hasPassword, demo }: { email: strin
         <button type="button" onClick={() => setOpen(true)} className="-my-2 min-h-11 w-[52px] shrink-0 text-left text-[13px] font-semibold text-accent hover:underline sm:min-h-0">Change</button>
       </div>
       {waiting && (
-        <form action={resend} className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-[#FFF4D6] px-3 py-2 text-xs font-medium text-[#7A5A00] sm:ml-[132px]">
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-[#FFF4D6] px-3 py-2 text-xs font-medium text-[#7A5A00] sm:ml-[132px]">
           <Mail size={14} className="shrink-0" />
-          <span className="min-w-0 flex-1">Waiting for you to confirm {maskEmail(waiting)}. Open the link we sent there. You may also have one at your old email: open that one too.</span>
-          <button disabled={resending} className="font-semibold underline-offset-2 hover:underline disabled:opacity-60">{resending ? "Sending…" : "Resend"}</button>
-        </form>
+          <span className="min-w-0 flex-1">Waiting for the code we sent to {maskEmail(waiting)}.</span>
+          <button type="button" onClick={() => setOpen(true)} className="font-semibold underline-offset-2 hover:underline">Enter code</button>
+          <form action={resend}><button disabled={resending} className="font-semibold underline-offset-2 hover:underline disabled:opacity-60">{resending ? "Sending…" : "Send a new code"}</button></form>
+        </div>
       )}
       <Note s={resent} className="pt-1 sm:pl-[132px]" />
-      {open && <ChangeEmail current={email} hasPassword={hasPassword} demo={demo} onClose={() => setOpen(false)} />}
+      {open && <ChangeEmail current={email} waiting={waiting} hasPassword={hasPassword} demo={demo} onClose={() => setOpen(false)} />}
     </div>
   );
 }
 
-function ChangeEmail({ current, hasPassword, demo, onClose }: { current: string; hasPassword: boolean; demo?: boolean; onClose: () => void }) {
+function ChangeEmail({ current, waiting, hasPassword, demo, onClose }: { current: string; waiting: string | null; hasPassword: boolean; demo?: boolean; onClose: () => void }) {
   const [state, run, pending] = useActionState(async (prev: SettingsState, fd: FormData) => {
     if (demo) return { message: "Sample data", sent: String(fd.get("email") ?? "you@example.com") };
     return changeEmail(prev, fd);
   }, none);
   const [again, resend, resending] = useActionState(async (): Promise<SettingsState> => demo ? { message: "Sample data: no email was sent." } : resendEmailChange(), none);
-  const [step, setStep] = useState<"form" | "sent">("form");
+  const [checked, check, checking] = useActionState(async (prev: SettingsState, fd: FormData) => {
+    if (demo) return String(fd.get("code") ?? "").replace(/\D/g, "").length === 6 ? { message: "Sample data", changed: "you@example.com" } : { error: "Type the 6 numbers from the email." };
+    return verifyEmailCode(prev, fd);
+  }, none);
+  // a change already waiting (the window was closed): go straight to the code
+  const [step, setStep] = useState<"form" | "code" | "done">(waiting ? "code" : "form");
+  const [code, setCode] = useState("");
   const [wait, setWait] = useState(0);
   const [mounted, setMounted] = useState(false);
+  const newEmail = state.sent ?? waiting ?? "";
   useEffect(() => setMounted(true), []);
-  useEffect(() => { if (state.sent) { setStep("sent"); setWait(45); } }, [state]);
-  useEffect(() => { if (again.message) setWait(45); }, [again]);
+  useEffect(() => { if (state.sent) { setStep("code"); setCode(""); setWait(45); } }, [state]);
+  useEffect(() => { if (again.message) { setWait(45); setCode(""); } }, [again]);
+  useEffect(() => { if (checked.changed) setStep("done"); }, [checked]);
   useEffect(() => {
     if (wait <= 0) return;
     const t = window.setTimeout(() => setWait((w) => w - 1), 1000);
@@ -179,7 +190,7 @@ function ChangeEmail({ current, hasPassword, demo, onClose }: { current: string;
         <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-line sm:hidden" />
         <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-app hover:text-ink"><X size={20} /></button>
 
-        {step === "form" ? (
+        {step === "form" && (
           <form action={run} className="flex flex-col gap-4">
             <div>
               <h2 className="font-display text-[24px] font-bold leading-tight">Change your email</h2>
@@ -199,33 +210,44 @@ function ChangeEmail({ current, hasPassword, demo, onClose }: { current: string;
                 <input name="password" type="password" required autoComplete="current-password" className={input} />
               </label>
             )}
-            <p className="text-xs text-muted">We&apos;ll send a link to your new email. Your current email keeps working until you open it.</p>
+            <p className="text-xs text-muted">We&apos;ll send a 6-digit code to your new email. Nothing changes until you type it here.</p>
             {state.error && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{state.error}</p>}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button type="button" onClick={onClose} className="min-h-12 rounded-xl px-4 text-sm font-semibold text-muted hover:bg-app hover:text-ink">Cancel</button>
-              <button disabled={pending} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white disabled:opacity-60">{pending ? "Sending…" : "Send link"}</button>
+              <button disabled={pending} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white disabled:opacity-60">{pending ? "Sending…" : "Send code"}</button>
             </div>
           </form>
-        ) : (
-          <div className="flex flex-col gap-4">
+        )}
+
+        {step === "code" && (
+          <form action={check} className="flex flex-col gap-4">
             <span className="grid h-12 w-12 place-items-center rounded-full bg-accent-soft text-accent"><Mail size={22} /></span>
             <div>
-              <h2 className="font-display text-[24px] font-bold leading-tight">Check your new email</h2>
-              <p className="mt-1 text-sm text-muted">We sent a link to <b className="font-semibold text-ink">{maskEmail(state.sent ?? "")}</b>. Open it on any phone or computer to finish.</p>
+              <h2 className="font-display text-[24px] font-bold leading-tight">Type your code</h2>
+              <p className="mt-1 text-sm text-muted">We sent 6 numbers to <b className="font-semibold text-ink">{maskEmail(newEmail)}</b>. It can take a minute. Check spam too.</p>
             </div>
-            <div className="flex flex-col gap-2 rounded-xl bg-app px-3.5 py-3 text-[13px]">
-              <span className="text-muted">Didn&apos;t get it? Check spam.</span>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                <form action={resend}>
-                  <button disabled={resending || wait > 0} className="font-semibold text-accent hover:underline disabled:text-muted disabled:no-underline">
-                    {resending ? "Sending…" : wait > 0 ? `Resend in 0:${String(wait).padStart(2, "0")}` : "Resend link"}
-                  </button>
-                </form>
-                <button type="button" onClick={() => setStep("form")} className="font-semibold text-ink hover:underline">Use a different email</button>
-              </div>
-              {again.error && <p role="alert" className="text-xs font-medium text-danger">{again.error}</p>}
+            <input name="code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" pattern="[0-9]*" maxLength={6}
+              autoComplete="one-time-code" autoFocus required aria-label="6-digit code" placeholder="••••••"
+              className="h-14 w-full rounded-xl border border-line bg-surface text-center font-display text-[28px] font-bold tracking-[0.5em] outline-none placeholder:text-line focus:border-ink" />
+            {(checked.error || again.error) && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{checked.error ?? again.error}</p>}
+            <button disabled={checking || code.length < 6} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white disabled:opacity-50">{checking ? "Checking…" : "Confirm email"}</button>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
+              <span className="text-muted">Didn&apos;t get it?</span>
+              <button type="submit" formAction={resend} formNoValidate disabled={resending || wait > 0} className="font-semibold text-accent hover:underline disabled:text-muted disabled:no-underline">
+                {resending ? "Sending…" : wait > 0 ? `Send a new code in 0:${String(wait).padStart(2, "0")}` : "Send a new code"}
+              </button>
+              <button type="button" onClick={() => { setStep("form"); setCode(""); }} className="font-semibold text-ink hover:underline">Use a different email</button>
             </div>
-            <p className="text-xs text-muted">If a link also comes to your current email, open that one too.</p>
+          </form>
+        )}
+
+        {step === "done" && (
+          <div className="flex flex-col gap-4">
+            <span className="grid h-12 w-12 place-items-center rounded-full bg-ok-soft text-ok-ink"><Check size={22} strokeWidth={2.6} /></span>
+            <div>
+              <h2 className="font-display text-[24px] font-bold leading-tight">Your email is changed</h2>
+              <p className="mt-1 text-sm text-muted">From now on, log in with <b className="font-semibold text-ink">{checked.changed}</b>.</p>
+            </div>
             <button type="button" onClick={onClose} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white">Done</button>
           </div>
         )}
@@ -360,6 +382,7 @@ export function PlanCard({ plan, usage }: { plan: string; usage: Usage[] }) {
 /** Computer: the list on the left. Each item opens its own page of Settings (Figma D6, D6b, D6c). */
 export type SettingsTab = "account" | "billing" | "domain";
 export function SettingsNav({ tab, base, demo }: { tab: SettingsTab; base: string; demo?: boolean }) {
+  const [ask, setAsk] = useState(false);
   const items: { id: SettingsTab; label: string; Icon: typeof User }[] = [
     { id: "account", label: "Account", Icon: User },
     { id: "billing", label: "Plan and billing", Icon: CreditCard },
@@ -375,11 +398,10 @@ export function SettingsNav({ tab, base, demo }: { tab: SettingsTab; base: strin
           <Icon size={17} strokeWidth={1.9} className={tab === id ? "text-ink" : "text-muted"} /> {label}
         </Link>
       ))}
-      <form action={demo ? undefined : signOut} className="hidden md:block">
-        <button type={demo ? "button" : "submit"} className={cx(item, "font-medium text-danger hover:bg-[#FEF3F2]")}>
-          <LogOut size={17} strokeWidth={1.9} /> Log out
-        </button>
-      </form>
+      <button type="button" onClick={() => setAsk(true)} className={cx(item, "hidden font-medium text-danger hover:bg-[#FEF3F2] md:flex")}>
+        <LogOut size={17} strokeWidth={1.9} /> Log out
+      </button>
+      <LogOutDialog open={ask} onClose={() => setAsk(false)} demo={demo} />
     </nav>
   );
 }
@@ -433,12 +455,14 @@ export function PlansGrid({ currency, current }: { currency: Currency; current: 
   );
 }
 
-/** Phone: Log out, as a list row. */
+/** Phone: Log out, as a red list row (asks first). */
 export function LogOutItem({ demo }: { demo?: boolean }) {
+  const [ask, setAsk] = useState(false);
   return (
-    <form action={demo ? undefined : signOut}>
-      <button type={demo ? "button" : "submit"} className="block w-full px-4 py-3.5 text-left text-sm font-semibold">Log out</button>
-    </form>
+    <>
+      <button type="button" onClick={() => setAsk(true)} className="block min-h-12 w-full px-4 py-3.5 text-left text-sm font-semibold text-danger">Log out</button>
+      <LogOutDialog open={ask} onClose={() => setAsk(false)} demo={demo} />
+    </>
   );
 }
 
