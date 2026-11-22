@@ -68,6 +68,8 @@ export interface PageRow {
   id: string;
   owner: string;
   username: string;
+  /** when the link was last changed (once every 21 days); missing until migration 0008 */
+  username_changed_at?: string | null;
   display_name: string;
   bio: string;
   avatar_url: string | null;

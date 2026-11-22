@@ -1,10 +1,12 @@
 "use client";
 
 import { useActionState, useEffect, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
-import { CreditCard, Globe, LogOut, User } from "lucide-react";
+import { CreditCard, Globe, LogOut, Mail, User, X } from "lucide-react";
 import { connectGoogle, signOut } from "@/app/(auth)/actions";
-import { changePassword, deleteAccount, sendPasswordLink, type SettingsState } from "@/app/dashboard/settings/actions";
+import { changeEmail, changePassword, deleteAccount, resendEmailChange, sendPasswordLink, type SettingsState } from "@/app/dashboard/settings/actions";
+import { maskEmail } from "@/lib/mask";
 import { GoogleIcon } from "@/components/GoogleIcon";
 import type { Currency } from "@/lib/currency";
 import { bestSavingFor, PLANS, priceLabel } from "@/lib/plans";
@@ -47,6 +49,8 @@ export interface FieldProps {
   prefix?: string;
   /** said above the box while changing it */
   warn?: string;
+  /** can't change it yet: says when it can (your link, once every 21 days) */
+  locked?: string;
   demo?: boolean;
 }
 
@@ -76,12 +80,130 @@ export function FieldRow(f: FieldProps) {
         {e.open ? <EditForm f={f} e={e} /> : (
           <>
             <span className="min-w-0 flex-1 truncate rounded-xl border border-line bg-app px-3 py-2.5 text-sm">{f.value}</span>
-            <button type="button" onClick={() => e.setOpen(true)} className="-my-2 min-h-11 w-[52px] shrink-0 text-left text-[13px] font-semibold text-accent hover:underline sm:min-h-0">Change</button>
+            <button type="button" onClick={() => e.setOpen(true)} disabled={!!f.locked}
+              className="-my-2 min-h-11 w-[52px] shrink-0 text-left text-[13px] font-semibold text-accent hover:underline disabled:text-muted disabled:no-underline sm:min-h-0">Change</button>
           </>
         )}
       </div>
+      {f.locked && !e.open && !e.state.message && <p className="pt-1 text-xs text-muted sm:pl-[132px]">{f.locked}</p>}
       <Note s={e.state} className="pt-1 sm:pl-[132px]" />
     </div>
+  );
+}
+
+/**
+ * Email (Figma D6 · Change email): the row, a note while a change is waiting,
+ * and "Change" opens a small window (a sheet on a phone) in two steps:
+ * 1 · the new email and your password, 2 · "Check your new email" with Resend.
+ */
+export function EmailField({ email, waiting, hasPassword, demo }: { email: string; waiting: string | null; hasPassword: boolean; demo?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [resent, resend, resending] = useActionState(async (): Promise<SettingsState> => demo ? { message: "Sample data: no email was sent." } : resendEmailChange(), none);
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-1 sm:flex-nowrap">
+        <span className="w-full shrink-0 text-[13px] font-semibold sm:w-[120px]">Email</span>
+        <span className="min-w-0 flex-1 truncate rounded-xl border border-line bg-app px-3 py-2.5 text-sm">{email}</span>
+        <button type="button" onClick={() => setOpen(true)} className="-my-2 min-h-11 w-[52px] shrink-0 text-left text-[13px] font-semibold text-accent hover:underline sm:min-h-0">Change</button>
+      </div>
+      {waiting && (
+        <form action={resend} className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-[#FFF4D6] px-3 py-2 text-xs font-medium text-[#7A5A00] sm:ml-[132px]">
+          <Mail size={14} className="shrink-0" />
+          <span className="min-w-0 flex-1">Waiting for you to confirm {maskEmail(waiting)}. Open the link we sent there.</span>
+          <button disabled={resending} className="font-semibold underline-offset-2 hover:underline disabled:opacity-60">{resending ? "Sending…" : "Resend"}</button>
+        </form>
+      )}
+      <Note s={resent} className="pt-1 sm:pl-[132px]" />
+      {open && <ChangeEmail current={email} hasPassword={hasPassword} demo={demo} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+function ChangeEmail({ current, hasPassword, demo, onClose }: { current: string; hasPassword: boolean; demo?: boolean; onClose: () => void }) {
+  const [state, run, pending] = useActionState(async (prev: SettingsState, fd: FormData) => {
+    if (demo) return { message: "Sample data", sent: String(fd.get("email") ?? "you@example.com") };
+    return changeEmail(prev, fd);
+  }, none);
+  const [again, resend, resending] = useActionState(async (): Promise<SettingsState> => demo ? { message: "Sample data: no email was sent." } : resendEmailChange(), none);
+  const [step, setStep] = useState<"form" | "sent">("form");
+  const [wait, setWait] = useState(0);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  useEffect(() => { if (state.sent) { setStep("sent"); setWait(45); } }, [state]);
+  useEffect(() => { if (again.message) setWait(45); }, [again]);
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = window.setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => window.clearTimeout(t);
+  }, [wait]);
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [onClose]);
+  if (!mounted) return null;
+
+  const input = "h-12 w-full rounded-xl border border-line bg-surface px-3.5 text-[15px] outline-none focus:border-ink";
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end justify-center font-sans text-ink sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Change your email">
+      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink/40" />
+      <div className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(20,19,15,0.25)] sm:max-w-[460px] sm:rounded-3xl sm:p-7">
+        <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-line sm:hidden" />
+        <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-app hover:text-ink"><X size={20} /></button>
+
+        {step === "form" ? (
+          <form action={run} className="flex flex-col gap-4">
+            <div>
+              <h2 className="font-display text-[24px] font-bold leading-tight">Change your email</h2>
+              <p className="mt-1 text-sm text-muted">You use it to log in and get messages from Rink.</p>
+            </div>
+            <div className="rounded-xl bg-app px-3.5 py-2.5">
+              <span className="block text-xs text-muted">Current email</span>
+              <span className="block truncate text-sm font-semibold">{current}</span>
+            </div>
+            <label className="block">
+              <span className="mb-1.5 block text-[13px] font-semibold">New email</span>
+              <input name="email" type="email" required autoFocus autoComplete="email" placeholder="you@example.com" defaultValue={state.sent ?? ""} className={input} />
+            </label>
+            {hasPassword && (
+              <label className="block">
+                <span className="mb-1.5 flex text-[13px] font-semibold">Your password <span className="ml-auto font-normal text-muted">So we know it&apos;s you</span></span>
+                <input name="password" type="password" required autoComplete="current-password" className={input} />
+              </label>
+            )}
+            <p className="text-xs text-muted">We&apos;ll send a link to your new email. Your current email keeps working until you open it.</p>
+            {state.error && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{state.error}</p>}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button type="button" onClick={onClose} className="min-h-12 rounded-xl px-4 text-sm font-semibold text-muted hover:bg-app hover:text-ink">Cancel</button>
+              <button disabled={pending} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white disabled:opacity-60">{pending ? "Sending…" : "Send link"}</button>
+            </div>
+          </form>
+        ) : (
+          <div className="flex flex-col gap-4">
+            <span className="grid h-12 w-12 place-items-center rounded-full bg-accent-soft text-accent"><Mail size={22} /></span>
+            <div>
+              <h2 className="font-display text-[24px] font-bold leading-tight">Check your new email</h2>
+              <p className="mt-1 text-sm text-muted">We sent a link to <b className="font-semibold text-ink">{maskEmail(state.sent ?? "")}</b>. Open it on any phone or computer to finish.</p>
+            </div>
+            <div className="flex flex-col gap-2 rounded-xl bg-app px-3.5 py-3 text-[13px]">
+              <span className="text-muted">Didn&apos;t get it? Check spam.</span>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <form action={resend}>
+                  <button disabled={resending || wait > 0} className="font-semibold text-accent hover:underline disabled:text-muted disabled:no-underline">
+                    {resending ? "Sending…" : wait > 0 ? `Resend in 0:${String(wait).padStart(2, "0")}` : "Resend link"}
+                  </button>
+                </form>
+                <button type="button" onClick={() => setStep("form")} className="font-semibold text-ink hover:underline">Use a different email</button>
+              </div>
+              {again.error && <p role="alert" className="text-xs font-medium text-danger">{again.error}</p>}
+            </div>
+            <p className="text-xs text-muted">If a link also comes to your current email, open that one too.</p>
+            <button type="button" onClick={onClose} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white">Done</button>
+          </div>
+        )}
+      </div>
+    </div>,
+    document.body,
   );
 }
 

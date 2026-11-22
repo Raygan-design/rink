@@ -3,13 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { checkUsername } from "@/app/onboarding/actions";
-import { BRAND } from "@/lib/brand";
+import { dayMonth, LINK_EVERY_DAYS, nextLinkChange } from "@/lib/link-rule";
 import { maskEmail } from "@/lib/mask";
 import { requirePage } from "@/lib/session";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
+import { linkClient, linkTo } from "@/lib/supabase/links";
 import { createClient } from "@/lib/supabase/server";
 
-export interface SettingsState { error?: string; message?: string }
+/** `sent`: the email a change link just went to */
+export interface SettingsState { error?: string; message?: string; sent?: string }
 
 export async function saveName(_: SettingsState, formData: FormData): Promise<SettingsState> {
   const { supabase, page } = await requirePage();
@@ -24,9 +26,8 @@ export async function saveName(_: SettingsState, formData: FormData): Promise<Se
 export async function sendPasswordLink(): Promise<SettingsState> {
   const { user } = await requirePage();
   if (!user.email) return { error: "No email on this account." };
-  const supabase = await createClient();
-  // /auth/callback handles the code in this browser; the email template can also use /auth/confirm, which works anywhere
-  const { error } = await supabase.auth.resetPasswordForEmail(user.email, { redirectTo: `${BRAND.siteUrl}/auth/callback?next=/reset-password` });
+  // the link works in any browser or app (see lib/supabase/links)
+  const { error } = await linkClient().auth.resetPasswordForEmail(user.email, { redirectTo: linkTo("/reset-password") });
   if (error) return { error: error.message };
   return { message: `We sent a link to ${maskEmail(user.email)}. It works for 30 minutes.` };
 }
@@ -53,33 +54,84 @@ export async function changePassword(_: SettingsState, formData: FormData): Prom
   return { message: "Password changed." };
 }
 
-/** New sign-in email. Supabase emails a link to confirm it; the old one keeps working until then. */
+/**
+ * A logged-in client for sending the change-email link, so the link works in
+ * any browser or app (see lib/supabase/links). It borrows this login without
+ * changing it.
+ */
+async function linkClientAsUser() {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) return null;
+  const c = linkClient();
+  const { error } = await c.auth.setSession({ access_token: data.session.access_token, refresh_token: data.session.refresh_token });
+  return error ? null : c;
+}
+
+const emailError = (message: string): SettingsState => {
+  if (/already|registered|exists/i.test(message)) return { error: "Another account already uses that email." };
+  if (/rate|seconds|too many|security purposes/i.test(message)) return { error: "Please wait a minute before trying again." };
+  return { error: message };
+};
+
+/**
+ * Change email, the usual way (Figma D6 · Change email): they type the new
+ * email and, if they have one, their password. We email a link to the new
+ * address; nothing changes until it is opened. The old email keeps working.
+ */
 export async function changeEmail(_: SettingsState, formData: FormData): Promise<SettingsState> {
   const { user } = await requirePage();
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const password = String(formData.get("password") ?? "");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Type a full email, like you@example.com." };
   if (email === user.email) return { error: "That is already your email." };
-  const supabase = await createClient();
-  const { error } = await supabase.auth.updateUser({ email }, { emailRedirectTo: `${BRAND.siteUrl}/auth/callback?next=/dashboard/settings?changed=email` });
-  if (error) {
-    if (/already|registered|exists/i.test(error.message)) return { error: "Another account already uses that email." };
-    if (/rate|seconds|too many/i.test(error.message)) return { error: "Please wait a minute before trying again." };
-    return { error: error.message };
+  const hasPassword = (user.identities ?? []).some((i) => i.provider === "email");
+  if (hasPassword) {
+    if (!password) return { error: "Type your password, so we know it's you." };
+    // checked on a separate client, so this login stays as it is
+    const { error } = await linkClient().auth.signInWithPassword({ email: user.email ?? "", password });
+    if (error) return { error: /invalid/i.test(error.message) ? "That password isn't right." : error.message };
   }
-  return { message: `We sent a link to ${maskEmail(email)}. Open it to finish. If one also comes to ${maskEmail(user.email ?? "")}, open that too.` };
+  const c = await linkClientAsUser();
+  if (!c) return { error: "Please log in again, then try." };
+  const { error } = await c.auth.updateUser({ email }, { emailRedirectTo: linkTo("/dashboard/settings?changed=email") });
+  if (error) return emailError(error.message);
+  revalidatePath("/dashboard/settings");
+  return { message: `We sent a link to ${maskEmail(email)}.`, sent: email };
 }
 
-/** A new page address. The old one stops working, so the form says so first. */
+/** Send the change-email link again, to the email that's waiting. */
+export async function resendEmailChange(): Promise<SettingsState> {
+  const { user } = await requirePage();
+  const waiting = user.new_email;
+  if (!waiting) return { error: "There's no change waiting. Start again." };
+  const c = await linkClientAsUser();
+  if (!c) return { error: "Please log in again, then try." };
+  const { error } = await c.auth.resend({ type: "email_change", email: waiting, options: { emailRedirectTo: linkTo("/dashboard/settings?changed=email") } });
+  if (error) return emailError(error.message);
+  return { message: `Sent again to ${maskEmail(waiting)}.`, sent: waiting };
+}
+
+/**
+ * A new page address. The old one stops working, so the form says so first.
+ * Once every 21 days (the database checks too, migration 0008).
+ */
 export async function changeUsername(_: SettingsState, formData: FormData): Promise<SettingsState> {
   const { supabase, page } = await requirePage();
   const username = String(formData.get("username") ?? "").trim().toLowerCase();
   if (username === page.username) return { error: "That is already your link." };
+  const wait = nextLinkChange(page.username_changed_at);
+  if (wait) return { error: `You can change your link again on ${dayMonth(wait)}.` };
   const check = await checkUsername(username);
   if (!check.ok) return { error: check.reason ?? "That link can't be used." };
   const { error } = await supabase.from("pages").update({ username }).eq("id", page.id);
-  if (error) return { error: error.code === "23505" ? "Someone already has that link." : error.message };
+  if (error) {
+    if (error.code === "23505") return { error: "Someone already has that link." };
+    if (/username_cooldown/.test(error.message)) return { error: `You can change your link once every ${LINK_EVERY_DAYS} days.` };
+    return { error: error.message };
+  }
   revalidatePath("/dashboard", "layout");
-  return { message: "Saved. Share your new link from now on." };
+  return { message: `Saved. Share your new link from now on. You can change it again in ${LINK_EVERY_DAYS} days.` };
 }
 
 export async function deleteAccount(_: SettingsState, formData: FormData): Promise<SettingsState> {

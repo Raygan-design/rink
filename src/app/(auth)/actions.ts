@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { BRAND } from "@/lib/brand";
+import { linkClient, linkTo } from "@/lib/supabase/links";
 import { createClient, hasSupabase } from "@/lib/supabase/server";
 
 /** `resend` is set when the email still needs confirming, so the form can offer a new link. */
@@ -44,11 +45,11 @@ export async function login(_: FormState, formData: FormData): Promise<FormState
 
 export async function resendConfirmation(_: FormState, formData: FormData): Promise<FormState> {
   if (!hasSupabase()) return NOT_CONFIGURED;
-  const supabase = await createClient();
-  const { error } = await supabase.auth.resend({
+  // links from linkClient work in any browser or app (see lib/supabase/links)
+  const { error } = await linkClient().auth.resend({
     type: "signup",
     email: String(formData.get("email") ?? "").trim(),
-    options: { emailRedirectTo: `${BRAND.siteUrl}/auth/callback?next=/onboarding` },
+    options: { emailRedirectTo: linkTo("/onboarding") },
   });
   if (error) return { error: error.message };
   return { message: "Sent. Check your inbox (and spam) for a new confirmation link." };
@@ -58,20 +59,25 @@ export async function signup(_: FormState, formData: FormData): Promise<FormStat
   if (!hasSupabase()) return NOT_CONFIGURED;
   const password = String(formData.get("password") ?? "");
   if (password.length < 8) return { error: "Use at least 8 characters for your password." };
-  const supabase = await createClient();
   const email = String(formData.get("email") ?? "").trim();
   const claim = cleanClaim(formData.get("claim"));
-  const { data, error } = await supabase.auth.signUp({
+  // the confirm link works in any browser or app (see lib/supabase/links)
+  const { data, error } = await linkClient().auth.signUp({
     email,
     password,
     // the picked name is kept on the account, so it is still there if they confirm on another phone
-    options: { emailRedirectTo: `${BRAND.siteUrl}/auth/callback?next=/onboarding`, data: claim ? { claim } : undefined },
+    options: { emailRedirectTo: linkTo("/onboarding"), data: claim ? { claim } : undefined },
   });
   if (error) {
     if (/already registered/i.test(error.message)) return { error: "There is already an account with that email. Log in instead." };
     return { error: error.message };
   }
-  if (data.session) redirect("/onboarding");
+  if (data.session) {
+    // no confirming needed: log them in here
+    const supabase = await createClient();
+    await supabase.auth.setSession({ access_token: data.session.access_token, refresh_token: data.session.refresh_token });
+    redirect("/onboarding");
+  }
   // Supabase hides whether an email is taken; an empty identities list means it already exists
   if (data.user && data.user.identities?.length === 0) return { error: "There is already an account with that email. Log in instead." };
   return { sent: email };
@@ -79,9 +85,9 @@ export async function signup(_: FormState, formData: FormData): Promise<FormStat
 
 export async function requestReset(_: FormState, formData: FormData): Promise<FormState> {
   if (!hasSupabase()) return NOT_CONFIGURED;
-  const supabase = await createClient();
-  const { error } = await supabase.auth.resetPasswordForEmail(String(formData.get("email") ?? "").trim(), {
-    redirectTo: `${BRAND.siteUrl}/auth/callback?next=/reset-password`,
+  // the reset link works in any browser or app (see lib/supabase/links)
+  const { error } = await linkClient().auth.resetPasswordForEmail(String(formData.get("email") ?? "").trim(), {
+    redirectTo: linkTo("/reset-password"),
   });
   if (error) return { error: error.message };
   return { message: "If that email has an account, a reset link is on its way. It works for 30 minutes." };

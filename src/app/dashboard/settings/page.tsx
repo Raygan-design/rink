@@ -4,7 +4,10 @@ import { BRAND } from "@/lib/brand";
 import { currencyForCountry } from "@/lib/currency";
 import { clicksThisMonth, getPlan, PLAN_LIMITS, PLAN_NAME, fmtLimit } from "@/lib/plan-limits";
 import { requirePage } from "@/lib/session";
+import { dayMonth, nextLinkChange } from "@/lib/link-rule";
 import { sinceWords } from "@/lib/utils";
+
+const lockedLine = (at?: string | null) => { const d = nextLinkChange(at); return d ? `You can change it again on ${dayMonth(d)}.` : null; };
 
 export const metadata = { title: "Settings" };
 
@@ -28,7 +31,9 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       user: { name: page.display_name || page.username, avatar: page.avatar_url, accent: page.theme.accent, plan: PLAN_NAME[plan] },
       name: page.display_name,
       email: user.email ?? "",
+      newEmail: user.new_email ?? null,
       username: page.username,
+      linkLocked: lockedLine(page.username_changed_at),
       host: `${BRAND.host}/`,
       hasPassword: providers.has("email"),
       hasGoogle: providers.has("google"),

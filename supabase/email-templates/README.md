@@ -14,13 +14,17 @@ Supabase → Authentication → Emails → Templates
 For each one: open it, paste the subject, switch the body to source/HTML,
 replace everything with the file's contents, and save.
 
-The links go to `/auth/confirm` with a one-time token, which works in any
-browser or app. (Supabase's default links only worked in the same browser that
-asked, so opening them from Gmail on a phone failed.)
+Since Nov 2026 the app sends these emails so that even Supabase's default
+links work in any browser or app: the link brings the login with it, and
+`/auth/done` finishes the job. These templates (links to `/auth/confirm` with a
+one-time token) also work in any browser, and read better, so paste them anyway.
 
 Also check: Authentication → URL Configuration → Redirect URLs includes
-`https://rinkbio.com/auth/confirm` and `https://rinkbio.com/auth/callback`.
+`https://rinkbio.com/**` (or at least `https://rinkbio.com/auth/confirm` and
+`https://rinkbio.com/auth/callback**`), and Site URL is `https://rinkbio.com`.
 
 With "Secure email change" on (Authentication → Providers → Email), Supabase
 sends the change link to both the old and the new address, and both must be
-opened. Settings explains that when only one has been opened.
+opened. Settings explains that when only one has been opened. Changing email
+now asks for the password first, so you can turn "Secure email change" off and
+only the new address needs its link opened (simpler for people).

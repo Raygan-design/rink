@@ -1,8 +1,8 @@
-import { changeEmail, changeUsername, saveName } from "@/app/dashboard/settings/actions";
+import { changeUsername, saveName } from "@/app/dashboard/settings/actions";
 import type { NavUser } from "@/components/dashboard/DashNav";
 import { DashPage } from "@/components/dashboard/DashPage";
 import {
-  DeleteAccount, FieldRow, GoogleField, LogOutItem, PasswordField, PlanCard, PlansGrid, SettingsNav,
+  DeleteAccount, EmailField, FieldRow, GoogleField, LogOutItem, PasswordField, PlanCard, PlansGrid, SettingsNav,
   type FieldProps, type SettingsTab, type Usage,
 } from "@/components/settings/SettingsParts";
 import { CURRENCIES } from "@/lib/currency";
@@ -14,7 +14,11 @@ export interface SettingsData {
   user: NavUser;
   name: string;
   email: string;
+  /** a new email waiting to be confirmed */
+  newEmail: string | null;
   username: string;
+  /** "You can change it again on 12 Dec.", while the 21 days aren't up */
+  linkLocked: string | null;
   /** "rinkbio.com/" */
   host: string;
   lastChanged: string | null;
@@ -35,11 +39,10 @@ export function SettingsScreen({ d, tab = "account", base = "/dashboard", demo, 
   notice?: "done" | "half";
 }) {
   const link = `${d.host}${d.username}`;
-  const fields: Record<"name" | "email" | "link", FieldProps> = {
+  const fields: Record<"name" | "link", FieldProps> = {
     name: { label: "Name", phoneLabel: "Display name", value: d.name, name: "name", action: saveName, maxLength: 60, demo },
-    email: { label: "Email", value: d.email, name: "email", type: "email", action: changeEmail, demo },
     link: { label: "Your link", value: link, name: "username", prefix: d.host, maxLength: 30, action: changeUsername, demo,
-      warn: `Your old link, ${link}, stops working once you change it.` },
+      warn: `Your old link, ${link}, stops working. You can change your link once every 21 days.`, locked: d.linkLocked ?? undefined },
   };
   return (
     <DashPage demo={demo} title="Settings" max="max-w-none" lead={notice && (
@@ -57,7 +60,7 @@ export function SettingsScreen({ d, tab = "account", base = "/dashboard", demo, 
               <section className="flex flex-col gap-3.5 rounded-[20px] border border-line bg-surface p-5">
                 <h2 className="text-base font-semibold leading-[19px]">Account</h2>
                 <FieldRow {...fields.name} />
-                <FieldRow {...fields.email} />
+                <EmailField email={d.email} waiting={d.newEmail} hasPassword={d.hasPassword} demo={demo} />
                 <FieldRow {...fields.link} />
                 <PasswordField lastChanged={d.lastChanged} hasPassword={d.hasPassword} demo={demo} />
                 <GoogleField connected={d.hasGoogle} demo={demo} />

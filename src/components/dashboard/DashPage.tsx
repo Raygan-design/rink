@@ -17,7 +17,7 @@ import { cx } from "@/lib/utils";
  * The screen below gets the same 28px margins (20px on a phone).
  */
 export function DashPage({
-  title, sub, actions, centre, phoneActions, actionsOnPhone = true, lead, max = "max-w-6xl", demo, children,
+  title, sub, actions, centre, phoneActions, actionsOnPhone = true, lead, max = "max-w-[1680px]", demo, children,
 }: {
   title: ReactNode;
   /** a line under the bar, only where the Figma screen has one */
