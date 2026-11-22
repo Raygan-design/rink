@@ -106,7 +106,8 @@ export function PageEditor({
   // phones: the design tool that is open (each opens a panel from the bottom), the panel's height, and how much the page is shrunk to fit above it
   const [tool, setTool] = useState<ToolKey | null>(initialMode === "smart" ? "smart" : initialMode === "design" ? "theme" : null);
   const [snap, setSnap] = useState<Snap>("half");
-  const [fit, setFit] = useState(1);
+  const fitBox = useRef<HTMLDivElement>(null);
+  const fitInner = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<Status>("saved"); // the page is saved as it stands (Figma B1 "Saved")
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
@@ -398,18 +399,25 @@ export function PageEditor({
   const [picking, setPicking] = useState(false);
   const closePicker = useCallback(() => setPicking(false), []);
   const canvasRef = useRef<HTMLDivElement>(null);
-  // phones: shrink the phone frame so the whole page fits in the space above the panel (the frame is 340 wide, about 724 tall)
+  // phones: shrink the phone frame so the whole page fits in the space above the panel (the frame is 340 wide, about 724 tall).
+  // Done straight on the elements, not through React, so dragging a panel up and down stays smooth.
   useLayoutEffect(() => {
     const el = canvasRef.current;
     if (!el) return;
     const calc = () => {
-      if (window.innerWidth >= 1024) { setFit(1); return; }
-      const w = el.clientWidth - 24, h = el.clientHeight - 20;
-      setFit(Math.max(0.38, Math.min(1, w / 340, h / 724)));
+      const inner = fitInner.current, outer = fitBox.current;
+      if (!inner || !outer) return;
+      if (window.innerWidth >= 1024) { inner.style.transform = ""; outer.style.height = ""; return; }
+      // fits the whole page when there is room; when a panel covers half the screen it stays readable (about 55%) and the page scrolls
+      const f = Math.min(1, (el.clientWidth - 24) / 340, Math.max(0.55, (el.clientHeight - 20) / 724));
+      inner.style.transformOrigin = "top center";
+      inner.style.transform = f < 1 ? `scale(${f})` : "";
+      outer.style.height = f < 1 ? `${inner.offsetHeight * f}px` : "";
     };
     calc();
     const ro = new ResizeObserver(calc);
     ro.observe(el);
+    if (fitInner.current) ro.observe(fitInner.current);
     window.addEventListener("resize", calc);
     return () => { ro.disconnect(); window.removeEventListener("resize", calc); };
   }, []);
@@ -532,8 +540,14 @@ export function PageEditor({
   useEffect(() => {
     if (!selected || typeof window === "undefined" || window.innerWidth >= 1024) return;
     const t = setTimeout(() => {
-      pageRoot.current?.querySelector(`[data-card="${selected}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
-    }, 280);
+      // only move the page when the card is hidden behind the panel; otherwise leave it where it is
+      const card = pageRoot.current?.querySelector(`[data-card="${selected}"]`);
+      const stage = canvasRef.current;
+      if (!card || !stage) return;
+      const c = card.getBoundingClientRect(), r = stage.getBoundingClientRect();
+      if (c.top >= r.top + 8 && c.bottom <= r.bottom - 8) return;
+      card.scrollIntoView({ block: "center", behavior: "smooth" });
+    }, 420);
     return () => clearTimeout(t);
   }, [selected, snap]);
   const publicUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/${page.username}`;
@@ -719,8 +733,9 @@ export function PageEditor({
               <Move size={13} /> Hold a card to move it
             </span>
           )}
-          <div style={fit < 1 ? { zoom: fit } : undefined}>
-            <div className="mx-auto my-2.5 w-[340px] overflow-hidden rounded-[44px] border-8 border-ink bg-ink shadow-xl lg:mb-5 lg:mt-3.5">
+          <div ref={fitBox} className="overflow-hidden">
+           <div ref={fitInner} className="py-2.5 will-change-transform lg:pb-5 lg:pt-3.5">
+            <div className="mx-auto w-[340px] overflow-hidden rounded-[44px] border-8 border-ink bg-ink shadow-xl">
               {/* the page is laid out at real phone width (390) and shrunk to fit the 340 frame, as in Figma B1 */}
               <div ref={pageRoot} className="edit-canvas grid min-h-[847px] w-[390px] overflow-hidden rounded-[43px] [zoom:0.8308]" onClick={(e) => e.stopPropagation()}>
                 {smartView
@@ -728,6 +743,7 @@ export function PageEditor({
                   : <PublicPage page={page} blocks={blocks} preview edit={edit} />}
               </div>
             </div>
+           </div>
           </div>
           {blocks.length === 0 && !smartView && (
             <p className="px-6 pb-6 text-center text-sm text-muted">Your page is empty. Paste a link below, or tap <b>More</b>, to put your first card on it.</p>

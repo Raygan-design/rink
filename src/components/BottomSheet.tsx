@@ -8,7 +8,7 @@ import { cx } from "@/lib/utils";
  * The panel that comes up from the bottom on a phone (Figma "M · Mobile app").
  * Drag the bar to make it bigger or smaller; it settles on one of three heights:
  *   peek (just the title), half (the default), full (every setting, page hidden).
- * Tap the bar to step between them. The × closes it.
+ * Drag it, or use the arrow keys on the bar. The × closes it.
  *
  * Two ways to place it:
  *  - overlay (default): over the screen, with a dim backdrop. For add, choose, confirm.
@@ -76,24 +76,23 @@ export function BottomSheet({
   // "peek" is just the grab bar and the title row, like a collapsed sheet in a maps app
   const peekH = Math.min(peek ?? (bare ? 104 : 76), halfH - 40);
   const heights: Record<Snap, number> = { peek: peekH, half: halfH, full: fullH };
-  const height = !entered ? 0 : drag ?? heights[snap];
+  const height = !entered ? (inline ? 150 : 0) : drag ?? heights[snap];
   const lowest = Math.max(0, peekH - 70); // you can pull it below "peek"; letting go there closes it
 
-  /** Let go at height h (started at `from`): a flick goes on to the next height, a slow drag lands on the nearest, pulled right down closes. */
-  const finish = (h: number, from: number) => {
+  /**
+   * Let go at height h (started at `from`). Where it settles follows your finger: it lands on the height
+   * nearest to where it was heading (the speed of the last moment adds a little), and pulled right down it closes.
+   */
+  const finish = (h: number) => {
     const now = performance.now();
-    const rec = samples.current.filter((x) => now - x.t < 160);
+    const rec = samples.current.filter((x) => now - x.t < 120);
     samples.current = [];
     const v = rec.length > 1 ? (rec[rec.length - 1].h - rec[0].h) / Math.max(1, rec[rec.length - 1].t - rec[0].t) : 0; // px per ms, above 0 = growing
+    const heading = h + Math.max(-1, Math.min(1, v)) * 90;
     setDrag(null);
-    if (h < peekH - 28 || (snap === "peek" && v < -0.5)) { onClose(); return; }
+    if (h < peekH - 28 || heading < peekH - 56) { onClose(); return; }
     const order: Snap[] = ["peek", "half", "full"];
-    const i = order.indexOf(snap);
-    let next: Snap = order.reduce((a, b) => (Math.abs(heights[b] - h) < Math.abs(heights[a] - h) ? b : a));
-    if (Math.abs(v) > 1.2) next = v > 0 ? "full" : "peek";
-    else if (Math.abs(v) > 0.4) next = order[Math.max(0, Math.min(2, i + (v > 0 ? 1 : -1)))];
-    else if (Math.abs(h - from) >= 40 && next === snap) next = order[Math.max(0, Math.min(2, i + (h > from ? 1 : -1)))];
-    setSnap(next);
+    setSnap(order.reduce((a, b) => (Math.abs(heights[b] - heading) < Math.abs(heights[a] - heading) ? b : a)));
   };
 
   // the bar and title: hold and drag (a plain tap steps between half and full)
@@ -113,8 +112,15 @@ export function BottomSheet({
     const p = press.current;
     press.current = null;
     if (!p) return;
-    if (!p.moved) { setDrag(null); setSnap(snap === "half" ? "full" : "half"); return; }
-    finish(drag ?? p.h, p.h);
+    if (!p.moved) { setDrag(null); return; } // a tap on the bar does nothing: only a drag moves the panel
+    finish(drag ?? p.h);
+  };
+  const cancel = () => {
+    // the browser took the touch (it decided to scroll): settle where it is, never treat it as a tap
+    const p = press.current;
+    press.current = null;
+    if (p?.moved) finish(drag ?? p.h);
+    else setDrag(null);
   };
 
   // the content: drag it down when it is at the top to shrink or close the panel, drag it up to make it bigger;
@@ -151,7 +157,7 @@ export function BottomSheet({
       }
     };
     const end = () => {
-      if (t && t.mode === "sheet") api.current.finish(t.last, t.h);
+      if (t && t.mode === "sheet") api.current.finish(t.last);
       t = null;
     };
     el.addEventListener("touchstart", start, { passive: true });
@@ -165,7 +171,7 @@ export function BottomSheet({
 
   const bar = (
     <div role="button" tabIndex={0} aria-label={snap === "full" ? "Make the panel smaller" : "Make the panel bigger"}
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSnap(snap === "half" ? "full" : "half"); } if (e.key === "ArrowUp") setSnap(snap === "peek" ? "half" : "full"); if (e.key === "ArrowDown") setSnap(snap === "full" ? "half" : "peek"); }}
       className="flex shrink-0 cursor-grab touch-none flex-col outline-offset-[-2px]">
       <span className="flex justify-center pb-1 pt-2.5"><i className="block h-1.5 w-10 rounded-full bg-[#D5D7DA]" /></span>

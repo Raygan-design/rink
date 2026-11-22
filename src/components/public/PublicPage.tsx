@@ -107,15 +107,25 @@ export function Tile({ b, variant, page, tag, preview, edit, stacked }: {
     ? !b.data.look || b.data.look === "player"
     : b.kind === "link" && b.data.look === "player";
   const embed = playable ? embedFor(b.link?.destination ?? b.data.url) : null;
-  if (embed && preview && !edit) {
-    // a small preview (Home, Page, sign-up) shows a still picture instead of loading a whole player
+  if (embed && preview) {
+    // a preview (the editor, Home, Page, sign-up) shows a still picture that fills the card instead of loading a whole player:
+    // players don't lay out properly when the page is shrunk, and they are heavy
     const poster = videoThumb(b.link?.destination ?? b.data.url);
     return (
-      <div className={[variant === "bento" ? "col-span-2" : "", variant === "list" ? (isHalfWidth(b.size) ? "col-span-1" : "col-span-2") : "", "relative min-w-0 max-w-full"].join(" ")}>
+      <div className={[
+        variant === "bento" ? "col-span-2" : "",
+        variant === "list" ? (isHalfWidth(b.size) ? "col-span-1" : "col-span-2") : "",
+        "relative min-w-0 max-w-full rounded-2xl", editCls,
+      ].join(" ")} {...editProps}>
+        {badge}{tools}
         {b.data.title && <p className="mb-1.5 text-sm font-semibold">{b.data.title}</p>}
-        <div className="grid w-full place-items-center overflow-hidden bg-ink bg-cover bg-center text-white"
-          style={{ borderRadius: Math.min(t.radius, 20), aspectRatio: embed.ratio ?? undefined, height: embed.ratio ? undefined : Math.min(embed.height ?? 152, 152), backgroundImage: poster ? `url(${poster})` : undefined }}>
-          <span aria-hidden className="grid h-11 w-11 place-items-center rounded-full bg-black/55 pl-0.5 text-base">▶</span>
+        <div className="relative grid w-full place-items-center overflow-hidden bg-ink text-white"
+          style={{ borderRadius: Math.min(t.radius, 20), aspectRatio: embed.ratio ?? "16/9", maxHeight: embed.ratio === "9/16" ? 520 : undefined }}>
+          {poster && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={poster} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          )}
+          <span aria-hidden className="relative grid h-12 w-12 place-items-center rounded-full bg-black/60 pl-0.5 text-lg">▶</span>
         </div>
       </div>
     );
