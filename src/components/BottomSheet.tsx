@@ -48,6 +48,11 @@ export function BottomSheet({
   const [drag, setDrag] = useState<number | null>(null);
   const press = useRef<{ y: number; h: number; moved: boolean } | null>(null);
   const body = useRef<HTMLDivElement>(null);
+  // slide up when it opens, and remember the last few finger positions to tell a flick from a slow drag
+  const [entered, setEntered] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setEntered(true), 20); return () => clearTimeout(t); }, []);
+  const samples = useRef<{ h: number; t: number }[]>([]);
+  const sample = (h: number) => { const t = performance.now(); samples.current = [...samples.current.filter((x) => t - x.t < 160), { h, t }]; };
 
   useEffect(() => {
     const set = () => setVh(window.visualViewport?.height ?? window.innerHeight);
@@ -66,27 +71,34 @@ export function BottomSheet({
   }, [open, inline, onClose]);
 
   const fullH = Math.max(240, vh - topGap);
-  const halfH = Math.min(half ?? Math.max(320, Math.min(520, Math.round(vh * 0.46))), fullH - 40);
+  // "half" is about half the screen, whatever height a panel asks for, so a panel never opens nearly full
+  const halfH = Math.min(half ? Math.min(half, Math.max(300, Math.round(vh * 0.54))) : Math.max(320, Math.min(520, Math.round(vh * 0.46))), fullH - 40);
   // "peek" is just the grab bar and the title row, like a collapsed sheet in a maps app
   const peekH = Math.min(peek ?? (bare ? 104 : 76), halfH - 40);
   const heights: Record<Snap, number> = { peek: peekH, half: halfH, full: fullH };
-  const height = drag ?? heights[snap];
+  const height = !entered ? 0 : drag ?? heights[snap];
   const lowest = Math.max(0, peekH - 70); // you can pull it below "peek"; letting go there closes it
 
-  /** Let go at height h (started at `from`): settle on the nearest height, or close when pulled right down. */
+  /** Let go at height h (started at `from`): a flick goes on to the next height, a slow drag lands on the nearest, pulled right down closes. */
   const finish = (h: number, from: number) => {
+    const now = performance.now();
+    const rec = samples.current.filter((x) => now - x.t < 160);
+    samples.current = [];
+    const v = rec.length > 1 ? (rec[rec.length - 1].h - rec[0].h) / Math.max(1, rec[rec.length - 1].t - rec[0].t) : 0; // px per ms, above 0 = growing
     setDrag(null);
-    if (h < peekH - 28) { onClose(); return; }
+    if (h < peekH - 28 || (snap === "peek" && v < -0.5)) { onClose(); return; }
     const order: Snap[] = ["peek", "half", "full"];
-    // a flick of 40px or more goes on to the next height; a smaller drag lands on the nearest
-    let next: Snap = order.reduce((a, b) => (Math.abs(heights[b] - h) < Math.abs(heights[a] - h) ? b : a));
     const i = order.indexOf(snap);
-    if (Math.abs(h - from) >= 40 && next === snap) next = order[Math.max(0, Math.min(2, i + (h > from ? 1 : -1)))];
+    let next: Snap = order.reduce((a, b) => (Math.abs(heights[b] - h) < Math.abs(heights[a] - h) ? b : a));
+    if (Math.abs(v) > 1.2) next = v > 0 ? "full" : "peek";
+    else if (Math.abs(v) > 0.4) next = order[Math.max(0, Math.min(2, i + (v > 0 ? 1 : -1)))];
+    else if (Math.abs(h - from) >= 40 && next === snap) next = order[Math.max(0, Math.min(2, i + (h > from ? 1 : -1)))];
     setSnap(next);
   };
 
   // the bar and title: hold and drag (a plain tap steps between half and full)
   const down = (e: React.PointerEvent) => {
+    samples.current = [];
     press.current = { y: e.clientY, h: heights[snap], moved: false };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
@@ -95,7 +107,7 @@ export function BottomSheet({
     if (!p) return;
     const dy = p.y - e.clientY;
     if (Math.abs(dy) > 4) p.moved = true;
-    if (p.moved) setDrag(Math.max(lowest, Math.min(fullH, p.h + dy)));
+    if (p.moved) { const nh = Math.max(lowest, Math.min(fullH, p.h + dy)); sample(nh); setDrag(nh); }
   };
   const up = () => {
     const p = press.current;
@@ -107,8 +119,8 @@ export function BottomSheet({
 
   // the content: drag it down when it is at the top to shrink or close the panel, drag it up to make it bigger;
   // otherwise it scrolls as usual. (Handled here so the browser's pull-to-refresh doesn't fire while you do it.)
-  const api = useRef({ snap, heights, lowest, fullH, finish, setDrag });
-  api.current = { snap, heights, lowest, fullH, finish, setDrag };
+  const api = useRef({ snap, heights, lowest, fullH, finish, setDrag, sample });
+  api.current = { snap, heights, lowest, fullH, finish, setDrag, sample };
   useEffect(() => {
     const el = body.current;
     if (!el) return;
@@ -117,6 +129,7 @@ export function BottomSheet({
       const target = e.target as HTMLElement;
       if (e.touches.length !== 1 || target.closest("input, textarea, select, [contenteditable], [data-no-sheet-drag]")) { t = null; return; }
       const h = api.current.heights[api.current.snap];
+      api.current.sample(h);
       t = { x: e.touches[0].clientX, y: e.touches[0].clientY, h, mode: "wait", last: h };
     };
     const move = (e: TouchEvent) => {
@@ -133,6 +146,7 @@ export function BottomSheet({
       if (t.mode === "sheet") {
         if (e.cancelable) e.preventDefault();
         t.last = Math.max(a.lowest, Math.min(a.fullH, t.h + dy));
+        a.sample(t.last);
         a.setDrag(t.last);
       }
     };

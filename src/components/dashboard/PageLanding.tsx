@@ -78,8 +78,8 @@ export function PageLanding({ page, blocks, url, name, base = "/dashboard", tile
         )}
 
         <div className="mt-4 flex items-center gap-2">
-          <Link href={editor} className={cx(round, "inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap bg-ink px-3 text-sm font-semibold text-white")}>Edit page</Link>
-          <button type="button" onClick={() => setSharing(true)} className={cx(round, "inline-flex items-center justify-center gap-1.5 bg-accent px-3.5 text-sm font-semibold text-white")}><Share2 size={16} /> Share</button>
+          <Link href={editor} className={cx(round, "inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap bg-accent px-3 text-sm font-semibold text-white")}>Edit page</Link>
+          <button type="button" onClick={() => setSharing(true)} className={cx(round, "inline-flex items-center justify-center gap-1.5 border border-line bg-surface px-3.5 text-sm font-semibold text-ink hover:bg-subtle")}><Share2 size={16} /> Share</button>
           <a href={`/${page.username}`} target="_blank" rel="noopener noreferrer" aria-label="See your page as a visitor" className={cx(round, "grid w-11 place-items-center border border-line bg-surface text-ink")}><Eye size={18} /></a>
           <button type="button" onClick={() => setSharing(true)} aria-label="QR code" className={cx(round, "grid w-11 place-items-center border border-line bg-surface text-ink")}><QrCode size={18} /></button>
         </div>

@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import Link from "next/link";
 import {
   AlignLeft, ArrowDown, ArrowUp, Camera, Check, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, Eye, EyeOff, GripVertical, Heart, Hourglass, Move,
-  ChevronDown, Image as ImageIcon, Link2, Loader2, Lock, MapPin, MessageCircle, Music, Play, Plus, Redo2, Share2, Trash2, Type, Undo2, X,
+  ChevronDown, Image as ImageIcon, Link2, Loader2, Lock, MapPin, MessageCircle, Music, Play, Plus, Redo2, RefreshCw, Share2, Trash2, Type, Undo2, X,
 } from "lucide-react";
 import {
   addBlock, addLink, deleteBlock, duplicateBlock, loadSitePreview, reorderBlocks, restoreBlock, saveDesign, saveProfile, saveSocials, updateBlock, uploadAvatar, uploadBlockImage,
@@ -413,6 +413,53 @@ export function PageEditor({
     window.addEventListener("resize", calc);
     return () => { ro.disconnect(); window.removeEventListener("resize", calc); };
   }, []);
+  // phones: the editor fills the screen, so the browser's own pull-to-refresh can't reach the page.
+  // Pulling the page down from the top refreshes it here instead (waiting for any edit still being saved first).
+  const [pull, setPull] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const pullRef = useRef(0);
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    let t: { x: number; y: number; on: boolean } | null = null;
+    const start = (e: TouchEvent) => {
+      t = window.innerWidth >= 1024 || e.touches.length !== 1 || el.scrollTop > 0 ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY, on: false };
+    };
+    const move = (e: TouchEvent) => {
+      if (!t) return;
+      if (document.querySelector("[data-dragging]")) { t = null; return; } // moving a card, not refreshing
+      const dy = e.touches[0].clientY - t.y;
+      const dx = Math.abs(e.touches[0].clientX - t.x);
+      if (!t.on) {
+        if (dy < -6 || dx > 12) { t = null; return; }
+        if (dy < 12 || dy < dx * 1.5 || el.scrollTop > 0) return;
+        t.on = true;
+      }
+      if (e.cancelable) e.preventDefault();
+      pullRef.current = Math.min(110, dy * 0.5);
+      setPull(pullRef.current);
+    };
+    const end = async () => {
+      const was = t?.on;
+      t = null;
+      if (!was) return;
+      const done = pullRef.current >= 55;
+      pullRef.current = 0;
+      setPull(0);
+      if (!done) return;
+      setRefreshing(true);
+      timers.current.forEach(({ t: id, fn }) => { clearTimeout(id); fn(); });
+      timers.current.clear();
+      const t0 = Date.now();
+      while (inflight.current > 0 && Date.now() - t0 < 4000) await new Promise((r) => setTimeout(r, 100));
+      window.location.reload();
+    };
+    el.addEventListener("touchstart", start, { passive: true });
+    el.addEventListener("touchmove", move, { passive: false });
+    el.addEventListener("touchend", end);
+    el.addEventListener("touchcancel", end);
+    return () => { el.removeEventListener("touchstart", start); el.removeEventListener("touchmove", move); el.removeEventListener("touchend", end); el.removeEventListener("touchcancel", end); };
+  }, []);
   const added = (b: BlockRow) => {
     setBlocks((bs) => [b, ...bs]);
     setMode("content");
@@ -477,6 +524,9 @@ export function PageEditor({
   const sel = blocks.find((b) => b.id === selected) ?? null;
   const selIndex = sel ? blocks.indexOf(sel) : -1;
   const openTool = (k: ToolKey) => { setSelected(null); setProfileSheet(false); setTool(k); setMode(k === "smart" ? "smart" : "content"); setSnap("half"); };
+  // every panel opens at half height; you drag it bigger (or smaller) from there
+  const panelKey = sel ? `c:${sel.id}` : profileSheet ? "profile" : tool ? `t:${tool}` : "";
+  useEffect(() => { if (panelKey) setSnap("half"); }, [panelKey]);
   const closeTool = () => { setTool(null); setMode((m) => (m === "smart" ? "content" : m)); };
   // phones: keep the card you are editing in view above the panel
   useEffect(() => {
@@ -646,8 +696,15 @@ export function PageEditor({
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* canvas: the page itself is the editor. On a phone it is the same phone frame as on a computer, shrunk to fit above the panel. */}
-        <div ref={canvasRef} className="relative min-h-0 flex-1 overflow-y-auto bg-[#F2F4F7]"
+        <div ref={canvasRef} className="relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-[#F2F4F7]"
           onClick={() => setSelected(null)}>
+          {(pull > 0 || refreshing) && (
+            <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center lg:hidden" style={{ transform: `translateY(${refreshing ? 12 : Math.max(0, pull - 36)}px)` }}>
+              <span className="grid h-9 w-9 place-items-center rounded-full border border-line bg-surface text-ink">
+                <RefreshCw size={17} className={refreshing ? "animate-spin" : ""} style={refreshing ? undefined : { transform: `rotate(${pull * 3}deg)` }} />
+              </span>
+            </div>
+          )}
           {smartView ? (
             <div className="hidden px-4 lg:block lg:pt-6" onClick={(e) => e.stopPropagation()}>
               <PreviewAs v={visitor} onChange={setVisitor} matched={smartView.matched} />

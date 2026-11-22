@@ -107,6 +107,19 @@ export function Tile({ b, variant, page, tag, preview, edit, stacked }: {
     ? !b.data.look || b.data.look === "player"
     : b.kind === "link" && b.data.look === "player";
   const embed = playable ? embedFor(b.link?.destination ?? b.data.url) : null;
+  if (embed && preview && !edit) {
+    // a small preview (Home, Page, sign-up) shows a still picture instead of loading a whole player
+    const poster = videoThumb(b.link?.destination ?? b.data.url);
+    return (
+      <div className={[variant === "bento" ? "col-span-2" : "", variant === "list" ? (isHalfWidth(b.size) ? "col-span-1" : "col-span-2") : "", "relative min-w-0 max-w-full"].join(" ")}>
+        {b.data.title && <p className="mb-1.5 text-sm font-semibold">{b.data.title}</p>}
+        <div className="grid w-full place-items-center overflow-hidden bg-ink bg-cover bg-center text-white"
+          style={{ borderRadius: Math.min(t.radius, 20), aspectRatio: embed.ratio ?? undefined, height: embed.ratio ? undefined : Math.min(embed.height ?? 152, 152), backgroundImage: poster ? `url(${poster})` : undefined }}>
+          <span aria-hidden className="grid h-11 w-11 place-items-center rounded-full bg-black/55 pl-0.5 text-base">▶</span>
+        </div>
+      </div>
+    );
+  }
   if (embed) {
     return (
       <div className={[
