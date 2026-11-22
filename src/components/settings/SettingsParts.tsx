@@ -147,7 +147,7 @@ function ChangeEmail({ current, hasPassword, demo, onClose }: { current: string;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center font-sans text-ink sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Change your email">
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink/40" />
-      <div className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(20,19,15,0.25)] sm:max-w-[460px] sm:rounded-3xl sm:p-7">
+      <div className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(20,19,15,0.25)] sm:max-w-[520px] sm:rounded-3xl sm:p-7">
         <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-line sm:hidden" />
         <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-app hover:text-ink"><X size={20} /></button>
 
