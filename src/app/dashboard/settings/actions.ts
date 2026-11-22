@@ -112,7 +112,8 @@ export async function changeEmail(_: SettingsState, formData: FormData): Promise
 export async function verifyEmailCode(_: SettingsState, formData: FormData): Promise<SettingsState> {
   const { user } = await requirePage();
   const code = String(formData.get("code") ?? "").replace(/\D/g, "");
-  if (code.length !== 6) return { error: "Type the 6 numbers from the email." };
+  // 6 numbers once Supabase's "Email OTP Length" is 6; accepts up to 10 so a different setting never blocks anyone
+  if (code.length < 6 || code.length > 10) return { error: "Type the numbers from the email." };
   const waiting = user.new_email;
   if (!waiting) return { error: "There's no change waiting. Start again." };
   // only the change started in this window, in the last 15 minutes: anything older starts again

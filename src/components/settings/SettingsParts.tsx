@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { Check, CreditCard, Globe, LogOut, Mail, User, X } from "lucide-react";
+import { Check, CreditCard, Eye, EyeOff, Globe, LogOut, Mail, User, X } from "lucide-react";
 import { connectGoogle } from "@/app/(auth)/actions";
 import { LogOutDialog } from "@/components/LogOutDialog";
 import { cancelEmailChange, changeEmail, changePassword, deleteAccount, resendEmailChange, sendPasswordLink, verifyEmailCode, type SettingsState } from "@/app/dashboard/settings/actions";
@@ -22,6 +22,20 @@ type Act = (s: SettingsState, f: FormData) => Promise<SettingsState>;
 const none: SettingsState = {};
 const noop: Act = async () => ({ message: "Sample data: nothing was changed." });
 const btn = "inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 text-[13px] font-semibold hover:bg-app disabled:opacity-60";
+
+/** A password box with an eye to show or hide what is typed (44px to tap). */
+function PasswordInput({ className, ...props }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type">) {
+  const [show, setShow] = useState(false);
+  return (
+    <span className="relative block">
+      <input {...props} type={show ? "text" : "password"} className={cx(className, "pr-12")} />
+      <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show}
+        className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-xl text-muted hover:text-ink">
+        {show ? <EyeOff size={18} /> : <Eye size={18} />}
+      </button>
+    </span>
+  );
+}
 
 function Note({ s, className }: { s: SettingsState; className?: string }) {
   if (s.error) return <p role="alert" className={cx("text-xs font-medium text-danger", className)}>{s.error}</p>;
@@ -149,7 +163,7 @@ function ChangeEmail({ current, hasPassword, demo, onClose: closed }: { current:
   }, none);
   const [again, resend, resending] = useActionState(async (): Promise<SettingsState> => demo ? { message: "Sample data: no email was sent." } : resendEmailChange(), none);
   const [checked, check, checking] = useActionState(async (prev: SettingsState, fd: FormData) => {
-    if (demo) return String(fd.get("code") ?? "").replace(/\D/g, "").length === 6 ? { message: "Sample data", changed: "you@example.com" } : { error: "Type the 6 numbers from the email." };
+    if (demo) return /^\d{6,10}$/.test(String(fd.get("code") ?? "").replace(/\D/g, "")) ? { message: "Sample data", changed: "you@example.com" } : { error: "Type the numbers from the email." };
     return verifyEmailCode(prev, fd);
   }, none);
   // always starts at the beginning: a change is never picked up half-way
@@ -201,10 +215,10 @@ function ChangeEmail({ current, hasPassword, demo, onClose: closed }: { current:
             {hasPassword && (
               <label className="block">
                 <span className="mb-1.5 flex text-[13px] font-semibold">Your password <span className="ml-auto font-normal text-muted">So we know it&apos;s you</span></span>
-                <input name="password" type="password" required autoComplete="current-password" className={input} />
+                <PasswordInput name="password" required autoComplete="current-password" className={input} />
               </label>
             )}
-            <p className="text-xs text-muted">We&apos;ll send a 6-digit code to your new email. Nothing changes until you type it here.</p>
+            <p className="text-xs text-muted">We&apos;ll send a code to your new email. Nothing changes until you type it here.</p>
             {state.error && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{state.error}</p>}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button type="button" onClick={onClose} className="min-h-12 rounded-xl px-4 text-sm font-semibold text-muted hover:bg-app hover:text-ink">Cancel</button>
@@ -218,11 +232,11 @@ function ChangeEmail({ current, hasPassword, demo, onClose: closed }: { current:
             <span className="grid h-12 w-12 place-items-center rounded-full bg-accent-soft text-accent"><Mail size={22} /></span>
             <div>
               <h2 className="font-display text-[24px] font-bold leading-tight">Type your code</h2>
-              <p className="mt-1 text-sm text-muted">We sent 6 numbers to <b className="font-semibold text-ink">{maskEmail(newEmail)}</b>. It can take a minute. Check spam too.</p>
+              <p className="mt-1 text-sm text-muted">We sent a code to <b className="font-semibold text-ink">{maskEmail(newEmail)}</b>. It can take a minute. Check spam too.</p>
               <p className="mt-2 text-xs text-muted">For your safety, if you close this window you will start again.</p>
             </div>
-            <input name="code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" pattern="[0-9]*" maxLength={6}
-              autoComplete="one-time-code" autoFocus required aria-label="6-digit code" placeholder="••••••"
+            <input name="code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 10))} inputMode="numeric" pattern="[0-9]*" maxLength={10}
+              autoComplete="one-time-code" autoFocus required aria-label="Code from your email" placeholder="••••••"
               className="h-14 w-full rounded-xl border border-line bg-surface text-center font-display text-[28px] font-bold tracking-[0.5em] outline-none placeholder:text-line focus:border-ink" />
             {(checked.error || again.error) && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{checked.error ?? again.error}</p>}
             <button disabled={checking || code.length < 6} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white disabled:opacity-50">{checking ? "Checking…" : "Confirm email"}</button>
@@ -291,10 +305,10 @@ export function PasswordField({ lastChanged, hasPassword, phone, demo }: { lastC
       {open && (
         // change it right here while logged in; a link by email is the fallback
         <form action={formAction} className="mt-2 grid gap-2 sm:pl-[132px]">
-          <input name="password" type="password" autoComplete="new-password" required minLength={8} placeholder="New password (8 or more characters)"
-            className="h-11 rounded-xl border border-line bg-surface px-3 text-sm focus:border-ink" />
-          <input name="again" type="password" autoComplete="new-password" required minLength={8} placeholder="Type it again"
-            className="h-11 rounded-xl border border-line bg-surface px-3 text-sm focus:border-ink" />
+          <PasswordInput name="password" autoComplete="new-password" required minLength={8} placeholder="New password (8 or more characters)"
+            className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm focus:border-ink" />
+          <PasswordInput name="again" autoComplete="new-password" required minLength={8} placeholder="Type it again"
+            className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm focus:border-ink" />
           <div className="flex flex-wrap items-center gap-2">
             <button disabled={saving} className="h-10 rounded-xl bg-ink px-4 text-[13px] font-semibold text-white disabled:opacity-60">{saving ? "Saving…" : "Save password"}</button>
             <button type="button" onClick={() => setOpen(false)} className="h-10 rounded-xl px-3 text-[13px] font-semibold text-muted hover:text-ink">Cancel</button>

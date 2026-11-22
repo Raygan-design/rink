@@ -41,8 +41,15 @@ Two settings in Supabase make that work. Do both before this ships:
    link email instead; Rink still understands that link, but it is the confusing
    flow.
 
+3. **Set "Email OTP Length" to 6** (Authentication → Sign In / Providers → Email).
+   Supabase can send longer codes (8 digits on newer projects). Rink's box takes
+   6 to 10 numbers, so it works either way, but 6 is easier to type and read out.
+   The email template shows whatever length Supabase sends. After changing it,
+   ask for a new code: old codes keep their old length.
+
 Optional: Authentication → Providers → Email → "Email OTP expiration" is how long
-a code works (default 1 hour). 10 minutes (600) is common.
+a code works (default 1 hour). It also sets how long confirmation and password
+links last, so don't make it too short. 10 minutes (600) is the shortest to use.
 
 ### It is one sitting (for safety)
 
