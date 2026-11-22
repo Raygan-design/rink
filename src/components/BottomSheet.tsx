@@ -45,7 +45,9 @@ export function BottomSheet({
 }) {
   const [own, setOwn] = useState<Snap>(start);
   const snap = snapProp ?? own;
-  const setSnap = (s: Snap) => { setOwn(s); onSnap?.(s); };
+  // where you let go of the panel: it stays at that height (null = one of the set heights)
+  const [freeH, setFreeH] = useState<number | null>(null);
+  const setSnap = (s: Snap) => { setFreeH(null); setOwn(s); onSnap?.(s); };
   const [vh, setVh] = useState(() => (typeof window === "undefined" ? 800 : window.innerHeight));
   const [drag, setDrag] = useState<number | null>(null);
   const press = useRef<{ y: number; h: number; moved: boolean } | null>(null);
@@ -79,23 +81,16 @@ export function BottomSheet({
   // "peek" is just the grab bar and the title row, like a collapsed sheet in a maps app
   const peekH = Math.min(peek ?? (bare ? 104 : 76), halfH - 40);
   const heights: Record<Snap, number> = { peek: peekH, half: halfH, full: fullH };
-  const height = !entered ? (inline ? 150 : 0) : drag ?? heights[snap];
+  const current = freeH === null ? heights[snap] : Math.max(peekH, Math.min(fullH, freeH));
+  const height = !entered ? (inline ? 150 : 0) : drag ?? current;
   const lowest = Math.max(0, peekH - 70); // you can pull it below "peek"; letting go there closes it
 
-  /**
-   * Let go at height h (started at `from`). Where it settles follows your finger: it lands on the height
-   * nearest to where it was heading (the speed of the last moment adds a little), and pulled right down it closes.
-   */
+  /** Let go at height h: the panel stays exactly there (pulled right down, it closes). */
   const finish = (h: number) => {
-    const now = performance.now();
-    const rec = samples.current.filter((x) => now - x.t < 120);
     samples.current = [];
-    const v = rec.length > 1 ? (rec[rec.length - 1].h - rec[0].h) / Math.max(1, rec[rec.length - 1].t - rec[0].t) : 0; // px per ms, above 0 = growing
-    const heading = h + Math.max(-1, Math.min(1, v)) * 90;
     setDrag(null);
-    if (h < peekH - 28 || heading < peekH - 56) { onClose(); return; }
-    const order: Snap[] = ["peek", "half", "full"];
-    setSnap(order.reduce((a, b) => (Math.abs(heights[b] - heading) < Math.abs(heights[a] - heading) ? b : a)));
+    if (h < peekH - 28) { onClose(); return; }
+    setFreeH(Math.max(peekH, Math.min(fullH, h)));
   };
 
   // the bar and title with a mouse: hold and drag. (Fingers are handled by the touch code below, for the whole panel:
@@ -103,7 +98,7 @@ export function BottomSheet({
   const down = (e: React.PointerEvent) => {
     if (e.pointerType !== "mouse") return;
     samples.current = [];
-    press.current = { y: e.clientY, h: heights[snap], moved: false };
+    press.current = { y: e.clientY, h: current, moved: false };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
   const move = (e: React.PointerEvent) => {
@@ -130,8 +125,8 @@ export function BottomSheet({
 
   // the content: drag it down when it is at the top to shrink or close the panel, drag it up to make it bigger;
   // otherwise it scrolls as usual. (Handled here so the browser's pull-to-refresh doesn't fire while you do it.)
-  const api = useRef({ snap, heights, lowest, fullH, finish, setDrag, sample });
-  api.current = { snap, heights, lowest, fullH, finish, setDrag, sample };
+  const api = useRef({ snap, current, lowest, fullH, finish, setDrag, sample });
+  api.current = { snap, current, lowest, fullH, finish, setDrag, sample };
   useEffect(() => {
     const el = body.current;
     const root = panelRef.current;
@@ -140,7 +135,7 @@ export function BottomSheet({
     const start = (e: TouchEvent) => {
       const target = e.target as HTMLElement;
       if (e.touches.length !== 1 || target.closest("input, textarea, select, [contenteditable], [data-no-sheet-drag]")) { t = null; return; }
-      const h = api.current.heights[api.current.snap];
+      const h = api.current.current;
       api.current.sample(h);
       t = { x: e.touches[0].clientX, y: e.touches[0].clientY, h, mode: "wait", last: h, head: Boolean(target.closest("[data-sheet-drag]")) };
     };
@@ -154,7 +149,7 @@ export function BottomSheet({
         if (dx > Math.abs(dy)) { t.mode = "scroll"; return; }
         const up = dy > 0;
         // a title area (data-sheet-drag) always moves the panel; the rest moves it only when it is not scrolling
-        t.mode = t.head || (up && a.snap !== "full") || (!up && el.scrollTop <= 0) ? "sheet" : "scroll";
+        t.mode = t.head || (up && a.current < a.fullH - 2) || (!up && el.scrollTop <= 0) ? "sheet" : "scroll";
       }
       if (t.mode === "sheet") {
         if (e.cancelable) e.preventDefault();
@@ -174,7 +169,7 @@ export function BottomSheet({
     return () => { root.removeEventListener("touchstart", start); root.removeEventListener("touchmove", move); root.removeEventListener("touchend", end); root.removeEventListener("touchcancel", end); };
   }, [open]);
 
-  const target = !entered ? (inline ? 150 : 0) : drag ?? heights[snap];
+  const target = !entered ? (inline ? 150 : 0) : drag ?? current;
   useLayoutEffect(() => { if (open) onHeight?.(target, drag === null); }, [open, target, drag, onHeight]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!open) return null;

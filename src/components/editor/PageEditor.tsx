@@ -783,15 +783,15 @@ export function PageEditor({
           Drag the panel's bar to make it bigger or smaller. The page above it shrinks and stays in view. */}
       <div className="absolute inset-x-0 bottom-0 z-20 lg:hidden">
         {sel ? (
-          <BottomSheet inline bare snap={snap} onSnap={setSnap} onHeight={applyFit} onClose={() => setSelected(null)}>
+          <BottomSheet key={`c:${sel.id}`} inline bare snap={snap} onSnap={setSnap} onHeight={applyFit} onClose={() => setSelected(null)}>
             {cardInspector}
           </BottomSheet>
         ) : profileSheet ? (
-          <BottomSheet inline title="Your profile" sub="Name, photo, bio and the icons under your name" snap={snap} onSnap={setSnap} onHeight={applyFit} half={460} onClose={() => setProfileSheet(false)}>
+          <BottomSheet key="profile" inline title="Your profile" sub="Name, photo, bio and the icons under your name" snap={snap} onSnap={setSnap} onHeight={applyFit} half={460} onClose={() => setProfileSheet(false)}>
             <div className="px-5 pb-6 pt-1">{pagePanel}</div>
           </BottomSheet>
         ) : tool && toolDef ? (
-          <BottomSheet inline title={toolDef.title} sub={toolDef.sub} snap={snap} onSnap={setSnap} onHeight={applyFit} half={sheetHalf[tool]} onClose={closeTool}>
+          <BottomSheet key={`t:${tool}`} inline title={toolDef.title} sub={toolDef.sub} snap={snap} onSnap={setSnap} onHeight={applyFit} half={sheetHalf[tool]} onClose={closeTool}>
             <div className="px-5 pb-6 pt-1">{tool === "smart" ? <>{smartView && <div className="mb-4" onClick={(e) => e.stopPropagation()}><PreviewAs v={visitor} onChange={setVisitor} matched={smartView.matched} /></div>}{smartPanel}</> : toolPanel(toolBody[tool])}</div>
           </BottomSheet>
         ) : (
