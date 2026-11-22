@@ -18,7 +18,7 @@ import { cx } from "@/lib/utils";
 export type Snap = "peek" | "half" | "full";
 
 export function BottomSheet({
-  open = true, onClose, title, sub, bare, snap: snapProp, onSnap, start = "half", half, peek = 132, topGap = 56,
+  open = true, onClose, title, sub, bare, snap: snapProp, onSnap, start = "half", half, peek, topGap = 56,
   inline, footer, className, children,
 }: {
   open?: boolean;
@@ -47,6 +47,7 @@ export function BottomSheet({
   const [vh, setVh] = useState(() => (typeof window === "undefined" ? 800 : window.innerHeight));
   const [drag, setDrag] = useState<number | null>(null);
   const press = useRef<{ y: number; h: number; moved: boolean } | null>(null);
+  const body = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const set = () => setVh(window.visualViewport?.height ?? window.innerHeight);
@@ -56,17 +57,6 @@ export function BottomSheet({
     return () => { window.removeEventListener("resize", set); window.visualViewport?.removeEventListener("resize", set); };
   }, []);
 
-  // while a panel is open, pulling down must not refresh the page (see globals.css)
-  useEffect(() => {
-    if (!open) return;
-    const root = document.documentElement;
-    root.setAttribute("data-panel-open", String(Number(root.getAttribute("data-panel-open") || 0) + 1));
-    return () => {
-      const n = Number(root.getAttribute("data-panel-open") || 1) - 1;
-      if (n <= 0) root.removeAttribute("data-panel-open"); else root.setAttribute("data-panel-open", String(n));
-    };
-  }, [open]);
-
   // Escape closes an overlay sheet
   useEffect(() => {
     if (!open || inline) return;
@@ -75,14 +65,27 @@ export function BottomSheet({
     return () => window.removeEventListener("keydown", k);
   }, [open, inline, onClose]);
 
-  if (!open) return null;
-
   const fullH = Math.max(240, vh - topGap);
   const halfH = Math.min(half ?? Math.max(320, Math.min(520, Math.round(vh * 0.46))), fullH - 40);
-  const peekH = Math.min(peek, halfH - 40);
+  // "peek" is just the grab bar and the title row, like a collapsed sheet in a maps app
+  const peekH = Math.min(peek ?? (bare ? 104 : 76), halfH - 40);
   const heights: Record<Snap, number> = { peek: peekH, half: halfH, full: fullH };
   const height = drag ?? heights[snap];
+  const lowest = Math.max(0, peekH - 70); // you can pull it below "peek"; letting go there closes it
 
+  /** Let go at height h (started at `from`): settle on the nearest height, or close when pulled right down. */
+  const finish = (h: number, from: number) => {
+    setDrag(null);
+    if (h < peekH - 28) { onClose(); return; }
+    const order: Snap[] = ["peek", "half", "full"];
+    // a flick of 40px or more goes on to the next height; a smaller drag lands on the nearest
+    let next: Snap = order.reduce((a, b) => (Math.abs(heights[b] - h) < Math.abs(heights[a] - h) ? b : a));
+    const i = order.indexOf(snap);
+    if (Math.abs(h - from) >= 40 && next === snap) next = order[Math.max(0, Math.min(2, i + (h > from ? 1 : -1)))];
+    setSnap(next);
+  };
+
+  // the bar and title: hold and drag (a plain tap steps between half and full)
   const down = (e: React.PointerEvent) => {
     press.current = { y: e.clientY, h: heights[snap], moved: false };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -92,23 +95,59 @@ export function BottomSheet({
     if (!p) return;
     const dy = p.y - e.clientY;
     if (Math.abs(dy) > 4) p.moved = true;
-    if (p.moved) setDrag(Math.max(peekH, Math.min(fullH, p.h + dy)));
+    if (p.moved) setDrag(Math.max(lowest, Math.min(fullH, p.h + dy)));
   };
   const up = () => {
     const p = press.current;
     press.current = null;
     if (!p) return;
     if (!p.moved) { setDrag(null); setSnap(snap === "half" ? "full" : "half"); return; }
-    const h = drag ?? p.h;
-    const order: Snap[] = ["peek", "half", "full"];
-    // a flick of 40px or more goes on to the next height; a smaller drag lands on the nearest
-    const flick = h - p.h;
-    let next: Snap = order.reduce((a, b) => (Math.abs(heights[b] - h) < Math.abs(heights[a] - h) ? b : a));
-    const i = order.indexOf(snap);
-    if (Math.abs(flick) >= 40 && next === snap) next = order[Math.max(0, Math.min(2, i + (flick > 0 ? 1 : -1)))];
-    setDrag(null);
-    setSnap(next);
+    finish(drag ?? p.h, p.h);
   };
+
+  // the content: drag it down when it is at the top to shrink or close the panel, drag it up to make it bigger;
+  // otherwise it scrolls as usual. (Handled here so the browser's pull-to-refresh doesn't fire while you do it.)
+  const api = useRef({ snap, heights, lowest, fullH, finish, setDrag });
+  api.current = { snap, heights, lowest, fullH, finish, setDrag };
+  useEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    let t: { x: number; y: number; h: number; mode: "wait" | "sheet" | "scroll"; last: number } | null = null;
+    const start = (e: TouchEvent) => {
+      const target = e.target as HTMLElement;
+      if (e.touches.length !== 1 || target.closest("input, textarea, select, [contenteditable], [data-no-sheet-drag]")) { t = null; return; }
+      const h = api.current.heights[api.current.snap];
+      t = { x: e.touches[0].clientX, y: e.touches[0].clientY, h, mode: "wait", last: h };
+    };
+    const move = (e: TouchEvent) => {
+      if (!t) return;
+      const a = api.current;
+      const dy = t.y - e.touches[0].clientY; // above 0: the finger moves up
+      if (t.mode === "wait") {
+        const dx = Math.abs(t.x - e.touches[0].clientX);
+        if (Math.abs(dy) < 6 && dx < 6) return;
+        if (dx > Math.abs(dy)) { t.mode = "scroll"; return; }
+        const up = dy > 0;
+        t.mode = (up && a.snap !== "full") || (!up && el.scrollTop <= 0) ? "sheet" : "scroll";
+      }
+      if (t.mode === "sheet") {
+        if (e.cancelable) e.preventDefault();
+        t.last = Math.max(a.lowest, Math.min(a.fullH, t.h + dy));
+        a.setDrag(t.last);
+      }
+    };
+    const end = () => {
+      if (t && t.mode === "sheet") api.current.finish(t.last, t.h);
+      t = null;
+    };
+    el.addEventListener("touchstart", start, { passive: true });
+    el.addEventListener("touchmove", move, { passive: false });
+    el.addEventListener("touchend", end);
+    el.addEventListener("touchcancel", end);
+    return () => { el.removeEventListener("touchstart", start); el.removeEventListener("touchmove", move); el.removeEventListener("touchend", end); el.removeEventListener("touchcancel", end); };
+  }, [open]);
+
+  if (!open) return null;
 
   const bar = (
     <div role="button" tabIndex={0} aria-label={snap === "full" ? "Make the panel smaller" : "Make the panel bigger"}
@@ -131,9 +170,9 @@ export function BottomSheet({
 
   const panel = (
     <div data-sheet={snap} style={{ height }}
-      className={cx("flex flex-col overflow-hidden rounded-t-[24px] border-t border-line bg-surface", drag === null && "transition-[height] duration-200 ease-out", inline ? "shrink-0" : "absolute inset-x-0 bottom-0", className)}>
+      className={cx("flex flex-col overflow-hidden rounded-t-[24px] border-t border-line bg-surface", drag === null && "transition-[height] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]", inline ? "shrink-0" : "absolute inset-x-0 bottom-0", className)}>
       {bar}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
+      <div ref={body} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
       {footer && <div className="shrink-0 border-t border-line bg-surface px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3">{footer}</div>}
     </div>
   );

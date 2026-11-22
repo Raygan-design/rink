@@ -42,13 +42,8 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
   textarea, select { font-size: max(16px, 1em); }
 }
 
-/* ───────────────────────── phones: pulling down must not refresh the page
-   While the page editor or a bottom panel is open, dragging down (to close or shrink a panel)
-   would otherwise reload the page in the phone's browser. */
-html[data-panel-open], html[data-panel-open] body,
-html:has([aria-modal="true"]), html:has([aria-modal="true"]) body { overscroll-behavior: none; }
+/* ───────────────────────── phones: no half-second wait or zoom on a double tap */
 @layer base {
-  /* no half-second wait or zoom on a double tap */
   :where(a, button, [role="button"], summary, label, select) { touch-action: manipulation; }
 }
 

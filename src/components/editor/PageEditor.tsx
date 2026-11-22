@@ -449,15 +449,6 @@ export function PageEditor({
   };
 
   // a link pasted on the Page or Home screen: add it and open its settings
-  // the editor fills the screen on a phone: pulling down must not refresh the page
-  useEffect(() => {
-    const root = document.documentElement;
-    root.setAttribute("data-panel-open", String(Number(root.getAttribute("data-panel-open") || 0) + 1));
-    return () => {
-      const n = Number(root.getAttribute("data-panel-open") || 1) - 1;
-      if (n <= 0) root.removeAttribute("data-panel-open"); else root.setAttribute("data-panel-open", String(n));
-    };
-  }, []);
   const addedFromUrl = useRef(false);
   useEffect(() => {
     if (!initialAdd || addedFromUrl.current) return;
@@ -655,7 +646,7 @@ export function PageEditor({
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* canvas: the page itself is the editor. On a phone it is the same phone frame as on a computer, shrunk to fit above the panel. */}
-        <div ref={canvasRef} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[#F2F4F7]"
+        <div ref={canvasRef} className="relative min-h-0 flex-1 overflow-y-auto bg-[#F2F4F7]"
           onClick={() => setSelected(null)}>
           {smartView ? (
             <div className="hidden px-4 lg:block lg:pt-6" onClick={(e) => e.stopPropagation()}>
