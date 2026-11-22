@@ -38,6 +38,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       host: `${BRAND.host}/`,
       hasPassword: providers.has("email"),
       hasGoogle: providers.has("google"),
+      twoStep: (user.factors ?? []).some((f) => f.factor_type === "totp" && f.status === "verified"),
       lastChanged: sinceWords(meta.password_changed_at ?? user.created_at),
       plan: PLAN_NAME[plan],
       planLine: `Unlimited links, short links and ${fmtLimit(limits.clicks)} tracked clicks a month. Paid plans are coming soon.`,

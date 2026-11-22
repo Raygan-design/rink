@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown, ArrowRight, ArrowUp, Banknote, Check, Eye, ImageIcon, Landmark, Link2, Loader2, Pencil, Plus, Redo2, Search, Send, Smartphone, Trash2, Undo2, Wallet, X,
 } from "lucide-react";
-import { addClient, saveBilling, saveInvoice, uploadInvoiceLogo, type InvoicePatch } from "@/app/dashboard/invoices/actions";
+import { addClient, saveBilling, saveInvoice, suggestInvoiceNumber, uploadInvoiceLogo, type InvoicePatch } from "@/app/dashboard/invoices/actions";
 import { InvoicePaper, type PaperOwner, type PaperPart } from "@/components/invoices/InvoicePaper";
 import { useCrop } from "@/components/PhotoCrop";
 import { InvoiceSwitcher, type SwitchItem } from "@/components/invoices/InvoiceSwitcher";
@@ -147,6 +147,12 @@ export function InvoiceEditor({
     </span>
   );
 
+  // picking a client numbers a draft from that client's own count (KWA-001, KWA-002 ...)
+  const pickClient = async (id: string) => {
+    let number: string | undefined;
+    if (!demo && invStatus === "draft") { const r = await suggestInvoiceNumber(initial.id, id); if (r.ok && r.number) number = r.number; }
+    patch({ client_id: id, ...(number ? { number } : {}) }, 0);
+  };
   const client = clients.find((c) => c.id === inv.client_id) ?? null;
   const t = totals(inv);
   const shown = shownStatus({ status: invStatus, due_date: inv.due_date });
@@ -216,7 +222,7 @@ export function InvoiceEditor({
           </div>
           <div className="min-w-0 flex-1 space-y-4 overflow-x-hidden px-5 pb-6 lg:min-h-0 lg:overflow-y-auto">
             {step === 1 && <WhoStep inv={inv} patch={patch} clients={clients} client={client} demo={demo}
-              onClientAdded={(c) => { setClients((cs) => [...cs, c]); patch({ client_id: c.id }, 0); }} />}
+              onClientAdded={(c) => { setClients((cs) => [...cs, c]); void pickClient(c.id); }} onPick={pickClient} />}
             {step === 2 && <WhatStep inv={inv} patch={patch} total={t.total} deposit={t.deposit} />}
             {step === 3 && <PayStep inv={inv} patch={patch} pay={pay} setPay={(p) => patchBilling({ pay: p })} />}
             {step === 4 && <LookStep look={look} setLook={(l, ms) => patchBilling({ look: l }, ms)} tagline={tagline} setTagline={(v) => patchBilling({ tagline: v }, 700)} avatar={owner.avatar} demo={demo} track={track} />}
@@ -276,9 +282,9 @@ function StepTabs({ step, onStep }: { step: Step; onStep: (s: Step) => void }) {
 }
 
 // ───────────────────────── 1 · who and when
-function WhoStep({ inv, patch, clients, client, onClientAdded, demo }: {
+function WhoStep({ inv, patch, clients, client, onClientAdded, onPick, demo }: {
   inv: Edit; patch: (p: Partial<Edit>, ms?: number) => void; clients: ClientLite[]; client: ClientLite | null;
-  onClientAdded: (c: ClientLite) => void; demo?: boolean;
+  onClientAdded: (c: ClientLite) => void; onPick: (id: string) => void | Promise<void>; demo?: boolean;
 }) {
   const [picking, setPicking] = useState(!client);
   const [q, setQ] = useState("");
@@ -330,7 +336,7 @@ function WhoStep({ inv, patch, clients, client, onClientAdded, demo }: {
             <div className="mt-1.5 rounded-xl border border-line bg-surface p-1.5 shadow-[0_6px_16px_rgba(0,0,0,0.06)]">
               {found.length > 0 && <p className="px-2 pb-1 pt-1.5 text-xs font-medium text-muted">Your clients</p>}
               {found.map((c) => (
-                <button key={c.id} type="button" onClick={() => { patch({ client_id: c.id }, 0); setPicking(false); }}
+                <button key={c.id} type="button" onClick={() => { void onPick(c.id); setPicking(false); }}
                   className={cx("flex w-full items-center gap-2.5 rounded-[9px] p-2 text-left", c.id === inv.client_id ? "bg-subtle" : "row-tap")}>
                   <Avatar name={c.name} size={30} />
                   <span className="min-w-0 flex-1">

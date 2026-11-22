@@ -3,10 +3,10 @@
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { Check, CreditCard, Eye, EyeOff, Globe, LogOut, Mail, User, X } from "lucide-react";
+import { Check, ClipboardPaste, Copy, CreditCard, Eye, EyeOff, Globe, LogOut, Mail, ShieldCheck, User, X } from "lucide-react";
 import { connectGoogle } from "@/app/(auth)/actions";
 import { LogOutDialog } from "@/components/LogOutDialog";
-import { cancelEmailChange, changeEmail, changePassword, deleteAccount, resendEmailChange, sendPasswordLink, verifyEmailCode, type SettingsState } from "@/app/dashboard/settings/actions";
+import { cancelEmailChange, changeEmail, changePassword, deleteAccount, finishTwoStep, resendEmailChange, sendPasswordLink, startTwoStep, stopTwoStep, verifyEmailCode, type SettingsState, type TwoStepStart } from "@/app/dashboard/settings/actions";
 import { maskEmail } from "@/lib/mask";
 import { GoogleIcon } from "@/components/GoogleIcon";
 import type { Currency } from "@/lib/currency";
@@ -22,6 +22,15 @@ type Act = (s: SettingsState, f: FormData) => Promise<SettingsState>;
 const none: SettingsState = {};
 const noop: Act = async () => ({ message: "Sample data: nothing was changed." });
 const btn = "inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 text-[13px] font-semibold hover:bg-app disabled:opacity-60";
+
+/**
+ * The code out of whatever was pasted: "482137", "482 137", "Your code is 482137".
+ * A run of 6 to 10 numbers wins; otherwise every digit in it (capped at 10).
+ */
+function pickCode(text: string) {
+  const run = text.match(/\b\d{6,10}\b/);
+  return (run ? run[0] : text.replace(/\D/g, "")).slice(0, 10);
+}
 
 /** A password box with an eye to show or hide what is typed (44px to tap). */
 function PasswordInput({ className, ...props }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type">) {
@@ -233,11 +242,14 @@ function ChangeEmail({ current, hasPassword, demo, onClose: closed }: { current:
             <div>
               <h2 className="font-display text-[24px] font-bold leading-tight">Type your code</h2>
               <p className="mt-1 text-sm text-muted">We sent a code to <b className="font-semibold text-ink">{maskEmail(newEmail)}</b>. It can take a minute. Check spam too.</p>
-              <p className="mt-2 text-xs text-muted">For your safety, if you close this window you will start again.</p>
             </div>
-            <input name="code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 10))} inputMode="numeric" pattern="[0-9]*" maxLength={10}
-              autoComplete="one-time-code" autoFocus required aria-label="Code from your email" placeholder="••••••"
+            {/* one-time-code lets an iPhone offer the code from the email above the keyboard; paste works too */}
+            <input name="code" value={code} onChange={(e) => setCode(pickCode(e.target.value))} onPaste={(e) => { e.preventDefault(); setCode(pickCode(e.clipboardData.getData("text"))); }}
+              type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" autoCapitalize="off" autoCorrect="off" spellCheck={false}
+              autoFocus required aria-label="Code from your email" placeholder="••••••"
               className="h-14 w-full rounded-xl border border-line bg-surface text-center font-display text-[28px] font-bold tracking-[0.5em] outline-none placeholder:text-line focus:border-ink" />
+            <button type="button" onClick={async () => { try { const c = pickCode(await navigator.clipboard.readText()); if (c) setCode(c); } catch { /* clipboard not allowed: they can still paste into the box */ } }}
+              className="-mt-2 inline-flex min-h-11 w-fit items-center gap-1.5 self-end text-[13px] font-semibold text-accent hover:underline"><ClipboardPaste size={15} /> Paste code</button>
             {(checked.error || again.error) && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{checked.error ?? again.error}</p>}
             <button disabled={checking || code.length < 6} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white disabled:opacity-50">{checking ? "Checking…" : "Confirm email"}</button>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
@@ -305,6 +317,8 @@ export function PasswordField({ lastChanged, hasPassword, phone, demo }: { lastC
       {open && (
         // change it right here while logged in; a link by email is the fallback
         <form action={formAction} className="mt-2 grid gap-2 sm:pl-[132px]">
+          {hasPassword && <PasswordInput name="current" autoComplete="current-password" required placeholder="Your current password"
+            className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm focus:border-ink" />}
           <PasswordInput name="password" autoComplete="new-password" required minLength={8} placeholder="New password (8 or more characters)"
             className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm focus:border-ink" />
           <PasswordInput name="again" autoComplete="new-password" required minLength={8} placeholder="Type it again"
@@ -464,6 +478,151 @@ export function PlansGrid({ currency, current }: { currency: Currency; current: 
   );
 }
 
+/** The small window the two-step windows sit in (a sheet on a phone). */
+function Dialog({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [onClose]);
+  if (!mounted) return null;
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end justify-center font-sans text-ink sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={label}>
+      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink/40" />
+      <div className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(24,29,39,0.25)] sm:max-w-[520px] sm:rounded-3xl sm:p-7">
+        <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-line sm:hidden" />
+        <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-app hover:text-ink"><X size={20} /></button>
+        {children}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+const codeBox = "h-14 w-full rounded-xl border border-line bg-surface text-center font-display text-[28px] font-bold tracking-[0.5em] outline-none placeholder:text-line focus:border-ink";
+
+/**
+ * Two-step login (Figma V3 · Two-step login): an extra code from an authenticator app (Google Authenticator,
+ * Microsoft Authenticator, Authy, 1Password) every time they log in. Set up by scanning a QR code, turned
+ * off with the password and a code.
+ */
+export function TwoStepField({ on, hasPassword, demo }: { on: boolean; hasPassword: boolean; demo?: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-1 sm:flex-nowrap">
+        <span className="w-full shrink-0 text-[13px] font-semibold sm:w-[120px]">Two-step login</span>
+        <span className="min-w-0 flex-1 text-[13px] text-muted">
+          <b className={cx("font-semibold", on ? "text-ok-ink" : "text-ink")}>{on ? "On" : "Off"}</b> · {on ? "Logging in needs a code from your app" : "Add a code from an authenticator app"}
+        </span>
+        <button type="button" onClick={() => setOpen(true)} className={btn}>{on ? "Turn off" : "Set up"}</button>
+      </div>
+      {open && (on ? <TwoStepOff hasPassword={hasPassword} demo={demo} onClose={() => setOpen(false)} /> : <TwoStepOn demo={demo} onClose={() => setOpen(false)} />)}
+    </div>
+  );
+}
+
+const DEMO_QR = `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="176" height="176"><rect width="176" height="176" fill="#fff"/><g fill="#181D27"><rect x="12" y="12" width="44" height="44"/><rect x="120" y="12" width="44" height="44"/><rect x="12" y="120" width="44" height="44"/><rect x="72" y="72" width="32" height="32"/></g></svg>')}`;
+
+function TwoStepOn({ demo, onClose }: { demo?: boolean; onClose: () => void }) {
+  const [start, setStart] = useState<TwoStepStart | null>(null);
+  const [step, setStep] = useState<"scan" | "done">("scan");
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [pending, run] = useTransition();
+  useEffect(() => {
+    let live = true;
+    (demo ? Promise.resolve<TwoStepStart>({ ok: true, factorId: "demo", qr: DEMO_QR, secret: "JBSWY3DPEHPK3PXP" }) : startTwoStep()).then((r) => { if (live) setStart(r); });
+    return () => { live = false; };
+  }, [demo]);
+  const confirm = () => run(async () => {
+    if (!start?.ok) return;
+    setError("");
+    const r = demo ? (/^\d{6}$/.test(code) ? { message: "ok" } : { error: "Type the 6 numbers from your authenticator app." }) : await finishTwoStep(start.factorId, code);
+    if (r.error) setError(r.error); else setStep("done");
+  });
+  return (
+    <Dialog label="Set up two-step login" onClose={onClose}>
+      {step === "done" ? (
+        <div className="flex flex-col gap-4">
+          <span className="grid h-12 w-12 place-items-center rounded-full bg-ok-soft text-ok-ink"><ShieldCheck size={22} /></span>
+          <div>
+            <h2 className="font-display text-[24px] font-bold leading-tight">Two-step login is on</h2>
+            <p className="mt-1 text-sm text-muted">From now on, logging in asks for a code from your app. Keep the app on your phone safe: if you lose it, you will need to contact us to get back in.</p>
+          </div>
+          <button type="button" onClick={onClose} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white">Done</button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <div>
+            <h2 className="font-display text-[24px] font-bold leading-tight">Set up two-step login</h2>
+            <p className="mt-1 text-sm text-muted">Install an authenticator app (Google Authenticator, Microsoft Authenticator, Authy or 1Password), then scan this code with it.</p>
+          </div>
+          {!start && <p className="py-10 text-center text-sm text-muted" role="status">Getting your code…</p>}
+          {start && !start.ok && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{start.error}</p>}
+          {start?.ok && (
+            <>
+              <div className="flex flex-col items-center gap-3 rounded-2xl bg-app p-4">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={start.qr} alt="QR code to scan with your authenticator app" width={176} height={176} className="rounded-xl bg-white" />
+                <div className="flex w-full flex-wrap items-center justify-center gap-2 text-xs text-muted">
+                  <span>Can&apos;t scan? Type this key:</span>
+                  <code className="rounded-lg bg-surface px-2 py-1 font-mono text-[12px] font-semibold tracking-wider text-ink">{start.secret}</code>
+                  <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(start.secret); setCopied(true); } catch { /* blocked */ } }}
+                    className="inline-flex min-h-9 items-center gap-1 font-semibold text-accent hover:underline"><Copy size={13} /> {copied ? "Copied" : "Copy"}</button>
+                </div>
+              </div>
+              <label className="block">
+                <span className="mb-1.5 block text-[13px] font-semibold">Then type the 6 numbers it shows</span>
+                <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code"
+                  aria-label="6-digit code from your authenticator app" placeholder="••••••" className={codeBox} />
+              </label>
+              {error && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{error}</p>}
+              <button type="button" disabled={pending || code.length < 6} onClick={confirm} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white disabled:opacity-50">{pending ? "Checking…" : "Turn on two-step login"}</button>
+            </>
+          )}
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+function TwoStepOff({ hasPassword, demo, onClose }: { hasPassword: boolean; demo?: boolean; onClose: () => void }) {
+  const [state, action, pending] = useActionState(demo ? noop : stopTwoStep, none);
+  const [code, setCode] = useState("");
+  useEffect(() => { if (state.message) onClose(); }, [state, onClose]);
+  const input = "h-12 w-full rounded-xl border border-line bg-surface px-3.5 text-[15px] outline-none focus:border-ink";
+  return (
+    <Dialog label="Turn off two-step login" onClose={onClose}>
+      <form action={action} className="flex flex-col gap-4">
+        <div>
+          <h2 className="font-display text-[24px] font-bold leading-tight">Turn off two-step login?</h2>
+          <p className="mt-1 text-sm text-muted">Your account will be protected by your password alone. We will email you to say it was turned off.</p>
+        </div>
+        {hasPassword && (
+          <label className="block">
+            <span className="mb-1.5 block text-[13px] font-semibold">Your password</span>
+            <PasswordInput name="password" required autoComplete="current-password" className={input} />
+          </label>
+        )}
+        <label className="block">
+          <span className="mb-1.5 block text-[13px] font-semibold">A code from your authenticator app</span>
+          <input name="code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" required
+            aria-label="6-digit code from your authenticator app" placeholder="••••••" className={codeBox} />
+        </label>
+        {state.error && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{state.error}</p>}
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" onClick={onClose} className="min-h-12 rounded-xl px-4 text-sm font-semibold text-muted hover:bg-app hover:text-ink">Keep it on</button>
+          <button disabled={pending || code.length < 6} className="min-h-12 rounded-xl bg-danger px-6 text-sm font-semibold text-white disabled:opacity-50">{pending ? "Turning off…" : "Turn off"}</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 /** Phone: Log out, as a red list row (asks first). */
 export function LogOutItem({ demo }: { demo?: boolean }) {
   const [ask, setAsk] = useState(false);
@@ -476,7 +635,7 @@ export function LogOutItem({ demo }: { demo?: boolean }) {
 }
 
 /** Delete account, with the name typed again to be sure. Card on a computer, list row on a phone. */
-export function DeleteAccount({ username, phone, demo }: { username: string; phone?: boolean; demo?: boolean }) {
+export function DeleteAccount({ username, hasPassword = true, phone, demo }: { username: string; hasPassword?: boolean; phone?: boolean; demo?: boolean }) {
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState(demo ? noop : deleteAccount, none);
   const form = open && (
@@ -485,6 +644,12 @@ export function DeleteAccount({ username, phone, demo }: { username: string; pho
         <span className="mb-1.5 block text-xs font-semibold">Type <b>{username}</b> to confirm</span>
         <input name="confirm" autoComplete="off" className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm focus:border-ink" />
       </label>
+      {hasPassword && (
+        <label className="min-w-[200px] flex-1">
+          <span className="mb-1.5 block text-xs font-semibold">Your password</span>
+          <PasswordInput name="password" required autoComplete="current-password" className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm focus:border-ink" />
+        </label>
+      )}
       <button disabled={pending} className="h-[42px] rounded-[10px] bg-danger px-4 text-[13px] font-semibold text-white disabled:opacity-60">{pending ? "Deleting…" : "Delete for good"}</button>
       <button type="button" onClick={() => setOpen(false)} className="h-[42px] px-1 text-[13px] font-semibold text-muted hover:text-ink">Cancel</button>
       <Note s={state} className="w-full" />

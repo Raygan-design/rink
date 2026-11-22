@@ -1,0 +1,44 @@
+import { after } from "next/server";
+import { maskEmail } from "@/lib/mask";
+
+/**
+ * "Was this you?" emails, for the things that could mean someone else is in an account:
+ * the email or password changed, two-step login turned on or off, the account deleted.
+ * They go through Resend's API, sent after the answer is already on its way, so they never slow
+ * a screen down or break it. With no RESEND_API_KEY set (in Vercel) nothing is sent and the
+ * screen works exactly the same. The owner adds that key; it is never kept in the code.
+ */
+export type AlertKind = "email_changed" | "password_changed" | "two_step_on" | "two_step_off" | "account_deleted";
+
+const SUPPORT = process.env.SUPPORT_EMAIL ?? "dev@rinkbio.com";
+const FROM = process.env.ALERT_FROM_EMAIL ?? "Rink <dev@rinkbio.com>";
+
+const WORDS: Record<AlertKind, { subject: string; line: (d: { newEmail?: string }) => string }> = {
+  email_changed: { subject: "Your Rink email was changed", line: (d) => `The email you use to log in to Rink was changed${d.newEmail ? ` to ${maskEmail(d.newEmail)}` : ""}.` },
+  password_changed: { subject: "Your Rink password was changed", line: () => "The password for your Rink account was just changed." },
+  two_step_on: { subject: "Two-step login is on for your Rink account", line: () => "Two-step login was turned on for your Rink account. From now on, logging in needs a code from your authenticator app." },
+  two_step_off: { subject: "Two-step login was turned off on your Rink account", line: () => "Two-step login was turned off for your Rink account." },
+  account_deleted: { subject: "Your Rink account was deleted", line: () => "Your Rink account, with its page, links and history, was deleted." },
+};
+
+export function sendSecurityAlert(to: string | null | undefined, kind: AlertKind, detail: { newEmail?: string } = {}) {
+  if (!to) return;
+  const key = process.env.RESEND_API_KEY;
+  if (!key) { console.warn(`[security alert] RESEND_API_KEY is not set, so no email was sent (${kind}).`); return; }
+  const w = WORDS[kind];
+  const line = w.line(detail);
+  const tail = `If this was you, you don't need to do anything. If it wasn't, change your password straight away (Log in, then Forgot password) and contact us at ${SUPPORT}.`;
+  const html = `<div style="background:#F9FAFB;padding:32px 16px;font-family:Inter,Helvetica,Arial,sans-serif;color:#181D27"><div style="max-width:480px;margin:0 auto;background:#FFFFFF;border:1px solid #E9EAEB;border-radius:20px;padding:32px 28px"><p style="margin:0 0 24px;font-size:22px;font-weight:800;letter-spacing:-0.5px;color:#FF5A36">rink</p><h1 style="margin:0 0 10px;font-size:22px;line-height:1.25">${w.subject}</h1><p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:#535862">${line}</p><p style="margin:0;font-size:15px;line-height:1.55;color:#535862">${tail}</p></div></div>`;
+  after(async () => {
+    try {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}`, "content-type": "application/json" },
+        body: JSON.stringify({ from: FROM, to: [to], subject: w.subject, html, text: `${w.subject}\n\n${line}\n\n${tail}` }),
+      });
+      if (!res.ok) console.error(`[security alert] Resend answered ${res.status} for ${kind}`);
+    } catch (e) {
+      console.error("[security alert] could not send", kind, e);
+    }
+  });
+}

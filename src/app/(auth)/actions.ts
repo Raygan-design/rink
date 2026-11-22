@@ -130,3 +130,23 @@ export async function connectGoogle() {
   if (error || !data?.url) redirect("/dashboard/settings?error=google");
   redirect(data.url);
 }
+
+/**
+ * The second step of logging in when two-step login is on: the 6 numbers from the authenticator app.
+ * Works out which factor to check from the logged-in account itself (never from the form).
+ */
+export async function verifyLoginCode(_: FormState, formData: FormData): Promise<FormState> {
+  if (!hasSupabase()) return NOT_CONFIGURED;
+  const code = String(formData.get("code") ?? "").replace(/\D/g, "");
+  if (code.length !== 6) return { error: "Type the 6 numbers from your authenticator app." };
+  const supabase = await createClient();
+  const { data: factors } = await supabase.auth.mfa.listFactors();
+  const factor = factors?.totp?.[0];
+  if (!factor) redirect(safeNext(formData.get("next")));
+  const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
+  if (error) {
+    if (/rate|too many|seconds/i.test(error.message)) return { error: "Too many tries. Please wait a minute and try again." };
+    return { error: "That code isn't right. The numbers change every 30 seconds, so type the newest ones." };
+  }
+  redirect(safeNext(formData.get("next")));
+}

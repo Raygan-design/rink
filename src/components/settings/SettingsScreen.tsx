@@ -2,7 +2,7 @@ import { changeUsername, saveName } from "@/app/dashboard/settings/actions";
 import type { NavUser } from "@/components/dashboard/DashNav";
 import { DashPage } from "@/components/dashboard/DashPage";
 import {
-  DeleteAccount, EmailField, FieldRow, GoogleField, LogOutItem, PasswordField, PlanCard, PlansGrid, SettingsNav,
+  DeleteAccount, EmailField, FieldRow, GoogleField, LogOutItem, PasswordField, PlanCard, PlansGrid, SettingsNav, TwoStepField,
   type FieldProps, type SettingsTab, type Usage,
 } from "@/components/settings/SettingsParts";
 import { CURRENCIES } from "@/lib/currency";
@@ -24,6 +24,8 @@ export interface SettingsData {
   lastChanged: string | null;
   hasPassword: boolean;
   hasGoogle: boolean;
+  /** an authenticator app is set up (two-step login) */
+  twoStep: boolean;
   plan: string;
   /** one line for the phone's plan card */
   planLine: string;
@@ -64,8 +66,9 @@ export function SettingsScreen({ d, tab = "account", base = "/dashboard", demo, 
                 <FieldRow {...fields.link} />
                 <PasswordField lastChanged={d.lastChanged} hasPassword={d.hasPassword} demo={demo} />
                 <GoogleField connected={d.hasGoogle} demo={demo} />
+                <TwoStepField on={d.twoStep} hasPassword={d.hasPassword} demo={demo} />
               </section>
-              <DeleteAccount username={d.username} demo={demo} />
+              <DeleteAccount username={d.username} hasPassword={d.hasPassword} demo={demo} />
               {/* phones: Log out lives here, the computer has it in the list on the left */}
               <div className="overflow-hidden rounded-[20px] border border-line bg-surface text-danger md:hidden"><LogOutItem demo={demo} /></div>
             </>

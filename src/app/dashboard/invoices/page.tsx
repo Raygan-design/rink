@@ -1,5 +1,6 @@
 import { InvoicesScreen } from "@/components/invoices/InvoicesScreen";
 import { loadInvoicing } from "@/lib/invoice-data";
+import { isPrivateSlug } from "@/lib/invoice-link";
 import { inPeriod, listRows, mainCurrency, parsePeriod, saysPaidRows, summarize, summarizePeriod } from "@/lib/invoice-summary";
 import { requirePage } from "@/lib/session";
 
@@ -18,6 +19,7 @@ export default async function Invoices({ searchParams }: { searchParams: Promise
       rows={listRows(inPeriod(data.invoices, period))}
       period={summarizePeriod(data.invoices, currency, period)}
       hasAny={data.invoices.length > 0}
+      legacyLinks={data.invoices.filter((i) => !isPrivateSlug(i.slug)).length}
       saysPaid={saysPaidRows(data.invoices)}
       error={error ?? data.error}
       notice={data.notice ?? undefined}

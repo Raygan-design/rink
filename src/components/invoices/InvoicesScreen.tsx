@@ -4,6 +4,7 @@ import { createInvoice } from "@/app/dashboard/invoices/actions";
 import { DashPage } from "@/components/dashboard/DashPage";
 import { SectionTabs } from "@/components/dashboard/SectionTabs";
 import { InvoicesTable } from "@/components/invoices/InvoicesTable";
+import { PrivateLinksNotice } from "@/components/invoices/PrivateLinksNotice";
 import { SaysPaidNotice, type SaysPaid } from "@/components/invoices/SaysPaidNotice";
 import type { InvoiceListRow, PeriodSummary, Summary } from "@/lib/invoice-summary";
 import { PeriodBar } from "@/components/invoices/PeriodBar";
@@ -32,13 +33,15 @@ export function NewInvoiceButton({ demo, clientId, label = "New invoice", classN
 }
 
 /** Invoices: what you made, what is still owed, and every invoice. */
-export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, notice, askPay = true, period, hasAny }: {
+export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, notice, askPay = true, period, hasAny, legacyLinks = 0 }: {
   summary: Summary; rows: InvoiceListRow[]; saysPaid?: SaysPaid[]; error?: string; demo?: boolean; notice?: string;
   /** no mobile money number yet: the tip offers to add it */ askPay?: boolean;
   /** the chosen period's numbers (Figma F2: the period bar) */
   period?: PeriodSummary;
   /** there's at least one invoice, in any period (else the first-time screen) */
   hasAny?: boolean;
+  /** invoices whose link can still be guessed (made before links got a random ending) */
+  legacyLinks?: number;
 }) {
   const m = (n: number) => money(summary.currency, n);
   const base = demo ? "/demo/dash/invoices" : "/dashboard/invoices";
@@ -114,6 +117,7 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
   return shell(
     <>
       {error && <p role="alert" className="mb-5 rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{error}</p>}
+      <PrivateLinksNotice count={legacyLinks} demo={demo} />
       <SaysPaidNotice rows={saysPaid} demo={demo} />
       {period && <PeriodBar base={base} current={period.period.key} label={period.period.label}
         line={`${rows.length === 1 ? "1 invoice" : `${rows.length} invoices`} · ${m(period.moneyIn)} in`} months={period.months_with_invoices} />}

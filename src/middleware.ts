@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 
 const PROTECTED = ["/dashboard", "/onboarding"];
+/** Needs the two-step code as well, when the account has it switched on. */
+const TWO_STEP = [...PROTECTED, "/welcome"];
 const AUTH_ONLY = ["/login", "/signup", "/forgot-password"];
 
 export async function middleware(request: NextRequest) {
@@ -18,7 +20,7 @@ export async function middleware(request: NextRequest) {
   // logging out clears the login itself; refreshing it here could hand the cookies straight back
   if (request.nextUrl.pathname === "/auth/signout") return NextResponse.next();
 
-  const { response, user, configured } = await updateSession(request);
+  const { response, user, configured, mfaPending } = await updateSession(request);
   if (!configured) return response;
 
   const path = request.nextUrl.pathname;
@@ -28,6 +30,12 @@ export async function middleware(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = `?next=${encodeURIComponent(path)}`;
+    return NextResponse.redirect(url);
+  }
+  if (user && mfaPending && TWO_STEP.some((p) => path === p || path.startsWith(p + "/"))) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login/verify";
+    url.search = `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
     return NextResponse.redirect(url);
   }
   if (user && AUTH_ONLY.includes(path)) {

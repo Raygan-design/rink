@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { ArrowLeft, Eye, EyeOff, Link2, Mail, MailCheck } from "lucide-react";
 import { useEffect, useState } from "react";
-import { login, requestReset, resendConfirmation, signInWithGoogle, signup, updatePassword, type FormState } from "@/app/(auth)/actions";
+import { login, requestReset, resendConfirmation, signInWithGoogle, signup, updatePassword, verifyLoginCode, type FormState } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui";
 import { GoogleIcon } from "@/components/GoogleIcon";
 import { maskEmail } from "@/lib/mask";
@@ -214,5 +214,27 @@ export function ResetForm() {
       <PasswordField label="Confirm password" name="confirm" autoComplete="new-password" />
       <Button kind="accent" className="w-full" disabled={pending}>{pending ? "Saving…" : "Update password"}</Button>
     </form>
+  );
+}
+
+/** The code from the authenticator app, after the password (or Google) has already been accepted. */
+export function TwoStepLoginForm({ next }: { next: string }) {
+  const [state, action, pending] = useActionState(verifyLoginCode, {});
+  const [code, setCode] = useState("");
+  return (
+    <div className="space-y-4">
+      <form action={action} className="space-y-4">
+        <input type="hidden" name="next" value={next} />
+        <Notice state={state} />
+        <input name="code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} type="text" inputMode="numeric" pattern="[0-9]*"
+          autoComplete="one-time-code" autoFocus required aria-label="6-digit code from your authenticator app" placeholder="••••••"
+          className="h-14 w-full rounded-xl border border-line bg-surface text-center font-display text-[28px] font-bold tracking-[0.5em] outline-none placeholder:text-line focus:border-ink" />
+        <Button kind="accent" className="w-full" disabled={pending || code.length < 6}>{pending ? "Checking…" : "Continue"}</Button>
+      </form>
+      <form action="/auth/signout" method="post" className="text-center">
+        <button className="min-h-11 text-sm font-semibold text-muted hover:text-ink">Log out instead</button>
+      </form>
+      <p className="text-center text-xs text-muted">Lost your phone? Contact us and we will help you back in.</p>
+    </div>
   );
 }

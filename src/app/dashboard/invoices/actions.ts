@@ -5,9 +5,10 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { CURRENCY_LIST, currencyForCountry, type Currency } from "@/lib/currency";
 import {
-  addDays, cleanBilling, cleanItems, cleanLook, cleanPay, missingTables, nextNumber, paidSoFar, PAID_BY,
-  round2, shapeInvoice, slugFor, todayISO, totals, type Billing, type ClientRow, type InvoiceItem, type InvoiceStatus, type PaidBy,
+  addDays, cleanBilling, cleanItems, cleanLook, cleanPay, isStandardNumber, missingTables, nextNumber, numberForClient, paidSoFar, PAID_BY,
+  round2, shapeInvoice, todayISO, totals, type Billing, type ClientRow, type InvoiceItem, type InvoiceStatus, type PaidBy,
 } from "@/lib/invoices";
+import { isPrivateSlug, privateSlug } from "@/lib/invoice-link";
 import { requirePage } from "@/lib/session";
 import { randomSlug } from "@/lib/utils";
 
@@ -49,6 +50,16 @@ async function settle(supabase: Supa, id: string) {
   }
 }
 
+/** The number for a new invoice: carries on from the last one made for this client, or INV-0001 when there is no client yet. */
+async function numberFor(supabase: Supa, ownerId: string, clientId: string | null, excludeId?: string, extra: { number: string; client_id: string | null }[] = []) {
+  const { data: rows, error } = await supabase.from("invoices").select("id,number,client_id").eq("owner", ownerId).order("created_at", { ascending: false });
+  if (error) return { error: error.message, number: "" };
+  const all = [...(rows ?? []).map((r) => ({ id: String(r.id), number: String(r.number), client_id: (r.client_id as string | null) ?? null })), ...extra.map((e, i) => ({ id: `x${i}`, ...e }))];
+  if (!clientId) return { error: null, number: nextNumber(all.map((r) => r.number)) };
+  const { data: client } = await supabase.from("invoice_clients").select("name").eq("id", clientId).maybeSingle();
+  return { error: null, number: numberForClient({ name: String(client?.name ?? "Client"), clientId, rows: all, excludeId }) };
+}
+
 async function ownClient(supabase: Supa, id: string | null | undefined) {
   if (!id) return null;
   const { data } = await supabase.from("invoice_clients").select("id").eq("id", id).maybeSingle();
@@ -61,20 +72,20 @@ export async function createInvoice(formData: FormData) {
   const { supabase, user, page } = await requirePage();
   const billing = cleanBilling(page.billing);
   const clientId = await ownClient(supabase, String(formData.get("client_id") ?? "") || null);
-  const { data: rows, error: readErr } = await supabase.from("invoices").select("number,currency").eq("owner", user.id).order("created_at", { ascending: false });
+  const { data: rows, error: readErr } = await supabase.from("invoices").select("currency").eq("owner", user.id).order("created_at", { ascending: false }).limit(1);
   if (readErr) redirect(`/dashboard/invoices?error=${encodeURIComponent(friendly(readErr.message))}`);
-  const used = (rows ?? []).map((r) => r.number as string);
   // the money you used last time; on a first invoice, the one saved on the page or your country's
   const country = (await headers()).get("x-vercel-ip-country");
   const currency = (rows?.[0]?.currency as Currency | undefined) ?? ((page.billing as Billing | undefined)?.currency ? billing.currency : currencyForCountry(country));
   const today = todayISO();
   let id: string | null = null;
   let lastError = "Couldn’t make the invoice.";
+  const taken: { number: string; client_id: string | null }[] = [];
   for (let i = 0; i < 6 && !id; i++) {
-    const number = nextNumber(used);
-    const slug = i === 0 ? slugFor(page.username, number) : `${slugFor(page.username, number)}-${randomSlug(4)}`;
+    const made = await numberFor(supabase, user.id, clientId, undefined, taken);
+    if (made.error) { lastError = friendly(made.error); break; }
     const { data, error } = await supabase.from("invoices").insert({
-      owner: user.id, client_id: clientId, number, slug,
+      owner: user.id, client_id: clientId, number: made.number, slug: privateSlug(),
       currency, issue_date: today, due_date: addDays(today, billing.dueDays),
       items: [{ id: randomSlug(8), title: "", qty: 1, price: 0 }],
       pay_ids: billing.pay.map((m) => m.id),
@@ -82,7 +93,8 @@ export async function createInvoice(formData: FormData) {
     if (data) { id = data.id as string; break; }
     lastError = friendly(error?.message ?? lastError);
     if (error?.code !== "23505") break;
-    if (error.message.includes("number")) used.push(number);
+    // that number turned out to be taken: count it and try the next one
+    taken.push({ number: made.number, client_id: clientId });
   }
   if (!id) redirect(`/dashboard/invoices?error=${encodeURIComponent(lastError)}`);
   touch();
@@ -208,12 +220,12 @@ export async function duplicateInvoice(formData: FormData) {
   const id = String(formData.get("id"));
   const { data: src } = await supabase.from("invoices").select("*").eq("id", id).maybeSingle();
   if (!src) redirect("/dashboard/invoices");
-  const { data: rows } = await supabase.from("invoices").select("number").eq("owner", user.id);
   const billing = cleanBilling(page.billing);
-  const number = nextNumber((rows ?? []).map((r) => r.number as string));
+  const made = await numberFor(supabase, user.id, (src.client_id as string | null) ?? null);
+  if (made.error) redirect(`/dashboard/invoices?error=${encodeURIComponent(friendly(made.error))}`);
   const today = todayISO();
   const { data, error } = await supabase.from("invoices").insert({
-    owner: user.id, client_id: src.client_id, number, slug: `${slugFor(page.username, number)}-${randomSlug(4)}`,
+    owner: user.id, client_id: src.client_id, number: made.number, slug: privateSlug(),
     currency: src.currency, issue_date: today, due_date: addDays(today, billing.dueDays),
     items: cleanItems(src.items).map((i) => ({ ...i, id: randomSlug(8) })),
     discount: src.discount, tax_percent: src.tax_percent, deposit_percent: src.deposit_percent,
@@ -222,6 +234,44 @@ export async function duplicateInvoice(formData: FormData) {
   if (!data) redirect(`/dashboard/invoices?error=${encodeURIComponent(friendly(error?.message ?? "Couldn’t copy it."))}`);
   touch();
   redirect(`/dashboard/invoices/${data.id}/edit`);
+}
+
+/**
+ * The number a draft should take when its client is picked: it carries on from the last invoice made
+ * for that client. Only for a draft whose number is one Rink made (a number typed by hand is kept),
+ * and only when it would actually change. Nothing is saved here; the editor saves it with the client.
+ */
+export async function suggestInvoiceNumber(invoiceId: string, clientId: string): Promise<Result<{ number: string | null }>> {
+  const { supabase, user } = await requirePage();
+  const { data: inv } = await supabase.from("invoices").select("status,number").eq("id", invoiceId).maybeSingle();
+  if (!inv || inv.status !== "draft" || !isStandardNumber(String(inv.number))) return { ok: true, number: null };
+  const owned = await ownClient(supabase, clientId);
+  if (!owned) return { ok: true, number: null };
+  const made = await numberFor(supabase, user.id, owned, invoiceId);
+  if (made.error) return fail(friendly(made.error));
+  // already in this client's style (same front letters): leave it
+  const samePrefix = String(inv.number).toUpperCase().split("-")[0] === made.number.split("-")[0];
+  return { ok: true, number: samePrefix ? null : made.number };
+}
+
+/**
+ * Old invoice links ended in the invoice number (ayo-0014), so they could be guessed. This gives
+ * every one of this owner's invoices a private link. The old links stop working, so anything
+ * already sent has to be sent again; the screen says so before this runs.
+ */
+export async function makeInvoiceLinksPrivate(): Promise<Result<{ count: number }>> {
+  const { supabase, user, page } = await requirePage();
+  const { data, error } = await supabase.from("invoices").select("id,slug").eq("owner", user.id);
+  if (error) return fail(friendly(error.message));
+  let count = 0;
+  for (const r of data ?? []) {
+    if (isPrivateSlug(String(r.slug))) continue;
+    const { error: e } = await supabase.from("invoices").update({ slug: privateSlug() }).eq("id", r.id).eq("owner", user.id);
+    if (e) return fail(friendly(e.message));
+    count++;
+  }
+  touch();
+  return { ok: true, count };
 }
 
 // ───────────────────────── money that landed

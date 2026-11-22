@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { checkUsername } from "@/app/onboarding/actions";
 import { emailChangeStartedHere, endEmailChange, startEmailChange } from "@/lib/email-change-flow";
 import { dayMonth, LINK_EVERY_DAYS, nextLinkChange } from "@/lib/link-rule";
+import { sendSecurityAlert } from "@/lib/security-alert";
 import { maskEmail } from "@/lib/mask";
 import { requirePage } from "@/lib/session";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
@@ -38,8 +39,24 @@ export async function sendPasswordLink(): Promise<SettingsState> {
  * If Supabase wants them to prove it's them first, it says so and they can
  * have a link emailed instead.
  */
+/**
+ * "Is it really them?": the account's current password, checked on a separate client so the login
+ * stays as it is. Returns a message when it is wrong, or null. Used before anything that could lock
+ * the owner out or end the account (change email, change password, delete account).
+ */
+async function wrongPassword(user: { email?: string | null; identities?: { provider: string }[] | null }, password: string): Promise<string | null> {
+  const hasPassword = (user.identities ?? []).some((i) => i.provider === "email");
+  if (!hasPassword) return null; // signed up with Google: there is no password to ask for
+  if (!password) return "Type your password, so we know it's you.";
+  const { error } = await linkClient().auth.signInWithPassword({ email: user.email ?? "", password });
+  if (!error) return null;
+  return /invalid/i.test(error.message) ? "That password isn't right." : /rate|too many|seconds/i.test(error.message) ? "Too many tries. Please wait a minute and try again." : error.message;
+}
+
 export async function changePassword(_: SettingsState, formData: FormData): Promise<SettingsState> {
-  await requirePage();
+  const { user } = await requirePage();
+  const wrong = await wrongPassword(user, String(formData.get("current") ?? ""));
+  if (wrong) return { error: wrong };
   const password = String(formData.get("password") ?? "");
   const again = String(formData.get("again") ?? "");
   if (password.length < 8) return { error: "Use at least 8 characters." };
@@ -51,6 +68,7 @@ export async function changePassword(_: SettingsState, formData: FormData): Prom
     if (/same|different from the old/i.test(error.message)) return { error: "That's your current password. Pick a new one." };
     return { error: error.message };
   }
+  sendSecurityAlert(user.email, "password_changed");
   revalidatePath("/dashboard/settings");
   return { message: "Password changed." };
 }
@@ -86,13 +104,8 @@ export async function changeEmail(_: SettingsState, formData: FormData): Promise
   const password = String(formData.get("password") ?? "");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Type a full email, like you@example.com." };
   if (email === user.email) return { error: "That is already your email." };
-  const hasPassword = (user.identities ?? []).some((i) => i.provider === "email");
-  if (hasPassword) {
-    if (!password) return { error: "Type your password, so we know it's you." };
-    // checked on a separate client, so this login stays as it is
-    const { error } = await linkClient().auth.signInWithPassword({ email: user.email ?? "", password });
-    if (error) return { error: /invalid/i.test(error.message) ? "That password isn't right." : error.message };
-  }
+  const wrong = await wrongPassword(user, password);
+  if (wrong) return { error: wrong };
   const c = await linkClientAsUser();
   if (!c) return { error: "Please log in again, then try." };
   const { error } = await c.auth.updateUser({ email }, { emailRedirectTo: linkTo("/dashboard/settings?changed=email") });
@@ -128,6 +141,8 @@ export async function verifyEmailCode(_: SettingsState, formData: FormData): Pro
   // with "Secure email change" on, the new address alone isn't enough: nothing has changed yet
   if (!data.session && data.user?.email !== waiting) return { error: "Almost: your account also wants a code from your old email. Please contact support." };
   await endEmailChange();
+  // tell the OLD address: if this wasn't them, that inbox is where they will see it
+  sendSecurityAlert(user.email, "email_changed", { newEmail: waiting });
   revalidatePath("/dashboard", "layout");
   return { message: "Your email is changed.", changed: waiting };
 }
@@ -176,10 +191,63 @@ export async function changeUsername(_: SettingsState, formData: FormData): Prom
 export async function deleteAccount(_: SettingsState, formData: FormData): Promise<SettingsState> {
   const { user, page } = await requirePage();
   if (String(formData.get("confirm") ?? "").trim().toLowerCase() !== page.username) return { error: `Type ${page.username} to confirm.` };
+  const wrong = await wrongPassword(user, String(formData.get("password") ?? ""));
+  if (wrong) return { error: wrong };
   if (!hasAdmin()) return { error: "Deleting isn't available right now. Contact support." };
   const { error } = await createAdmin().auth.admin.deleteUser(user.id);
   if (error) return { error: error.message };
+  sendSecurityAlert(user.email, "account_deleted");
   const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/");
+}
+
+
+// ───────────────────────── two-step login (an authenticator app)
+export type TwoStepStart = { ok: true; factorId: string; qr: string; secret: string } | { ok: false; error: string };
+
+/** Starts setting up an authenticator app: the QR code and the key to type, until the first code proves it works. */
+export async function startTwoStep(): Promise<TwoStepStart> {
+  const { user } = await requirePage();
+  if ((user.factors ?? []).some((f) => f.factor_type === "totp" && f.status === "verified")) return { ok: false, error: "Two-step login is already on." };
+  const supabase = await createClient();
+  // a set-up that was never finished would block a new one
+  for (const f of user.factors ?? []) if (f.status === "unverified") await supabase.auth.mfa.unenroll({ factorId: f.id });
+  const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `Rink ${Date.now()}`, issuer: "Rink" });
+  if (error || !data) return { ok: false, error: /not enabled|disabled/i.test(error?.message ?? "") ? "Two-step login isn't switched on yet. Contact support." : (error?.message ?? "Couldn't start. Try again.") };
+  return { ok: true, factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
+}
+
+/** The first code from the app: it proves the app is set up, and turns two-step login on. */
+export async function finishTwoStep(factorId: string, codeText: string): Promise<SettingsState> {
+  const { user } = await requirePage();
+  const code = codeText.replace(/\D/g, "");
+  if (code.length !== 6) return { error: "Type the 6 numbers from your authenticator app." };
+  // only a set-up this account started
+  if (!(user.factors ?? []).some((f) => f.id === factorId && f.status === "unverified")) return { error: "That set-up has run out. Close this window and start again." };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
+  if (error) return { error: /rate|too many|seconds/i.test(error.message) ? "Too many tries. Please wait a minute and try again." : "That code isn't right. The numbers change every 30 seconds, so type the newest ones." };
+  sendSecurityAlert(user.email, "two_step_on");
+  revalidatePath("/dashboard/settings");
+  return { message: "Two-step login is on." };
+}
+
+/** Turning it off needs the password (if there is one) and a code from the app. */
+export async function stopTwoStep(_: SettingsState, formData: FormData): Promise<SettingsState> {
+  const { user } = await requirePage();
+  const factor = (user.factors ?? []).find((f) => f.factor_type === "totp" && f.status === "verified");
+  if (!factor) return { error: "Two-step login is already off." };
+  const wrong = await wrongPassword(user, String(formData.get("password") ?? ""));
+  if (wrong) return { error: wrong };
+  const code = String(formData.get("code") ?? "").replace(/\D/g, "");
+  if (code.length !== 6) return { error: "Type the 6 numbers from your authenticator app." };
+  const supabase = await createClient();
+  const { error: bad } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
+  if (bad) return { error: /rate|too many|seconds/i.test(bad.message) ? "Too many tries. Please wait a minute and try again." : "That code isn't right. The numbers change every 30 seconds, so type the newest ones." };
+  const { error } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
+  if (error) return { error: error.message };
+  sendSecurityAlert(user.email, "two_step_off");
+  revalidatePath("/dashboard/settings");
+  return { message: "Two-step login is off." };
 }

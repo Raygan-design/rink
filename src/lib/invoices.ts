@@ -222,7 +222,57 @@ export function nextNumber(existing: string[]) {
   return `INV-${String(max + 1).padStart(4, "0")}`;
 }
 
-/** ayo-0014 */
+const GENERIC_PREFIX = "INV";
+const STANDARD_NUMBER = /^([A-Z0-9]{2,6})-(\d+)$/i;
+
+/** True for numbers Rink made (KWA-003, INV-0014); a number someone typed their own way is left alone. */
+export const isStandardNumber = (n: string) => STANDARD_NUMBER.test(n.trim());
+
+/**
+ * The letters at the front of one client's invoice numbers: KWA for "Kwame Studios".
+ * Every client gets their own, so each client counts from 001 on their own. If another client
+ * already has it (Kwame and Kwasi), the next idea is tried (their initials, then more letters,
+ * then a digit: KWA2). INV is kept for invoices that have no client yet.
+ */
+export function clientPrefix(name: string, takenByOthers: Set<string>): string {
+  const words = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+  const first = words[0] ?? "CLIENT";
+  const pad = (s: string) => (s.length >= 2 ? s : (s + (words[1] ?? "X")).slice(0, 3).padEnd(2, "X"));
+  const ideas = [pad(first.slice(0, 3)), words.length > 1 ? pad(words.map((w) => w[0]).join("").slice(0, 4)) : "", first.slice(0, 4), first.slice(0, 5)].filter((x) => x.length >= 2);
+  const free = (p: string) => p !== GENERIC_PREFIX && !takenByOthers.has(p);
+  for (const p of ideas) if (free(p)) return p;
+  for (let i = 2; i < 100; i++) { const p = `${ideas[0].slice(0, 4)}${i}`; if (free(p)) return p; }
+  return `${ideas[0]}${Date.now() % 1000}`;
+}
+
+/**
+ * The next number for one client: it carries on from the last invoice made for THAT client
+ * (KWA-001, KWA-002, ...). `rows` are all the owner's invoices; `excludeId` is the draft being
+ * numbered, so it never counts itself. A client with older invoices numbered the old way
+ * (INV-0003) carries on from how many they already have.
+ */
+export function numberForClient(a: { name: string; clientId: string; rows: { id: string; number: string; client_id: string | null }[]; excludeId?: string }): string {
+  const rows = a.rows.filter((r) => r.id !== a.excludeId);
+  const mine = rows.filter((r) => r.client_id === a.clientId);
+  const others = new Set<string>();
+  for (const r of rows) {
+    if (r.client_id === a.clientId) continue;
+    const m = r.number.trim().match(STANDARD_NUMBER);
+    if (m) others.add(m[1].toUpperCase());
+  }
+  // the front part this client already uses (rows come newest first), if it isn't the plain INV
+  const used = mine.map((r) => r.number.trim().match(STANDARD_NUMBER)).find((m) => m && m[1].toUpperCase() !== GENERIC_PREFIX);
+  const prefix = used ? used[1].toUpperCase() : clientPrefix(a.name, others);
+  let max = 0, any = false;
+  for (const r of mine) {
+    const m = r.number.trim().match(STANDARD_NUMBER);
+    if (m && m[1].toUpperCase() === prefix) { max = Math.max(max, Number(m[2])); any = true; }
+  }
+  const seq = any ? max + 1 : mine.length + 1;
+  return `${prefix}-${String(seq).padStart(3, "0")}`;
+}
+
+/** ayo-0014 (old links; new ones are made by privateSlug in invoice-link.ts) */
 export function slugFor(username: string, number: string) {
   const digits = number.match(/(\d+)\s*$/)?.[1] ?? "";
   const base = `${username}-${digits || number}`.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
