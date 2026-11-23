@@ -130,6 +130,12 @@ describe("one short link", () => {
     expect(d.topDevice).toEqual({ label: "Phone", pct: 90 });
     expect(d.recent[0]).toMatchObject({ when: "2 min ago", where: "Accra, Ghana", how: "Instagram bio", device: "Phone" });
   });
+  it("shows a direct open as the short word Direct", () => {
+    const direct = mapLinkStats({ ...raw, sources: [{ tag: null, referrer: null, via: "link", n: 10 }] }, { places, ago: () => "2 min", canExport: false, exportHref: "/x" });
+    expect(direct.topSource).toEqual({ label: "Direct", pct: 100 });
+    expect(direct.how[0].label).toBe("Direct");
+    expect(direct.extra!.line).toContain("opened it directly");
+  });
   it("splits link clicks from QR scans", () => {
     expect(d.extra!.via).toEqual([{ label: "Link", n: 7, pct: 70 }, { label: "QR code", n: 3, pct: 30 }]);
     expect(d.extra!.lifetime.total).toBe(40);

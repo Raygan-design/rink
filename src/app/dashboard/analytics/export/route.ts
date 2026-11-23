@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { parseRange } from "@/lib/analytics";
 import { getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
 import { csvLine } from "@/lib/csv";
-import { sourceLabel, tzFromCookie, withDefaultPlaces, type Places } from "@/lib/stats";
+import { shortSource, sourceLabel, tzFromCookie, withDefaultPlaces, type Places } from "@/lib/stats";
 import { createClient, hasSupabase } from "@/lib/supabase/server";
 
 /**
@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
     const { data: rows, error } = await supabase.from("clicks").select(cols).eq("link_id", id).gte("ts", since).order("ts", { ascending: false }).limit(MAX_ROWS);
     if (error) return new NextResponse("Could not read your data", { status: 500 });
     body += line(["Date and time (" + tz + ")", "Country", "City", "Device", "Browser", "System", "How they got here", "Opened by"]);
-    for (const r of rows ?? []) body += line([when(r.ts, tz), r.country, r.city, r.device, r.browser, r.os, sourceLabel({ tag: r.bio_tag, referrer: r.referrer, via: r.via }, places, "place"), r.via === "qr" ? "QR code" : "Link"]);
+    for (const r of rows ?? []) body += line([when(r.ts, tz), r.country, r.city, r.device, r.browser, r.os, shortSource(sourceLabel({ tag: r.bio_tag, referrer: r.referrer, via: r.via }, places, "place")), r.via === "qr" ? "QR code" : "Link"]);
     name = `rink-${String(link.slug).replace(/[^a-z0-9_-]/gi, "")}-${range}d`;
   } else {
     const { data: page } = await supabase.from("pages").select("id,username").maybeSingle();
@@ -74,7 +74,7 @@ export async function GET(req: NextRequest) {
       ...((taps.data ?? []) as unknown as (Row & { link_id: string })[]).map((r) => ({ ...r, kind: "Card tap", card: nameOf.get(r.link_id) ?? "" })),
     ];
     all.sort((a, b) => (a.ts < b.ts ? 1 : -1));
-    for (const r of all.slice(0, MAX_ROWS)) body += line([r.kind, when(r.ts, tz), r.card, r.country, r.city, r.device, r.browser, r.os, sourceLabel({ tag: r.bio_tag, referrer: r.referrer, via: r.via }, places, "platform"), r.via === "qr" ? "QR code" : "Link"]);
+    for (const r of all.slice(0, MAX_ROWS)) body += line([r.kind, when(r.ts, tz), r.card, r.country, r.city, r.device, r.browser, r.os, shortSource(sourceLabel({ tag: r.bio_tag, referrer: r.referrer, via: r.via }, places, "platform")), r.via === "qr" ? "QR code" : "Link"]);
     name = `rink-${String(page.username).replace(/[^a-z0-9_-]/gi, "")}-page-${range}d`;
   }
 

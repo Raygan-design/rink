@@ -99,6 +99,9 @@ export function countRows(list: { label: string; n: number }[], total: number, k
   return shown;
 }
 
+/** The long "Opened your link directly" is too wide for a card or a table cell: it is shown as "Direct". */
+export const shortSource = (label: string) => (label === DIRECT ? "Direct" : label);
+
 export const placeName = (city: string | null, country: string | null) => {
   const c = country && country !== "Unknown" ? countryName(country) : "";
   const t = city && city !== "Unknown" ? city : "";
@@ -162,7 +165,8 @@ function commonExtra(raw: RawCommon, total: number, o: { canExport: boolean; exp
 // ───────────────────────── one short link
 export function mapLinkStats(raw: RawLinkStats, ctx: { places: Places; ago: (iso: string) => string; canExport: boolean; exportHref: string }): Omit<LinkData, "id" | "title" | "tile" | "short" | "slug" | "line" | "status" | "maxDays" | "range"> {
   const total = Number(raw.clicks);
-  const how = countRows(groupSources(raw.sources, ctx.places, "place"), total, 4);
+  const howRaw = countRows(groupSources(raw.sources, ctx.places, "place"), total, 4);
+  const how = howRaw.map((r) => ({ ...r, label: shortSource(r.label) }));
   const devices = deviceRows(raw.devices, total);
   const where = countRows(raw.cities.map((c) => ({ label: placeName(c.city, c.country), n: Number(c.n) })), total, 4);
   const countries = countryRows(raw.countries, total);
@@ -172,18 +176,18 @@ export function mapLinkStats(raw: RawLinkStats, ctx: { places: Places; ago: (iso
     lifetime: { total: Number(raw.lifetime), qr: Number(raw.qr), link: Math.max(0, total - Number(raw.qr)), views: undefined, taps: undefined, rate: null },
     qr: Number(raw.qr), via: [{ label: "Link", n: total - Number(raw.qr), pct: pctOf(total - Number(raw.qr), total) }, { label: "QR code", n: Number(raw.qr), pct: pctOf(Number(raw.qr), total) }],
     people: Number(raw.people),
-    line: total >= MIN_FOR_SUMMARY ? summaryLine({ sources: how, countries, devices, verb: "Most clicks came" }) : null,
+    line: total >= MIN_FOR_SUMMARY ? summaryLine({ sources: howRaw, countries, devices, verb: "Most clicks came" }) : null,
   };
   return {
     clicks: total,
     change: pctChange(total, raw.previous),
     today: Number(raw.today),
     todayChange: pctChange(Number(raw.today), raw.yesterday),
-    topSource: how[0] ? { label: how[0].label, pct: how[0].pct } : null,
+    topSource: how[0] ? { label: shortSource(how[0].label), pct: how[0].pct } : null,
     topDevice: devices[0] ? { label: devices[0].label, pct: devices[0].pct } : null,
     days,
     where, how, devices,
-    recent: raw.recent.map((r, i) => ({ id: `${r.ts}-${i}`, when: `${ctx.ago(r.ts)} ago`, where: placeName(r.city, r.country), how: sourceLabel(r, ctx.places, "place"), device: deviceWord(r.device) })),
+    recent: raw.recent.map((r, i) => ({ id: `${r.ts}-${i}`, when: `${ctx.ago(r.ts)} ago`, where: placeName(r.city, r.country), how: shortSource(sourceLabel(r, ctx.places, "place")), device: deviceWord(r.device) })),
     extra,
   };
 }
@@ -201,7 +205,7 @@ export function mapPageStats(raw: RawPageStats, ctx: {
   const prevRate = exact ? (prevPeople ? Math.min(100, Math.round((Number(raw.previous_tappers ?? 0) / prevPeople) * 100)) : null)
     : (Number(raw.previous_views) ? Math.min(100, Math.round((Number(raw.previous_taps) / Number(raw.previous_views)) * 100)) : null);
   const sources = countRows(groupSources(raw.sources, ctx.places, "platform"), views, 4).map((r) => ({ label: r.label, pct: r.pct, n: r.n, tile: r.label === DIRECT || r.label === "QR code" || r.label === "Other" ? null : tileFor(r.label) } as BarRow));
-  const tapSources = countRows(groupSources(raw.tap_sources, ctx.places, "platform"), taps, 4);
+  const tapSources = countRows(groupSources(raw.tap_sources, ctx.places, "platform"), taps, 4).map((r) => ({ ...r, label: shortSource(r.label) }));
   const countries = countryRows(raw.countries, views);
   const devices = deviceRows(raw.devices, views);
   const top = raw.top_cards.map((c) => ({ id: c.link_id, title: ctx.cards.get(c.link_id)?.title ?? "A card", tile: ctx.cards.get(c.link_id)?.tile ?? null, taps: Number(c.n) })).slice(0, 4);
