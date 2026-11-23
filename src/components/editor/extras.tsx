@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Download, Loader2, Mail, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Download, Loader2, Plus, Trash2, X } from "lucide-react";
 import QRCode from "qrcode";
 import { CopyButton } from "@/components/CopyButton";
-import { BrandTile } from "@/components/BrandIcon";
+import { BrandTile, RealBrandIcon } from "@/components/BrandIcon";
 import { buildUrl, detectPlatform, platformByKey } from "@/lib/platforms";
 import { useCardDrag } from "@/components/editor/useCardDrag";
 import { PlatformSelect } from "@/components/PlatformPicker";
@@ -185,11 +185,15 @@ export function ShareModal({ url, name, onClose, title = "Share your page", tip 
 
   const send: [string, string, string | (() => void)][] = [
     ["whatsapp", "WhatsApp", `https://wa.me/?text=${encodeURIComponent(url)}`],
-    ["x", "X", `https://x.com/intent/post?url=${encodeURIComponent(url)}`],
     ["instagram", "Story image", story],
+    ["x", "X", `https://x.com/intent/post?url=${encodeURIComponent(url)}`],
+    ["facebook", "Facebook", `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`],
+    ["telegram", "Telegram", `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(name)}`],
+    ["linkedin", "LinkedIn", `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`],
     ["email", "Email", `mailto:?subject=${encodeURIComponent(name)}&body=${encodeURIComponent(url)}`],
   ];
-  const tile = "flex flex-col items-center gap-2 rounded-2xl border border-line py-3 text-xs font-medium hover:bg-app";
+  // round brand icons with the name underneath, in a row you swipe (the same look as a phone's own share sheet)
+  const tile = "group flex w-[72px] shrink-0 flex-col items-center gap-2 text-[12px] font-medium text-ink";
   const places: [string, string, string][] = [["instagram", "Instagram bio", `${url}/ig`], ["tiktok", "TikTok bio", `${url}/tt`]];
 
   return (
@@ -221,9 +225,9 @@ export function ShareModal({ url, name, onClose, title = "Share your page", tip 
         </div>
         <div>
           <p className="mb-2.5 text-[13px] font-semibold text-muted">Send it</p>
-          <div className="grid grid-cols-4 gap-2.5">
+          <div className="swipe-row -mx-6 flex gap-1 overflow-x-auto px-5 pb-1">
             {send.map(([k, label, go]) => {
-              const icon = k === "email" ? <span className="grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-subtle"><Mail size={16} /></span> : <BrandTile k={k} size={34} radius={10} />;
+              const icon = <span className="transition group-active:scale-95 group-hover:opacity-90"><RealBrandIcon k={k} size={56} /></span>;
               return typeof go === "string"
                 ? <a key={k} href={go} target="_blank" rel="noopener noreferrer" className={tile}>{icon}{label}</a>
                 : <button key={k} type="button" onClick={go} className={tile}>{icon}{label}</button>;
@@ -236,7 +240,7 @@ export function ShareModal({ url, name, onClose, title = "Share your page", tip 
             <ul className="space-y-2.5">
               {places.map(([k, label, link]) => (
                 <li key={k} className="flex items-center gap-2.5 rounded-xl bg-app px-2.5 py-2.5">
-                  <BrandTile k={k} size={26} radius={7} />
+                  <RealBrandIcon k={k} size={30} />
                   <span className="min-w-0 flex-1 text-[13px] font-medium">{label}</span>
                   <span className="truncate text-xs font-semibold text-[#FF5A36]">{link.replace(/^https?:\/\//, "")}</span>
                   <CopyButton text={link} className="inline-flex shrink-0 rounded-md p-1 text-[#FF5A36] hover:bg-subtle" />
