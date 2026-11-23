@@ -6,16 +6,25 @@ import { cx } from "@/lib/utils";
 
 /**
  * The panel that comes up from the bottom on a phone (Figma "M · Mobile app").
- * Drag the bar to make it bigger or smaller; it settles on one of three heights:
- *   peek (just the title), half (the default), full (every setting, page hidden).
- * Drag it, or use the arrow keys on the bar. The × closes it.
+ *
+ * How it moves (the owner's rules, 2026-11-23):
+ *  - It opens at about half the screen, sliding up.
+ *  - Hold the top (the grab line and the title row, or a header marked data-sheet-drag) and drag:
+ *    it follows your finger and stays exactly where you let go.
+ *  - Inside, a finger scrolls the content as usual. The one exception: when the content is already at
+ *    its very top, pulling down moves the panel (smaller, or closed), as in the phone's own apps.
+ *  - Pulled right down, or flicked down, it closes. The × closes it too. Closing slides it down.
  *
  * Two ways to place it:
  *  - overlay (default): over the screen, with a dim backdrop. For add, choose, confirm.
- *  - inline: in the flow at the bottom of a flex column, so the thing above it
- *    (the live page) shrinks and stays visible. For the page editor and invoice editor.
+ *  - inline: at the bottom of the screen with the live page behind it (the page editor, the invoice editor).
+ *    `onHeight` tells the page how tall the panel is, so the page can shrink and grow with it.
  */
 export type Snap = "peek" | "half" | "full";
+
+const EASE = "cubic-bezier(0.32, 0.72, 0, 1)"; // the same curve as Linktree's panel
+const OPEN_MS = 380;
+const CLOSE_MS = 240;
 
 export function BottomSheet({
   open = true, onClose, title, sub, bare, snap: snapProp, onSnap, start = "half", half, peek, topGap = 56,
@@ -30,13 +39,13 @@ export function BottomSheet({
   snap?: Snap;
   onSnap?: (s: Snap) => void;
   start?: Snap;
-  /** height of "half" in px (default: 46% of the screen, between 320 and 520) */
+  /** height of "half" in px (capped at about half the screen) */
   half?: number;
   peek?: number;
   /** space kept above the sheet when it is full */
   topGap?: number;
   inline?: boolean;
-  /** told the height the panel is heading to (and whether it is gliding there or following a finger), so what is behind it can move with it */
+  /** told the height the panel is at or heading to, and whether it is gliding there (true) or following a finger (false) */
   onHeight?: (height: number, animate: boolean) => void;
   /** stays at the bottom while the content scrolls */
   footer?: ReactNode;
@@ -45,20 +54,22 @@ export function BottomSheet({
 }) {
   const [own, setOwn] = useState<Snap>(start);
   const snap = snapProp ?? own;
-  // where you let go of the panel: it stays at that height (null = one of the set heights)
+  // where you let go of the panel: it stays at that height (null = the set height for `snap`)
   const [freeH, setFreeH] = useState<number | null>(null);
   const setSnap = (s: Snap) => { setFreeH(null); setOwn(s); onSnap?.(s); };
   const [vh, setVh] = useState(() => (typeof window === "undefined" ? 800 : window.innerHeight));
-  const [drag, setDrag] = useState<number | null>(null);
-  const press = useRef<{ y: number; h: number; moved: boolean } | null>(null);
+  const [entered, setEntered] = useState(false);
+  const [closing, setClosing] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  // slide up when it opens, and remember the last few finger positions to tell a flick from a slow drag
-  const [entered, setEntered] = useState(false);
-  useEffect(() => { const t = setTimeout(() => setEntered(true), 20); return () => clearTimeout(t); }, []);
+  // while a finger (or mouse) drags, the height is written straight onto the panel, without React,
+  // so nothing else redraws and it keeps up with the finger
+  const live = useRef<number | null>(null);
+  const press = useRef<{ y: number; h: number; moved: boolean } | null>(null);
   const samples = useRef<{ h: number; t: number }[]>([]);
-  const sample = (h: number) => { const t = performance.now(); samples.current = [...samples.current.filter((x) => t - x.t < 160), { h, t }]; };
+  const raf = useRef(0);
 
+  useEffect(() => { const t = setTimeout(() => setEntered(true), 20); return () => clearTimeout(t); }, []);
   useEffect(() => {
     const set = () => setVh(window.visualViewport?.height ?? window.innerHeight);
     set();
@@ -67,37 +78,67 @@ export function BottomSheet({
     return () => { window.removeEventListener("resize", set); window.visualViewport?.removeEventListener("resize", set); };
   }, []);
 
-  // Escape closes an overlay sheet
-  useEffect(() => {
-    if (!open || inline) return;
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [open, inline, onClose]);
-
   const fullH = Math.max(240, vh - topGap);
   // "half" is about half the screen, whatever height a panel asks for, so a panel never opens nearly full
   const halfH = Math.min(half ? Math.min(half, Math.max(300, Math.round(vh * 0.54))) : Math.max(320, Math.min(520, Math.round(vh * 0.46))), fullH - 40);
-  // "peek" is just the grab bar and the title row, like a collapsed sheet in a maps app
+  // the smallest it stays open at: the grab line and the title row
   const peekH = Math.min(peek ?? (bare ? 104 : 76), halfH - 40);
   const heights: Record<Snap, number> = { peek: peekH, half: halfH, full: fullH };
   const current = freeH === null ? heights[snap] : Math.max(peekH, Math.min(fullH, freeH));
-  const height = !entered ? (inline ? 150 : 0) : drag ?? current;
-  const lowest = Math.max(0, peekH - 70); // you can pull it below "peek"; letting go there closes it
+  const closedH = inline ? 150 : 0; // inline panels slide from and to the height of the bar they replace
+  const settled = closing ? closedH : !entered ? closedH : current;
 
-  /** Let go at height h: the panel stays exactly there (pulled right down, it closes). */
-  const finish = (h: number) => {
-    samples.current = [];
-    setDrag(null);
-    if (h < peekH - 28) { onClose(); return; }
-    setFreeH(Math.max(peekH, Math.min(fullH, h)));
+  /** Slide down, then close. */
+  const close = () => {
+    if (closing) return;
+    live.current = null;
+    setClosing(true);
+    setTimeout(onClose, CLOSE_MS);
   };
 
-  // the bar and title with a mouse: hold and drag. (Fingers are handled by the touch code below, for the whole panel:
-  // pointer events on a phone's browser can be taken over by the browser part way through a drag.)
+  // Escape closes an overlay sheet
+  useEffect(() => {
+    if (!open || inline) return;
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  });
+
+  // the page behind an inline panel follows it: gliding with it, or step by step while a finger drags
+  useLayoutEffect(() => { if (open && live.current === null) onHeight?.(settled, true); }, [open, settled, onHeight]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** While dragging: put the panel at h now, and tell the page on the next frame. */
+  const follow = (h: number) => {
+    live.current = h;
+    const t = performance.now();
+    samples.current = [...samples.current.filter((x) => t - x.t < 120), { h, t }];
+    const el = panelRef.current;
+    if (el) { el.style.transition = "none"; el.style.height = `${h}px`; }
+    cancelAnimationFrame(raf.current);
+    raf.current = requestAnimationFrame(() => onHeight?.(h, false));
+  };
+  /** Let go: stay exactly there, unless it was pulled right down or flicked down. */
+  const finish = (from: number) => {
+    const h = live.current ?? from;
+    const now = performance.now();
+    const rec = samples.current.filter((x) => now - x.t < 100);
+    samples.current = [];
+    const v = rec.length > 1 ? (rec[rec.length - 1].h - rec[0].h) / Math.max(1, rec[rec.length - 1].t - rec[0].t) : 0; // px per ms, below 0 = shrinking
+    const el = panelRef.current;
+    if (el) el.style.transition = `height ${OPEN_MS}ms ${EASE}`;
+    if (h < peekH - 28 || (v < -1.1 && h < from - 60)) { close(); return; }
+    live.current = null;
+    setFreeH(Math.max(peekH, Math.min(fullH, h)));
+  };
+  /** A drag above the top or below the bottom gives way slowly, so it feels like it reaches an end. */
+  const clampSoft = (h: number) => {
+    if (h > fullH) return fullH + Math.min(24, (h - fullH) * 0.15);
+    return Math.max(Math.max(0, peekH - 80), h);
+  };
+
+  // a mouse on the bar (fingers are handled by the touch code below)
   const down = (e: React.PointerEvent) => {
     if (e.pointerType !== "mouse") return;
-    samples.current = [];
     press.current = { y: e.clientY, h: current, moved: false };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
@@ -106,60 +147,46 @@ export function BottomSheet({
     if (!p) return;
     const dy = p.y - e.clientY;
     if (Math.abs(dy) > 4) p.moved = true;
-    if (p.moved) { const nh = Math.max(lowest, Math.min(fullH, p.h + dy)); sample(nh); setDrag(nh); }
+    if (p.moved) follow(clampSoft(p.h + dy));
   };
   const up = () => {
     const p = press.current;
     press.current = null;
-    if (!p) return;
-    if (!p.moved) { setDrag(null); return; } // a tap on the bar does nothing: only a drag moves the panel
-    finish(drag ?? p.h);
-  };
-  const cancel = () => {
-    // the browser took the touch (it decided to scroll): settle where it is, never treat it as a tap
-    const p = press.current;
-    press.current = null;
-    if (p?.moved) finish(drag ?? p.h);
-    else setDrag(null);
+    if (p?.moved) finish(p.h);
   };
 
-  // the content: drag it down when it is at the top to shrink or close the panel, drag it up to make it bigger;
-  // otherwise it scrolls as usual. (Handled here so the browser's pull-to-refresh doesn't fire while you do it.)
-  const api = useRef({ snap, current, lowest, fullH, finish, setDrag, sample });
-  api.current = { snap, current, lowest, fullH, finish, setDrag, sample };
+  // fingers
+  const api = useRef({ current, follow, finish, clampSoft });
+  api.current = { current, follow, finish, clampSoft };
   useEffect(() => {
-    const el = body.current;
+    const content = body.current;
     const root = panelRef.current;
-    if (!el || !root) return;
-    let t: { x: number; y: number; h: number; mode: "wait" | "sheet" | "scroll"; last: number; head: boolean } | null = null;
+    if (!content || !root) return;
+    let t: { x: number; y: number; h: number; head: boolean; mode: "wait" | "sheet" } | null = null;
     const start = (e: TouchEvent) => {
       const target = e.target as HTMLElement;
       if (e.touches.length !== 1 || target.closest("input, textarea, select, [contenteditable], [data-no-sheet-drag]")) { t = null; return; }
-      const h = api.current.current;
-      api.current.sample(h);
-      t = { x: e.touches[0].clientX, y: e.touches[0].clientY, h, mode: "wait", last: h, head: Boolean(target.closest("[data-sheet-drag]")) };
+      t = { x: e.touches[0].clientX, y: e.touches[0].clientY, h: api.current.current, head: Boolean(target.closest("[data-sheet-drag]")), mode: "wait" };
     };
     const move = (e: TouchEvent) => {
       if (!t) return;
-      const a = api.current;
       const dy = t.y - e.touches[0].clientY; // above 0: the finger moves up
       if (t.mode === "wait") {
         const dx = Math.abs(t.x - e.touches[0].clientX);
         if (Math.abs(dy) < 6 && dx < 6) return;
-        if (dx > Math.abs(dy)) { t.mode = "scroll"; return; }
-        const up = dy > 0;
-        // a title area (data-sheet-drag) always moves the panel; the rest moves it only when it is not scrolling
-        t.mode = t.head || (up && a.current < a.fullH - 2) || (!up && el.scrollTop <= 0) ? "sheet" : "scroll";
+        // sideways: a row of choices swipes; leave it alone
+        if (dx > Math.abs(dy)) { t = null; return; }
+        // the top always moves the panel; inside, only a pull down when the content is already at its top
+        if (!t.head && !(dy < 0 && content.scrollTop <= 0)) { t = null; return; }
+        t.mode = "sheet";
+        t.y = e.touches[0].clientY; // start from here, so the panel doesn't jump by the first few pixels
+        return;
       }
-      if (t.mode === "sheet") {
-        if (e.cancelable) e.preventDefault();
-        t.last = Math.max(a.lowest, Math.min(a.fullH, t.h + dy));
-        a.sample(t.last);
-        a.setDrag(t.last);
-      }
+      if (e.cancelable) e.preventDefault();
+      api.current.follow(api.current.clampSoft(t.h + dy));
     };
     const end = () => {
-      if (t && t.mode === "sheet") api.current.finish(t.last);
+      if (t?.mode === "sheet") api.current.finish(t.h);
       t = null;
     };
     root.addEventListener("touchstart", start, { passive: true });
@@ -169,24 +196,21 @@ export function BottomSheet({
     return () => { root.removeEventListener("touchstart", start); root.removeEventListener("touchmove", move); root.removeEventListener("touchend", end); root.removeEventListener("touchcancel", end); };
   }, [open]);
 
-  const target = !entered ? (inline ? 150 : 0) : drag ?? current;
-  useLayoutEffect(() => { if (open) onHeight?.(target, drag === null); }, [open, target, drag, onHeight]); // eslint-disable-line react-hooks/exhaustive-deps
-
   if (!open) return null;
 
   const bar = (
     <div role="button" tabIndex={0} data-sheet-drag aria-label={snap === "full" ? "Make the panel smaller" : "Make the panel bigger"}
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSnap(snap === "half" ? "full" : "half"); } if (e.key === "ArrowUp") setSnap(snap === "peek" ? "half" : "full"); if (e.key === "ArrowDown") setSnap(snap === "full" ? "half" : "peek"); }}
-      className="flex shrink-0 cursor-grab touch-none flex-col outline-offset-[-2px]">
-      <span className={cx("flex justify-center", bare ? "pb-2 pt-3" : "pb-1 pt-2.5")}><i className="block h-1.5 w-10 rounded-full bg-[#D5D7DA]" /></span>
+      className="flex shrink-0 cursor-grab touch-none select-none flex-col outline-offset-[-2px] active:cursor-grabbing">
+      <span className={cx("flex justify-center", bare ? "pb-2 pt-3" : "pb-1.5 pt-2.5")}><i className="block h-[5px] w-10 rounded-full bg-[#D5D7DA]" /></span>
       {!bare && (
-        <span className="flex items-center gap-3 px-5 pb-2 pt-1">
+        <span className="flex items-center gap-3 px-5 pb-2.5 pt-0.5">
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[17px] font-semibold leading-tight">{title}</span>
             {sub && <span className="mt-0.5 block truncate text-xs text-muted">{sub}</span>}
           </span>
-          <button type="button" aria-label="Close" onPointerDown={(e) => e.stopPropagation()} onClick={onClose}
+          <button type="button" aria-label="Close" onPointerDown={(e) => e.stopPropagation()} onClick={close}
             className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-subtle text-muted hover:text-ink"><X size={18} /></button>
         </span>
       )}
@@ -194,8 +218,9 @@ export function BottomSheet({
   );
 
   const panel = (
-    <div ref={panelRef} data-sheet={snap} style={{ height }}
-      className={cx("flex flex-col overflow-hidden rounded-t-[24px] border-t border-line bg-surface", drag === null && "transition-[height] duration-[380ms] ease-[cubic-bezier(0.32,0.72,0,1)]", inline ? "shrink-0" : "absolute inset-x-0 bottom-0", className)}>
+    <div ref={panelRef} data-sheet={snap} data-closing={closing || undefined}
+      style={{ height: live.current ?? settled, transition: live.current !== null ? "none" : `height ${closing ? CLOSE_MS : OPEN_MS}ms ${EASE}` }}
+      className={cx("flex flex-col overflow-hidden rounded-t-[24px] border-t border-line bg-surface will-change-[height]", inline ? "shrink-0" : "absolute inset-x-0 bottom-0", className)}>
       {bar}
       <div ref={body} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
       {footer && <div className="shrink-0 border-t border-line bg-surface px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3">{footer}</div>}
@@ -205,7 +230,8 @@ export function BottomSheet({
   if (inline) return panel;
   return (
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true">
-      <button type="button" aria-label="Close" className="absolute inset-0 bg-ink/45" onClick={onClose} tabIndex={-1} />
+      <button type="button" aria-label="Close" tabIndex={-1} onClick={close}
+        className="absolute inset-0 bg-ink/45 transition-opacity duration-300" style={{ opacity: entered && !closing ? 1 : 0 }} />
       {panel}
     </div>
   );
