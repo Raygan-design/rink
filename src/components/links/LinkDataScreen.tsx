@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronLeft, Globe } from "lucide-react";
+import { ChevronLeft, Globe, Lock } from "lucide-react";
 import { BrandTile } from "@/components/BrandIcon";
 import { DashPage } from "@/components/dashboard/DashPage";
 import { Illustration } from "@/components/Illustration";
@@ -7,6 +7,7 @@ import { PageAlert } from "@/components/PageAlert";
 import { RangeTabs } from "@/components/RangeTabs";
 import { StatCard, type StatChange } from "@/components/StatCard";
 import { CopyBtn } from "@/components/dashboard/CopyBtn";
+import { AllTime, BestDay, BestTime, CountPanel, CsvButton } from "@/components/insights/extra";
 import { LinkDataButtons, RenameButton } from "@/components/links/LinkDataActions";
 import type { LinkData, LinkDataRow } from "@/lib/insights";
 import { cx, fmtNumber } from "@/lib/utils";
@@ -42,7 +43,10 @@ export function LinkDataScreen({ d, base = "/dashboard", error, demo }: { d: Lin
               <p className="truncate font-display text-[22px] font-bold leading-tight sm:text-2xl">{d.short.replace(/^https?:\/\//, "")}</p>
               <p className="mt-0.5 truncate text-xs text-muted">{d.line}</p>
             </div>
-            <span className={cx("ml-auto shrink-0 rounded-full px-2 py-[3px] text-xs font-semibold leading-[13px] xl:ml-4", STATUS[d.status])}>{d.status}</span>
+            <span className="ml-auto flex shrink-0 items-center gap-1.5 xl:ml-4">
+              {d.protected && <span className="inline-flex items-center gap-1 rounded-full bg-subtle px-2 py-[3px] text-xs font-semibold leading-[13px] text-muted"><Lock size={11} /> Password</span>}
+              <span className={cx("rounded-full px-2 py-[3px] text-xs font-semibold leading-[13px]", STATUS[d.status])}>{d.status}</span>
+            </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <LinkDataButtons id={d.id} short={d.short} slug={d.slug} title={d.title} clicks={d.clicks} paused={d.status === "Paused"} back={back} demo={demo} />
@@ -64,6 +68,8 @@ export function LinkDataScreen({ d, base = "/dashboard", error, demo }: { d: Lin
             <StatCard label="Top device" value={d.topDevice?.label ?? "—"} note={d.topDevice ? `${d.topDevice.pct}% of clicks` : "Phone, computer or tablet"} />
           </>}
         </div>
+
+        {d.extra?.line && !empty && <p className="-mt-1 px-1 text-[13px] text-muted md:text-sm">{d.extra.line}</p>}
 
         <section className="rounded-[20px] border border-line bg-surface p-5">
           <div className="flex items-center gap-3">
@@ -90,7 +96,7 @@ export function LinkDataScreen({ d, base = "/dashboard", error, demo }: { d: Lin
               <Panel title="Devices" rows={d.devices} />
             </div>
             <section className="rounded-[20px] border border-line bg-surface p-5">
-              <h2 className="text-sm font-semibold">Recent clicks</h2>
+              <div className="flex items-center gap-3"><h2 className="text-sm font-semibold">Recent clicks</h2>{d.extra && <span className="ml-auto"><CsvButton extra={d.extra} /></span>}</div>
               <div className="mt-3 text-[13px]">
                 <div className="hidden grid-cols-[110px_1fr_1fr_110px] gap-3 pb-2 text-xs font-medium text-muted sm:grid"><span>When</span><span>Where from</span><span>How they got here</span><span>Device</span></div>
                 {d.recent.map((r) => (
@@ -103,6 +109,23 @@ export function LinkDataScreen({ d, base = "/dashboard", error, demo }: { d: Lin
                 ))}
               </div>
             </section>
+            {d.extra && <>
+              <div className="grid items-start gap-4 lg:grid-cols-2">
+                <BestDay extra={d.extra} what="click" />
+                <BestTime extra={d.extra} what="clicks" />
+              </div>
+              <div className="grid items-start gap-4 lg:grid-cols-3">
+                <CountPanel title="Browser" rows={d.extra.browsers} />
+                <CountPanel title="System" rows={d.extra.systems} />
+                <CountPanel title="Link or QR code" aside="how they opened it" rows={d.extra.via} accent={(i) => (i === 1 ? "#181D27" : undefined)} />
+              </div>
+              <AllTime aside="since the link was made" items={[
+                ["Total clicks", fmtNumber(d.extra.lifetime.total)],
+                ["In this period", fmtNumber(d.clicks)],
+                ["QR scans (this period)", fmtNumber(d.extra.qr)],
+                ["People (once a day)", fmtNumber(d.extra.people)],
+              ]} />
+            </>}
           </>
         )}
       </div>

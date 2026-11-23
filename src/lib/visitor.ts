@@ -16,3 +16,19 @@ export async function currentVisitor(pageId: string, opts: { tag?: string | null
     now: Date.now(),
   };
 }
+
+/**
+ * Is the person looking at a public page its own owner (signed in)? The owner checking their page must not
+ * count as a visit. Only looks when a sign-in cookie is present, so ordinary visitors cost nothing extra.
+ */
+export async function isOwnVisit(ownerId: string): Promise<boolean> {
+  try {
+    const jar = await cookies();
+    if (!jar.getAll().some((c) => c.name.startsWith("sb-"))) return false;
+    const { createClient } = await import("@/lib/supabase/server");
+    const { data } = await (await createClient()).auth.getUser();
+    return data.user?.id === ownerId;
+  } catch {
+    return false;
+  }
+}

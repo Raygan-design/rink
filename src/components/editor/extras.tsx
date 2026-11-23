@@ -160,11 +160,13 @@ function IconForm({ start, submitLabel, onSubmit, onCancel, extra }: {
  */
 export function ShareModal({ url, name, onClose, title = "Share your page", tip = true }: { url: string; name: string; onClose: () => void; title?: string; tip?: boolean }) {
   const [qr, setQr] = useState("");
+  // what the printed code holds: the same address plus s=qr, so a scan counts as a QR scan and not a link click
+  const qrUrl = url + (url.includes("?") ? "&" : "?") + "s=qr";
   useEffect(() => {
     let live = true;
-    QRCode.toDataURL(url, { margin: 1, width: 560, color: { dark: "#181D27", light: "#FFFFFF" } }).then((d) => { if (live) setQr(d); }).catch(() => {});
+    QRCode.toDataURL(qrUrl, { margin: 1, width: 560, color: { dark: "#181D27", light: "#FFFFFF" } }).then((d) => { if (live) setQr(d); }).catch(() => {});
     return () => { live = false; };
-  }, [url]);
+  }, [qrUrl]);
   const file = (name || "page").toLowerCase().replace(/[^a-z0-9]+/g, "-");
   const shown = url.replace(/^https?:\/\//, "");
 
@@ -173,7 +175,7 @@ export function ShareModal({ url, name, onClose, title = "Share your page", tip 
     const c = document.createElement("canvas"); c.width = 1080; c.height = 1920;
     const g = c.getContext("2d"); if (!g) return;
     g.fillStyle = "#FFF1EC"; g.fillRect(0, 0, 1080, 1920);
-    const img = new Image(); img.src = await QRCode.toDataURL(url, { margin: 2, width: 640, color: { dark: "#181D27", light: "#FFFFFF" } });
+    const img = new Image(); img.src = await QRCode.toDataURL(qrUrl, { margin: 2, width: 640, color: { dark: "#181D27", light: "#FFFFFF" } });
     await img.decode();
     g.fillStyle = "#FFFFFF"; g.beginPath(); g.roundRect(180, 520, 720, 720, 48); g.fill();
     g.drawImage(img, 220, 560, 640, 640);

@@ -20,7 +20,7 @@ async function Inner({ searchParams }: { searchParams: Promise<{ empty?: string 
         page={p} blocks={empty ? [] : demoBlocks()} url={DEMO_PAGE_URL} name="Zuri Bloom"
         tiles={[
           { label: "Page views", value: "1,284", delta: { text: "+18%", good: true, after: "vs last week" } },
-          { label: "Link taps", value: "312", delta: { text: "+9%", good: true, after: "vs last week" } },
+          { label: "Card taps", value: "312", delta: { text: "+9%", good: true, after: "vs last week" } },
         ]}
         topCard="New video · 128"
       />

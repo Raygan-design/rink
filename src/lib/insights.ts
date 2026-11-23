@@ -23,6 +23,35 @@ export interface BarRow {
 
 export interface DayCount { label: string; visits: number; taps: number; people?: number }
 
+/** A list line with its count and share, for the panels that show "38 · 60%". */
+export interface CountRow { label: string; n: number; pct: number; code?: string; tile?: string | null }
+
+/** What the newer analytics add to both screens (see src/lib/stats.ts). Missing when the old numbers are shown. */
+export interface StatsExtra {
+  /** all time: `total` is views for a page and clicks for a link */
+  lifetime: { total: number; views?: number; taps?: number; rate: number | null; qr: number; link?: number };
+  hours: number[];
+  weekdays: number[];
+  bestDay: { label: string; n: number; index: number } | null;
+  bestHour: { label: string; n: number; index: number } | null;
+  cities: CountRow[];
+  browsers: CountRow[];
+  systems: CountRow[];
+  /** scans of the printed QR code in this period */
+  qr: number;
+  /** a link's clicks split into "Link" and "QR code" */
+  via: CountRow[];
+  /** each person counted once a day */
+  people: number;
+  /** "Most came from Instagram, in Ghana, on phones." */
+  line: string | null;
+  /** where card taps came from (a page only) */
+  tapSources?: CountRow[];
+  canExport: boolean;
+  exportHref: string;
+  tz: string;
+}
+
 /** 🇬🇭 from "GH". */
 export const flagOf = (code?: string) => code && /^[A-Za-z]{2}$/.test(code)
   ? String.fromCodePoint(...code.toUpperCase().split("").map((c) => 127397 + c.charCodeAt(0))) : "";
@@ -102,6 +131,7 @@ export interface InsightsData {
   sources: BarRow[];
   countries: BarRow[];
   devices: BarRow[];
+  extra?: StatsExtra;
 }
 
 /** Everything on Insights (D4), from this period's events and the period before. */
@@ -217,6 +247,8 @@ export interface LinkData {
   /** "Goes to tickets.example.com/dec · Made 12 Nov" */
   line: string;
   status: "Active" | "Paused" | "Expired";
+  /** asks for a password before it opens */
+  protected?: boolean;
   range: number;
   maxDays: number;
   clicks: number;
@@ -232,6 +264,7 @@ export interface LinkData {
   how: LinkDataRow[];
   devices: LinkDataRow[];
   recent: { id: string; when: string; where: string; how: string; device: string }[];
+  extra?: StatsExtra;
 }
 
 /** The numbers and lists on one short link's own page. */

@@ -5,11 +5,12 @@ import { after } from "next/server";
 import { PublicPage } from "@/components/public/PublicPage";
 import { loadPublicPage } from "@/lib/public";
 import { applyRules } from "@/lib/smart";
-import { logView, requestMeta } from "@/lib/track";
+import { countsAsVisit, logView, requestMeta } from "@/lib/track";
+import { isOwnVisit } from "@/lib/visitor";
 import { currentVisitor } from "@/lib/visitor";
 
 type Params = Promise<{ username: string }>;
-type Search = Promise<{ ref?: string; utm_source?: string }>;
+type Search = Promise<{ ref?: string; utm_source?: string; s?: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { username } = await params;
@@ -23,8 +24,10 @@ export default async function Public({ params, searchParams }: { params: Params;
   const q = await searchParams;
   const data = await loadPublicPage(username);
   if (!data) notFound();
-  const meta = requestMeta(await headers(), null);
-  after(() => logView(data.page.id, meta));
+  const h = await headers();
+  const meta = requestMeta(h, null, q.s);
+  // robots, link previews, prefetches and the owner looking at their own page are not visits
+  if (countsAsVisit(h) && !(await isOwnVisit(data.page.owner))) after(() => logView(data.page.id, meta));
   const visitor = await currentVisitor(data.page.id, { ref: q.ref ?? q.utm_source });
   const smart = applyRules(data.page.smart_rules, visitor, data.blocks);
   return <PublicPage page={data.page} blocks={smart.blocks} greeting={smart.greeting} greetingStyle={smart.greetingStyle} />;

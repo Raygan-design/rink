@@ -29,7 +29,7 @@ const round = "h-12 shrink-0 rounded-xl";
 export function PageLanding({ page, blocks, url, name, base = "/dashboard", tiles, topCard }: {
   page: Pick<PageRow, "display_name" | "bio" | "avatar_url" | "layout" | "theme" | "username" | "socials"> & { id?: string };
   blocks: BlockRow[]; url: string; name: string; base?: string;
-  /** Page views, then Link taps */
+  /** Page views, then Card taps */
   tiles: LandingTile[];
   topCard: string | null;
 }) {

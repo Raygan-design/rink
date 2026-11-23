@@ -6,6 +6,7 @@ import { CopyBtn } from "@/components/dashboard/CopyBtn";
 import { Illustration } from "@/components/Illustration";
 import { DashPage } from "@/components/dashboard/DashPage";
 import { Overview } from "@/components/insights/Overview";
+import { AllTime, BestDay, BestTime, CountPanel, CsvButton } from "@/components/insights/extra";
 import { Panel } from "@/components/insights/parts";
 import { DIRECT, flagOf, periodWords, type BarRow, type InsightsData } from "@/lib/insights";
 import { cx, fmtNumber } from "@/lib/utils";
@@ -34,6 +35,7 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl }: { d: 
             <span className="md:hidden"><RangeTabs short base={`${base}/analytics`} current={d.range} maxDays={d.maxDays} /></span>
             <span className="hidden md:block"><RangeTabs base={`${base}/analytics`} current={d.range} maxDays={d.maxDays} /></span>
             <p className="mt-1.5 text-xs text-muted md:text-right">Compared with {words.before}</p>
+            {d.extra && <div className="mt-2 md:flex md:justify-end"><CsvButton extra={d.extra} /></div>}
           </div>
         </div>
 
@@ -65,6 +67,28 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl }: { d: 
             }} />
           </Panel>
         </div>
+
+        {/* newer: when they visit, more about who they are, and the totals since the start */}
+        {d.extra && <>
+          <div className="grid items-start gap-4 lg:grid-cols-2">
+            <BestDay extra={d.extra} what="visit" />
+            <BestTime extra={d.extra} what="people visit" />
+          </div>
+          <div className="grid items-start gap-4 lg:grid-cols-3">
+            <CountPanel title="Top cities" rows={d.extra.cities} />
+            <CountPanel title="Browser" rows={d.extra.browsers} />
+            <CountPanel title="System" rows={d.extra.systems} />
+          </div>
+          {d.extra.tapSources && d.extra.tapSources.length > 0 && (
+            <CountPanel title="Where card taps come from" aside="app or site" rows={d.extra.tapSources} />
+          )}
+          <AllTime aside="since your page went live" items={[
+            ["Page views", fmtNumber(d.extra.lifetime.views ?? 0)],
+            ["Card taps", fmtNumber(d.extra.lifetime.taps ?? 0)],
+            ["Tap rate", d.extra.lifetime.rate === null ? "—" : `${d.extra.lifetime.rate}%`],
+            ["QR scans (this period)", fmtNumber(d.extra.qr)],
+          ]} />
+        </>}
       </div>
     </DashPage>
   );

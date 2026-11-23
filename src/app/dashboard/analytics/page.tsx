@@ -2,8 +2,10 @@ import { brandKeyForUrl } from "@/components/BrandIcon";
 import { InsightsScreen } from "@/components/insights/InsightsScreen";
 import { parseRange, sinceIso } from "@/lib/analytics";
 import { buildInsights } from "@/lib/insights";
-import { historyDaysFor } from "@/lib/plan-limits";
+import { getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
 import { loadEvents } from "@/lib/queries";
+import { loadPageStats, loadPlaces, viewerTimeZone } from "@/lib/stats-load";
+import { mapPageStats } from "@/lib/stats";
 import { requirePage } from "@/lib/session";
 import { hostOf } from "@/lib/utils";
 import { pageUrl } from "@/lib/brand";
@@ -12,8 +14,21 @@ export const metadata = { title: "Insights" };
 
 export default async function Analytics({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
   const { supabase, user, page } = await requirePage();
-  const maxDays = await historyDaysFor(supabase, user.id);
+  const plan = await getPlan(supabase, user.id);
+  const maxDays = PLAN_LIMITS[plan].historyDays;
   const range = Math.min(parseRange((await searchParams).range), maxDays);
+  const tz = await viewerTimeZone();
+
+  // the new way: the database adds everything up exactly, in your time zone (migration 0012)
+  const raw = await loadPageStats(supabase, page.id, range, tz);
+  if (raw) {
+    const [{ data: linkRows }, places] = await Promise.all([supabase.from("links").select("id,title,destination"), loadPlaces(supabase, page.id)]);
+    const cards = new Map((linkRows ?? []).map((l) => [l.id as string, { title: (l.title as string) || hostOf(l.destination as string), tile: brandKeyForUrl((l.destination as string) ?? "") }]));
+    return <InsightsScreen shareUrl={pageUrl(page.username)}
+      d={mapPageStats(raw, { places, cards, maxDays, canExport: PLAN_LIMITS[plan].csvExport, exportHref: `/dashboard/analytics/export?kind=page&range=${range}` })} />;
+  }
+
+  // the older way, until migration 0012 has been run
   const [{ clicks, views }, { data: linkRows }, { count: prevViews }, { count: prevClicks }] = await Promise.all([
     loadEvents(supabase, range),
     supabase.from("links").select("id,title,destination"),

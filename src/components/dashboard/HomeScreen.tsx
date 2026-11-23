@@ -74,7 +74,7 @@ export interface HomeData {
 /** The four numbers before there is anything to count: a soft dash, and when it will fill up. */
 const FIRST_TILES = [
   ["Page views", "Fills up when people open your page"],
-  ["Link taps", "Counts every tap on your links"],
+  ["Card taps", "Counts every tap on your cards"],
   ["Money in this month", "Shows when you mark an invoice paid"],
   ["Waiting to be paid", "Invoices you sent that are still open"],
 ] as const;

@@ -21,7 +21,7 @@ export function Overview({ views, taps, people, change, days, before }: {
   const rate = views ? Math.min(100, Math.round((taps / views) * 100)) : null;
   const metrics: { key: Key; label: string; value: string; delta: number | null; unit: string; note: string }[] = [
     { key: "views", label: "Page views", value: fmtNumber(views), delta: change?.views ?? null, unit: "%", note: "Times your page was opened" },
-    { key: "taps", label: "Link taps", value: fmtNumber(taps), delta: change?.taps ?? null, unit: "%", note: "Taps on any card" },
+    { key: "taps", label: "Card taps", value: fmtNumber(taps), delta: change?.taps ?? null, unit: "%", note: "Taps on any card" },
     { key: "rate", label: "Tap rate", value: rate === null ? "—" : `${rate}%`, delta: change?.rate ?? null, unit: " pts", note: "Of 100 visitors, how many tapped" },
     { key: "people", label: "People", value: fmtNumber(people), delta: null, unit: "", note: "Each person counted once a day" },
   ];

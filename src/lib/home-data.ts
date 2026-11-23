@@ -46,9 +46,12 @@ export function homeData(x: {
   const weekAgo = Date.now() - 7 * 86_400_000;
   const inWeek = <T extends { ts: string }>(rows: T[]) => rows.filter((r) => new Date(r.ts).getTime() >= weekAgo);
   const twoWeeks = Date.now() - 14 * 86_400_000;
-  const views = inWeek(x.allViews), clicks = inWeek(x.allClicks);
+  // "Card taps" are taps on the cards on your page; clicks on links you shortened yourself are not card taps
+  const cardIds = new Set(x.blocks.map((b) => b.link_id).filter(Boolean));
+  const cardClicks = x.allClicks.filter((r) => r.link && cardIds.has((r.link as { id?: string }).id ?? ""));
+  const views = inWeek(x.allViews), clicks = inWeek(cardClicks), feed = inWeek(x.allClicks);
   const prevWeek = <T extends { ts: string }>(rows: T[]) => rows.filter((r) => { const t = new Date(r.ts).getTime(); return t < weekAgo && t >= twoWeeks; }).length;
-  const prevViews = prevWeek(x.allViews), prevClicks = prevWeek(x.allClicks);
+  const prevViews = prevWeek(x.allViews), prevClicks = prevWeek(cardClicks);
   const v = rollup(views as never, 7), c = rollup(clicks as never, 7);
 
   const srcCounts = new Map<string, number>();
@@ -61,7 +64,7 @@ export function homeData(x: {
     return { delta: { text: `${p >= 0 ? "+" : ""}${p}%`, good: p >= 0, after: "vs last week" } };
   };
   // the chart: the last 30 days
-  const v30 = rollup(x.allViews as never, 30), c30 = rollup(x.allClicks as never, 30);
+  const v30 = rollup(x.allViews as never, 30), c30 = rollup(cardClicks as never, 30);
   const days = v30.byDay.map((dv, i) => ({ label: dv.label.replace(/^(\w+) (\d+)$/, "$2 $1"), visits: dv.count, taps: c30.byDay[i]?.count ?? 0 }));
   // top card this week
   const perCard = new Map<string, number>();
@@ -95,9 +98,9 @@ export function homeData(x: {
     steps,
     tiles: [
       { label: "Page views", value: compactNumber(v.total), full: fmtNumber(v.total), ...change(views.length, prevViews) },
-      { label: "Link taps", value: compactNumber(c.total), full: fmtNumber(c.total), ...change(clicks.length, prevClicks) },
+      { label: "Card taps", value: compactNumber(c.total), full: fmtNumber(c.total), ...change(clicks.length, prevClicks) },
     ],
-    clicks: clicks.slice(0, 5).map((r) => ({
+    clicks: feed.slice(0, 5).map((r) => ({
       title: r.link?.title || (r.link?.destination ? hostOf(r.link.destination) : "A link"),
       meta: `${[r.city, r.country ? countryName(r.country) : null].filter(Boolean).join(", ") || "Somewhere"} · ${r.referrer ? `from ${r.referrer}` : "direct"}`,
       ago: shortAgo(r.ts),

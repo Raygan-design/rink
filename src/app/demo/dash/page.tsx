@@ -35,7 +35,7 @@ export default async function DemoHome({ searchParams }: { searchParams: Promise
       ],
       tiles: [
         { label: "Page views", value: "1,284", delta: { text: "+18%", good: true, after: "vs last week" } },
-        { label: "Link taps", value: "312", delta: { text: "+9%", good: true, after: "vs last week" } },
+        { label: "Card taps", value: "312", delta: { text: "+9%", good: true, after: "vs last week" } },
         { label: "Money in this month", value: "GH₵4,250", delta: { text: "+18%", good: true, after: "vs last month" } },
         { label: "Waiting to be paid", value: "GH₵2,700", note: "3 invoices · 1 late", noteTone: "bad" },
       ],

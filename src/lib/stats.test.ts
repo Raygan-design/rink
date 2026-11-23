@@ -1,0 +1,160 @@
+import { describe, expect, it, vi } from "vitest";
+
+// the logos are React; the numbers do not need them
+vi.mock("@/components/BrandIcon", () => ({ BRAND: { youtube: {}, instagram: {}, tiktok: {} } }));
+
+import { bestHour, bestWeekday, countRows, groupSources, hourWord, mapLinkStats, mapPageStats, pctChange, pctOf, summaryLine, tzFromCookie, type Places, type RawLinkStats, type RawPageStats } from "@/lib/stats";
+
+const places: Places = new Map([["ig", { label: "Instagram bio", platform: "instagram" }], ["tt", { label: "TikTok bio", platform: "tiktok" }]]);
+
+describe("shares and changes", () => {
+  it("rounds shares and handles an empty total", () => {
+    expect(pctOf(1, 3)).toBe(33);
+    expect(pctOf(5, 0)).toBe(0);
+  });
+  it("change needs something before to compare with", () => {
+    expect(pctChange(12, 10)).toBe(20);
+    expect(pctChange(8, 10)).toBe(-20);
+    expect(pctChange(5, 0)).toBe(null);
+    expect(pctChange(5, null)).toBe(null);
+  });
+  it("rows past the limit become Other and shares add up", () => {
+    const rows = countRows([{ label: "a", n: 50 }, { label: "b", n: 30 }, { label: "c", n: 10 }, { label: "d", n: 6 }, { label: "e", n: 4 }], 100, 3);
+    expect(rows.map((r) => r.label)).toEqual(["a", "b", "c", "Other"]);
+    expect(rows.find((r) => r.label === "Other")!.n).toBe(10);
+    expect(rows.reduce((s, r) => s + r.pct, 0)).toBe(100);
+  });
+});
+
+describe("where visits came from", () => {
+  const raw = [
+    { tag: "ig", referrer: null, via: "link", n: 30 }, { tag: null, referrer: "Instagram", via: "link", n: 20 },
+    { tag: null, referrer: null, via: "qr", n: 7 }, { tag: null, referrer: null, via: "link", n: 4 }, { tag: "zz", referrer: "google.com", via: "link", n: 2 },
+  ];
+  it("platform mode merges a tagged link with the same app's referrals", () => {
+    const g = groupSources(raw, places);
+    expect(g[0]).toEqual({ label: "Instagram", n: 50 });
+    expect(g.find((x) => x.label === "QR code")!.n).toBe(7);
+    expect(g.find((x) => x.label === "google.com")!.n).toBe(2);
+  });
+  it("place mode keeps your own tag name", () => {
+    expect(groupSources(raw, places, "place")[0].label).toBe("Instagram bio");
+  });
+});
+
+describe("best day and time", () => {
+  it("finds them, and says nothing when there is nothing", () => {
+    expect(bestWeekday([1, 2, 3, 9, 4, 0, 0])).toMatchObject({ label: "Thursday", n: 9 });
+    expect(bestWeekday([0, 0, 0, 0, 0, 0, 0])).toBe(null);
+    expect(bestHour(Array.from({ length: 24 }, (_, i) => (i === 20 ? 5 : 1)))).toMatchObject({ label: "8 pm", index: 20 });
+    expect(hourWord(0)).toBe("12 am");
+    expect(hourWord(12)).toBe("12 pm");
+    expect(hourWord(13)).toBe("1 pm");
+  });
+});
+
+describe("the one-line summary", () => {
+  it("names platform, country and device when the numbers have them", () => {
+    const line = summaryLine({ sources: [{ label: "Instagram", n: 5, pct: 50 }], countries: [{ label: "Ghana", n: 5, pct: 50 }], devices: [{ label: "Phone", n: 5, pct: 50 }] });
+    expect(line).toBe("Most came from Instagram, in Ghana, on phones.");
+  });
+  it("leaves out what it does not know", () => {
+    expect(summaryLine({ sources: [], countries: [{ label: "Unknown", n: 1, pct: 100 }], devices: [] })).toBe(null);
+  });
+});
+
+describe("time zone cookie", () => {
+  it("accepts real zones and refuses junk", () => {
+    expect(tzFromCookie("Africa/Lagos")).toBe("Africa/Lagos");
+    expect(tzFromCookie("America/Argentina/Buenos_Aires")).toBe("America/Argentina/Buenos_Aires");
+    expect(tzFromCookie("'; drop table clicks;--")).toBe("UTC");
+    expect(tzFromCookie(undefined)).toBe("UTC");
+    expect(tzFromCookie("x".repeat(80))).toBe("UTC");
+  });
+});
+
+const day = (d: string, n: number) => ({ d, n });
+describe("one short link", () => {
+  const raw: RawLinkStats = {
+    range: 7, tz: "Africa/Accra", clicks: 10, previous: 5, today: 2, yesterday: 1, lifetime: 40, qr: 3, people: 8,
+    days: [day("2026-11-17", 1), day("2026-11-18", 2), day("2026-11-19", 0), day("2026-11-20", 1), day("2026-11-21", 2), day("2026-11-22", 2), day("2026-11-23", 2)],
+    hours: Array.from({ length: 24 }, (_, i) => (i === 19 ? 4 : i === 8 ? 6 : 0)), weekdays: [1, 2, 0, 1, 2, 2, 2],
+    countries: [{ country: "GH", n: 7 }, { country: "NG", n: 3 }], cities: [{ city: "Accra", country: "GH", n: 7 }, { city: null, country: "NG", n: 3 }],
+    sources: [{ tag: "ig", referrer: null, via: "link", n: 5 }, { tag: null, referrer: null, via: "qr", n: 3 }, { tag: null, referrer: null, via: "link", n: 2 }],
+    devices: [{ label: "mobile", n: 9 }, { label: "desktop", n: 1 }], browsers: [{ label: "Safari", n: 6 }, { label: "Chrome", n: 4 }], systems: [{ label: "iOS", n: 6 }, { label: "Android", n: 4 }],
+    recent: [{ ts: new Date().toISOString(), country: "GH", city: "Accra", device: "mobile", tag: "ig", referrer: null, via: "link" }],
+  };
+  const d = mapLinkStats(raw, { places, ago: () => "2 min", canExport: false, exportHref: "/x" });
+  it("carries the totals and changes", () => {
+    expect(d.clicks).toBe(10);
+    expect(d.change).toBe(100);
+    expect(d.today).toBe(2);
+    expect(d.todayChange).toBe(100);
+    expect(d.days).toHaveLength(7);
+    expect(d.days[6].label).toBe("Today");
+    expect(d.days.reduce((s, x) => s + x.taps, 0)).toBe(10);
+  });
+  it("names where, how and what", () => {
+    expect(d.where[0]).toMatchObject({ label: "Accra, Ghana", n: 7, pct: 70 });
+    expect(d.how[0]).toMatchObject({ label: "Instagram bio", pct: 50 });
+    expect(d.how.some((r) => r.label === "QR code" && r.n === 3)).toBe(true);
+    expect(d.topDevice).toEqual({ label: "Phone", pct: 90 });
+    expect(d.recent[0]).toMatchObject({ when: "2 min ago", where: "Accra, Ghana", how: "Instagram bio", device: "Phone" });
+  });
+  it("splits link clicks from QR scans", () => {
+    expect(d.extra!.via).toEqual([{ label: "Link", n: 7, pct: 70 }, { label: "QR code", n: 3, pct: 30 }]);
+    expect(d.extra!.lifetime.total).toBe(40);
+    expect(d.extra!.bestHour).toMatchObject({ label: "8 am", n: 6 });
+    expect(d.extra!.canExport).toBe(false);
+  });
+});
+
+describe("the bio page", () => {
+  const raw: RawPageStats = {
+    range: 30, tz: "UTC", views: 200, previous_views: 100, taps: 50, previous_taps: 40, today_views: 9, lifetime_views: 900, lifetime_taps: 300, qr_views: 10, people: 150,
+    days: [{ d: "2026-11-22", views: 100, taps: 20, people: 70 }, { d: "2026-11-23", views: 100, taps: 30, people: 80 }],
+    hours: Array(24).fill(0), weekdays: [0, 0, 0, 0, 0, 0, 0],
+    countries: [{ country: "GH", n: 120 }, { country: "NG", n: 60 }, { country: "GB", n: 20 }], cities: [{ city: "Accra", country: "GH", n: 100 }],
+    sources: [{ tag: "ig", referrer: null, via: "link", n: 100 }, { tag: "tt", referrer: null, via: "link", n: 60 }, { tag: null, referrer: null, via: "qr", n: 10 }, { tag: null, referrer: null, via: "link", n: 30 }],
+    tap_sources: [{ tag: "ig", referrer: null, via: "link", n: 30 }, { tag: "tt", referrer: null, via: "link", n: 20 }],
+    devices: [{ label: "mobile", n: 180 }, { label: "desktop", n: 20 }], browsers: [], systems: [],
+    top_cards: [{ link_id: "L1", n: 30 }, { link_id: "L2", n: 20 }],
+  };
+  const d = mapPageStats(raw, { places, cards: new Map([["L1", { title: "Watch the video", tile: "youtube" }]]), maxDays: 90, canExport: true, exportHref: "/x" });
+  it("uses card taps and the right words", () => {
+    expect(d.headline).toBe("In the last 30 days 200 people opened your page and 50 tapped a card.");
+    expect(d.top[0]).toMatchObject({ id: "L1", title: "Watch the video", taps: 30 });
+    expect(d.top[1].title).toBe("A card");
+  });
+  it("works out the changes", () => {
+    expect(d.change).toEqual({ views: 100, taps: 25, rate: -15 });
+    expect(d.summary).toContain("Up 100% on the 30 days before.");
+    expect(d.summary).toContain("Most came from Instagram, in Ghana, on phones.");
+  });
+  it("shares add up and platforms merge", () => {
+    expect(d.sources[0]).toMatchObject({ label: "Instagram", pct: 50 });
+    expect(d.sources.reduce((s, r) => s + r.pct, 0)).toBeGreaterThanOrEqual(99);
+    expect(d.extra!.tapSources![0]).toMatchObject({ label: "Instagram", pct: 60 });
+    expect(d.extra!.lifetime).toMatchObject({ views: 900, taps: 300, rate: 33 });
+    expect(d.extra!.qr).toBe(10);
+  });
+});
+
+import { csvCell, csvLine } from "@/lib/csv";
+describe("spreadsheet download is safe", () => {
+  it("stops formulas from running", () => {
+    expect(csvCell("=HYPERLINK(\"http://evil\")")).toBe("\"'=HYPERLINK(\"\"http://evil\"\")\"");
+    expect(csvCell("+1+1")).toBe("'+1+1");
+    expect(csvCell("-2")).toBe("'-2");
+    expect(csvCell("@SUM(A1)")).toBe("'@SUM(A1)");
+  });
+  it("quotes commas, quotes and new lines, and leaves plain text alone", () => {
+    expect(csvCell("Accra, Ghana")).toBe('"Accra, Ghana"');
+    expect(csvCell('say "hi"')).toBe('"say ""hi"""');
+    expect(csvCell("a\nb")).toBe('"a\nb"');
+    expect(csvCell("Chrome")).toBe("Chrome");
+    expect(csvCell(null)).toBe("");
+    expect(csvCell(12)).toBe("12");
+  });
+  it("makes a line", () => expect(csvLine(["a", "b,c", null])).toBe('a,"b,c",\r\n'));
+});

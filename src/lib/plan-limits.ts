@@ -17,13 +17,15 @@ export interface Limits {
   historyDays: number;
   /** password and expiry on short links */
   linkProtection: boolean;
+  /** download the analytics as a spreadsheet (CSV) */
+  csvExport: boolean;
 }
 
 export const PLAN_LIMITS: Record<PlanKey, Limits> = {
-  free: { clicks: 1_000, bioLinks: 3, smartRules: 1, historyDays: 7, linkProtection: false },
-  starter: { clicks: 10_000, bioLinks: 10, smartRules: 3, historyDays: 30, linkProtection: true },
-  pro: { clicks: 100_000, bioLinks: null, smartRules: null, historyDays: 90, linkProtection: true },
-  studio: { clicks: null, bioLinks: null, smartRules: null, historyDays: 90, linkProtection: true },
+  free: { clicks: 1_000, bioLinks: 3, smartRules: 1, historyDays: 7, linkProtection: false, csvExport: false },
+  starter: { clicks: 10_000, bioLinks: 10, smartRules: 3, historyDays: 30, linkProtection: true, csvExport: true },
+  pro: { clicks: 100_000, bioLinks: null, smartRules: null, historyDays: 90, linkProtection: true, csvExport: true },
+  studio: { clicks: null, bioLinks: null, smartRules: null, historyDays: 90, linkProtection: true, csvExport: true },
 };
 
 export const PLAN_NAME: Record<PlanKey, string> = { free: "Free", starter: "Starter", pro: "Pro", studio: "Studio" };
