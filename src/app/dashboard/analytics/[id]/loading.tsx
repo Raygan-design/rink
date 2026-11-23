@@ -1,6 +1,6 @@
 import { DashSkeleton } from "@/components/dashboard/DashSkeleton";
 
-/** Shows straight away when this screen is tapped; the real screen replaces it. */
+/** One short link's own page: shows straight away when a link is tapped; the real page replaces it. */
 export default function Loading() {
-  return <DashSkeleton title="Insights" kind="insights" />;
+  return <DashSkeleton title="Link" kind="linkdata" back="Link shortener" />;
 }

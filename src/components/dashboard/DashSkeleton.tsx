@@ -1,3 +1,4 @@
+import { ChevronLeft } from "lucide-react";
 import { cx } from "@/lib/utils";
 
 /**
@@ -6,7 +7,7 @@ import { cx } from "@/lib/utils";
  * same places as the real ones. The real screen replaces it when it's ready.
  * The sidebar and the tab bar stay as they are, with the tapped item already on.
  */
-export type SkeletonKind = "home" | "list" | "links" | "biolinks" | "invoices" | "clients" | "detail" | "editor" | "settings" | "insights";
+export type SkeletonKind = "home" | "list" | "links" | "biolinks" | "invoices" | "clients" | "detail" | "editor" | "settings" | "insights" | "linkdata";
 
 const bar = "rounded-md bg-[#F2F4F7]";
 const card = "rounded-[20px] border border-line bg-surface";
@@ -146,7 +147,9 @@ function EditorSkeleton() {
  * The same widths and blocks as the real screens (all full width, like
  * Invoices), so nothing jumps when the real screen arrives.
  */
-export function DashSkeleton({ title, kind = "list", tabs, action }: { title: string; kind?: SkeletonKind; tabs?: number;
+export function DashSkeleton({ title, kind = "list", tabs, action, back }: { title: string; kind?: SkeletonKind; tabs?: number;
+  /** a "‹ Link shortener" word in front of the title bar, for a screen inside another one */
+  back?: string;
   /** a main button on the right of the bar (New invoice) */
   action?: boolean }) {
   // the editor has its own full-height layout (no padded page around it)
@@ -156,7 +159,9 @@ export function DashSkeleton({ title, kind = "list", tabs, action }: { title: st
       <header className="sticky top-0 z-30 flex h-14 items-center gap-x-2 border-b border-line bg-surface pl-5 pr-4 md:h-16 md:gap-x-3 md:px-7">
         {/* tabs sit in the middle of the bar, like the real one */}
         {tabs && <span className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 md:block"><Tabs n={tabs} /></span>}
-        <h1 className="min-w-0 flex-1 truncate font-display text-xl font-bold">{title}</h1>
+        {back
+          ? <h1 className="flex min-w-0 flex-1 items-center gap-3"><span className="flex shrink-0 items-center gap-1 font-sans text-[13px] font-medium text-muted"><ChevronLeft size={16} /> {back}</span><span className="block h-5 w-[180px] max-w-[45%] rounded-md bg-[#F2F4F7]" /><span className="sr-only">{title}</span></h1>
+          : <h1 className="min-w-0 flex-1 truncate font-display text-xl font-bold">{title}</h1>}
         {action && <span className="hidden h-10 w-[140px] rounded-xl bg-[#FFD9CC] md:block" />}
         <span className="h-9 w-9 rounded-[10px] bg-[#F2F4F7]/70" />
         <span className="h-8 w-8 rounded-full bg-[#F2F4F7] md:hidden" />
@@ -175,14 +180,20 @@ export function DashSkeleton({ title, kind = "list", tabs, action }: { title: st
             <Rows />
           </>}
           {kind === "links" && <>
-            <div className="-mt-1 h-6"><Bar w="min(620px, 80%)" h={10} /></div>
-            {/* the shorten box: paste bar + button, then the name and ending fields */}
-            <div className={cx(card, "flex flex-col gap-3 p-5")}>
+            {/* the subtitle and the paste box only show on a computer; a phone opens them from the bottom button */}
+            <div className="-mt-1 hidden h-6 md:block"><Bar w="min(620px, 80%)" h={10} /></div>
+            <div className={cx(card, "hidden flex-col gap-3 p-5 md:flex")}>
               <div className="flex gap-2.5"><span className="h-12 flex-1 rounded-xl bg-[#F2F4F7]/70" /><span className="h-12 w-[110px] rounded-xl bg-[#FFD9CC]" /></div>
               <div className="grid gap-2.5 md:grid-cols-2"><span className="h-[62px] rounded-xl bg-[#F2F4F7]/50" /><span className="h-[62px] rounded-xl bg-[#F2F4F7]/50" /></div>
             </div>
             <Chips search />
-            <Rows n={5} />
+            {/* two separate cards, each with its heading above */}
+            {[3, 2].map((n, g) => (
+              <div key={g} className="flex flex-col gap-2.5">
+                <div className="flex items-baseline gap-2.5 px-1"><Bar w={g === 0 ? "132px" : "112px"} h={12} /><Bar w="min(300px, 50%)" h={9} className="hidden sm:block" /></div>
+                <Rows n={n} />
+              </div>
+            ))}
           </>}
           {kind === "biolinks" && <>
             <div className="flex flex-col gap-3 rounded-[20px] bg-accent-soft p-5" style={{ minHeight: 198 }}>
@@ -239,6 +250,17 @@ export function DashSkeleton({ title, kind = "list", tabs, action }: { title: st
               <div className="flex flex-col gap-4"><Block h={150} /><Block h={180} /></div>
             </div>
           )}
+          {kind === "linkdata" && <>
+            <div className={cx(card, "flex items-center gap-3.5 p-5")} style={{ minHeight: 89 }}>
+              <span className="h-11 w-11 shrink-0 rounded-xl bg-[#F2F4F7]" />
+              <span className="flex flex-1 flex-col gap-2"><Bar w="min(240px, 60%)" h={16} /><Bar w="min(320px, 80%)" h={9} /></span>
+              <span className="hidden h-10 w-[110px] rounded-xl bg-[#E4E7EC] md:block" /><span className="hidden h-10 w-[96px] rounded-xl bg-[#F2F4F7]/70 md:block" />
+            </div>
+            <Tiles />
+            <Block h={236} />
+            <div className="grid gap-4 lg:grid-cols-3"><Block h={190} /><Block h={190} /><Block h={190} /></div>
+            <Block h={300} />
+          </>}
           {kind === "settings" && (
             <div className="flex flex-col gap-4 md:flex-row md:gap-6">
               <div className="hidden w-[200px] shrink-0 flex-col gap-2 md:flex">{[0, 1, 2, 3].map((i) => <Bar key={i} w="100%" h={36} className="rounded-xl" />)}</div>

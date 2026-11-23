@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { AlertCircle, BarChart3, Check, CheckCircle2, Copy, Loader2, Globe, Link2, Lock, MoreHorizontal, Pause, Pencil, Play, Plus, QrCode, Search, Trash2 } from "lucide-react";
@@ -296,7 +296,7 @@ export function LinksList({ links, base = "/dashboard", demo, freshId }: { links
       {/* on a phone the filters swipe sideways in one row, search sits under them */}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
         <div className="swipe-row -mx-5 gap-2 px-5 sm:mx-0 sm:px-0">
-        {([["all", "All"], ["page", "On your page"], ["own", "Your own"], ["paused", "Paused"]] as const).map(([k, n]) => (
+        {([["all", "All"], ["own", "Your short links"], ["page", "From your page"], ["paused", "Paused"]] as const).map(([k, n]) => (
           <button key={k} type="button" onClick={() => setFilter(k)}
             className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-3.5 text-[13px] font-semibold sm:py-[7px]", filter === k ? "bg-ink text-white" : "border border-line bg-surface hover:bg-app")}>
             {n} <span className={cx("text-xs font-normal", filter === k ? "text-[#D5D7DA]" : "text-muted")}>{counts[k]}</span>
@@ -310,41 +310,45 @@ export function LinksList({ links, base = "/dashboard", demo, freshId }: { links
         </label>
       </div>
 
-      <div className="overflow-hidden rounded-[20px] border border-line bg-surface">
-        {shown.length === 0 && <p className="px-5 py-10 text-center text-sm text-muted">No links match.</p>}
-        {shown.map((l, i) => (
-          <Fragment key={l.id}>
-            {filter === "all" && (i === 0 || shown[i - 1].onPage !== l.onPage) && (
-              <div className={cx("flex flex-col gap-0.5 bg-app px-5 py-2.5 text-xs sm:flex-row sm:items-center sm:gap-2", i > 0 && "border-t border-line")}>
-                <b className="font-semibold">{l.onPage ? "On your page" : "Your own short links"}</b>
-                <span className="text-muted">{l.onPage ? "One for each card. Change them from Page." : "For flyers, stories and anywhere else."}</span>
-              </div>
-            )}
-            <div className={cx("row-tap group relative flex items-center gap-3.5 border-t border-line px-5 py-3 first:border-t-0", l.id === freshId && "bg-accent-soft")}>
-              <Link href={`${base}/analytics/${l.id}`} aria-label={`See insights for ${l.title}`} className="absolute inset-0" />
-              <span className="pointer-events-none"><LinkIcon l={l} /></span>
-              <div className="pointer-events-none flex min-w-0 flex-1 flex-col gap-0.5 lg:w-[330px] lg:flex-none">
-                <span className="truncate text-sm font-semibold">{l.title}</span>
-                <span className="pointer-events-auto relative z-10 flex w-fit min-w-0 max-w-full items-center gap-1.5">
-                  <span className="truncate text-xs font-medium text-accent">{l.short.replace(/^https?:\/\//, "")}</span>
-                  <button type="button" aria-label={copiedId === l.id ? "Copied" : "Copy short link"} onClick={async () => { if (await copyText(l.short)) { setCopiedId(l.id); setTimeout(() => setCopiedId((c) => (c === l.id ? null : c)), 1800); } }} className={cx("-m-[18px] shrink-0 p-[18px]", copiedId === l.id ? "text-ok" : "text-muted hover:text-ink")}>{copiedId === l.id ? <Check size={13} strokeWidth={3} /> : <Copy size={13} />}</button>
-                  {l.locked && <Lock size={12} className="text-muted" aria-label="Password protected" />}
-                </span>
-              </div>
-              <span className="pointer-events-none hidden w-[200px] truncate text-[13px] text-muted lg:block">{l.dest}</span>
-              <span className="pointer-events-none flex shrink-0 items-center justify-end gap-2.5 pl-1 md:w-[170px] md:justify-start">
-                <span className="text-sm font-semibold">{fmtNumber(l.clicks)}</span>
-                <span className="hidden md:block"><RowSpark values={l.spark} /></span>
-              </span>
-              <span className={cx("pointer-events-none hidden shrink-0 rounded-full px-2 py-[3px] text-xs font-semibold sm:block", l.status === "Active" ? "bg-ok-soft text-ok-ink" : "bg-subtle text-muted")}>{l.status}</span>
-              <span className="relative z-10 ml-auto flex shrink-0 items-center gap-1">
-                <button type="button" aria-label="Show QR code" onClick={() => setQr(l)} className="hidden h-7 w-7 place-items-center rounded-lg hover:bg-subtle md:grid"><QrCode size={17} /></button>
-                <MoreMenu l={l} base={base} demo={demo} onQr={() => setQr(l)} onDelete={() => setDel(l)} />
+      {shown.length === 0 && <p className="rounded-[20px] border border-line bg-surface px-5 py-10 text-center text-sm text-muted">No links match.</p>}
+      {/* two separate cards, your own short links first: the ones you made, then the ones Rink made for the cards on your page */}
+      {([
+        { key: "own", title: "Your short links", sub: "Made here, for flyers, stories and anywhere else.", rows: shown.filter((l) => !l.onPage) },
+        { key: "page", title: "From your page", sub: "Made for you, one for each card on your page. To change a card, open Page.", rows: shown.filter((l) => l.onPage) },
+      ] as const).filter((g) => g.rows.length > 0).map((g) => (
+        <section key={g.key} aria-label={g.title} className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-0.5 px-1 sm:flex-row sm:items-baseline sm:gap-2.5">
+            <h2 className="text-[15px] font-semibold">{g.title} <span className="text-[13px] font-normal text-muted">{g.rows.length}</span></h2>
+            <p className="text-[13px] text-muted">{g.sub}</p>
+          </div>
+          <div className="overflow-hidden rounded-[20px] border border-line bg-surface">
+            {g.rows.map((l) => (
+          <div key={l.id} className={cx("row-tap group relative flex items-center gap-3.5 border-t border-line px-5 py-3 first:border-t-0", l.id === freshId && "bg-accent-soft")}>
+            <Link href={`${base}/analytics/${l.id}`} aria-label={`See insights for ${l.title}`} className="absolute inset-0" />
+            <span className="pointer-events-none"><LinkIcon l={l} /></span>
+            <div className="pointer-events-none flex min-w-0 flex-1 flex-col gap-0.5 lg:w-[330px] lg:flex-none">
+              <span className="truncate text-sm font-semibold">{l.title}</span>
+              <span className="pointer-events-auto relative z-10 flex w-fit min-w-0 max-w-full items-center gap-1.5">
+                <span className="truncate text-xs font-medium text-accent">{l.short.replace(/^https?:\/\//, "")}</span>
+                <button type="button" aria-label={copiedId === l.id ? "Copied" : "Copy short link"} onClick={async () => { if (await copyText(l.short)) { setCopiedId(l.id); setTimeout(() => setCopiedId((c) => (c === l.id ? null : c)), 1800); } }} className={cx("-m-[18px] shrink-0 p-[18px]", copiedId === l.id ? "text-ok" : "text-muted hover:text-ink")}>{copiedId === l.id ? <Check size={13} strokeWidth={3} /> : <Copy size={13} />}</button>
+                {l.locked && <Lock size={12} className="text-muted" aria-label="Password protected" />}
               </span>
             </div>
-          </Fragment>
-        ))}
-      </div>
+            <span className="pointer-events-none hidden w-[200px] truncate text-[13px] text-muted lg:block">{l.dest}</span>
+            <span className="pointer-events-none flex shrink-0 items-center justify-end gap-2.5 pl-1 md:w-[170px] md:justify-start">
+              <span className="text-sm font-semibold">{fmtNumber(l.clicks)}</span>
+              <span className="hidden md:block"><RowSpark values={l.spark} /></span>
+            </span>
+            <span className={cx("pointer-events-none hidden shrink-0 rounded-full px-2 py-[3px] text-xs font-semibold sm:block", l.status === "Active" ? "bg-ok-soft text-ok-ink" : "bg-subtle text-muted")}>{l.status}</span>
+            <span className="relative z-10 ml-auto flex shrink-0 items-center gap-1">
+              <button type="button" aria-label="Show QR code" onClick={() => setQr(l)} className="hidden h-7 w-7 place-items-center rounded-lg hover:bg-subtle md:grid"><QrCode size={17} /></button>
+              <MoreMenu l={l} base={base} demo={demo} onQr={() => setQr(l)} onDelete={() => setDel(l)} />
+            </span>
+          </div>
+            ))}
+          </div>
+        </section>
+      ))}
       {del && (
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Delete this short link?">
           <button type="button" aria-label="Close" onClick={() => setDel(null)} className="absolute inset-0 bg-ink/40" />

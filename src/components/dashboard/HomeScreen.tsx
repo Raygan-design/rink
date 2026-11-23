@@ -169,7 +169,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
 
         {/* 3 · live clicks, invoices, the idea */}
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <section className={cx(card, "flex min-w-0 flex-col gap-[11px] p-[18px]", first ? "lg:h-[276px]" : "lg:h-[300px]")}>
+          <section className={cx(card, "flex min-w-0 flex-col gap-3 p-[18px]", first ? "lg:h-[276px]" : "lg:h-[300px]")}>
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-semibold">Live clicks</h2>
               {d.clicks.length > 0 && <span className="rounded-full bg-ok-soft px-2 py-[3px] text-xs font-semibold text-ok-ink">● now</span>}
@@ -186,16 +186,21 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
                 </div>
                 <CopyBtn text={d.url} label="Copy your link" className={cx(ghostBtn, "w-full")} />
               </>
-            ) : d.clicks.map((r, i) => (
-              <div key={i} className="flex items-center gap-2.5">
-                {r.brand ? <BrandTile k={r.brand} size={28} radius={8} /> : <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[8px] bg-accent-soft text-accent"><ArrowUpRight size={15} /></span>}
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-semibold">{r.title}</span>
-                  <span className="block truncate text-xs text-muted">{r.meta}</span>
-                </span>
-                <span className="shrink-0 text-xs font-medium text-muted">{r.ago}</span>
+            ) : (
+              // each tap is a row of its own, with a thin line between rows, so four taps fill the card evenly
+              <div className="-mt-1 flex flex-col divide-y divide-line">
+                {d.clicks.slice(0, 4).map((r, i) => (
+                  <div key={i} className="flex items-center gap-3 py-3 first:pt-1.5">
+                    {r.brand ? <BrandTile k={r.brand} size={32} radius={10} /> : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent"><ArrowUpRight size={16} /></span>}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-semibold leading-[18px]">{r.title}</span>
+                      <span className="block truncate text-xs leading-4 text-muted">{r.meta}</span>
+                    </span>
+                    <span className="shrink-0 text-xs font-medium text-muted">{r.ago}</span>
+                  </div>
+                ))}
               </div>
-            ))}
+            )}
           </section>
 
           <section className={cx(card, "flex min-w-0 flex-col gap-3 p-[18px]", first ? "lg:h-[276px]" : "lg:h-[300px]")}>
