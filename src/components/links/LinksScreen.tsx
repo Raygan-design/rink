@@ -1,14 +1,12 @@
 import { DashPage } from "@/components/dashboard/DashPage";
 import { PageAlert } from "@/components/PageAlert";
-import { LinksExplainer } from "@/components/links/LinksExplainer";
-import { LINK_TABS, SectionTabs } from "@/components/dashboard/SectionTabs";
 import { CreateLinkForm, LinksList, ShortenSheet, type LinkItem } from "@/components/links/LinksList";
 import { NewLinkCard } from "@/components/links/NewLinkCard";
 import { PlanNotice } from "@/components/PlanNotice";
 import { Empty } from "@/components/ui";
 import type { PlanKey } from "@/lib/plan-limits";
 
-/** Links · Short links (Figma D2). */
+/** Link shortener (Figma D2). */
 export function LinksScreen({
   links, host, protection, error, reported = 0, capped, base = "/dashboard", demo, fresh,
 }: {
@@ -20,7 +18,7 @@ export function LinksScreen({
   base?: string; demo?: boolean;
 }) {
   return (
-    <DashPage demo={demo} title="Links" centre={<SectionTabs items={LINK_TABS("short", base)} />}>
+    <DashPage demo={demo} title="Link shortener" sub="Turn any long link into a short one, like rinkbio.com/l/3uegqv. Give it a name, share it anywhere, then tap it to see every click: when, where from and on what.">
       <div className="flex flex-col gap-4 pb-20 md:pb-0">
         {error && <PageAlert message={error} />}
         {reported > 0 && (
@@ -33,7 +31,6 @@ export function LinksScreen({
             Your links keep working for everyone. New clicks are not counted until next month, or until you move to a bigger plan.
           </PlanNotice>
         )}
-        <div className="hidden md:block"><LinksExplainer kind="short" base={base} /></div>
         <div className="hidden md:block"><CreateLinkForm host={host} protection={protection} demo={demo} /></div>
         {fresh && <NewLinkCard key={fresh.id} short={fresh.short} />}
         <ShortenSheet host={host} protection={protection} demo={demo} />

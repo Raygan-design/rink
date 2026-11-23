@@ -200,3 +200,7 @@ Built and live:
 - Database errors from server actions should go through `friendlyDbError` in `src/lib/plan-limits.ts`.
 - `/l/[slug]` and the free shortener use the **service role** client, so they work for ownerless links; RLS keeps those links out of every dashboard.
 - After a deploy give Vercel a minute, then check `https://rinkbio.com` rather than assuming.
+
+## Links = short links only (2026-11-23)
+"Link tracking" (the places screen) is gone from the menu, tabs and Home ideas. `/dashboard/bio-links` redirects to `/dashboard/links`. A short link now has two things: shortening it (long link, optional **Name it**, optional custom ending) and its own data page (click a row). The place links people already shared (`rinkbio.com/you/ig`) keep working and still count; the old screen's code is dormant in `src/components/links/BioLinksScreen.tsx` and `AddPlace.tsx` (restore by re-adding a tab if wanted). Expiry date and Password options were removed from the shorten box earlier.
+

@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { DashSkeleton, type SkeletonKind } from "@/components/dashboard/DashSkeleton";
 
 const KINDS: SkeletonKind[] = ["home", "list", "links", "biolinks", "invoices", "clients", "detail", "editor", "settings", "insights"];
-const TITLES: Record<string, string> = { home: "Home", links: "Short links", invoices: "Invoices", clients: "Invoices", insights: "Insights", editor: "Page", settings: "Settings", detail: "Invoices" };
+const TITLES: Record<string, string> = { home: "Home", links: "Link shortener", invoices: "Invoices", clients: "Invoices", insights: "Insights", editor: "Page", settings: "Settings", detail: "Invoices" };
 
 /** Local only: /demo/dash/skeletons/editor shows a loading screen on its own, to compare it with the loaded screen. */
 export default async function SkeletonPreview({ params }: { params: Promise<{ kind: string }> }) {

@@ -5,7 +5,7 @@ import { clicksThisMonth, fmtLimit, getPlan, PLAN_LIMITS } from "@/lib/plan-limi
 import { requirePage } from "@/lib/session";
 import type { LinkRow } from "@/lib/types";
 
-export const metadata = { title: "Short links" };
+export const metadata = { title: "Link shortener" };
 
 type Row = LinkRow & { clicks: { count: number }[] };
 

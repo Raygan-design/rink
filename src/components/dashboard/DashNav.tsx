@@ -17,7 +17,8 @@ import { cx } from "@/lib/utils";
 const NAV = [
   { href: "/dashboard", label: "Home", icon: Home, also: [] as string[], exact: true },
   { href: "/dashboard/editor", label: "Page", icon: Smartphone, also: ["/dashboard/smart"] },
-  { href: "/dashboard/links", label: "Links", icon: Link2, also: ["/dashboard/bio-links"] },
+  // the phone bar has no room for the long name, so it says "Shortener"
+  { href: "/dashboard/links", label: "Link shortener", short: "Shortener", icon: Link2, also: ["/dashboard/bio-links"] },
   { href: "/dashboard/invoices", label: "Invoices", icon: ReceiptText, also: [] as string[] },
   { href: "/dashboard/analytics", label: "Insights", icon: BarChart3, also: [] as string[] },
   { href: "/dashboard/settings", label: "Settings", icon: Settings, also: [] as string[] },
@@ -178,7 +179,7 @@ export function TabBar({ counts = {}, demo = false }: { counts?: NavCounts; demo
               <n.icon size={24} strokeWidth={on ? 2.1 : 1.8} />
               {(counts[n.href] ?? 0) > 0 && <i aria-hidden className="absolute -right-1.5 -top-0.5 block h-2.5 w-2.5 rounded-full border-2 border-surface bg-ok" />}
             </span>
-            {n.label}
+            {"short" in n ? n.short : n.label}
           </Link>
         );
       })}

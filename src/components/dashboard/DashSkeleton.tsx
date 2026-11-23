@@ -175,13 +175,11 @@ export function DashSkeleton({ title, kind = "list", tabs, action }: { title: st
             <Rows />
           </>}
           {kind === "links" && <>
-            <div className={cx(card, "flex items-center gap-4 p-4")} style={{ minHeight: 74 }}>
-              <span className="h-11 w-11 shrink-0 rounded-xl bg-[#F2F4F7]" />
-              <span className="flex flex-1 flex-col gap-2"><Bar w="22%" h={12} /><Bar w="60%" h={9} /></span>
-            </div>
-            <div className={cx(card, "flex flex-col gap-3 p-5")} style={{ minHeight: 122 }}>
-              <div className="flex gap-3"><span className="h-12 flex-1 rounded-xl bg-[#F2F4F7]/70" /><span className="hidden h-12 w-[250px] rounded-xl bg-[#F2F4F7]/70 md:block" /><span className="h-12 w-[120px] rounded-xl bg-[#FFD9CC]" /></div>
-              <Bar w="240px" h={22} className="rounded-full" />
+            <div className="-mt-1 h-6"><Bar w="min(620px, 80%)" h={10} /></div>
+            {/* the shorten box: paste bar + button, then the name and ending fields */}
+            <div className={cx(card, "flex flex-col gap-3 p-5")}>
+              <div className="flex gap-2.5"><span className="h-12 flex-1 rounded-xl bg-[#F2F4F7]/70" /><span className="h-12 w-[110px] rounded-xl bg-[#FFD9CC]" /></div>
+              <div className="grid gap-2.5 md:grid-cols-2"><span className="h-[62px] rounded-xl bg-[#F2F4F7]/50" /><span className="h-[62px] rounded-xl bg-[#F2F4F7]/50" /></div>
             </div>
             <Chips search />
             <Rows n={5} />

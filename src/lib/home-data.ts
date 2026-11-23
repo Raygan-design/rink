@@ -84,7 +84,7 @@ export function homeData(x: {
       ? { title: "Show different things to different visitors, like a hello for TikTok fans.", cta: "Try Smart", href: `${base}/editor?mode=smart` }
       : !x.blocks.some((b) => b.kind === "now")
         ? { title: "Tell visitors what you’re up to this week with a Now card.", cta: "Add one", href: `${base}/editor` }
-        : { title: "Make a link for each place you share, and see which one works.", cta: "Open Links", href: `${base}/bio-links` };
+        : { title: "Shorten any link and see who clicks it: when, where from and on what.", cta: "Open Link shortener", href: `${base}/links` };
 
   return {
     planChip: x.cap !== null ? `${x.planName} · ${fmtNumber(x.used)} of ${fmtNumber(x.cap)} clicks this month` : null,

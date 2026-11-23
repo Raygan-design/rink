@@ -131,22 +131,36 @@ export function CreateLinkForm({ host, demo, sheet, formId }: { host: string; pr
         if (ending.trim()) { try { await navigator.clipboard.writeText(`https://${host}/l/${ending.trim()}`); } catch { /* blocked */ } }
       } : undefined}
       className={cx("flex flex-col gap-3", !sheet && "rounded-[20px] border border-line bg-surface p-5")}>
+      {/* the long link and the Shorten button (on a phone the button is in the sheet's footer) */}
       <div className={cx("flex flex-col gap-2.5", !sheet && "md:flex-row md:items-center")}>
-        <label className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-app px-3.5 py-3 focus-within:border-ink">
+        <label className={cx("flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-app px-3.5 focus-within:border-ink", sheet ? "min-h-12 py-3" : "h-12")}>
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted" aria-hidden><path d="M9 17H7A5 5 0 0 1 7 7h2" /><path d="M15 7h2a5 5 0 1 1 0 10h-2" /><line x1="8" x2="16" y1="12" y2="12" /></svg>
           <input name="destination" required placeholder="Paste a long link to shorten it" aria-label="Long link"
             className={cx("min-w-0 flex-1 bg-transparent text-sm outline-none", sheet && "min-h-[22px] text-base", placeholder)} />
         </label>
-        <label className={cx("flex items-center gap-0.5 rounded-xl border border-line bg-app p-3 text-sm focus-within:border-ink", sheet ? "min-h-12" : "md:w-[220px]")}>
-          <span className="shrink-0 text-muted">{host}/l/</span>
-          <input ref={slugInput} name="slug" placeholder="custom-ending" pattern="[A-Za-z0-9_-]{1,40}" aria-label="Custom ending (optional)"
-            value={sheet ? ending : undefined} onChange={sheet ? (e) => setEnding(e.target.value) : undefined}
-            className={cx("min-w-0 flex-1 bg-transparent outline-none", sheet && "text-base", placeholder)} />
-        </label>
-        {sheet && ending.trim() && <EndingNote state={endState} host={host} ending={ending.trim()} />}
-        <button type={demo ? "button" : "submit"} className={cx(sheet ? "hidden" : "inline-flex", "h-[37px] items-center justify-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-white hover:brightness-95")}>
+        <button type={demo ? "button" : "submit"} className={cx(sheet ? "hidden" : "inline-flex", "h-12 items-center justify-center gap-1.5 rounded-xl bg-accent px-5 text-sm font-semibold text-white hover:brightness-95")}>
           <Plus size={16} strokeWidth={2.4} /> Shorten
         </button>
+      </div>
+      {/* two optional extras: a name you will recognise, and an ending of your own */}
+      <div className={cx("grid gap-2.5", !sheet && "md:grid-cols-2")}>
+        <label className="block">
+          <span className="mb-1 block text-xs font-semibold">Name it <span className="font-normal text-muted">(optional)</span></span>
+          <span className={cx("flex items-center rounded-xl border border-line bg-app px-3.5 text-sm focus-within:border-ink", sheet ? "min-h-12" : "h-11")}>
+            <input name="title" maxLength={80} placeholder="e.g. December show flyer" aria-label="Name (optional)" autoComplete="off"
+              className={cx("min-w-0 flex-1 bg-transparent outline-none", sheet && "text-base", placeholder)} />
+          </span>
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-xs font-semibold">Custom ending <span className="font-normal text-muted">(optional)</span></span>
+          <span className={cx("flex items-center gap-0.5 rounded-xl border border-line bg-app px-3.5 text-sm focus-within:border-ink", sheet ? "min-h-12" : "h-11")}>
+            <span className="shrink-0 text-muted">{host}/l/</span>
+            <input ref={slugInput} name="slug" placeholder="december-show" pattern="[A-Za-z0-9_-]{1,40}" aria-label="Custom ending (optional)" autoComplete="off" autoCapitalize="none"
+              value={sheet ? ending : undefined} onChange={sheet ? (e) => setEnding(e.target.value) : undefined}
+              className={cx("min-w-0 flex-1 bg-transparent outline-none", sheet && "text-base", placeholder)} />
+          </span>
+        </label>
+        {sheet && ending.trim() && <EndingNote state={endState} host={host} ending={ending.trim()} />}
       </div>
     </form>
   );
@@ -165,7 +179,7 @@ export function ShortenSheet({ host, protection, demo }: { host: string; protect
       {open && (
         <BottomSheet title="Shorten a link" half={520} onClose={() => setOpen(false)}
           footer={<button type={demo ? "button" : "submit"} form="shorten-sheet-form" onClick={demo ? () => setOpen(false) : undefined}
-            className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-accent px-4 text-[15px] font-semibold text-white hover:brightness-95">Shorten and copy</button>}>
+            className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-accent px-4 text-[15px] font-semibold text-white hover:brightness-95">Shorten link</button>}>
           <div className="px-5 pb-4 pt-1">
             <CreateLinkForm sheet formId="shorten-sheet-form" host={host} protection={protection} demo={demo} />
           </div>

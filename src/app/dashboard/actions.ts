@@ -36,7 +36,7 @@ export async function createShortLink(formData: FormData) {
     return done("/dashboard/links", "Passwords and expiry dates on short links are on the Starter plan and above.");
   }
   const { link, error } = await insertShortLink(supabase, user.id, {
-    // Figma has no name box: the link is named after its website, and can be renamed from its ••• menu
+    // "Name it" is optional: without it the link is named after its website (renamable from its ••• menu)
     title: (str(formData, "title") || guessTitle(destination) || destination).slice(0, 80),
     destination,
     slug: slug || undefined,
