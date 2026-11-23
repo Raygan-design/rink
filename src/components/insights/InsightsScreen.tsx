@@ -6,6 +6,7 @@ import { CopyBtn } from "@/components/dashboard/CopyBtn";
 import { Illustration } from "@/components/Illustration";
 import { DashPage } from "@/components/dashboard/DashPage";
 import { Overview } from "@/components/insights/Overview";
+import { SourcesRing } from "@/components/insights/SourcesRing";
 import { AllTime, BestDay, BestTime, CountPanel, CsvButton } from "@/components/insights/extra";
 import { Panel } from "@/components/insights/parts";
 import { DIRECT, flagOf, periodWords, type BarRow, type InsightsData } from "@/lib/insights";
@@ -17,7 +18,7 @@ import { cx, fmtNumber } from "@/lib/utils";
  * chart) → which cards get tapped and where people come from → where they are
  * and what they use.
  */
-export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl }: { d: InsightsData; base?: string; demo?: boolean; /** your page link, for the Copy button when nobody has visited yet */ shareUrl?: string }) {
+export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show }: { d: InsightsData; show?: "views" | "taps" | "rate" | "people"; base?: string; demo?: boolean; /** your page link, for the Copy button when nobody has visited yet */ shareUrl?: string }) {
   const q = d.range === 7 ? "" : `?range=${d.range}`;
   const words = periodWords(d.range);
   return (
@@ -49,7 +50,7 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl }: { d: 
           </section>
         )}
 
-        <Overview views={d.views} taps={d.taps} people={d.people} change={d.change} days={d.days} before={words.before} />
+        <Overview initial={show} views={d.views} taps={d.taps} people={d.people} change={d.change} days={d.days} before={words.before} />
 
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <TopCards d={d} base={base} q={q} />
@@ -72,7 +73,7 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl }: { d: 
         {d.extra && <>
           <div className="grid items-start gap-4 lg:grid-cols-2">
             <BestDay extra={d.extra} what="visit" />
-            <BestTime extra={d.extra} what="people visit" />
+            <BestTime extra={d.extra} what="visit" />
           </div>
           <div className="grid items-start gap-4 lg:grid-cols-3">
             <CountPanel title="Top cities" rows={d.extra.cities} />
@@ -132,41 +133,11 @@ function TopCards({ d, base, q }: { d: InsightsData; base: string; q: string }) 
   );
 }
 
-const RING = ["#FF5A36", "#181D27", "#FFA48C", "#717680", "#E9EAEB"];
-
-/** Where visits came from, as a ring with its legend. */
+/** Where visits came from: a ring you can hover (see SourcesRing). */
 function Sources({ rows, visits }: { rows: BarRow[]; visits: number }) {
-  const r = 46, C = 2 * Math.PI * r;
-  let at = 0;
-  const total = rows.reduce((s, x) => s + x.pct, 0) || 1;
   return (
     <Panel title="Where they came from" aside="app or site">
-      {rows.length === 0 ? <p className="py-2 text-[13px] text-muted">Nothing yet.</p> : (
-        <div className="flex items-center gap-5">
-          <svg width="128" height="128" viewBox="0 0 120 120" className="shrink-0" aria-hidden>
-            <circle cx="60" cy="60" r={r} fill="none" stroke="#F2F4F7" strokeWidth="16" />
-            {rows.map((x, i) => {
-              const len = (x.pct / total) * C;
-              const el = <circle key={x.label} cx="60" cy="60" r={r} fill="none" stroke={RING[i % RING.length]} strokeWidth="16"
-                strokeDasharray={`${Math.max(0, len - (rows.length > 1 ? 2 : 0))} ${C}`} strokeDashoffset={-at} transform="rotate(-90 60 60)" />;
-              at += len;
-              return el;
-            })}
-            <text x="60" y="58" textAnchor="middle" className="font-display" fontWeight="700" fontSize="18" fill="#181D27">{fmtNumber(visits)}</text>
-            <text x="60" y="73" textAnchor="middle" fontSize="10" fill="#535862">visits</text>
-          </svg>
-          <ul className="flex min-w-0 flex-1 flex-col gap-2.5">
-            {rows.map((x, i) => (
-              <li key={x.label} className="flex min-w-0 items-center gap-2">
-                <i className="block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: RING[i % RING.length] }} />
-                {x.tile && <BrandTile k={x.tile} size={18} radius={5} />}
-                <span className="min-w-0 flex-1 truncate text-[13px] font-medium" title={x.note}>{x.label === DIRECT ? "Direct" : x.label}</span>
-                <span className="text-[13px] font-semibold">{x.pct}%</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {rows.length === 0 ? <p className="py-2 text-[13px] text-muted">Nothing yet.</p> : <SourcesRing rows={rows} visits={visits} />}
     </Panel>
   );
 }
@@ -178,12 +149,14 @@ function ShareRows({ rows, lead, empty }: { rows: BarRow[]; lead: (r: BarRow) =>
   return (
     <ul className="flex flex-col gap-3">
       {rows.map((r) => (
-        <li key={r.label} className="flex items-center gap-2.5">
+        <li key={r.label} className="group flex items-center gap-2.5">
           {lead(r)}
           <span className="flex min-w-0 flex-1 flex-col gap-[5px]">
             <span className="flex items-center gap-2">
               <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{r.label}</span>
-              <span className="text-[13px] font-semibold">{r.pct}%</span>
+              <span className="text-[13px] font-semibold">
+                {r.n !== undefined ? <><span className="group-hover:hidden">{r.pct}%</span><span className="hidden group-hover:inline">{fmtNumber(r.n)} · {r.pct}%</span></> : `${r.pct}%`}
+              </span>
             </span>
             <span className="block h-1.5 rounded-full bg-subtle"><i className={cx("block h-full rounded-full bg-accent")} style={{ width: `${r.pct ? Math.max(2, (r.pct / top) * 100) : 0}%` }} /></span>
           </span>

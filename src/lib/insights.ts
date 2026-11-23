@@ -19,6 +19,8 @@ export interface BarRow {
   note?: string;
   /** two-letter country code, for its flag */
   code?: string;
+  /** how many, when known (the share is rounded; this is exact) */
+  n?: number;
 }
 
 export interface DayCount { label: string; visits: number; taps: number; people?: number }

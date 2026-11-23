@@ -87,6 +87,13 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
   const doneCount = d.steps.filter((s) => s.done).length;
   const next = d.steps.find((s) => !s.done);
   const inv = `${base}/invoices`;
+  // each number opens the screen that explains it
+  const tileLink = (label: string) => ({
+    "Page views": { href: `${base}/analytics?show=views`, more: "See visits by day, where they came from and who they are" },
+    "Card taps": { href: `${base}/analytics?show=taps`, more: "See which cards get tapped and where from" },
+    "Money in this month": { href: inv, more: "See every invoice and payment" },
+    "Waiting to be paid": { href: inv, more: "See which invoices are waiting or late" },
+  } as Record<string, { href: string; more: string } | undefined>)[label];
   const first = d.first;
   return (
     <DashPage
@@ -126,9 +133,9 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
         {/* 1 · four numbers (Figma V3 number cards: name, number, change; no bars or icons) */}
         <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
           {first
-            ? FIRST_TILES.map(([label, hint]) => <StatCard key={label} empty label={label} value="—" note={hint} />)
+            ? FIRST_TILES.map(([label, hint]) => <StatCard key={label} empty label={label} value="—" note={hint} href={tileLink(label)?.href} more={tileLink(label)?.more} />)
             : d.tiles.map((t) => (
-              <StatCard key={t.label} label={t.label} value={t.value} full={t.full} change={t.delta ?? null} note={t.note} noteTone={t.noteTone} />
+              <StatCard key={t.label} label={t.label} value={t.value} full={t.full} change={t.delta ?? null} note={t.note} noteTone={t.noteTone} href={tileLink(t.label)?.href} more={tileLink(t.label)?.more} />
             ))}
         </div>
 

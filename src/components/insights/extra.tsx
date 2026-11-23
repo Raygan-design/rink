@@ -1,4 +1,5 @@
 import { Download, Lock } from "lucide-react";
+import { Columns } from "@/components/Columns";
 import { Panel } from "@/components/insights/parts";
 import type { CountRow, StatsExtra } from "@/lib/insights";
 import { cx, fmtNumber } from "@/lib/utils";
@@ -6,23 +7,18 @@ import { cx, fmtNumber } from "@/lib/utils";
 /** The newer analytics panels, shared by Insights and a short link's own page (Figma "Best day", "Best time", "Browser", "All time"). */
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const FULL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const unit = (what: string, n: number) => `${fmtNumber(n)} ${n === 1 ? what : what + "s"}`;
 
-/** Bars for the days of the week (best one in full orange). */
+/** Bars for the days of the week (best one in full orange). Hover or tap a bar for its number. */
 export function BestDay({ extra, what }: { extra: StatsExtra; what: string }) {
-  const max = Math.max(1, ...extra.weekdays);
   const best = extra.bestDay;
   return (
-    <Panel title="Best day" aside={`when ${what}`}>
+    <Panel title="Best day" aside={`when people ${what}`}>
       {!best ? <p className="py-6 text-[13px] text-muted">Nothing yet.</p> : (
         <>
-          <div className="flex h-[120px] items-end gap-2.5">
-            {extra.weekdays.map((n, i) => (
-              <div key={i} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
-                <i title={`${DAYS[i]}: ${fmtNumber(n)}`} className={cx("block w-full max-w-[34px] rounded-md", i === best.index ? "bg-accent" : "bg-[#FFC7B8]")} style={{ height: Math.max(4, Math.round((n / max) * 96)) }} />
-                <span className="text-xs text-muted">{DAYS[i]}</span>
-              </div>
-            ))}
-          </div>
+          <Columns height={140} gap={10} maxBar={34} active={best.index}
+            items={extra.weekdays.map((n, i) => ({ label: DAYS[i], value: n, tip: `${FULL[i]} · ${unit(what, n)}` }))} />
           <p className="text-[13px] text-[#535862]">{best.label} is the best day: {fmtNumber(best.n)}.</p>
         </>
       )}
@@ -30,24 +26,19 @@ export function BestDay({ extra, what }: { extra: StatsExtra; what: string }) {
   );
 }
 
-/** Bars for the 24 hours of the day, in your time. */
+const hourName = (h: number) => `${h % 12 === 0 ? 12 : h % 12} ${h < 12 ? "am" : "pm"}`;
+
+/** Bars for the 24 hours of the day, in your time. Hover or tap a bar for its number. */
 export function BestTime({ extra, what }: { extra: StatsExtra; what: string }) {
-  const max = Math.max(1, ...extra.hours);
   const best = extra.bestHour;
   const tick = (h: number) => (h % 6 === 0 ? (h === 0 ? "12a" : h < 12 ? `${h}a` : h === 12 ? "12p" : `${h - 12}p`) : "");
   return (
     <Panel title="Best time" aside="hour of the day, your time">
       {!best ? <p className="py-6 text-[13px] text-muted">Nothing yet.</p> : (
         <>
-          <div className="flex h-[120px] items-end gap-[3px]">
-            {extra.hours.map((n, h) => (
-              <div key={h} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
-                <i title={`${h}:00 · ${fmtNumber(n)}`} className={cx("block w-full rounded-[3px]", h === best.index ? "bg-accent" : "bg-[#FFC7B8]")} style={{ height: Math.max(3, Math.round((n / max) * 96)) }} />
-                <span className="h-3 whitespace-nowrap text-[11px] leading-3 text-muted">{tick(h)}</span>
-              </div>
-            ))}
-          </div>
-          <p className="text-[13px] text-[#535862]">Most {what} come around {best.label}.</p>
+          <Columns height={140} gap={3} radius={3} active={best.index}
+            items={extra.hours.map((n, h) => ({ label: tick(h), value: n, tip: `${hourName(h)} · ${unit(what, n)}` }))} />
+          <p className="text-[13px] text-[#535862]">Most {what}s come around {best.label}.</p>
         </>
       )}
     </Panel>

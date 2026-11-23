@@ -88,9 +88,12 @@ export function requestMeta(h: { get(name: string): string | null }, bioTag?: st
   const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "0.0.0.0";
   const day = new Date().toISOString().slice(0, 10);
   const city = h.get("x-vercel-ip-city");
+  // a strange place name must never stop a link from opening
+  let cityName: string | null = null;
+  try { cityName = city ? decodeURIComponent(city) : null; } catch { cityName = city; }
   return {
     country: h.get("x-vercel-ip-country"),
-    city: city ? decodeURIComponent(city) : null,
+    city: cityName,
     ...parseUA(ua),
     referrer: sourceFromReferrer(h.get("referer")),
     bio_tag: bioTag && /^[a-z0-9_-]{1,20}$/.test(bioTag) ? bioTag : null,
@@ -123,6 +126,7 @@ export async function logClick(linkId: string, meta: Meta, owner?: string) {
 }
 
 type Admin = ReturnType<typeof createAdmin>;
+const notInstalled = (e: { code?: string; message: string }) => e.code === "PGRST202" || e.code === "42883" || /could not find the function/i.test(e.message);
 const args = (id: string, key: "p_link" | "p_page", m: Meta) => ({
   [key]: id, p_country: m.country, p_city: m.city, p_device: m.device, p_browser: m.browser, p_os: m.os,
   p_referrer: m.referrer, p_bio_tag: m.bio_tag, p_visitor: m.visitor_hash, p_via: m.via,
@@ -130,8 +134,9 @@ const args = (id: string, key: "p_link" | "p_page", m: Meta) => ({
 
 async function countClick(admin: Admin, linkId: string, meta: Meta) {
   const { error } = await admin.rpc("record_click", args(linkId, "p_link", meta));
-  // before migration 0012 is run the old way still works, so nothing is lost
-  if (error && /record_click|function/i.test(error.message)) {
+  // before migration 0012 is run the old way still works, so nothing is lost. Only when the function is truly
+  // not installed: any other error must not slip past the double-tap and flood checks.
+  if (error && notInstalled(error)) {
     const { via: _via, ...old } = meta;
     void _via;
     await admin.from("clicks").insert({ link_id: linkId, ...old });
@@ -143,7 +148,7 @@ export async function logView(pageId: string, meta: Meta) {
   try {
     const admin = createAdmin();
     const { error } = await admin.rpc("record_view", args(pageId, "p_page", meta));
-    if (error && /record_view|function/i.test(error.message)) {
+    if (error && notInstalled(error)) {
       const { via: _via, ...old } = meta;
       void _via;
       await admin.from("page_views").insert({ page_id: pageId, ...old });

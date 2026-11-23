@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { ChartTip, useScrub } from "@/components/ChartTip";
 import type { DayCount } from "@/lib/insights";
 import { cx, fmtNumber } from "@/lib/utils";
 
@@ -10,14 +11,16 @@ type Key = "views" | "taps" | "rate" | "people";
  * Insights · Overview (Figma D4): four numbers you can tap, each with how it
  * moved against the period before, and one big chart for whichever is chosen.
  */
-export function Overview({ views, taps, people, change, days, before }: {
+export function Overview({ views, taps, people, change, days, before, initial = "views" }: {
+  /** which number is chosen when the screen opens (Home's cards link here) */
+  initial?: Key;
   views: number; taps: number; people: number;
   change?: { views: number | null; taps: number | null; rate: number | null };
   days: DayCount[];
   /** "last week" */
   before: string;
 }) {
-  const [on, setOn] = useState<Key>("views");
+  const [on, setOn] = useState<Key>(initial);
   const rate = views ? Math.min(100, Math.round((taps / views) * 100)) : null;
   const metrics: { key: Key; label: string; value: string; delta: number | null; unit: string; note: string }[] = [
     { key: "views", label: "Page views", value: fmtNumber(views), delta: change?.views ?? null, unit: "%", note: "Times your page was opened" },
@@ -91,7 +94,7 @@ export function Overview({ views, taps, people, change, days, before }: {
   );
 }
 
-/** A soft area under a line, the latest day marked, light grid lines and day labels. */
+/** A soft area under a line, the latest day marked, light grid lines and day labels. Hover or drag across it for each day's number. */
 function AreaChart({ values, labels, name, unit }: { values: number[]; labels: string[]; name: string; unit: string }) {
   const gid = `ov-fill-${useId().replace(/:/g, "")}`;
   const W = 640, H = 200, pad = 6;
@@ -104,10 +107,13 @@ function AreaChart({ values, labels, name, unit }: { values: number[]; labels: s
   const area = `${line} L${W} ${H} L0 ${H} Z`;
   const step = Math.max(1, Math.ceil(labels.length / 7));
   const last = values.length - 1;
+  const { index: hot, ref, bind } = useScrub(values.length);
+  const lastX = (x(last) / W) * 100;
   return (
     <div>
-      <div className="relative">
-        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-[180px] w-full md:h-[220px]" role="img" aria-label={`${name} per day`}>
+      <div ref={ref} {...bind} className="relative cursor-crosshair select-none">
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-[180px] w-full md:h-[220px]" role="img"
+          aria-label={`${name} per day: ${values.map((v, i) => `${labels[i]} ${fmtNumber(v)}${unit}`).join(", ")}`}>
           <defs>
             <linearGradient id={gid} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0" stopColor="#FF5A36" stopOpacity="0.22" />
@@ -117,13 +123,22 @@ function AreaChart({ values, labels, name, unit }: { values: number[]; labels: s
           {[0, 1, 2, 3, 4].map((k) => <line key={k} x1="0" x2={W} y1={y((nice / 4) * k)} y2={y((nice / 4) * k)} stroke="#F2F4F7" strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
           <path d={area} fill={`url(#${gid})`} />
           <path d={line} fill="none" stroke="#FF5A36" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-          {values.map((v, i) => <rect key={i} x={x(i) - W / n / 2} y="0" width={W / n} height={H} fill="transparent"><title>{`${labels[i]}: ${fmtNumber(v)}${unit}`}</title></rect>)}
         </svg>
-        {last >= 0 && (
+        {last >= 0 && hot !== last && (
           <span className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-surface bg-accent shadow"
-            style={{ left: `${(x(last) / W) * 100}%`, top: `${(y(values[last]) / H) * 100}%` }} />
+            style={{ left: `${lastX}%`, top: `${(y(values[last]) / H) * 100}%` }} />
         )}
-        <span className="absolute right-0 top-0 rounded-md bg-surface/90 px-1.5 text-xs font-medium text-muted">{fmtNumber(nice)}{unit}</span>
+        {hot !== null && (
+          <>
+            <i aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-ink/20" style={{ left: `${(x(hot) / W) * 100}%` }} />
+            <span aria-hidden className="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-surface bg-accent shadow"
+              style={{ left: `${(x(hot) / W) * 100}%`, top: `${(y(values[hot]) / H) * 100}%` }} />
+            <ChartTip x={(x(hot) / W) * 100} yPct={(y(values[hot]) / H) * 100}>
+              <span className="font-normal text-white/70">{labels[hot]}</span> · {fmtNumber(values[hot])}{unit} {name.toLowerCase()}
+            </ChartTip>
+          </>
+        )}
+        <span className="pointer-events-none absolute right-0 top-0 rounded-md bg-surface/90 px-1.5 text-xs font-medium text-muted">{fmtNumber(nice)}{unit}</span>
       </div>
       <div className="mt-2 flex justify-between text-xs text-muted">
         {labels.map((l, i) => (i % step === 0 || i === last ? <span key={i} className={cx(i === last && "font-semibold text-ink")}>{l}</span> : null))}

@@ -12,11 +12,13 @@ import { pageUrl } from "@/lib/brand";
 
 export const metadata = { title: "Insights" };
 
-export default async function Analytics({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
+export default async function Analytics({ searchParams }: { searchParams: Promise<{ range?: string; show?: string }> }) {
   const { supabase, user, page } = await requirePage();
   const plan = await getPlan(supabase, user.id);
   const maxDays = PLAN_LIMITS[plan].historyDays;
-  const range = Math.min(parseRange((await searchParams).range), maxDays);
+  const sp = await searchParams;
+  const range = Math.min(parseRange(sp.range), maxDays);
+  const show = sp.show === "taps" || sp.show === "people" || sp.show === "rate" ? sp.show : "views";
   const tz = await viewerTimeZone();
 
   // the new way: the database adds everything up exactly, in your time zone (migration 0012)
@@ -24,7 +26,7 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
   if (raw) {
     const [{ data: linkRows }, places] = await Promise.all([supabase.from("links").select("id,title,destination"), loadPlaces(supabase, page.id)]);
     const cards = new Map((linkRows ?? []).map((l) => [l.id as string, { title: (l.title as string) || hostOf(l.destination as string), tile: brandKeyForUrl((l.destination as string) ?? "") }]));
-    return <InsightsScreen shareUrl={pageUrl(page.username)}
+    return <InsightsScreen shareUrl={pageUrl(page.username)} show={show}
       d={mapPageStats(raw, { places, cards, maxDays, canExport: PLAN_LIMITS[plan].csvExport, exportHref: `/dashboard/analytics/export?kind=page&range=${range}` })} />;
   }
 
@@ -40,5 +42,5 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
     id: l.id as string, title: (l.title as string) || hostOf(l.destination as string), destination: l.destination as string,
     tile: brandKeyForUrl((l.destination as string) ?? ""),
   }));
-  return <InsightsScreen d={buildInsights({ range, maxDays, views, clicks, prevViews: prevViews ?? 0, prevClicks: prevClicks ?? 0, links })} shareUrl={pageUrl(page.username)} />;
+  return <InsightsScreen show={show} d={buildInsights({ range, maxDays, views, clicks, prevViews: prevViews ?? 0, prevClicks: prevClicks ?? 0, links })} shareUrl={pageUrl(page.username)} />;
 }

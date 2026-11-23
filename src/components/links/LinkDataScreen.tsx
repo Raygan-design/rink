@@ -7,6 +7,7 @@ import { PageAlert } from "@/components/PageAlert";
 import { RangeTabs } from "@/components/RangeTabs";
 import { StatCard, type StatChange } from "@/components/StatCard";
 import { CopyBtn } from "@/components/dashboard/CopyBtn";
+import { Columns } from "@/components/Columns";
 import { AllTime, BestDay, BestTime, CountPanel, CsvButton } from "@/components/insights/extra";
 import { LinkDataButtons, RenameButton } from "@/components/links/LinkDataActions";
 import type { LinkData, LinkDataRow } from "@/lib/insights";
@@ -112,7 +113,7 @@ export function LinkDataScreen({ d, base = "/dashboard", error, demo }: { d: Lin
             {d.extra && <>
               <div className="grid items-start gap-4 lg:grid-cols-2">
                 <BestDay extra={d.extra} what="click" />
-                <BestTime extra={d.extra} what="clicks" />
+                <BestTime extra={d.extra} what="click" />
               </div>
               <div className="grid items-start gap-4 lg:grid-cols-3">
                 <CountPanel title="Browser" rows={d.extra.browsers} />
@@ -140,22 +141,24 @@ function change(pct: number | null, after: string): StatChange | null {
 }
 
 function Bars({ days, empty }: { days: LinkData["days"]; empty: boolean }) {
-  const values = days.map((x) => x.taps);
-  const max = Math.max(1, ...values);
   const many = days.length > 7;
   const step = days.length > 31 ? 14 : days.length > 14 ? 5 : 1;
-  const height = 150, tall = height - 28;
+  // an empty chart is only grey stubs; with clicks every bar can be hovered or tapped for its number
+  if (empty) {
+    return (
+      <div className={cx("mt-4 flex items-end", many ? "gap-1" : "gap-2.5")} style={{ height: 150 }}>
+        {days.map((x, i) => (
+          <div key={i} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
+            <i className={cx("block w-full bg-subtle", many ? "rounded-[3px]" : "rounded-md")} style={{ height: 8 }} />
+            <span className={cx("whitespace-nowrap text-xs text-muted", i % step !== (days.length - 1) % step && "invisible")}>{x.label}</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
   return (
-    <div className={cx("mt-4 flex items-end", many ? "gap-1" : "gap-2.5")} style={{ height }}>
-      {days.map((x, i) => (
-        <div key={i} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
-          <i title={`${x.label}: ${fmtNumber(values[i])} ${values[i] === 1 ? "click" : "clicks"}`}
-            className={cx("block w-full", many ? "rounded-[3px]" : "rounded-md", empty ? "bg-subtle" : i === days.length - 1 ? "bg-accent" : "bg-[#FFC7B8]")}
-            style={{ height: empty ? 8 : Math.max(4, Math.round((values[i] / max) * tall)) }} />
-          <span className={cx("whitespace-nowrap text-xs text-muted", i % step !== (days.length - 1) % step && "invisible")}>{x.label}</span>
-        </div>
-      ))}
-    </div>
+    <Columns className="mt-4" height={160} gap={many ? 4 : 10} radius={many ? 3 : 6} active={days.length - 1} labelEvery={step}
+      items={days.map((x) => ({ label: x.label, value: x.taps, tip: `${x.label === "Today" ? "Today" : x.label} · ${fmtNumber(x.taps)} ${x.taps === 1 ? "click" : "clicks"}` }))} />
   );
 }
 

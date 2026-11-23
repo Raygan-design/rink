@@ -170,7 +170,7 @@ export function mapPageStats(raw: RawPageStats, ctx: {
   const views = Number(raw.views), taps = Number(raw.taps);
   const rate = views ? Math.min(100, Math.round((taps / views) * 100)) : null;
   const prevRate = Number(raw.previous_views) ? Math.min(100, Math.round((Number(raw.previous_taps) / Number(raw.previous_views)) * 100)) : null;
-  const sources = countRows(groupSources(raw.sources, ctx.places, "platform"), views, 4).map((r) => ({ label: r.label, pct: r.pct, tile: r.label === DIRECT || r.label === "QR code" || r.label === "Other" ? null : tileFor(r.label) } as BarRow));
+  const sources = countRows(groupSources(raw.sources, ctx.places, "platform"), views, 4).map((r) => ({ label: r.label, pct: r.pct, n: r.n, tile: r.label === DIRECT || r.label === "QR code" || r.label === "Other" ? null : tileFor(r.label) } as BarRow));
   const tapSources = countRows(groupSources(raw.tap_sources, ctx.places, "platform"), taps, 4);
   const countries = countryRows(raw.countries, views);
   const devices = deviceRows(raw.devices, views);
@@ -195,7 +195,7 @@ export function mapPageStats(raw: RawPageStats, ctx: {
     summary: has ? parts.join(" ") || null : null,
     views, taps, people: Number(raw.people), change,
     days: raw.days.map((x, i) => ({ label: dayLabel(x.d, raw.range, i === raw.days.length - 1), visits: Number(x.views), taps: Number(x.taps), people: Number(x.people) })),
-    top, sources, countries: countries.map((c) => ({ label: c.label, pct: c.pct, code: c.code })), devices: devices.map((d) => ({ label: d.label, pct: d.pct })),
+    top, sources, countries: countries.map((c) => ({ label: c.label, pct: c.pct, n: c.n, code: c.code })), devices: devices.map((d) => ({ label: d.label, pct: d.pct, n: d.n })),
     extra,
   };
 }

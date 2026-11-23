@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ChartTip, useScrub } from "@/components/ChartTip";
 import { cx, fmtNumber } from "@/lib/utils";
 
 /**
@@ -13,8 +14,8 @@ const RANGES = [7, 14, 30] as const;
 
 export function HomeChart({ days }: { days: DayPoint[] }) {
   const [range, setRange] = useState<(typeof RANGES)[number]>(14);
-  const [hover, setHover] = useState<number | null>(null);
   const shown = days.slice(-range);
+  const { index: hover, ref, bind } = useScrub(shown.length);
   const W = 1000, H = 170;
   const max = Math.max(4, ...shown.map((d) => Math.max(d.visits, d.taps))) * 1.1;
   const x = (i: number) => (shown.length < 2 ? 0 : (i / (shown.length - 1)) * W);
@@ -26,7 +27,7 @@ export function HomeChart({ days }: { days: DayPoint[] }) {
     return [...new Set(idx)].map((i) => ({ i, text: i === n - 1 ? "Today" : shown[i].label }));
   }, [shown]);
   const last = shown[shown.length - 1];
-  const h = hover !== null ? shown[hover] : null;
+  const dayName = (i: number) => (i === shown.length - 1 ? "Today" : shown[i].label);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
@@ -43,12 +44,10 @@ export function HomeChart({ days }: { days: DayPoint[] }) {
       <div className="flex items-center gap-3.5 text-xs font-medium text-muted">
         <span className="flex items-center gap-1.5"><i className="block h-2 w-2 rounded-full bg-accent" /> Visits</span>
         <span className="flex items-center gap-1.5"><i className="block h-2 w-2 rounded-full bg-ink" /> Taps</span>
-        {h && <span className="ml-auto text-ink"><b className="font-semibold">{h.label}</b> · {fmtNumber(h.visits)} visits · {fmtNumber(h.taps)} taps</span>}
       </div>
       <div className="relative min-h-[120px] flex-1">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-x-0 top-0 h-[calc(100%-20px)] w-full overflow-visible" aria-hidden
-          onMouseLeave={() => setHover(null)}
-          onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); const i = Math.round(((e.clientX - r.left) / r.width) * (shown.length - 1)); setHover(Math.max(0, Math.min(shown.length - 1, i))); }}>
+          >
           <defs>
             <linearGradient id="home-area" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor="#FF5A36" stopOpacity="0.22" />
@@ -60,7 +59,6 @@ export function HomeChart({ days }: { days: DayPoint[] }) {
             <polygon points={`0,${H} ${line("visits")} ${W},${H}`} fill="url(#home-area)" />
             <polyline points={line("visits")} fill="none" stroke="#FF5A36" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
             <polyline points={line("taps")} fill="none" stroke="#181D27" strokeOpacity="0.85" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-            {hover !== null && <line x1={x(hover)} x2={x(hover)} y1="0" y2={H} stroke="#181D27" strokeOpacity="0.2" vectorEffect="non-scaling-stroke" />}
           </>}
         </svg>
         {/* the dot for today, drawn in HTML so it stays round */}
@@ -68,6 +66,24 @@ export function HomeChart({ days }: { days: DayPoint[] }) {
           <i className="absolute block h-[11px] w-[11px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-accent"
             style={{ left: "100%", top: `calc((100% - 20px) * ${y(last.visits) / H})` }} />
         )}
+        {/* hover or drag across the chart: a guide line, a dot on each line and the day's numbers */}
+        <div ref={ref} {...bind} className="absolute inset-x-0 top-0 h-[calc(100%-20px)] cursor-crosshair select-none">
+          {hover !== null && shown.length > 1 && (() => {
+            const px = (x(hover) / W) * 100;
+            return (
+              <>
+                <i aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-ink/20" style={{ left: `${px}%` }} />
+                <span aria-hidden className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-ink" style={{ left: `${px}%`, top: `${(y(shown[hover].taps) / H) * 100}%` }} />
+                <span aria-hidden className="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-accent" style={{ left: `${px}%`, top: `${(y(shown[hover].visits) / H) * 100}%` }} />
+                <ChartTip x={px} yPct={(y(Math.max(shown[hover].visits, shown[hover].taps)) / H) * 100}>
+                  <span className="mb-0.5 block font-normal text-white/70">{dayName(hover)}</span>
+                  <span className="flex items-center gap-1.5"><i className="block h-2 w-2 rounded-full bg-accent" /> {fmtNumber(shown[hover].visits)} {shown[hover].visits === 1 ? "visit" : "visits"}</span>
+                  <span className="flex items-center gap-1.5"><i className="block h-2 w-2 rounded-full bg-white" /> {fmtNumber(shown[hover].taps)} {shown[hover].taps === 1 ? "tap" : "taps"}</span>
+                </ChartTip>
+              </>
+            );
+          })()}
+        </div>
         <div className="absolute inset-x-0 bottom-0 h-4">
           {labels.map(({ i, text }) => (
             <span key={i} className={cx("absolute text-xs text-muted", i === 0 ? "" : i === shown.length - 1 ? "-translate-x-full" : "-translate-x-1/2")}

@@ -1,4 +1,5 @@
-import { ArrowRight, TrendingDown, TrendingUp } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, ChevronRight, TrendingDown, TrendingUp } from "lucide-react";
 import { cx } from "@/lib/utils";
 
 /**
@@ -12,20 +13,24 @@ import { cx } from "@/lib/utils";
  */
 export interface StatChange { text: string; good: boolean; after: string }
 
-export function StatCard({ label, value, full, change, note, noteTone = "muted", tone, empty }: {
+export function StatCard({ label, value, full, change, note, noteTone = "muted", tone, empty, href, more }: {
   label: string; value: string; full?: string;
   change?: StatChange | null; note?: string; noteTone?: "muted" | "bad"; tone?: "bad";
   /** first-time look: the number is a soft dash and the line under it says when it fills up */
   empty?: boolean;
+  /** makes the whole card a link to the screen with the detail; `more` says what is there (spoken, and shown as a tooltip) */
+  href?: string; more?: string;
 }) {
   const sign = change?.text.trim()[0];
   const flat = !!change && /^[+\-−]?0(\.0+)?%$/.test(change.text.trim());
   const Icon = flat ? ArrowRight : sign === "-" || sign === "−" ? TrendingDown : TrendingUp;
   const colour = flat ? "text-muted" : change?.good ? "text-ok-ink" : "text-danger";
-  return (
-    <div title={full && full !== value ? full : undefined}
-      className={cx("flex min-h-[112px] min-w-0 flex-col justify-between gap-1.5 overflow-clip rounded-2xl border border-line bg-surface p-3.5 md:rounded-[20px] md:px-5 md:py-[18px]", empty ? "md:min-h-[128px]" : "md:h-[128px] md:min-h-0")}>
-      <p className="truncate text-xs font-medium text-muted md:text-[13px]">{label}</p>
+  const cls = cx("group relative flex min-h-[112px] min-w-0 flex-col justify-between gap-1.5 overflow-clip rounded-2xl border border-line bg-surface p-3.5 md:rounded-[20px] md:px-5 md:py-[18px]", empty ? "md:min-h-[128px]" : "md:h-[128px] md:min-h-0",
+    href && "row-tap outline-none transition hover:border-[#D5D7DA] hover:shadow-[0_4px_14px_rgba(24,29,39,0.06)] focus-visible:border-ink");
+  const inner = (
+    <>
+      {href && <ChevronRight aria-hidden size={16} className="absolute right-3 top-3.5 text-[#98A2B3] transition group-hover:translate-x-0.5 group-hover:text-ink md:right-4 md:top-4" />}
+      <p className="truncate pr-5 text-xs font-medium text-muted md:text-[13px]">{label}</p>
       <div className="flex min-w-0 flex-col gap-0.5">
         <p className={cx("whitespace-nowrap font-display text-[24px] font-bold leading-normal tracking-[-0.03em] md:text-[28px]", tone === "bad" && "text-danger", empty && "text-[#d0d5dd]")}>{value}</p>
         {change ? (
@@ -36,6 +41,9 @@ export function StatCard({ label, value, full, change, note, noteTone = "muted",
           </p>
         ) : note ? <p className={cx("line-clamp-2 text-[11.5px] leading-normal md:line-clamp-2 md:text-[12.5px]", noteTone === "bad" ? "text-danger" : "text-muted")}>{note}</p> : null}
       </div>
-    </div>
+    </>
   );
+  return href
+    ? <Link href={href} aria-label={`${label}: ${value}. ${more ?? "See the detail"}`} title={more} className={cls}>{inner}</Link>
+    : <div title={full && full !== value ? full : undefined} className={cls}>{inner}</div>;
 }
