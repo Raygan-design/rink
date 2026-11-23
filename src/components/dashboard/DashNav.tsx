@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Check, Copy, Home, Link2, LogOut, MessageSquare, ReceiptText, Settings, Smartphone } from "lucide-react";
+import { BarChart3, Check, ChevronUp, Copy, Home, Link2, LogOut, MessageSquare, ReceiptText, Settings, Smartphone } from "lucide-react";
 import { FeedbackDialog } from "@/components/FeedbackDialog";
 import { LogOutDialog } from "@/components/LogOutDialog";
 import { Logo } from "@/components/Logo";
@@ -105,19 +105,38 @@ function LiveCard({ pageUrl, display, name }: { pageUrl: string; display: string
   );
 }
 
-/** You at the bottom of the sidebar, with a log out button (Settings is already in the list above). */
+/** You at the bottom of the sidebar. Tap your name for Send feedback and Log out (Settings is already in the list above). */
 function UserMenu({ user, demo }: { user: NavUser; demo: boolean }) {
+  const [open, setOpen] = useState(false);
   const [ask, setAsk] = useState(false);
   const [feedback, setFeedback] = useState(false);
-  const out = "ml-auto grid h-9 w-9 shrink-0 place-items-center rounded-[8px] text-danger hover:bg-[#FEF3F2]";
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const item = "flex min-h-11 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[15px] font-semibold hover:bg-app";
   return (
-    <div className="flex w-full flex-wrap items-center gap-2 px-2 pt-3">
-      <button type="button" onClick={() => setFeedback(true)} className="flex min-h-9 w-full items-center gap-2 rounded-[10px] px-1 text-[13px] font-semibold text-muted hover:bg-app hover:text-ink"><MessageSquare size={15} /> Send feedback</button>
+    <div ref={box} className="relative w-full px-2 pt-3">
+      {open && (
+        <div role="menu" className="absolute inset-x-2 bottom-full mb-2 rounded-2xl border border-line bg-surface p-1.5 shadow-[0_12px_32px_rgba(20,19,15,0.14)]">
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); setFeedback(true); }} className={item}><MessageSquare size={18} className="text-muted" /> Send feedback</button>
+          <div className="mx-3 my-1 h-px bg-line" />
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); setAsk(true); }} className={cx(item, "text-danger")}><LogOut size={18} /> Log out</button>
+        </div>
+      )}
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="menu" aria-expanded={open}
+        className={cx("flex min-h-11 w-full items-center gap-2 rounded-[12px] px-2 text-left hover:bg-app", open && "bg-app")}>
+        <Avatar user={user} />
+        <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{user.name}</span>
+        <span className="shrink-0 rounded-full bg-app px-2 py-[3px] text-xs font-semibold text-muted">{user.plan}</span>
+        <ChevronUp size={16} className={cx("shrink-0 text-muted transition-transform", open && "rotate-180")} />
+      </button>
       <FeedbackDialog open={feedback} onClose={() => setFeedback(false)} demo={demo} />
-      <Avatar user={user} />
-      <span className="min-w-0 truncate text-[13px] font-semibold">{user.name}</span>
-      <span className="shrink-0 rounded-full bg-app px-2 py-[3px] text-xs font-semibold text-muted">{user.plan}</span>
-      <button type="button" onClick={() => setAsk(true)} aria-label="Log out" title="Log out" className={out}><LogOut size={16} /></button>
       <LogOutDialog open={ask} onClose={() => setAsk(false)} demo={demo} />
     </div>
   );

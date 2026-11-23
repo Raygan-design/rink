@@ -44,7 +44,12 @@ const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   // photos are cropped and made smaller in the browser first; this is room to spare
-  experimental: { serverActions: { bodySizeLimit: "4mb" } },
+  experimental: {
+    serverActions: { bodySizeLimit: "4mb" },
+    // tapping between dashboard tabs reuses a page you opened in the last 30 seconds instead of asking the server again
+    // (saving or editing anything still refreshes it straight away)
+    staleTimes: { dynamic: 30, static: 180 },
+  },
   images: { remotePatterns: [{ protocol: "https", hostname: "**.supabase.co" }] },
   async headers() {
     return [{ source: "/:path*", headers }];

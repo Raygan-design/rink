@@ -1,7 +1,9 @@
+import { cache } from "react";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import type { BlockRow, PageRow } from "@/lib/types";
 
-export async function loadPublicPage(username: string) {
+/** Wrapped in cache(): the title and the page both ask for it on one visit, and now it is only fetched once. */
+export const loadPublicPage = cache(async (username: string) => {
   if (!hasAdmin()) return null;
   const admin = createAdmin();
   const { data: page } = await admin
@@ -11,4 +13,4 @@ export async function loadPublicPage(username: string) {
     .from("blocks").select("*, link:links(slug,destination,title)")
     .eq("page_id", page.id).eq("visible", true).order("position");
   return { page: page as PageRow, blocks: (blocks ?? []) as unknown as BlockRow[] };
-}
+});
