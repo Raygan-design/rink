@@ -21,7 +21,7 @@ export function DashPage({
 }: {
   title: ReactNode;
   /** a line under the bar, only where the Figma screen has one */
-  sub?: string;
+  sub?: ReactNode;
   /** buttons and tabs, on the right of the bar */
   actions?: ReactNode;
   /** tabs in the middle of the bar on a computer (Invoices | Clients); first in the swipe row on a phone */

@@ -18,7 +18,7 @@ export function LinksScreen({
   base?: string; demo?: boolean;
 }) {
   return (
-    <DashPage demo={demo} title="Link shortener" sub="Turn any long link into a short one, like rinkbio.com/l/3uegqv. Give it a name, share it anywhere, then tap it to see every click: when, where from and on what.">
+    <DashPage demo={demo} title="Link shortener" sub={<>Turn any long link into a short one, like <a href="/" className="font-semibold text-ink underline-offset-2 hover:underline">rinkbio.com/l/3uegqv</a>. Give it a name, share it anywhere, then tap it to see every click: when, where from and on what.</>}>
       <div className="flex flex-col gap-4 pb-20 md:pb-0">
         {error && <PageAlert message={error} />}
         {reported > 0 && (
