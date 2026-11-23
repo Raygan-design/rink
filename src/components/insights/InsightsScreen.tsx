@@ -2,6 +2,9 @@ import Link from "next/link";
 import { ChevronRight, Monitor, Smartphone, Tablet } from "lucide-react";
 import { BrandTile } from "@/components/BrandIcon";
 import { RangeTabs } from "@/components/RangeTabs";
+import { PageAlert } from "@/components/PageAlert";
+import { ActiveFilters, DateRange, FilterBar } from "@/components/insights/Controls";
+import type { Controls } from "@/lib/range";
 import { CopyBtn } from "@/components/dashboard/CopyBtn";
 import { Illustration } from "@/components/Illustration";
 import { DashPage } from "@/components/dashboard/DashPage";
@@ -19,30 +22,53 @@ import { cx, fmtNumber } from "@/lib/utils";
  * chart) → which cards get tapped and where people come from → where they are
  * and what they use.
  */
-export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show }: { d: InsightsData; show?: "views" | "taps" | "rate" | "people"; base?: string; demo?: boolean; /** your page link, for the Copy button when nobody has visited yet */ shareUrl?: string }) {
+export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, controls, notice }: { d: InsightsData; /** the period menu and filters (left out on the sample screens, which keep the simple 7/30/90 tabs) */ controls?: Controls; /** "90 days is on the Pro plan and above. Showing the last 7 days." */ notice?: string; show?: "views" | "taps" | "rate" | "people"; base?: string; demo?: boolean; /** your page link, for the Copy button when nobody has visited yet */ shareUrl?: string }) {
   const q = d.range === 7 ? "" : `?range=${d.range}`;
-  const words = periodWords(d.range);
+  const words = d.period ? { now: d.period.now, before: d.period.before ?? "" } : periodWords(d.range);
+  const filtered = (d.filtering?.active.length ?? 0) > 0;
   return (
     <DashPage demo={demo} title="Insights">
       <div className="flex flex-col gap-4 md:gap-5">
+        {notice && <PageAlert tone="notice" param="notice" message={notice} />}
         {/* the week in one line, then the period */}
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-6">
           <div className="min-w-0">
-            <p className="font-display text-lg font-bold leading-snug md:text-[22px] md:leading-[28px]">{d.headline ?? "No visits yet"}</p>
+            <p className="font-display text-lg font-bold leading-snug md:text-[22px] md:leading-[28px]">{d.headline ?? (filtered ? "Nothing matches these filters" : "No visits yet")}</p>
             <p className="mt-1 max-w-[720px] text-[13px] text-muted md:text-sm">
-              {d.headline ? d.summary : "Share your page link and this fills up. Every visit and every tap is counted, with where it came from and when."}
+              {d.headline ? d.summary : filtered ? "Nothing in this period matches. Remove a filter, or pick a longer period." : "Share your page link and this fills up. Every visit and every tap is counted, with where it came from and when."}
             </p>
           </div>
-          <div className="shrink-0">
-            <span className="md:hidden"><RangeTabs short base={`${base}/analytics`} current={d.range} maxDays={d.maxDays} /></span>
-            <span className="hidden md:block"><RangeTabs base={`${base}/analytics`} current={d.range} maxDays={d.maxDays} /></span>
-            <p className="mt-1.5 text-xs text-muted md:text-right">Compared with {words.before}</p>
-            {d.extra && <div className="mt-2 md:flex md:justify-end"><CsvButton extra={d.extra} /></div>}
-          </div>
+          {!controls && (
+            <div className="shrink-0">
+              <span className="md:hidden"><RangeTabs short base={`${base}/analytics`} current={d.range} maxDays={d.maxDays} /></span>
+              <span className="hidden md:block"><RangeTabs base={`${base}/analytics`} current={d.range} maxDays={d.maxDays} /></span>
+              <p className="mt-1.5 text-xs text-muted md:text-right">Compared with {words.before}</p>
+              {d.extra && <div className="mt-2 md:flex md:justify-end"><CsvButton extra={d.extra} /></div>}
+            </div>
+          )}
         </div>
 
+        {/* the period, the filters and the download, in one row (Figma "Date range and filters") */}
+        {controls && (
+          <div className="flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5 md:gap-3">
+              <DateRange controls={controls} label={d.period?.label} />
+              <div className="flex items-center gap-2 md:ml-auto">
+                {d.filtering && <FilterBar filtering={d.filtering} controls={controls} />}
+                {d.extra && <CsvButton extra={d.extra} />}
+              </div>
+            </div>
+            <p className="text-xs text-muted">
+              {d.period?.label}{d.period?.sub && d.period.key !== "custom" ? ` · ${d.period.sub}` : ""}
+              {d.period?.before ? ` · Compared with ${d.period.before}` : " · Nothing earlier to compare with"}
+              {d.period && d.period.gran !== "day" ? ` · Drawn by the ${d.period.gran}` : ""}
+            </p>
+            {d.filtering && <ActiveFilters filtering={d.filtering} controls={controls} what="visits" />}
+          </div>
+        )}
+
         {/* nobody has visited yet: say what this screen will show, and the one thing to do */}
-        {!d.headline && shareUrl && (
+        {!d.headline && !filtered && shareUrl && (
           <section className="flex flex-col items-center gap-2 rounded-[20px] border border-line bg-surface px-6 py-7 text-center">
             <Illustration name="insights" className="w-[150px]" />
             <h2 className="font-display text-xl font-bold">Insights fill up as people visit</h2>
@@ -51,7 +77,7 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show }:
           </section>
         )}
 
-        <Overview initial={show} rate={d.rate} views={d.views} taps={d.taps} people={d.people} change={d.change} days={d.days} before={words.before} />
+        <Overview initial={show} gran={d.period?.gran} rate={d.rate} views={d.views} taps={d.taps} people={d.people} change={d.change} days={d.days} before={words.before} />
 
         <Words open={d.views < 100} />
 

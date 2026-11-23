@@ -44,6 +44,8 @@ export function homeData(x: {
   smartRules: number; themeLabel: string; base?: string;
   /** exact totals from the database (migration 0012); without them Home counts from the recent rows */
   stats?: HomeStats;
+  /** how many days back the plan may look (locks the chart tabs); leave out for all open */
+  historyDays?: number;
 }): Omit<HomeData, "title" | "url" | "name" | "page" | "blocks" | "money"> {
   const base = x.base ?? "/dashboard";
   const weekAgo = Date.now() - 7 * 86_400_000;
@@ -78,7 +80,7 @@ export function homeData(x: {
   // the chart: the last 30 days
   const v30 = rollup(x.allViews as never, 30), c30 = rollup(cardClicks as never, 30);
   const days = S
-    ? S.month.days.map((d) => ({ label: new Date(d.d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }), visits: Number(d.views), taps: Number(d.taps) }))
+    ? (S.month.series ?? S.month.days ?? []).map((d) => ({ label: new Date(d.d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }), visits: Number(d.views), taps: Number(d.taps) }))
     : v30.byDay.map((dv, i) => ({ label: dv.label.replace(/^(\w+) (\d+)$/, "$2 $1"), visits: dv.count, taps: c30.byDay[i]?.count ?? 0 }));
   // top card this week
   const perCard = new Map<string, number>();
@@ -111,6 +113,7 @@ export function homeData(x: {
     topCard: topCard ? `${topCard[0]} · ${fmtNumber(topCard[1])}` : null,
     topPlace: top ? `${top[0]} · ${pct(top[1], Math.max(1, viewsTotal))}%` : null,
     days,
+    maxDays: x.historyDays,
     steps,
     tiles: [
       { label: "Page views", value: compactNumber(viewsTotal), full: fmtNumber(viewsTotal), ...change(viewsTotal, prevViewsN) },

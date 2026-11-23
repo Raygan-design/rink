@@ -64,6 +64,8 @@ export interface HomeData {
   steps: { done: boolean; label: string; action: StepAction }[];
   tiles: HomeTile[];
   days: DayPoint[];
+  /** how many days back this plan may look; the chart's 14 and 30 day tabs are locked beyond it (default: all open) */
+  maxDays?: number;
   clicks: { title: string; meta: string; ago: string; brand: string | null }[];
   idea: { title: string; cta: string; href: string };
   money: HomeMoney;
@@ -142,7 +144,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
         {/* 2 · the chart and your page */}
         <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <section className={cx(card, "flex h-[292px] min-w-0 flex-col p-[18px]")}>
-            {first ? <HomeChartEmpty url={d.url} /> : <HomeChart days={d.days} />}
+            {first ? <HomeChartEmpty url={d.url} /> : <HomeChart days={d.days} maxDays={d.maxDays} />}
           </section>
 
           <section className={cx(card, "min-w-0 flex-col gap-3 p-[18px] lg:h-[292px]", first ? "flex" : "hidden md:flex")}>

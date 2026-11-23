@@ -1,7 +1,11 @@
 "use client";
 
+import Link from "next/link";
+import { Lock } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ChartTip, useScrub } from "@/components/ChartTip";
+import { planFor, resolve } from "@/lib/range";
+import { PLAN_NAME } from "@/lib/plan-limits";
 import { cx, fmtNumber } from "@/lib/utils";
 
 /**
@@ -12,8 +16,9 @@ export interface DayPoint { label: string; visits: number; taps: number }
 
 const RANGES = [7, 14, 30] as const;
 
-export function HomeChart({ days }: { days: DayPoint[] }) {
-  const [range, setRange] = useState<(typeof RANGES)[number]>(14);
+export function HomeChart({ days, maxDays = 30 }: { days: DayPoint[]; /** how many days back this plan may look; longer tabs are locked */ maxDays?: number }) {
+  // the first tab the plan allows: 14 days when there is room for it, otherwise 7
+  const [range, setRange] = useState<(typeof RANGES)[number]>(maxDays >= 14 ? 14 : 7);
   const shown = days.slice(-range);
   const { index: hover, ref, bind } = useScrub(shown.length);
   const W = 1000, H = 170;
@@ -35,7 +40,13 @@ export function HomeChart({ days }: { days: DayPoint[] }) {
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-2">
         <h2 className="text-sm font-semibold">Visits and taps</h2>
         <div className="flex gap-0.5 rounded-[10px] bg-subtle p-[3px] sm:ml-auto sm:inline-flex" role="group" aria-label="How many days">
-          {RANGES.map((r) => (
+          {RANGES.map((r) => r > maxDays ? (
+            // longer than the plan keeps: shown, but locked, with the plan that has it
+            <Link key={r} href="/dashboard/settings?tab=billing" title={`${r} days is on the ${PLAN_NAME[planFor(resolve(String(r) as "14" | "30", "2000-01-31")!, "2000-01-31")]} plan and above`}
+              className="flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-3.5 text-xs font-medium text-muted hover:text-ink sm:flex-none sm:py-[5px]">
+              <Lock size={11} strokeWidth={2.2} aria-hidden /> {r} days
+            </Link>
+          ) : (
             <button key={r} type="button" onClick={() => setRange(r)} aria-pressed={range === r}
               className={cx("flex-1 whitespace-nowrap rounded-lg px-2.5 py-3.5 text-xs sm:flex-none sm:py-[5px]", range === r ? "bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>{r} days</button>
           ))}

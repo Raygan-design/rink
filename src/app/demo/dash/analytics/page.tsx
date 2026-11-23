@@ -1,13 +1,23 @@
 import { InsightsScreen } from "@/components/insights/InsightsScreen";
 import { DEMO_BASE } from "@/lib/demo-dash";
 import { DIRECT, DIRECT_NOTE } from "@/lib/insights";
+import { buildControls, parseFilters, parseSelection, todayIn, type Params } from "@/lib/range";
+import type { PlanKey } from "@/lib/plan-limits";
 
 /** Local only: Insights with the numbers from Figma D4. */
-export default async function DemoInsights({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
-  const { show } = await searchParams;
+export default async function DemoInsights({ searchParams }: { searchParams: Promise<Params & { show?: string; plan?: string }> }) {
+  const sp = await searchParams;
+  const { show } = sp;
+  // ?plan=free|starter|pro|studio shows what each plan can open; ?range=30&country=GH shows a period and a filter
+  const plan = (["free", "starter", "pro", "studio"].includes(sp.plan ?? "") ? sp.plan : "starter") as PlanKey;
+  const today = todayIn("UTC");
+  const { sel } = parseSelection(sp, plan, today);
+  const filters = parseFilters(sp);
+  const controls = buildControls(`${DEMO_BASE}/analytics`, sp, sel, plan, today);
+  const on = Object.keys(filters).length > 0;
   const visits = [60, 80, 70, 105, 90, 115, 122];
   return (
-    <InsightsScreen demo base={DEMO_BASE} show={show === "taps" || show === "people" || show === "rate" ? show : "views"} d={{
+    <InsightsScreen demo base={DEMO_BASE} controls={controls} show={show === "taps" || show === "people" || show === "rate" ? show : "views"} d={{
       range: 7, maxDays: 7,
       headline: "This week 1,284 people opened your page and 312 tapped a card.",
       summary: "Up 18% on last week. Most came from Instagram, most are in Ghana, and your new video is the most tapped.",
@@ -28,6 +38,12 @@ export default async function DemoInsights({ searchParams }: { searchParams: Pro
       ],
       countries: [{ label: "Ghana", code: "GH", pct: 61 }, { label: "Nigeria", code: "NG", pct: 22 }, { label: "United Kingdom", code: "GB", pct: 9 }, { label: "Elsewhere", pct: 8 }],
       devices: [{ label: "Phone", pct: 82 }, { label: "Computer", pct: 15 }, { label: "Tablet", pct: 3 }],
+      period: { key: sel.key, label: sel.label, sub: sel.from ? `${sel.from} – ${sel.to}` : "", now: "This week", before: sel.key === "all" ? null : "last week", gran: (sel.days ?? 0) > 93 ? "week" : "day", days: sel.days, endsToday: true },
+      filtering: {
+        active: [...(filters.country ? [{ key: "country" as const, label: "Country: Ghana" }] : []), ...(filters.device ? [{ key: "device" as const, label: "Device: Phone" }] : [])],
+        options: { sources: [{ value: "tag:ig", label: "Instagram bio", n: 600 }, { value: "tag:tt", label: "TikTok bio", n: 300 }, { value: "qr", label: "QR code", n: 62 }, { value: "direct", label: "Direct", n: 120 }], countries: [{ value: "GH", label: "Ghana", n: 780 }, { value: "NG", label: "Nigeria", n: 282 }], devices: [{ value: "mobile", label: "Phone", n: 1050 }, { value: "desktop", label: "Computer", n: 190 }] },
+        shown: on ? 412 : 1284, of: 1284,
+      },
       extra: {
         lifetime: { total: 12480, views: 12480, taps: 3120, rate: 25, qr: 214 }, qr: 62, via: [], people: 903,
         line: "Most came from Instagram, in Ghana, on phones.", canExport: false, exportHref: "#", tz: "Africa/Accra",

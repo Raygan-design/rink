@@ -5,6 +5,8 @@ import { DashPage } from "@/components/dashboard/DashPage";
 import { Illustration } from "@/components/Illustration";
 import { PageAlert } from "@/components/PageAlert";
 import { RangeTabs } from "@/components/RangeTabs";
+import { ActiveFilters, DateRange, FilterBar } from "@/components/insights/Controls";
+import type { Controls } from "@/lib/range";
 import { StatCard, type StatChange } from "@/components/StatCard";
 import { CopyBtn } from "@/components/dashboard/CopyBtn";
 import { Columns } from "@/components/Columns";
@@ -20,10 +22,12 @@ const STATUS = {
 } as const;
 
 /** One short link's own page (Figma "One link · data" and "One link · no clicks yet"). */
-export function LinkDataScreen({ d, base = "/dashboard", error, demo }: { d: LinkData; base?: string; error?: string; demo?: boolean }) {
-  const empty = d.clicks === 0;
+export function LinkDataScreen({ d, base = "/dashboard", error, demo, controls, notice }: { d: LinkData; base?: string; error?: string; demo?: boolean; /** the period menu and filters (left out on the sample screen, which keeps the simple tabs) */ controls?: Controls; notice?: string }) {
+  const filtered = (d.filtering?.active.length ?? 0) > 0;
+  const empty = d.clicks === 0 && !filtered;
+  const none = d.clicks === 0;
   const back = `/dashboard/analytics/${d.id}`;
-  const vs = d.range === 7 ? "last week" : `the ${d.range} days before`;
+  const vs = d.period ? d.period.before : d.range === 7 ? "last week" : `the ${d.range} days before`;
   return (
     <DashPage demo={demo}
       title={<span className="flex min-w-0 items-center gap-3">
@@ -35,6 +39,7 @@ export function LinkDataScreen({ d, base = "/dashboard", error, demo }: { d: Lin
       </span>}>
       <div className="flex flex-col gap-4">
         {error && <PageAlert message={error} />}
+        {notice && <PageAlert tone="notice" param="notice" message={notice} />}
 
         <section className="flex flex-col gap-4 rounded-[20px] border border-line bg-surface p-5 xl:flex-row xl:items-center">
           <div className="flex min-w-0 flex-1 items-center gap-3.5">
@@ -54,6 +59,24 @@ export function LinkDataScreen({ d, base = "/dashboard", error, demo }: { d: Lin
           </div>
         </section>
 
+        {controls && (
+          <div className="flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5 md:gap-3">
+              <DateRange controls={controls} label={d.period?.label} />
+              <div className="flex items-center gap-2 md:ml-auto">
+                {d.filtering && <FilterBar filtering={d.filtering} controls={controls} />}
+                {d.extra && <CsvButton extra={d.extra} />}
+              </div>
+            </div>
+            <p className="text-xs text-muted">
+              {d.period?.label}{d.period?.sub && d.period.key !== "custom" ? ` · ${d.period.sub}` : ""}
+              {d.period?.before ? ` · Compared with ${d.period.before}` : " · Nothing earlier to compare with"}
+              {d.period && d.period.gran !== "day" ? ` · Drawn by the ${d.period.gran}` : ""}
+            </p>
+            {d.filtering && <ActiveFilters filtering={d.filtering} controls={controls} what="clicks" />}
+          </div>
+        )}
+
         {/* the same number card as Home and Invoices (Figma "Number cards · every case") */}
         <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
           {empty ? <>
@@ -62,27 +85,36 @@ export function LinkDataScreen({ d, base = "/dashboard", error, demo }: { d: Lin
             <StatCard empty label="Top source" value="—" note="Shows where clicks come from" />
             <StatCard empty label="Top device" value="—" note="Phone, computer or tablet" />
           </> : <>
-            <StatCard label="Clicks" value={fmtNumber(d.clicks)} change={change(d.change, `vs ${vs}`)} />
-            {d.today ? <StatCard label="Today" value={fmtNumber(d.today)} change={change(d.todayChange, "vs yesterday")} />
+            <StatCard label="Clicks" value={fmtNumber(d.clicks)} change={vs ? change(d.change, `vs ${vs}`) : null} note={vs ? undefined : "Everything so far"} />
+            {d.today === null
+              ? <StatCard label="Per day" value={d.perDay !== null && d.perDay !== undefined ? fmtNumber(d.perDay) : "—"} note="Average over this period" />
+              : d.today ? <StatCard label="Today" value={fmtNumber(d.today)} change={change(d.todayChange, "vs yesterday")} />
               : <StatCard label="Today" value="0" note="Nothing yet today" />}
             <StatCard label="Top source" value={d.topSource?.label ?? "—"} note={d.topSource ? `${d.topSource.pct}% of clicks` : "Shows where clicks come from"} />
             <StatCard label="Top device" value={d.topDevice?.label ?? "—"} note={d.topDevice ? `${d.topDevice.pct}% of clicks` : "Phone, computer or tablet"} />
           </>}
         </div>
 
-        {d.extra?.line && !empty && <p className="-mt-1 px-1 text-[13px] text-muted md:text-sm">{d.extra.line}</p>}
+        {d.extra?.line && !none && <p className="-mt-1 px-1 text-[13px] text-muted md:text-sm">{d.extra.line}</p>}
 
         <section className="rounded-[20px] border border-line bg-surface p-5">
           <div className="flex items-center gap-3">
-            <h2 className="text-sm font-semibold">Clicks over time</h2>
-            <span className="ml-auto hidden sm:block"><RangeTabs base={`${base}/analytics/${d.id}`} current={d.range} maxDays={d.maxDays} /></span>
-            <span className="ml-auto sm:hidden"><RangeTabs short base={`${base}/analytics/${d.id}`} current={d.range} maxDays={d.maxDays} /></span>
+            <h2 className="text-sm font-semibold">Clicks per {d.period?.gran ?? "day"}</h2>
+            {!controls && <>
+              <span className="ml-auto hidden sm:block"><RangeTabs base={`${base}/analytics/${d.id}`} current={d.range} maxDays={d.maxDays} /></span>
+              <span className="ml-auto sm:hidden"><RangeTabs short base={`${base}/analytics/${d.id}`} current={d.range} maxDays={d.maxDays} /></span>
+            </>}
           </div>
           <Bars days={d.days} empty={empty} />
           {empty && <p className="mt-3 text-center text-[13px] text-muted">No clicks yet. Share your link and the days fill in here.</p>}
         </section>
 
-        {empty ? (
+        {none && filtered ? (
+          <section className="rounded-[20px] border border-line bg-surface px-5 py-10 text-center">
+            <h2 className="font-display text-xl font-bold">Nothing matches these filters</h2>
+            <p className="mx-auto mt-1.5 max-w-[420px] text-sm text-muted">There are no clicks in this period with those filters. Remove one, or pick a longer period.</p>
+          </section>
+        ) : empty ? (
           <section className="flex flex-col items-center rounded-[20px] border border-line bg-surface px-5 py-12 text-center">
             <Illustration name="links" className="w-[190px] md:w-[240px]" />
             <h2 className="mt-4 font-display text-[22px] font-bold leading-tight md:text-2xl">No clicks yet</h2>
@@ -97,7 +129,7 @@ export function LinkDataScreen({ d, base = "/dashboard", error, demo }: { d: Lin
               <Panel title="Devices" rows={d.devices} />
             </div>
             <section className="rounded-[20px] border border-line bg-surface p-5">
-              <div className="flex items-center gap-3"><h2 className="text-sm font-semibold">Recent clicks</h2>{d.extra && <span className="ml-auto"><CsvButton extra={d.extra} /></span>}</div>
+              <div className="flex items-center gap-3"><h2 className="text-sm font-semibold">Recent clicks</h2>{d.extra && !controls && <span className="ml-auto"><CsvButton extra={d.extra} /></span>}</div>
               <div className="mt-3 text-[13px]">
                 <div className="hidden grid-cols-[110px_1fr_1fr_110px] gap-3 pb-2 text-xs font-medium text-muted sm:grid"><span>When</span><span>Where from</span><span>How they got here</span><span>Device</span></div>
                 {d.recent.map((r) => (
@@ -158,7 +190,7 @@ function Bars({ days, empty }: { days: LinkData["days"]; empty: boolean }) {
   }
   return (
     <Columns className="mt-4" height={160} gap={many ? 4 : 10} radius={many ? 3 : 6} active={days.length - 1} labelEvery={step}
-      items={days.map((x) => ({ label: x.label, value: x.taps, tip: `${x.label === "Today" ? "Today" : x.label} · ${fmtNumber(x.taps)} ${x.taps === 1 ? "click" : "clicks"}` }))} />
+      items={days.map((x) => ({ label: x.label, value: x.taps, tip: `${x.title && x.label !== "Today" ? x.title : x.label} · ${fmtNumber(x.taps)} ${x.taps === 1 ? "click" : "clicks"}` }))} />
   );
 }
 

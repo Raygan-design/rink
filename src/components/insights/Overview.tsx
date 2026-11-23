@@ -11,7 +11,9 @@ type Key = "views" | "taps" | "rate" | "people";
  * Insights · Overview (Figma D4): four numbers you can tap, each with how it
  * moved against the period before, and one big chart for whichever is chosen.
  */
-export function Overview({ views, taps, people, rate: exactRate, change, days, before, initial = "views" }: {
+export function Overview({ views, taps, people, rate: exactRate, change, days, before, initial = "views", gran = "day" }: {
+  /** the size of each bar: a day, a week or a month */
+  gran?: "day" | "week" | "month";
   /** the exact tap rate, when the database has worked it out */
   rate?: number | null;
   /** which number is chosen when the screen opens (Home's cards link here) */
@@ -59,7 +61,7 @@ export function Overview({ views, taps, people, rate: exactRate, change, days, b
           {deltaPill(cur)}
         </p>
         <p className="mt-0.5 text-xs text-muted">{changeLine}</p>
-        <div className="pt-4"><AreaChart values={series} labels={days.map((d) => d.label)} name={cur.label} unit={on === "rate" ? "%" : ""} /></div>
+        <div className="pt-4"><AreaChart values={series} labels={days.map((d) => d.label)} titles={days.map((d) => d.title ?? d.label)} gran={gran} name={cur.label} unit={on === "rate" ? "%" : ""} /></div>
       </section>
     </div>
     <section className="hidden min-w-0 rounded-[20px] border border-line bg-surface md:block">
@@ -88,7 +90,7 @@ export function Overview({ views, taps, people, rate: exactRate, change, days, b
         ))}
       </div>
       <div className="px-5 pb-5 pt-4">
-        <AreaChart values={series} labels={days.map((d) => d.label)} name={cur.label} unit={on === "rate" ? "%" : ""} />
+        <AreaChart values={series} labels={days.map((d) => d.label)} titles={days.map((d) => d.title ?? d.label)} gran={gran} name={cur.label} unit={on === "rate" ? "%" : ""} />
         <p className="mt-2 text-xs text-muted">{cur.label}{cur.delta !== null ? `, ${cur.delta >= 0 ? "up" : "down"} ${Math.abs(cur.delta)}${cur.unit.trim() === "pts" ? " points" : "%"} on ${before}` : ""}.</p>
       </div>
     </section>
@@ -97,7 +99,7 @@ export function Overview({ views, taps, people, rate: exactRate, change, days, b
 }
 
 /** A soft area under a line, the latest day marked, light grid lines and day labels. Hover or drag across it for each day's number. */
-function AreaChart({ values, labels, name, unit }: { values: number[]; labels: string[]; name: string; unit: string }) {
+function AreaChart({ values, labels, titles, gran = "day", name, unit }: { values: number[]; labels: string[]; titles?: string[]; gran?: "day" | "week" | "month"; name: string; unit: string }) {
   const gid = `ov-fill-${useId().replace(/:/g, "")}`;
   const W = 640, H = 200, pad = 6;
   const top = Math.max(1, ...values);
@@ -115,7 +117,7 @@ function AreaChart({ values, labels, name, unit }: { values: number[]; labels: s
     <div>
       <div ref={ref} {...bind} className="relative cursor-crosshair select-none">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-[180px] w-full md:h-[220px]" role="img"
-          aria-label={`${name} per day: ${values.map((v, i) => `${labels[i]} ${fmtNumber(v)}${unit}`).join(", ")}`}>
+          aria-label={`${name} per ${gran}: ${values.map((v, i) => `${titles?.[i] ?? labels[i]} ${fmtNumber(v)}${unit}`).join(", ")}`}>
           <defs>
             <linearGradient id={gid} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0" stopColor="#FF5A36" stopOpacity="0.22" />
@@ -136,7 +138,7 @@ function AreaChart({ values, labels, name, unit }: { values: number[]; labels: s
             <span aria-hidden className="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-surface bg-accent shadow"
               style={{ left: `${(x(hot) / W) * 100}%`, top: `${(y(values[hot]) / H) * 100}%` }} />
             <ChartTip x={(x(hot) / W) * 100} yPct={(y(values[hot]) / H) * 100}>
-              <span className="font-normal text-white/70">{labels[hot]}</span> · {fmtNumber(values[hot])}{unit} {name.toLowerCase()}
+              <span className="font-normal text-white/70">{titles?.[hot] ?? labels[hot]}</span> · {fmtNumber(values[hot])}{unit} {name.toLowerCase()}
             </ChartTip>
           </>
         )}

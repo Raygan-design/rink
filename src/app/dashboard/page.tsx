@@ -9,7 +9,8 @@ import { themeName } from "@/lib/presets";
 import { loadEvents } from "@/lib/queries";
 import { requirePage } from "@/lib/session";
 import { hostOf } from "@/lib/utils";
-import { loadPageStats, loadPlaces, viewerTimeZone } from "@/lib/stats-load";
+import { loadPageStatsFor, loadPlaces, viewerTimeZone } from "@/lib/stats-load";
+import { resolve, todayIn } from "@/lib/range";
 import { DEFAULT_THEME, type BlockRow } from "@/lib/types";
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
@@ -26,7 +27,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   ]);
   // exact totals from the database (null until migration 0012 is run: Home then counts from the recent rows)
   const tz = await viewerTimeZone();
-  const [week, month, places] = await Promise.all([loadPageStats(supabase, page.id, 7, tz), loadPageStats(supabase, page.id, 30, tz), loadPlaces(supabase, page.id)]);
+  // the chart shows 7 days, or 30 if the plan keeps that much history (the 14 and 30 day tabs are locked otherwise)
+  const today = todayIn(tz);
+  const chartSel = resolve(PLAN_LIMITS[plan].historyDays >= 30 ? "30" : "7", today)!;
+  const [week, month, places] = await Promise.all([
+    loadPageStatsFor(supabase, page.id, resolve("7", today)!, {}, tz),
+    loadPageStatsFor(supabase, page.id, chartSel, {}, tz),
+    loadPlaces(supabase, page.id),
+  ]);
   const summary = invoicing.notice ? null : summarize(invoicing.invoices, mainCurrency(invoicing.invoices, page.billing));
   const m = homeMoney(summary);
   const blocks = (blockData ?? []) as unknown as BlockRow[];
@@ -45,6 +53,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
     everClicked: (everClicked ?? 0) > 0, avatar: Boolean(page.avatar_url),
     themed: page.theme.bg !== DEFAULT_THEME.bg || page.theme.font !== DEFAULT_THEME.font,
     smartRules: (page.smart_rules ?? []).length, themeLabel: themeName(page.theme),
+    historyDays: PLAN_LIMITS[plan].historyDays,
     stats: week && month ? { week, month, places, cards: new Map((blockData ?? []).filter((b) => b.link_id).map((b) => [b.link_id as string, { title: ((b.link as { title?: string; destination?: string } | null)?.title) || hostOf(((b.link as { destination?: string } | null)?.destination) ?? "") || "A card" }])) } : undefined,
   });
   // right after sign-up: "You are live" opens over Home (Figma E4), every step optional

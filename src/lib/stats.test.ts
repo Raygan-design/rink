@@ -197,3 +197,37 @@ describe("spreadsheet download is safe", () => {
   });
   it("makes a line", () => expect(csvLine(["a", "b,c", null])).toBe('a,"b,c",\r\n'));
 });
+
+import { resolve } from "@/lib/range";
+describe("any period", () => {
+  const base: RawLinkStats = {
+    tz: "UTC", clicks: 30, previous: 0, today: null, yesterday: null, lifetime: 30, qr: 0, people: 20, span: 120, granularity: "week", has_previous: false, all_time: true, from: "2026-07-27", to: "2026-11-23",
+    series: [{ d: "2026-07-27", n: 10 }, { d: "2026-08-03", n: 8 }, { d: "2026-11-23", n: 12 }],
+    hours: Array(24).fill(0), weekdays: [0, 0, 0, 0, 0, 0, 0], countries: [{ country: "GH", n: 30 }], cities: [], sources: [{ tag: "ig", referrer: null, via: "link", n: 20 }, { tag: null, referrer: null, via: "qr", n: 6 }, { tag: null, referrer: "google.com", via: "link", n: 4 }],
+    devices: [{ label: "mobile", n: 30 }], browsers: [], systems: [], recent: [], unfiltered: 90,
+    options: { countries: [{ value: "GH", n: 60 }, { value: "NG", n: 30 }], devices: [{ value: "mobile", n: 80 }], sources: [{ tag: "ig", referrer: null, via: "link", n: 50 }, { tag: null, referrer: null, via: "qr", n: 20 }, { tag: null, referrer: null, via: "link", n: 20 }] },
+  };
+  const ctx = { places, ago: () => "1 min", canExport: true, exportHref: "/x", today: "2026-11-23" };
+  it("labels weekly bars by their first day and the last one 'This week' when the period ends today", () => {
+    const d = mapLinkStats(base, { ...ctx, sel: resolve("all", "2026-11-23")! });
+    expect(d.days.map((x) => x.label)).toEqual(["27 Jul", "3 Aug", "This week"]);
+    expect(d.days[0].title).toBe("Week of 27 Jul");
+    expect(d.period).toMatchObject({ gran: "week", before: null, label: "All time", now: "Since the start" });
+  });
+  it("a period that ended earlier has no 'today', but a per-day average", () => {
+    const d = mapLinkStats({ ...base, span: 10, granularity: "day", all_time: false, has_previous: true, to: "2026-11-10", series: [{ d: "2026-11-01", n: 5 }, { d: "2026-11-10", n: 5 }] }, { ...ctx, sel: resolve("custom", "2026-11-23", { from: "2026-11-01", to: "2026-11-10" })! });
+    expect(d.today).toBe(null);
+    expect(d.todayChange).toBe(null);
+    expect(d.perDay).toBe(3); // 30 clicks over 10 days
+    expect(d.days.at(-1)!.label).toBe("10 Nov"); // not "Today": the period ended on the 10th
+    expect(d.period).toMatchObject({ endsToday: false, label: "1 – 10 Nov" });
+  });
+  it("names what you can filter by, and the filters that are on", () => {
+    const d = mapLinkStats(base, { ...ctx, sel: resolve("all", "2026-11-23")!, filters: { country: "GH", tag: "ig" } });
+    expect(d.filtering!.options.sources.map((o) => [o.value, o.label])).toEqual([["tag:ig", "Instagram bio"], ["qr", "QR code"], ["direct", "Direct"]]);
+    expect(d.filtering!.options.countries[0]).toMatchObject({ value: "GH", label: "Ghana" });
+    expect(d.filtering!.options.devices[0]).toMatchObject({ value: "mobile", label: "Phone" });
+    expect(d.filtering!.active.map((a) => a.label)).toEqual(["Where from: Instagram bio", "Country: Ghana"]);
+    expect(d.filtering).toMatchObject({ shown: 30, of: 90 });
+  });
+});

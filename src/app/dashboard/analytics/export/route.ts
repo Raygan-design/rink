@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { parseRange } from "@/lib/analytics";
 import { getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
 import { csvLine } from "@/lib/csv";
+import { addDays, parseFilters, parseSelection, startOfDayIso, todayIn, type Filters, type Params } from "@/lib/range";
 import { shortSource, sourceLabel, tzFromCookie, withDefaultPlaces, type Places } from "@/lib/stats";
 import { createClient, hasSupabase } from "@/lib/supabase/server";
 
@@ -33,9 +33,27 @@ export async function GET(req: NextRequest) {
 
   const q = req.nextUrl.searchParams;
   const kind = q.get("kind") === "link" ? "link" : "page";
-  const range = Math.min(parseRange(q.get("range") ?? undefined), PLAN_LIMITS[plan].historyDays);
   const tz = tzFromCookie(req.cookies.get("rink_tz")?.value);
-  const since = new Date(Date.now() - range * 86_400_000).toISOString();
+  const params: Params = Object.fromEntries(["range", "from", "to", "src", "country", "device"].map((k) => [k, q.get(k) ?? undefined]));
+  // the same period and filters as on screen, and the plan decides how far back (a refused period becomes 7 days)
+  const { sel } = parseSelection(params, plan, todayIn(tz));
+  const filters = parseFilters(params);
+  const since = sel.from ? startOfDayIso(sel.from, tz) : null;
+  const until = startOfDayIso(addDays(sel.to, 1), tz);
+  const range = sel.days ?? 0;
+  /** the period and the filters, as conditions on a query of clicks or page views */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const within = <Q extends { gte: any; lt: any; eq: any; is: any }>(query: Q, f: Filters): Q => {
+    let x = query.lt("ts", until);
+    if (since) x = x.gte("ts", since);
+    if (f.country) x = x.eq("country", f.country);
+    if (f.device) x = x.eq("device", f.device);
+    if (f.via) x = x.eq("via", f.via);
+    if (f.tag) x = x.eq("bio_tag", f.tag);
+    if (f.referrer) x = x.eq("referrer", f.referrer);
+    if (f.direct) x = x.is("bio_tag", null).is("referrer", null).eq("via", "link");
+    return x;
+  };
 
   // your tagged places, to name where each visit came from
   const { data: bios } = await supabase.from("bio_links").select("tag,label,platform");
@@ -50,11 +68,12 @@ export async function GET(req: NextRequest) {
     if (!UUID.test(id)) return new NextResponse("Bad link", { status: 400 });
     const { data: link } = await supabase.from("links").select("id,slug").eq("id", id).maybeSingle();
     if (!link) return new NextResponse("Not found", { status: 404 });
-    const { data: rows, error } = await supabase.from("clicks").select(cols).eq("link_id", id).gte("ts", since).order("ts", { ascending: false }).limit(MAX_ROWS);
+    const { data: rows, error } = await within(supabase.from("clicks").select(cols).eq("link_id", id), filters).order("ts", { ascending: false }).limit(MAX_ROWS);
     if (error) return new NextResponse("Could not read your data", { status: 500 });
     body += line(["Date and time (" + tz + ")", "Country", "City", "Device", "Browser", "System", "How they got here", "Opened by"]);
     for (const r of rows ?? []) body += line([when(r.ts, tz), r.country, r.city, r.device, r.browser, r.os, shortSource(sourceLabel({ tag: r.bio_tag, referrer: r.referrer, via: r.via }, places, "place")), r.via === "qr" ? "QR code" : "Link"]);
-    name = `rink-${String(link.slug).replace(/[^a-z0-9_-]/gi, "")}-${range}d`;
+    name = `rink-${String(link.slug).replace(/[^a-z0-9_-]/gi, "")}-${range ? range + "d" : "all-time"}`;
+    if ((rows ?? []).length >= MAX_ROWS) body += line(["Note", "Only the newest " + MAX_ROWS.toLocaleString("en-US") + " rows are included. Pick a shorter period for the rest."]);
   } else {
     const { data: page } = await supabase.from("pages").select("id,username").maybeSingle();
     if (!page) return new NextResponse("Not found", { status: 404 });
@@ -63,8 +82,8 @@ export async function GET(req: NextRequest) {
     const { data: titles } = ids.length ? await supabase.from("links").select("id,title,destination").in("id", ids) : { data: [] };
     const nameOf = new Map((titles ?? []).map((l) => [l.id as string, (l.title as string) || (l.destination as string)]));
     const [views, taps] = await Promise.all([
-      supabase.from("page_views").select(cols).eq("page_id", page.id).gte("ts", since).order("ts", { ascending: false }).limit(MAX_ROWS),
-      ids.length ? supabase.from("clicks").select(cols + ",link_id").in("link_id", ids).gte("ts", since).order("ts", { ascending: false }).limit(MAX_ROWS) : Promise.resolve({ data: [], error: null }),
+      within(supabase.from("page_views").select(cols).eq("page_id", page.id), filters).order("ts", { ascending: false }).limit(MAX_ROWS),
+      ids.length ? within(supabase.from("clicks").select(cols + ",link_id").in("link_id", ids), filters).order("ts", { ascending: false }).limit(MAX_ROWS) : Promise.resolve({ data: [], error: null }),
     ]);
     if (views.error || taps.error) return new NextResponse("Could not read your data", { status: 500 });
     body += line(["What", "Date and time (" + tz + ")", "Card", "Country", "City", "Device", "Browser", "System", "Where from", "Opened by"]);
@@ -75,7 +94,8 @@ export async function GET(req: NextRequest) {
     ];
     all.sort((a, b) => (a.ts < b.ts ? 1 : -1));
     for (const r of all.slice(0, MAX_ROWS)) body += line([r.kind, when(r.ts, tz), r.card, r.country, r.city, r.device, r.browser, r.os, shortSource(sourceLabel({ tag: r.bio_tag, referrer: r.referrer, via: r.via }, places, "platform")), r.via === "qr" ? "QR code" : "Link"]);
-    name = `rink-${String(page.username).replace(/[^a-z0-9_-]/gi, "")}-page-${range}d`;
+    name = `rink-${String(page.username).replace(/[^a-z0-9_-]/gi, "")}-page-${range ? range + "d" : "all-time"}`;
+    if (all.length > MAX_ROWS) body += line(["Note", "Only the newest " + MAX_ROWS.toLocaleString("en-US") + " rows are included. Pick a shorter period for the rest."]);
   }
 
   return new NextResponse("﻿" + body, {

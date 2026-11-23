@@ -23,7 +23,31 @@ export interface BarRow {
   n?: number;
 }
 
-export interface DayCount { label: string; visits: number; taps: number; people?: number }
+export interface DayCount { label: string; visits: number; taps: number; people?: number; /** the longer words for a tooltip ("Week of 10 Nov") */ title?: string }
+
+/** The period a screen shows, in words, and how its bars are drawn. */
+export interface PeriodInfo {
+  key: string;
+  /** "Last 7 days", "November", "12 – 23 Nov" */
+  label: string;
+  /** "17 – 23 Nov" */
+  sub: string;
+  /** "This week" / "In the last 30 days" */
+  now: string;
+  /** "last week" / "the 30 days before"; null when there is nothing to compare with (all time) */
+  before: string | null;
+  gran: "day" | "week" | "month";
+  days: number | null;
+  endsToday: boolean;
+}
+export interface FilterOpt { value: string; label: string; n: number }
+/** The filters on a screen: what is on, what can be chosen, and how many of the whole period they leave. */
+export interface Filtering {
+  active: { key: "src" | "country" | "device"; label: string }[];
+  options: { sources: FilterOpt[]; countries: FilterOpt[]; devices: FilterOpt[] };
+  shown: number;
+  of: number;
+}
 
 /** A list line with its count and share, for the panels that show "38 · 60%". */
 export interface CountRow { label: string; n: number; pct: number; code?: string; tile?: string | null }
@@ -138,6 +162,8 @@ export interface InsightsData {
   countries: BarRow[];
   devices: BarRow[];
   extra?: StatsExtra;
+  period?: PeriodInfo;
+  filtering?: Filtering;
 }
 
 /** Everything on Insights (D4), from this period's events and the period before. */
@@ -260,9 +286,12 @@ export interface LinkData {
   clicks: number;
   /** % against the period before; null when there is nothing to compare */
   change: number | null;
-  today: number;
+  /** clicks today; null for a period that ended earlier */
+  today: number | null;
   /** % against yesterday; null when yesterday had none */
   todayChange: number | null;
+  /** average clicks a day over the period (shown when "today" does not apply) */
+  perDay?: number | null;
   topSource: { label: string; pct: number } | null;
   topDevice: { label: string; pct: number } | null;
   days: DayCount[];
@@ -271,6 +300,8 @@ export interface LinkData {
   devices: LinkDataRow[];
   recent: { id: string; when: string; where: string; how: string; device: string }[];
   extra?: StatsExtra;
+  period?: PeriodInfo;
+  filtering?: Filtering;
 }
 
 /** The numbers and lists on one short link's own page. */

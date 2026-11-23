@@ -1,10 +1,11 @@
 import { notFound } from "next/navigation";
 import { BRAND, brandKeyForUrl } from "@/components/BrandIcon";
 import { LinkDataScreen } from "@/components/links/LinkDataScreen";
-import { parseRange, sinceIso } from "@/lib/analytics";
+import { sinceIso } from "@/lib/analytics";
 import { shortUrl } from "@/lib/brand";
 import { buildLinkData } from "@/lib/insights";
-import { loadLinkStats, loadPlaces, viewerTimeZone } from "@/lib/stats-load";
+import { loadLinkStatsFor, loadPlaces, viewerTimeZone } from "@/lib/stats-load";
+import { buildControls, parseFilters, parseSelection, planNeeded, todayIn, type Params } from "@/lib/range";
 import { mapLinkStats } from "@/lib/stats";
 import { getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
 import { loadEvents } from "@/lib/queries";
@@ -14,16 +15,22 @@ import { hostOf, shortAgo } from "@/lib/utils";
 
 export const metadata = { title: "Link shortener" };
 
-export default async function LinkAnalytics({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ range?: string; error?: string }> }) {
+export default async function LinkAnalytics({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Params & { error?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   const { supabase, user, page } = await requirePage();
   const plan = await getPlan(supabase, user.id);
   const maxDays = PLAN_LIMITS[plan].historyDays;
-  const range = Math.min(parseRange(sp.range), maxDays);
   const tz = await viewerTimeZone();
-  // the new way: the database adds everything up exactly, in your time zone (migration 0012); null until it has been run
-  const raw = await loadLinkStats(supabase, id, range, tz);
+  const today = todayIn(tz);
+  // the period asked for in the address; one the plan cannot open becomes the last 7 days, with a note saying why
+  const { sel, blocked } = parseSelection(sp, plan, today);
+  const filters = parseFilters(sp);
+  const controls = buildControls(`/dashboard/analytics/${id}`, sp, sel, plan, today);
+  const notice = blocked ? `${blocked.label} is on the ${planNeeded(blocked, today)} plan and above. Showing the last 7 days.` : undefined;
+  const range = [7, 30, 90].includes(sel.days ?? 0) ? (sel.days as number) : 7;
+  // the exact way (migrations 0012 to 0014); null until they have been run
+  const raw = await loadLinkStatsFor(supabase, id, sel, filters, tz);
   const [{ data }, { count: onPage }, places, events, prev] = await Promise.all([
     supabase.from("links").select("*").eq("id", id).maybeSingle(),
     supabase.from("blocks").select("id", { count: "exact", head: true }).eq("link_id", id),
@@ -35,13 +42,13 @@ export default async function LinkAnalytics({ params, searchParams }: { params: 
   if (!data) notFound();
   const link = data as LinkRow;
   const stats = raw
-    ? mapLinkStats(raw, { places, ago: shortAgo, canExport: PLAN_LIMITS[plan].csvExport, exportHref: `/dashboard/analytics/export?kind=link&id=${id}&range=${range}` })
+    ? mapLinkStats(raw, { places, ago: shortAgo, canExport: PLAN_LIMITS[plan].csvExport, exportHref: `/dashboard/analytics/export?${new URLSearchParams({ kind: "link", id, ...Object.fromEntries((["range", "from", "to", "src", "country", "device"] as const).filter((k) => sp[k]).map((k) => [k, sp[k]!])) })}`, sel, today, filters })
     : buildLinkData({ clicks: events.clicks, range, prevClicks: range * 2 <= maxDays ? prev.count ?? 0 : null, places: new Map([...places].map(([k, v]) => [k, { label: v.label }])), ago: shortAgo });
   const expired = !!(link.expires_at && new Date(link.expires_at).getTime() < Date.now());
   const made = new Date(link.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
   return (
-    <LinkDataScreen error={sp.error} d={{
+    <LinkDataScreen error={sp.error} notice={notice} controls={raw?.options ? controls : undefined} d={{
       id: link.id,
       title: link.title || hostOf(link.destination),
       tile: brandKeyForUrl(link.destination),

@@ -1,5 +1,6 @@
-import { deviceWord, DIRECT, flagOf, tileFor, type BarRow, type DayCount, type InsightsData, type LinkData, type StatsExtra, type CountRow } from "@/lib/insights";
+import { deviceWord, DIRECT, flagOf, tileFor, type BarRow, type DayCount, type Filtering, type FilterOpt, type InsightsData, type LinkData, type PeriodInfo, type StatsExtra, type CountRow } from "@/lib/insights";
 import { PLATFORMS } from "@/lib/presets";
+import { daysBetween, hasFilters, words as periodWords, type Filters, type Selection } from "@/lib/range";
 import { countryName, fmtNumber } from "@/lib/utils";
 
 /**
@@ -12,7 +13,11 @@ import { countryName, fmtNumber } from "@/lib/utils";
 interface N { n: number }
 export interface RawSource extends N { tag: string | null; referrer: string | null; via: string | null }
 interface RawCommon {
-  range: number; tz: string;
+  /** the old 7/30/90-day functions say how many days; the range functions say from/to */
+  range?: number; tz: string;
+  from?: string; to?: string; span?: number; granularity?: "day" | "week" | "month"; has_previous?: boolean; all_time?: boolean;
+  /** what you can filter by in this period (migration 0014) */
+  options?: { countries: { value: string; n: number }[]; devices: { value: string; n: number }[]; sources: RawSource[] };
   hours: number[]; weekdays: number[];
   countries: (N & { country: string | null })[];
   cities: (N & { city: string | null; country: string | null })[];
@@ -22,16 +27,21 @@ interface RawCommon {
   systems: (N & { label: string | null })[];
 }
 export interface RawLinkStats extends RawCommon {
-  clicks: number; previous: number; today: number; yesterday: number; lifetime: number; qr: number; people: number;
-  days: { d: string; n: number }[];
+  clicks: number; previous: number; today: number | null; yesterday: number | null; lifetime: number; qr: number; people: number;
+  unfiltered?: number;
+  /** the old functions give `days`, the range functions give `series` (daily, weekly or monthly bars) */
+  days?: { d: string; n: number }[];
+  series?: { d: string; n: number }[];
   recent: { ts: string; country: string | null; city: string | null; device: string | null; tag: string | null; referrer: string | null; via: string | null }[];
 }
 export interface RawPageStats extends RawCommon {
-  views: number; previous_views: number; taps: number; previous_taps: number; today_views: number;
+  views: number; previous_views: number; taps: number; previous_taps: number; today_views: number | null;
   lifetime_views: number; lifetime_taps: number; qr_views: number; people: number;
   /** people who tapped a card, and the earlier period's (migration 0013; missing before it) */
   tappers?: number; previous_tappers?: number; previous_people?: number;
-  days: { d: string; views: number; taps: number; people: number }[];
+  unfiltered_views?: number;
+  days?: { d: string; views: number; taps: number; people: number }[];
+  series?: { d: string; views: number; taps: number; people: number }[];
   top_cards: { link_id: string; n: number }[];
   tap_sources: RawSource[];
 }
@@ -138,10 +148,20 @@ export function summaryLine(o: { sources: CountRow[]; countries: CountRow[]; dev
   return `${lead}${bits.length > 1 ? ", " + bits.slice(1).join(", ") : ""}.`;
 }
 
-const dayLabel = (iso: string, range: number, last: boolean) => {
-  if (last) return range <= 7 ? "Today" : "Today";
+/** The label under a bar: a weekday, a date, the start of a week, or a month. The last bar says "Today", "This week" or "This month" when the period ends today. */
+const bucketLabel = (iso: string, gran: "day" | "week" | "month", n: number, last: boolean, span = n) => {
+  if (last) return gran === "day" ? "Today" : gran === "week" ? "This week" : "This month";
   const d = new Date(iso + "T12:00:00Z");
-  return range <= 7 ? d.toLocaleDateString("en", { weekday: "short", timeZone: "UTC" }) : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  if (gran === "month") return d.toLocaleDateString("en-GB", n > 12 ? { month: "short", year: "2-digit", timeZone: "UTC" } : { month: "short", timeZone: "UTC" });
+  if (gran === "day" && span <= 7) return d.toLocaleDateString("en", { weekday: "short", timeZone: "UTC" });
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+};
+/** The longer words for a tooltip: "Mon 18 Nov", "Week of 10 Nov", "November 2026". */
+const bucketTitle = (iso: string, gran: "day" | "week" | "month") => {
+  const d = new Date(iso + "T12:00:00Z");
+  if (gran === "month") return d.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+  if (gran === "week") return `Week of ${d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}`;
+  return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 };
 
 const countryRows = (raw: { country: string | null; n: number }[], total: number): CountRow[] =>
@@ -162,15 +182,60 @@ function commonExtra(raw: RawCommon, total: number, o: { canExport: boolean; exp
   };
 }
 
+// ───────────────────────── the period and the filters
+export function periodInfo(raw: RawCommon, sel: Selection | undefined, today: string | undefined): PeriodInfo {
+  const gran = raw.granularity ?? "day";
+  const days = raw.span ?? raw.range ?? sel?.days ?? null;
+  const key = sel?.key ?? String(raw.range ?? "7");
+  const w = sel ? periodWords(sel) : raw.range === 7 ? { now: "This week", before: "last week" } : { now: `In the last ${raw.range} days`, before: `the ${raw.range} days before` };
+  const from = raw.from ?? sel?.from ?? null, to = raw.to ?? sel?.to ?? today ?? null;
+  const sub = from && to ? spanLabelShort(from, to) : "";
+  return { key, label: sel?.label ?? (raw.range === 7 ? "Last 7 days" : `Last ${raw.range} days`), sub, now: w.now, before: raw.has_previous === false ? null : w.before, gran, days, endsToday: !to || !today || to === today };
+}
+const spanLabelShort = (from: string, to: string) => {
+  const f = new Date(from + "T12:00:00Z"), t = new Date(to + "T12:00:00Z");
+  const d = (x: Date, y = false) => x.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(y ? { year: "numeric" } : {}), timeZone: "UTC" });
+  if (from === to) return d(t, true);
+  if (f.getUTCFullYear() !== t.getUTCFullYear()) return `${d(f, true)} – ${d(t, true)}`;
+  return f.getUTCMonth() === t.getUTCMonth() ? `${f.getUTCDate()} – ${d(t)}` : `${d(f)} – ${d(t)}`;
+};
+
+/** What can be filtered by, named for people: "Instagram bio", "QR code", "Direct", "Ghana", "Phone". */
+export function filteringOf(raw: RawCommon, filters: Filters | undefined, places: Places, shown: number, of: number): Filtering | undefined {
+  if (!raw.options) return undefined;
+  const src = new Map<string, FilterOpt>();
+  for (const s of raw.options.sources) {
+    let value: string, label: string;
+    if (s.via === "qr") { value = "qr"; label = "QR code"; }
+    else if (s.tag) { value = `tag:${s.tag}`; label = places.get(s.tag)?.label ?? s.tag; }
+    else if (s.referrer) { value = `ref:${s.referrer}`; label = s.referrer; }
+    else { value = "direct"; label = "Direct"; }
+    const have = src.get(value);
+    src.set(value, { value, label, n: (have?.n ?? 0) + Number(s.n) });
+  }
+  const sources = [...src.values()].sort((a, b) => b.n - a.n);
+  const countries = raw.options.countries.map((c) => ({ value: c.value, label: countryName(c.value), n: Number(c.n) }));
+  const devices = raw.options.devices.map((d) => ({ value: d.value, label: deviceWord(d.value), n: Number(d.n) }));
+  const f = filters ?? {};
+  const active: Filtering["active"] = [];
+  const srcVal = f.via === "qr" ? "qr" : f.direct ? "direct" : f.tag ? `tag:${f.tag}` : f.referrer ? `ref:${f.referrer}` : null;
+  if (srcVal) active.push({ key: "src", label: `Where from: ${sources.find((o) => o.value === srcVal)?.label ?? (f.tag ? places.get(f.tag)?.label ?? f.tag : f.referrer ?? (srcVal === "qr" ? "QR code" : "Direct"))}` });
+  if (f.country) active.push({ key: "country", label: `Country: ${countryName(f.country)}` });
+  if (f.device) active.push({ key: "device", label: `Device: ${deviceWord(f.device)}` });
+  return { active, options: { sources, countries, devices }, shown, of };
+}
+
 // ───────────────────────── one short link
-export function mapLinkStats(raw: RawLinkStats, ctx: { places: Places; ago: (iso: string) => string; canExport: boolean; exportHref: string }): Omit<LinkData, "id" | "title" | "tile" | "short" | "slug" | "line" | "status" | "maxDays" | "range"> {
+export function mapLinkStats(raw: RawLinkStats, ctx: { places: Places; ago: (iso: string) => string; canExport: boolean; exportHref: string; sel?: Selection; today?: string; filters?: Filters }): Omit<LinkData, "id" | "title" | "tile" | "short" | "slug" | "line" | "status" | "maxDays" | "range"> {
   const total = Number(raw.clicks);
   const howRaw = countRows(groupSources(raw.sources, ctx.places, "place"), total, 4);
   const how = howRaw.map((r) => ({ ...r, label: shortSource(r.label) }));
   const devices = deviceRows(raw.devices, total);
   const where = countRows(raw.cities.map((c) => ({ label: placeName(c.city, c.country), n: Number(c.n) })), total, 4);
   const countries = countryRows(raw.countries, total);
-  const days: DayCount[] = raw.days.map((x, i) => ({ label: dayLabel(x.d, raw.range, i === raw.days.length - 1), visits: 0, taps: Number(x.n) }));
+  const period = periodInfo(raw, ctx.sel, ctx.today);
+  const series = raw.series ?? raw.days ?? [];
+  const days: DayCount[] = series.map((x, i) => ({ label: bucketLabel(x.d, period.gran, series.length, i === series.length - 1 && period.endsToday, period.days ?? series.length), title: bucketTitle(x.d, period.gran), visits: 0, taps: Number(x.n) }));
   const extra: StatsExtra = {
     ...commonExtra(raw, total, ctx),
     lifetime: { total: Number(raw.lifetime), qr: Number(raw.qr), link: Math.max(0, total - Number(raw.qr)), views: undefined, taps: undefined, rate: null },
@@ -181,12 +246,16 @@ export function mapLinkStats(raw: RawLinkStats, ctx: { places: Places; ago: (iso
   return {
     clicks: total,
     change: pctChange(total, raw.previous),
-    today: Number(raw.today),
-    todayChange: pctChange(Number(raw.today), raw.yesterday),
+    // "today" only means something for a period that ends today; a past period shows a per-day average instead
+    today: raw.today === null || raw.today === undefined ? null : Number(raw.today),
+    todayChange: raw.today === null || raw.today === undefined ? null : pctChange(Number(raw.today), raw.yesterday),
+    perDay: period.days ? Math.round((total / period.days) * 10) / 10 : null,
     topSource: how[0] ? { label: shortSource(how[0].label), pct: how[0].pct } : null,
     topDevice: devices[0] ? { label: devices[0].label, pct: devices[0].pct } : null,
     days,
     where, how, devices,
+    period,
+    filtering: filteringOf(raw, ctx.filters, ctx.places, total, Number(raw.unfiltered ?? total)),
     recent: raw.recent.map((r, i) => ({ id: `${r.ts}-${i}`, when: `${ctx.ago(r.ts)} ago`, where: placeName(r.city, r.country), how: shortSource(sourceLabel(r, ctx.places, "place")), device: deviceWord(r.device) })),
     extra,
   };
@@ -195,6 +264,7 @@ export function mapLinkStats(raw: RawLinkStats, ctx: { places: Places; ago: (iso
 // ───────────────────────── the bio page
 export function mapPageStats(raw: RawPageStats, ctx: {
   places: Places; cards: Map<string, { title: string; tile: string | null }>; maxDays: number; canExport: boolean; exportHref: string;
+  sel?: Selection; today?: string; filters?: Filters;
 }): InsightsData {
   const views = Number(raw.views), taps = Number(raw.taps);
   // tap rate = people who tapped out of people who visited (each person once a day). Before migration 0013 it falls back to taps per view.
@@ -209,13 +279,14 @@ export function mapPageStats(raw: RawPageStats, ctx: {
   const countries = countryRows(raw.countries, views);
   const devices = deviceRows(raw.devices, views);
   const top = raw.top_cards.map((c) => ({ id: c.link_id, title: ctx.cards.get(c.link_id)?.title ?? "A card", tile: ctx.cards.get(c.link_id)?.tile ?? null, taps: Number(c.n) })).slice(0, 4);
-  const words = raw.range === 7 ? { now: "This week", before: "last week" } : { now: `In the last ${raw.range} days`, before: `the ${raw.range} days before` };
+  const period = periodInfo(raw, ctx.sel, ctx.today);
+  const words = { now: period.now, before: period.before };
   const change = { views: pctChange(views, raw.previous_views), taps: pctChange(taps, raw.previous_taps), rate: rate !== null && prevRate !== null ? rate - prevRate : null };
   const has = views + taps > 0;
   const sourceRows = countRows(groupSources(raw.sources, ctx.places, "platform"), views, 4);
   const line = views >= MIN_FOR_SUMMARY ? summaryLine({ sources: sourceRows, countries, devices }) : null;
   const parts: string[] = [];
-  if (change.views !== null) parts.push(change.views > 0 ? `Up ${change.views}% on ${words.before}.` : change.views < 0 ? `Down ${-change.views}% on ${words.before}.` : `The same as ${words.before}.`);
+  if (change.views !== null && words.before) parts.push(change.views > 0 ? `Up ${change.views}% on ${words.before}.` : change.views < 0 ? `Down ${-change.views}% on ${words.before}.` : `The same as ${words.before}.`);
   if (line) parts.push(line);
   const extra: StatsExtra = {
     ...commonExtra(raw, views, ctx),
@@ -224,13 +295,15 @@ export function mapPageStats(raw: RawPageStats, ctx: {
     tapSources,
   };
   return {
-    range: raw.range, maxDays: ctx.maxDays,
+    range: period.days ?? raw.range ?? 0, maxDays: ctx.maxDays,
     headline: has ? `${words.now} ${fmtNumber(views)} ${views === 1 ? "person" : "people"} opened your page and ${fmtNumber(taps)} tapped a card.` : null,
     summary: has ? parts.join(" ") || null : null,
     views, taps, people: Number(raw.people), rate, change,
-    days: raw.days.map((x, i) => ({ label: dayLabel(x.d, raw.range, i === raw.days.length - 1), visits: Number(x.views), taps: Number(x.taps), people: Number(x.people) })),
+    days: (raw.series ?? raw.days ?? []).map((x, i, a) => ({ label: bucketLabel(x.d, period.gran, a.length, i === a.length - 1 && period.endsToday, period.days ?? a.length), title: bucketTitle(x.d, period.gran), visits: Number(x.views), taps: Number(x.taps), people: Number(x.people) })),
     top, sources, countries: countries.map((c) => ({ label: c.label, pct: c.pct, n: c.n, code: c.code })), devices: devices.map((d) => ({ label: d.label, pct: d.pct, n: d.n })),
     extra,
+    period,
+    filtering: filteringOf(raw, ctx.filters, ctx.places, views, Number(raw.unfiltered_views ?? views)),
   };
 }
 

@@ -13,8 +13,10 @@ export interface Limits {
   clicks: number | null;
   bioLinks: number | null;
   smartRules: number | null;
-  /** longest analytics range, in days */
+  /** how far back analytics can look, in days */
   historyDays: number;
+  /** "All time" and "This year" (looking back past historyDays) */
+  allTime: boolean;
   /** password and expiry on short links */
   linkProtection: boolean;
   /** download the analytics as a spreadsheet (CSV) */
@@ -22,10 +24,10 @@ export interface Limits {
 }
 
 export const PLAN_LIMITS: Record<PlanKey, Limits> = {
-  free: { clicks: 1_000, bioLinks: 3, smartRules: 1, historyDays: 7, linkProtection: false, csvExport: false },
-  starter: { clicks: 10_000, bioLinks: 10, smartRules: 3, historyDays: 30, linkProtection: true, csvExport: true },
-  pro: { clicks: 100_000, bioLinks: null, smartRules: null, historyDays: 90, linkProtection: true, csvExport: true },
-  studio: { clicks: null, bioLinks: null, smartRules: null, historyDays: 90, linkProtection: true, csvExport: true },
+  free: { clicks: 1_000, bioLinks: 3, smartRules: 1, historyDays: 7, allTime: false, linkProtection: false, csvExport: false },
+  starter: { clicks: 10_000, bioLinks: 10, smartRules: 3, historyDays: 30, allTime: false, linkProtection: true, csvExport: true },
+  pro: { clicks: 100_000, bioLinks: null, smartRules: null, historyDays: 400, allTime: false, linkProtection: true, csvExport: true },
+  studio: { clicks: null, bioLinks: null, smartRules: null, historyDays: 3650, allTime: true, linkProtection: true, csvExport: true },
 };
 
 export const PLAN_NAME: Record<PlanKey, string> = { free: "Free", starter: "Starter", pro: "Pro", studio: "Studio" };
