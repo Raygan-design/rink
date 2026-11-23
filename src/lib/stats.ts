@@ -1,4 +1,5 @@
 import { deviceWord, DIRECT, flagOf, tileFor, type BarRow, type DayCount, type InsightsData, type LinkData, type StatsExtra, type CountRow } from "@/lib/insights";
+import { PLATFORMS } from "@/lib/presets";
 import { countryName, fmtNumber } from "@/lib/utils";
 
 /**
@@ -37,6 +38,16 @@ export interface RawPageStats extends RawCommon {
 
 /** A tagged link or a place: tag → the place's name and the platform it belongs to. */
 export type Places = Map<string, { label: string; platform: string }>;
+
+/**
+ * Your saved places, with the standard tags filled in underneath: rinkbio.com/you/ig is the Instagram link whether or
+ * not a place was ever saved for it, so a visit from it must be named Instagram, not "Direct".
+ */
+export function withDefaultPlaces(saved?: Places): Places {
+  const m: Places = new Map(PLATFORMS.map((p) => [p.tag, { label: p.label, platform: p.key }]));
+  for (const [tag, v] of saved ?? []) m.set(tag, v);
+  return m;
+}
 
 // ───────────────────────── how much data before we say something
 /** A change in % only means something when there was a fair amount before to compare with (1 → 2 is not "+100%"). */

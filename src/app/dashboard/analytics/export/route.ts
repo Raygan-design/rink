@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { parseRange } from "@/lib/analytics";
 import { getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
 import { csvLine } from "@/lib/csv";
-import { sourceLabel, tzFromCookie, type Places } from "@/lib/stats";
+import { sourceLabel, tzFromCookie, withDefaultPlaces, type Places } from "@/lib/stats";
 import { createClient, hasSupabase } from "@/lib/supabase/server";
 
 /**
@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
 
   // your tagged places, to name where each visit came from
   const { data: bios } = await supabase.from("bio_links").select("tag,label,platform");
-  const places: Places = new Map((bios ?? []).map((b) => [b.tag as string, { label: b.label as string, platform: b.platform as string }]));
+  const places: Places = withDefaultPlaces(new Map((bios ?? []).map((b) => [b.tag as string, { label: b.label as string, platform: b.platform as string }])));
 
   const cols = "ts,country,city,device,browser,os,referrer,bio_tag,via";
   let body = "";

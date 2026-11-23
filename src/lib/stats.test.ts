@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 // the logos are React; the numbers do not need them
 vi.mock("@/components/BrandIcon", () => ({ BRAND: { youtube: {}, instagram: {}, tiktok: {} } }));
 
-import { bestHour, bestWeekday, countRows, groupSources, hourWord, mapLinkStats, mapPageStats, pctChange, pctOf, summaryLine, tzFromCookie, type Places, type RawLinkStats, type RawPageStats } from "@/lib/stats";
+import { bestHour, bestWeekday, countRows, groupSources, withDefaultPlaces, hourWord, mapLinkStats, mapPageStats, pctChange, pctOf, summaryLine, tzFromCookie, type Places, type RawLinkStats, type RawPageStats } from "@/lib/stats";
 
 const places: Places = new Map([["ig", { label: "Instagram bio", platform: "instagram" }], ["tt", { label: "TikTok bio", platform: "tiktok" }]]);
 
@@ -42,6 +42,16 @@ describe("where visits came from", () => {
   });
   it("place mode keeps your own tag name", () => {
     expect(groupSources(raw, places, "place")[0].label).toBe("Instagram bio");
+  });
+});
+
+describe("standard tags are named even without a saved place", () => {
+  it("rinkbio.com/you/ig is Instagram, and your own saved place wins", () => {
+    const p = withDefaultPlaces();
+    expect(groupSources([{ tag: "ig", referrer: null, via: "link", n: 3 }, { tag: "tt", referrer: null, via: "link", n: 1 }], p)).toEqual([{ label: "Instagram", n: 3 }, { label: "TikTok", n: 1 }]);
+    const mine = withDefaultPlaces(new Map([["ig", { label: "My IG link", platform: "instagram" }]]));
+    expect(groupSources([{ tag: "ig", referrer: null, via: "link", n: 1 }], mine, "place")[0].label).toBe("My IG link");
+    expect(groupSources([{ tag: "zz", referrer: null, via: "link", n: 1 }], p)[0].label).toBe("Opened your link directly");
   });
 });
 

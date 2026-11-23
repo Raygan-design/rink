@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
-import { tzFromCookie, type Places, type RawLinkStats, type RawPageStats } from "@/lib/stats";
+import { tzFromCookie, withDefaultPlaces, type Places, type RawLinkStats, type RawPageStats } from "@/lib/stats";
 
 /** Server-side loading for the analytics screens. Each call runs as the signed-in person, so only their own data comes back. */
 
@@ -25,5 +25,5 @@ export async function loadPageStats(supabase: SupabaseClient, pageId: string, da
 /** Your tagged places, by tag: "ig" → Instagram bio on the Instagram platform. */
 export async function loadPlaces(supabase: SupabaseClient, pageId: string): Promise<Places> {
   const { data } = await supabase.from("bio_links").select("tag,label,platform").eq("page_id", pageId);
-  return new Map((data ?? []).map((b) => [b.tag as string, { label: b.label as string, platform: b.platform as string }]));
+  return withDefaultPlaces(new Map((data ?? []).map((b) => [b.tag as string, { label: b.label as string, platform: b.platform as string }])));
 }
