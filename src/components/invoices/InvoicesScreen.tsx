@@ -124,7 +124,7 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
       {period && <PeriodBar base={base} current={period.period.key} label={period.period.label}
         line={`${rows.length === 1 ? "1 invoice" : `${rows.length} invoices`} · ${m(period.moneyIn)} in`} months={period.months_with_invoices} />}
 
-      <div className="mb-4 grid grid-cols-2 gap-3 md:gap-3.5 xl:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
         {tiles.map((t) => (
           <StatCard key={t.label} label={t.label} value={t.value} full={t.full} change={t.change} note={t.note} noteTone={t.bad ? "bad" : "muted"} tone={t.bad ? "bad" : undefined} />
         ))}
