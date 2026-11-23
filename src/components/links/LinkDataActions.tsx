@@ -28,7 +28,7 @@ export function LinkDataButtons({ id, short, slug, title, clicks, paused, back, 
         <button type={demo ? "button" : "submit"} className={small}>{paused ? <><Play size={15} /> Turn back on</> : <><Pause size={15} /> Pause</>}</button>
       </form>
       <button type="button" onClick={() => setDel(true)} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 text-[13px] font-semibold text-danger hover:bg-[#FEF3F2] active:scale-[0.97]"><Trash2 size={15} /> Delete</button>
-      {qr && <ShareModal url={short} name={slug} title="Short link QR" tip={false} onClose={() => setQr(false)} />}
+      {qr && <ShareModal url={short} name={slug} title="Short link QR" onClose={() => setQr(false)} />}
       {del && (
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Delete this short link?">
           <button type="button" aria-label="Close" onClick={() => setDel(false)} className="absolute inset-0 bg-ink/40" />

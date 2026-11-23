@@ -155,10 +155,9 @@ function IconForm({ start, submitLabel, onSubmit, onCancel, extra }: {
 }
 
 /**
- * Share your page (Figma E5): the QR beside the link, ways to send it, and a
- * link for each place you share. With tip={false} (a short link) the last part is left out.
+ * Share your page (Figma E5): the QR beside the link, and ways to send it.
  */
-export function ShareModal({ url, name, onClose, title = "Share your page", tip = true }: { url: string; name: string; onClose: () => void; title?: string; tip?: boolean }) {
+export function ShareModal({ url, name, onClose, title = "Share your page" }: { url: string; name: string; onClose: () => void; title?: string }) {
   const [qr, setQr] = useState("");
   // what the printed code holds: the same address plus s=qr, so a scan counts as a QR scan and not a link click
   const qrUrl = url + (url.includes("?") ? "&" : "?") + "s=qr";
@@ -196,7 +195,6 @@ export function ShareModal({ url, name, onClose, title = "Share your page", tip 
   ];
   // round brand icons with the name underneath, in a row you swipe (the same look as a phone's own share sheet)
   const tile = "group flex w-[72px] shrink-0 flex-col items-center gap-2 text-[12px] font-medium text-ink";
-  const places: [string, string, string][] = [["instagram", "Instagram bio", `${url}/ig`], ["tiktok", "TikTok bio", `${url}/tt`]];
 
   return (
     // its own text colour and font: opened from a dark page it used to inherit white text, so words vanished
@@ -239,22 +237,6 @@ export function ShareModal({ url, name, onClose, title = "Share your page", tip 
           <span aria-hidden className="pointer-events-none absolute inset-y-0 -right-6 w-12 bg-gradient-to-l from-surface to-transparent sm:hidden" />
           </div>
         </div>
-        {tip && (
-          <div>
-            <p className="mb-2.5 text-[13px] font-semibold text-muted">A link for each place you share</p>
-            <ul className="space-y-2.5">
-              {places.map(([k, label, link]) => (
-                <li key={k} className="flex items-center gap-2.5 rounded-xl bg-app px-2.5 py-2.5">
-                  <RealBrandIcon k={k} size={30} />
-                  <span className="min-w-0 flex-1 text-[13px] font-medium">{label}</span>
-                  <span className="truncate text-xs font-semibold text-[#FF5A36]">{link.replace(/^https?:\/\//, "")}</span>
-                  <CopyButton text={link} className="inline-flex shrink-0 rounded-md p-1 text-[#FF5A36] hover:bg-subtle" />
-                </li>
-              ))}
-            </ul>
-            <p className="mt-3 text-xs text-muted">We count visits from each one separately, so you know which place works.</p>
-          </div>
-        )}
       </div>
     </div>
   );

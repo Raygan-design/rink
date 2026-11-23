@@ -377,7 +377,7 @@ export function LinksList({ links, base = "/dashboard", demo, freshId }: { links
           </div>
         </div>
       )}
-      {qr && <ShareModal url={qr.short} name={qr.slug} title="Short link QR" tip={false} onClose={() => setQr(null)} />}
+      {qr && <ShareModal url={qr.short} name={qr.slug} title="Short link QR" onClose={() => setQr(null)} />}
     </>
   );
 }

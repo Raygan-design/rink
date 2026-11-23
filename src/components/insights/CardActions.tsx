@@ -25,7 +25,7 @@ export function CardActions({ id, short, slug, paused, back, demo }: { id: strin
           {paused ? <><Play size={15} /> Turn back on</> : <><Pause size={15} /> Pause</>}
         </button>
       </form>
-      {qr && <ShareModal url={short} name={slug} title="Short link QR" tip={false} onClose={() => setQr(false)} />}
+      {qr && <ShareModal url={short} name={slug} title="Short link QR" onClose={() => setQr(false)} />}
     </>
   );
 }
