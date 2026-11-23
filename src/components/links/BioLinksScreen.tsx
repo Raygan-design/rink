@@ -92,7 +92,7 @@ export function BioLinksScreen({
               {!demo && (
                 <form action={deleteBioLink} className="absolute right-3 top-1/2 -translate-y-1/2 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100">
                   <input type="hidden" name="id" value={p.id} />
-                  <button aria-label={`Remove ${p.label}`} title="Remove this place" className="grid h-8 w-8 place-items-center rounded-lg bg-surface text-danger border border-line hover:bg-[#FEF3F2]"><Trash2 size={15} /></button>
+                  <button aria-label={`Remove ${p.label}`} title="Remove this place" className="grid h-8 w-8 place-items-center rounded-lg bg-surface text-danger border border-line hover:bg-[#FEE4E2]"><Trash2 size={15} /></button>
                 </form>
               )}
             </div>

@@ -1116,7 +1116,7 @@ function CardInspector({
             )}
             <div className="flex gap-2 pt-1">
               <button type="button" onClick={onDuplicate} className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3.5 py-2 text-[13px] font-semibold hover:bg-subtle"><Copy size={15} /> Duplicate</button>
-              <button type="button" onClick={onDelete} className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3.5 py-2 text-[13px] font-semibold text-danger hover:bg-[#FEF3F2]"><Trash2 size={15} /> Delete</button>
+              <button type="button" onClick={onDelete} className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3.5 py-2 text-[13px] font-semibold text-danger hover:bg-[#FEE4E2]"><Trash2 size={15} /> Delete</button>
             </div>
             <p className="text-xs text-muted">Changes save on their own. Deleting can be undone.</p>
           </>

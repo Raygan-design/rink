@@ -221,7 +221,7 @@ export function InvoiceDetail({
           <section className="flex flex-col gap-2 [&>form>button]:w-full">
             {inv.status === "cancelled"
               ? act(reopenInvoice, <><RotateCcw size={14} /> Open it again</>, cx(ghost, "text-xs"))
-              : inv.status !== "paid" && act(cancelInvoice, <>Cancel this invoice</>, "inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-[13px] font-semibold text-danger hover:brightness-95", `Cancel ${inv.number}? Your client will see it was cancelled. You can open it again later.`)}
+              : inv.status !== "paid" && act(cancelInvoice, <>Cancel this invoice</>, "inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-[13px] font-semibold text-danger hover:bg-[#FEE4E2]", `Cancel ${inv.number}? Your client will see it was cancelled. You can open it again later.`)}
             <DeleteInvoice id={inv.id} number={inv.number} client={name} demo={demo}
               paidLabel={paid > 0 ? m(paid) : undefined}
               changes={paid > 0 && sums && sums.currency === inv.currency ? [
@@ -229,7 +229,7 @@ export function InvoiceDetail({
                 ...(paidThisMonth > 0 ? [["Paid this month", m(sums.paidThisMonth), m(Math.max(0, sums.paidThisMonth - paidThisMonth))] as [string, string, string]] : []),
                 ...(clientStat ? [[`${clientStat.name}, paid you`, m(clientStat.paidMain), m(Math.max(0, clientStat.paidMain - paid))] as [string, string, string]] : []),
               ] : []}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-danger hover:bg-[#FEF3F2]">
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-danger hover:bg-[#FEE4E2]">
               <Trash2 size={14} /> Delete this invoice
             </DeleteInvoice>
           </section>

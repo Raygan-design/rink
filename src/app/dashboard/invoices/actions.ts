@@ -8,6 +8,7 @@ import {
   addDays, cleanBilling, cleanItems, cleanLook, cleanPay, isStandardNumber, missingTables, nextNumber, numberForClient, paidSoFar, PAID_BY,
   round2, shapeInvoice, todayISO, totals, type Billing, type ClientRow, type InvoiceItem, type InvoiceStatus, type PaidBy,
 } from "@/lib/invoices";
+import { withDone } from "@/lib/done";
 import { isPrivateSlug, privateSlug } from "@/lib/invoice-link";
 import { requirePage } from "@/lib/session";
 import { randomSlug } from "@/lib/utils";
@@ -165,7 +166,7 @@ export async function cancelInvoice(formData: FormData) {
   const id = String(formData.get("id"));
   await supabase.from("invoices").update({ status: "cancelled", cancelled_at: new Date().toISOString() }).eq("id", id);
   touch();
-  redirect(`/dashboard/invoices/${id}`);
+  redirect(withDone(`/dashboard/invoices/${id}`, "invoice-cancelled"));
 }
 
 export async function reopenInvoice(formData: FormData) {
@@ -175,7 +176,7 @@ export async function reopenInvoice(formData: FormData) {
   await supabase.from("invoices").update({ status: data?.sent_at ? "sent" : "draft", cancelled_at: null }).eq("id", id);
   await settle(supabase, id);
   touch();
-  redirect(`/dashboard/invoices/${id}`);
+  redirect(withDone(`/dashboard/invoices/${id}`, "invoice-reopened"));
 }
 
 /**
@@ -192,7 +193,7 @@ export async function deleteInvoice(formData: FormData) {
   const { error } = await q;
   if (error) redirect(`/dashboard/invoices/${id}?error=${encodeURIComponent(friendly(error.message))}`);
   touch();
-  redirect("/dashboard/invoices");
+  redirect(withDone("/dashboard/invoices", "invoice-deleted"));
 }
 
 /**
@@ -211,7 +212,7 @@ export async function deleteInvoices(formData: FormData) {
   const { error } = await supabase.from("invoices").delete().in("id", ids);
   if (error) redirect(`${to}${to.includes("?") ? "&" : "?"}error=${encodeURIComponent(friendly(error.message))}`);
   touch();
-  redirect(to);
+  redirect(withDone(to, "invoices-deleted", ids.length));
 }
 
 /** A fresh draft with the same client, lines and ways to pay. */
@@ -233,7 +234,7 @@ export async function duplicateInvoice(formData: FormData) {
   }).select("id").single();
   if (!data) redirect(`/dashboard/invoices?error=${encodeURIComponent(friendly(error?.message ?? "Couldn’t copy it."))}`);
   touch();
-  redirect(`/dashboard/invoices/${data.id}/edit`);
+  redirect(withDone(`/dashboard/invoices/${data.id}/edit`, "invoice-copied"));
 }
 
 /**
@@ -303,17 +304,18 @@ export async function clearSaysPaid(formData: FormData) {
   const id = String(formData.get("id"));
   await supabase.from("invoices").update({ client_says_paid_at: null }).eq("id", id);
   touch();
-  redirect(String(formData.get("back") || "/dashboard/invoices"));
+  redirect(withDone(String(formData.get("back") || "/dashboard/invoices"), "paid-claim-cleared"));
 }
 
 export async function deletePayment(formData: FormData) {
   const { supabase } = await requirePage();
   const id = String(formData.get("id"));
   const invoiceId = String(formData.get("invoice_id"));
-  await supabase.from("invoice_payments").delete().eq("id", id);
+  const { error } = await supabase.from("invoice_payments").delete().eq("id", id);
+  if (error) redirect(`/dashboard/invoices/${invoiceId}?error=${encodeURIComponent(friendly(error.message))}`);
   await settle(supabase, invoiceId);
   touch();
-  redirect(`/dashboard/invoices/${invoiceId}`);
+  redirect(withDone(`/dashboard/invoices/${invoiceId}`, "payment-removed"));
 }
 
 // ───────────────────────── clients
@@ -333,7 +335,7 @@ export async function addClient(input: { name: string; email?: string; phone?: s
 export async function addClientForm(formData: FormData) {
   const res = await addClient({ name: String(formData.get("name") ?? ""), email: String(formData.get("email") ?? ""), phone: String(formData.get("phone") ?? "") });
   if (!res.ok) redirect(`/dashboard/invoices/clients?add=1&error=${encodeURIComponent(res.error)}`);
-  redirect(`/dashboard/invoices/clients?c=${res.client.id}`);
+  redirect(withDone(`/dashboard/invoices/clients?c=${res.client.id}`, "client-added"));
 }
 
 export async function updateClient(formData: FormData) {
@@ -346,15 +348,16 @@ export async function updateClient(formData: FormData) {
   }).eq("id", id);
   if (error) redirect(`/dashboard/invoices/clients?c=${id}&error=${encodeURIComponent(friendly(error.message))}`);
   touch();
-  redirect(`/dashboard/invoices/clients?c=${id}`);
+  redirect(withDone(`/dashboard/invoices/clients?c=${id}`, "client-saved"));
 }
 
 /** Removes a client from the list. Their invoices stay. */
 export async function deleteClient(formData: FormData) {
   const { supabase } = await requirePage();
-  await supabase.from("invoice_clients").delete().eq("id", String(formData.get("id")));
+  const { error } = await supabase.from("invoice_clients").delete().eq("id", String(formData.get("id")));
+  if (error) redirect(`/dashboard/invoices/clients?error=${encodeURIComponent(friendly(error.message))}`);
   touch();
-  redirect("/dashboard/invoices/clients");
+  redirect(withDone("/dashboard/invoices/clients", "client-deleted"));
 }
 
 // ───────────────────────── ways to pay and look (saved on the page)

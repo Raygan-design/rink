@@ -424,7 +424,7 @@ export function SettingsNav({ tab, base, demo }: { tab: SettingsTab; base: strin
           <Icon size={17} strokeWidth={1.9} className={tab === id ? "text-ink" : "text-muted"} /> {label}
         </Link>
       ))}
-      <button type="button" onClick={() => setAsk(true)} className={cx(item, "hidden font-medium text-danger hover:bg-[#FEF3F2] md:flex")}>
+      <button type="button" onClick={() => setAsk(true)} className={cx(item, "hidden font-medium text-danger hover:bg-[#FEE4E2] md:flex")}>
         <LogOut size={17} strokeWidth={1.9} /> Log out
       </button>
       <LogOutDialog open={ask} onClose={() => setAsk(false)} demo={demo} />

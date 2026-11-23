@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { DoneToast } from "@/components/dashboard/DoneToast";
 import { Sidebar, TabBar, type NavCounts, type NavUser } from "@/components/dashboard/DashNav";
 
 /**
@@ -12,6 +13,7 @@ export function DashShell({ pageUrl, user, counts, demo, children }: { pageUrl: 
       <Sidebar pageUrl={pageUrl} display={pageUrl.replace(/^https?:\/\//, "")} user={user} counts={counts} demo={demo} />
       <main className="min-w-0 pb-24 md:pb-0">{children}</main>
       <TabBar counts={counts} demo={demo} />
+      <DoneToast />
     </div>
   );
 }

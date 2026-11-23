@@ -270,7 +270,7 @@ export function InvoiceEditor({
           </div>
           {invStatus === "draft" && (
             <DeleteInvoice id={initial.id} number={inv.number} demo={demo} aria-label="Delete draft"
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted hover:bg-[#FEF3F2] hover:text-danger"><Trash2 size={18} /></DeleteInvoice>
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted hover:bg-[#FEE4E2] hover:text-danger"><Trash2 size={18} /></DeleteInvoice>
           )}
           <button type="button" onClick={() => setShowPaper((v) => !v)} aria-pressed={showPaper}
             className={cx("inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-sm font-semibold", showPaper ? "border-ink bg-ink text-white" : "border-line bg-surface")}>
@@ -332,7 +332,7 @@ export function InvoiceEditor({
         <span className="hidden sm:flex"><StatusPill status={shown} /></span>
         {invStatus === "draft" && (
           <DeleteInvoice id={initial.id} number={inv.number} demo={demo} aria-label="Delete draft"
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-line bg-surface text-muted transition hover:border-[#F4C7C3] hover:bg-[#FEF3F2] hover:text-danger active:scale-95">
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-line bg-surface text-muted transition hover:border-[#F4C7C3] hover:bg-[#FEE4E2] hover:text-danger active:scale-95">
             <Trash2 size={16} />
           </DeleteInvoice>
         )}
@@ -659,7 +659,7 @@ function PayStep({ inv, patch, pay, setPay }: { inv: Edit; patch: (p: Partial<Ed
                   <input value={m.details} onChange={(e) => edit(m.id, { details: e.target.value })} aria-label="Details"
                     placeholder={PAY_KINDS.find((k) => k.value === m.kind)?.example || "Details your client needs"} className={input} />
                   <div className="flex items-center">
-                    <button type="button" onClick={() => remove(m.id)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-danger hover:bg-[#FEF3F2]"><Trash2 size={13} /> Remove</button>
+                    <button type="button" onClick={() => remove(m.id)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-danger hover:bg-[#FEE4E2]"><Trash2 size={13} /> Remove</button>
                     <button type="button" onClick={() => setOpen(null)} className="ml-auto rounded-lg bg-subtle px-3 py-1.5 text-xs font-semibold">Done</button>
                   </div>
                 </div>

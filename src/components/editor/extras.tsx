@@ -97,7 +97,7 @@ export function SocialsEditor({ socials, onChange, bare, onMakeCard, editAsk }: 
               <button type="button" aria-label="Move right" disabled={editing === socials.length - 1} onClick={() => move(editing, 1)} className="grid h-9 w-9 place-items-center rounded-xl border border-line hover:bg-app disabled:opacity-35"><ArrowRight size={15} /></button>
               {onMakeCard && <button type="button" onClick={() => { const s = socials[editing]; remove(editing); onMakeCard(s); }} className="h-9 rounded-xl border border-line px-3 text-[13px] font-semibold hover:bg-app">Make it a card</button>}
               <span className="flex-1" />
-              <button type="button" onClick={() => remove(editing)} className="inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold text-danger hover:bg-[#FEF3F2]"><Trash2 size={14} /> Remove</button>
+              <button type="button" onClick={() => remove(editing)} className="inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold text-danger hover:bg-[#FEE4E2]"><Trash2 size={14} /> Remove</button>
             </div>
           )}
           onCancel={() => setEditing(null)} />
