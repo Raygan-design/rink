@@ -85,19 +85,41 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 }
 
 /* ───────────────────────── buttons answer the mouse too
-   Every button gets a pointer, and a button that has no hover look of its own (no hover: class) darkens a little
-   when the mouse is over it and a little more while it is pressed. Buttons that already set their own hover or
-   pressed look keep it. Backdrop buttons (inset-0) and the tap-cards are left alone. Greyed-out buttons show a
-   "not now" cursor and do nothing. */
+   Every button gets a pointer. A button with no hover look of its own (no hover: class) darkens a little under the
+   mouse. Pressing one (with a mouse) shrinks it to 97% with a quick ease, so you can see it registered; wide
+   buttons shrink only a little. It uses the separate `scale` property, so it never fights with translate or
+   transform on the same element. Backdrop buttons (inset-0), tap-cards and anything that sets its own scale or
+   active: look are left alone. Greyed-out buttons show a "not now" cursor and do nothing. People who ask for less
+   motion get the darkening only. */
 @layer base {
   :where(button, [role="button"], summary, select, input[type="checkbox"], input[type="radio"], input[type="file"], label[for]):not(:disabled) { cursor: pointer; }
   :where(button, [role="button"]):disabled { cursor: not-allowed; }
-  :where(button, [role="button"]) { transition: filter 120ms ease; }
+  :where(button, [role="button"], a[class*="rounded"][class*="bg-"], a[class*="rounded"][class*="border"]) {
+    transition: filter 120ms ease, scale 150ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
   @media (hover: hover) {
     :where(button, [role="button"]):not(:disabled, [aria-disabled="true"], .card-tap, .row-tap, [class*="hover:"], [class*="inset-0"]):hover { filter: brightness(0.94); }
-    :where(button, [role="button"]):not(:disabled, [aria-disabled="true"], .card-tap, .row-tap, [class*="active:"], [class*="inset-0"]):active { filter: brightness(0.86); }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :where(button, [role="button"]):not(:disabled, [aria-disabled="true"], .card-tap, .row-tap, [class*="active:"], [class*="inset-0"], [class*="scale-"]):active { scale: 0.97; filter: brightness(0.92); }
+    :where(button, [role="button"]):not(:disabled, [aria-disabled="true"], .card-tap, .row-tap, [class*="active:"], [class*="inset-0"], [class*="scale-"])[class*="w-full"]:active { scale: 0.985; }
+    :where(a[class*="rounded"][class*="bg-"], a[class*="rounded"][class*="border"]):not(.card-tap, .row-tap, [class*="active:"], [class*="scale-"]):active { scale: 0.98; filter: brightness(0.94); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :where(button, [role="button"], a):active { scale: none !important; }
   }
 }
+
+/* ───────────────────────── "working on it" feedback (see src/components/Feedback.tsx)
+   A form button shows a small spinner and stops answering the moment it is pressed, until the server is done. */
+@keyframes rink-spin { to { transform: rotate(360deg); } }
+button[data-working] { pointer-events: none; cursor: progress; opacity: 0.8; }
+button[data-working]::before {
+  content: ""; flex: none; display: inline-block; width: 1em; height: 1em; margin-right: 0.5em;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 9999px; animation: rink-spin 0.7s linear infinite;
+}
+button[data-working]:has(> svg:only-child)::before { margin-right: 0; }
+@media (prefers-reduced-motion: reduce) { button[data-working]::before { animation-duration: 1.6s; } }
 
 /* ───────────────────────── moving cards in the page editor (Figma B · "Drag to rearrange") */
 .edit-canvas [data-card], .edit-canvas [data-icon] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
