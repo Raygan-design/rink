@@ -194,15 +194,8 @@ function SignupInner({ claim, host, onReset, children }: { claim?: string; host:
 }
 
 export function ForgotForm() {
-  const [by, setBy] = useState<"email" | "phone">("email");
-  return (
-    <div className="space-y-4">
-      {by === "email" ? <ForgotByEmail /> : <ForgotByPhone />}
-      <button type="button" onClick={() => setBy(by === "email" ? "phone" : "email")} className="mx-auto flex min-h-11 items-center text-sm font-semibold text-accent hover:underline">
-        {by === "email" ? "Use my phone number instead" : "Use my email instead"}
-      </button>
-    </div>
-  );
+  // texting a code is switched off for now (it costs money per text); ForgotByPhone stays in the code for later
+  return <ForgotByEmail />;
 }
 
 function ForgotByEmail() {
