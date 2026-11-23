@@ -8,6 +8,8 @@ import { clicksThisMonth, getPlan, PLAN_LIMITS, PLAN_NAME } from "@/lib/plan-lim
 import { themeName } from "@/lib/presets";
 import { loadEvents } from "@/lib/queries";
 import { requirePage } from "@/lib/session";
+import { hostOf } from "@/lib/utils";
+import { loadPageStats, loadPlaces, viewerTimeZone } from "@/lib/stats-load";
 import { DEFAULT_THEME, type BlockRow } from "@/lib/types";
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
@@ -22,6 +24,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
     supabase.from("clicks").select("id", { count: "exact", head: true }).limit(1),
     loadInvoicing(supabase),
   ]);
+  // exact totals from the database (null until migration 0012 is run: Home then counts from the recent rows)
+  const tz = await viewerTimeZone();
+  const [week, month, places] = await Promise.all([loadPageStats(supabase, page.id, 7, tz), loadPageStats(supabase, page.id, 30, tz), loadPlaces(supabase, page.id)]);
   const summary = invoicing.notice ? null : summarize(invoicing.invoices, mainCurrency(invoicing.invoices, page.billing));
   const m = homeMoney(summary);
   const blocks = (blockData ?? []) as unknown as BlockRow[];
@@ -40,6 +45,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
     everClicked: (everClicked ?? 0) > 0, avatar: Boolean(page.avatar_url),
     themed: page.theme.bg !== DEFAULT_THEME.bg || page.theme.font !== DEFAULT_THEME.font,
     smartRules: (page.smart_rules ?? []).length, themeLabel: themeName(page.theme),
+    stats: week && month ? { week, month, places, cards: new Map((blockData ?? []).filter((b) => b.link_id).map((b) => [b.link_id as string, { title: ((b.link as { title?: string; destination?: string } | null)?.title) || hostOf(((b.link as { destination?: string } | null)?.destination) ?? "") || "A card" }])) } : undefined,
   });
   // right after sign-up: "You are live" opens over Home (Figma E4), every step optional
   const steps: WelcomeStep[] = [

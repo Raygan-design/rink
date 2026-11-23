@@ -13,13 +13,15 @@ const unit = (what: string, n: number) => `${fmtNumber(n)} ${n === 1 ? what : wh
 /** Bars for the days of the week (best one in full orange). Hover or tap a bar for its number. */
 export function BestDay({ extra, what }: { extra: StatsExtra; what: string }) {
   const best = extra.bestDay;
+  const has = extra.weekdays.some((n) => n > 0);
   return (
     <Panel title="Best day" aside={`when people ${what}`}>
-      {!best ? <p className="py-6 text-[13px] text-muted">Nothing yet.</p> : (
+      {!has ? <p className="py-6 text-[13px] text-muted">Nothing yet.</p> : (
         <>
-          <Columns height={140} gap={10} maxBar={34} active={best.index}
+          <Columns height={140} gap={10} maxBar={34} active={best?.index}
             items={extra.weekdays.map((n, i) => ({ label: DAYS[i], value: n, tip: `${FULL[i]} · ${unit(what, n)}` }))} />
-          <p className="text-[13px] text-[#535862]">{best.label} is the best day: {fmtNumber(best.n)}.</p>
+          {/* a best day from a handful of visits is just chance, so we wait for enough */}
+          <p className="text-[13px] text-[#535862]">{best ? `${best.label} is the best day: ${fmtNumber(best.n)}.` : `Your best day shows once there are about 20 ${what}s.`}</p>
         </>
       )}
     </Panel>
@@ -31,14 +33,15 @@ const hourName = (h: number) => `${h % 12 === 0 ? 12 : h % 12} ${h < 12 ? "am" :
 /** Bars for the 24 hours of the day, in your time. Hover or tap a bar for its number. */
 export function BestTime({ extra, what }: { extra: StatsExtra; what: string }) {
   const best = extra.bestHour;
+  const has = extra.hours.some((n) => n > 0);
   const tick = (h: number) => (h % 6 === 0 ? (h === 0 ? "12a" : h < 12 ? `${h}a` : h === 12 ? "12p" : `${h - 12}p`) : "");
   return (
     <Panel title="Best time" aside="hour of the day, your time">
-      {!best ? <p className="py-6 text-[13px] text-muted">Nothing yet.</p> : (
+      {!has ? <p className="py-6 text-[13px] text-muted">Nothing yet.</p> : (
         <>
-          <Columns height={140} gap={3} radius={3} active={best.index}
+          <Columns height={140} gap={3} radius={3} active={best?.index}
             items={extra.hours.map((n, h) => ({ label: tick(h), value: n, tip: `${hourName(h)} · ${unit(what, n)}` }))} />
-          <p className="text-[13px] text-[#535862]">Most {what}s come around {best.label}.</p>
+          <p className="text-[13px] text-[#535862]">{best ? `Most ${what}s come around ${best.label}.` : `Your best time shows once there are about 20 ${what}s.`}</p>
         </>
       )}
     </Panel>

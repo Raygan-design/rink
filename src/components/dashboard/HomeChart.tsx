@@ -42,8 +42,8 @@ export function HomeChart({ days }: { days: DayPoint[] }) {
         </div>
       </div>
       <div className="flex items-center gap-3.5 text-xs font-medium text-muted">
-        <span className="flex items-center gap-1.5"><i className="block h-2 w-2 rounded-full bg-accent" /> Visits</span>
-        <span className="flex items-center gap-1.5"><i className="block h-2 w-2 rounded-full bg-ink" /> Taps</span>
+        <span className="flex items-center gap-1.5" title="Someone opens your page"><i className="block h-2 w-2 rounded-full bg-accent" /> Visits</span>
+        <span className="flex items-center gap-1.5" title="Someone taps a card on your page"><i className="block h-2 w-2 rounded-full bg-ink" /> Taps</span>
       </div>
       <div className="relative min-h-[120px] flex-1">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-x-0 top-0 h-[calc(100%-20px)] w-full overflow-visible" aria-hidden

@@ -16,12 +16,13 @@ export default function Privacy() {
           <li>If you sign in with Google, the name and email Google shares with us.</li>
         </ul> },
         { title: "What we collect about visitors", body: <>
-          <p>When someone taps one of your short links, we record the time, the country and city their network points to, their device, browser and operating system, and the site they came from.</p>
-          <p>We do not store the IP address. To count unique visitors we turn the IP address and browser details into a one-way code that changes every day, so a person cannot be followed from one day to the next or identified from it.</p>
-          <p>You see this as analytics for your own links. Visits to your page itself are not counted.</p>
+          <p>When someone opens your page, taps one of your cards or opens one of your short links, we record the time, the country and city their network points to, their device, browser and operating system, the site or app they came from, and whether they came from a link or from a scanned QR code.</p>
+          <p>We do not store the IP address. To count people we turn the IP address and browser details into a one-way code that changes every day, so a person cannot be followed from one day to the next or identified from it.</p>
+          <p>We do not count robots, link previews (like the small picture a chat app makes when a link is pasted) or your own visits while you are signed in. You see all of this as analytics for your own page and links, and you can download it as a spreadsheet on plans that include it.</p>
         </> },
         { title: "Cookies", body: <ul className="list-disc space-y-1 pl-5">
           <li>A sign-in cookie that keeps you logged in.</li>
+          <li>A small cookie in your own browser that remembers your time zone, so your charts start each day at your midnight. It holds nothing else.</li>
           <li>A small cookie on a visitor&apos;s browser that remembers they have seen a page, so a creator&apos;s Smart page can welcome them back. It holds no personal details.</li>
         </ul> },
         { title: "Who helps us run Rink", body: <>
@@ -33,7 +34,7 @@ export default function Privacy() {
           </ul>
           <p>We do not share your data with anyone else, unless the law makes us.</p>
         </> },
-        { title: "How long we keep it", body: <p>We keep your account and page for as long as you have them. When you ask us to close your account, we delete your page, links and click history.</p> },
+        { title: "How long we keep it", body: <p>We keep your account, your page and the visit and click history for as long as you have your account. When you ask us to close your account, we delete your page, links and that history.</p> },
         { title: "Your choices", body: <p>You can ask to see, fix or delete the data we hold about you at any time. Write to <a className="font-semibold text-ink underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> from the email on your account and we will reply.</p> },
         { title: "Children", body: <p>Rink is not meant for children too young to agree to these terms where they live. If you think a child has signed up, tell us and we will remove the account.</p> },
         { title: "Changes", body: <p>If we change how we use data in an important way, we will tell you before it starts.</p> },

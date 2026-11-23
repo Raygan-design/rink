@@ -83,7 +83,13 @@ export function sourceFromReferrer(ref: string | null): string | null {
 }
 
 /** Everything we keep about a visit. We never store the IP address itself. */
-export function requestMeta(h: { get(name: string): string | null }, bioTag?: string | null, via?: string | null): Meta {
+/**
+ * The place a visit came from, handed on from the page to the taps on it (?r=Instagram). A tap's own referrer is
+ * our own page, which says nothing, so without this every tap would read "direct". Only plain names are accepted.
+ */
+export const cleanSource = (v: string | null | undefined) => (v && /^[A-Za-z0-9][A-Za-z0-9.\- ]{0,38}$/.test(v) ? v : null);
+
+export function requestMeta(h: { get(name: string): string | null }, bioTag?: string | null, via?: string | null, visitSource?: string | null): Meta {
   const ua = h.get("user-agent") ?? "";
   const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "0.0.0.0";
   const day = new Date().toISOString().slice(0, 10);
@@ -95,7 +101,7 @@ export function requestMeta(h: { get(name: string): string | null }, bioTag?: st
     country: h.get("x-vercel-ip-country"),
     city: cityName,
     ...parseUA(ua),
-    referrer: sourceFromReferrer(h.get("referer")),
+    referrer: sourceFromReferrer(h.get("referer")) ?? cleanSource(visitSource),
     bio_tag: bioTag && /^[a-z0-9_-]{1,20}$/.test(bioTag) ? bioTag : null,
     visitor_hash: visitorId(ip, ua, day),
     via: via === "qr" ? "qr" : "link",

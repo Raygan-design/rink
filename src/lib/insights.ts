@@ -34,6 +34,8 @@ export interface StatsExtra {
   lifetime: { total: number; views?: number; taps?: number; rate: number | null; qr: number; link?: number };
   hours: number[];
   weekdays: number[];
+  /** enough visits or clicks for "best day" and "best time" to mean something */
+  enough?: boolean;
   bestDay: { label: string; n: number; index: number } | null;
   bestHour: { label: string; n: number; index: number } | null;
   cities: CountRow[];
@@ -126,6 +128,8 @@ export interface InsightsData {
   views: number;
   taps: number;
   people: number;
+  /** people who tapped a card, out of people who visited, in % (null when nobody visited) */
+  rate?: number | null;
   /** against the period before: % for views and taps, points for the tap rate; null when there's nothing to compare */
   change?: { views: number | null; taps: number | null; rate: number | null };
   days: DayCount[];

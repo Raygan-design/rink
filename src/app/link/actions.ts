@@ -6,6 +6,7 @@ import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { verifyPassword } from "@/lib/password";
 import { isBlockedDomain } from "@/lib/safe-url";
 import { countsAsVisit, logClick, requestMeta } from "@/lib/track";
+import { isOwnVisit } from "@/lib/visitor";
 import type { LinkRow } from "@/lib/types";
 
 export async function unlockLink(formData: FormData) {
@@ -13,6 +14,7 @@ export async function unlockLink(formData: FormData) {
   const password = String(formData.get("password") ?? "");
   const tag = String(formData.get("tag") ?? "") || null;
   const via = String(formData.get("via") ?? "") || null;
+  const src = String(formData.get("src") ?? "") || null;
   if (!hasAdmin() || !slug) redirect("/link/not-found");
 
   const { data } = await createAdmin().from("links").select("*").eq("slug", slug).maybeSingle();
@@ -24,9 +26,9 @@ export async function unlockLink(formData: FormData) {
   if (link.expires_at && new Date(link.expires_at).getTime() < Date.now()) redirect("/link/expired");
   if (await isBlockedDomain(link.destination)) redirect("/link/blocked");
   if (!link.password_hash || !verifyPassword(password, link.password_hash)) {
-    redirect(`/link/locked/${slug}?error=1${tag ? `&t=${encodeURIComponent(tag)}` : ""}${via ? `&s=${encodeURIComponent(via)}` : ""}`);
+    redirect(`/link/locked/${slug}?error=1${tag ? `&t=${encodeURIComponent(tag)}` : ""}${via ? `&s=${encodeURIComponent(via)}` : ""}${src ? `&r=${encodeURIComponent(src)}` : ""}`);
   }
   const h = await headers();
-  if (countsAsVisit(h, "POST")) await logClick(link.id, requestMeta(h, tag, via), link.owner);
+  if (countsAsVisit(h, "POST") && !(await isOwnVisit(link.owner))) await logClick(link.id, requestMeta(h, tag, via, src), link.owner);
   redirect(link.destination);
 }

@@ -1,0 +1,181 @@
+// @vitest-environment node
+import { readFileSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+import { NextRequest } from "next/server";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * Tracking from end to end: real requests go through the real short-link route and the real counting code into a
+ * real Postgres (an in-memory one) with the real migrations, then the reporting functions are read back.
+ * Only the web host (Vercel/Supabase) is replaced by stand-ins.
+ */
+
+const pending: Promise<unknown>[] = [];
+vi.mock("next/server", async (orig) => {
+  const m = await orig<typeof import("next/server")>();
+  return { ...m, after: (fn: () => unknown) => { pending.push(Promise.resolve().then(fn)); } };
+});
+vi.mock("@/lib/safe-url", () => ({ isBlockedDomain: async () => false }));
+let asOwner = false;
+vi.mock("@/lib/visitor", () => ({ isOwnVisit: async () => asOwner }));
+
+let db: PGlite;
+let monthUsed = 0;
+vi.mock("@/lib/supabase/admin", () => ({
+  hasAdmin: () => true,
+  createAdmin: () => ({
+    rpc: async (fn: string, args: Record<string, unknown>) => {
+      if (fn === "clicks_this_month") return { data: monthUsed, error: null };
+      const keys = Object.keys(args);
+      try {
+        const r = await db.query(`select ${fn}(${keys.map((k, i) => `${k} => $${i + 1}`).join(", ")}) as r`, keys.map((k) => args[k]));
+        return { data: (r.rows[0] as { r: unknown }).r, error: null };
+      } catch (e) { return { data: null, error: { message: (e as Error).message, code: "XX000" } }; }
+    },
+    from: (table: string) => ({
+      select: () => ({
+        eq: (_col: string, val: string) => ({
+          maybeSingle: async () => {
+            if (table === "accounts") return { data: { plan: "free" }, error: null };
+            const r = await db.query("select * from links where slug = $1", [val]);
+            return { data: r.rows[0] ?? null, error: null };
+          },
+        }),
+      }),
+    }),
+  }),
+}));
+
+const PHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
+const DESKTOP = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
+const OWNER = "owner-signed-in";
+let LINK = "", PAGE = "";
+
+beforeAll(async () => {
+  db = new PGlite();
+  await db.exec(`
+    create role anon; create role authenticated; create role service_role;
+    create table links(id uuid primary key default gen_random_uuid(), owner text, slug text unique, destination text, active boolean default true, locked boolean default false, disabled_reason text, expires_at timestamptz, password_hash text, title text);
+    create table pages(id uuid primary key default gen_random_uuid(), owner text);
+    create table blocks(id uuid primary key default gen_random_uuid(), page_id uuid references pages(id), link_id uuid references links(id));
+    create table clicks(id bigint generated always as identity primary key, link_id uuid not null references links(id) on delete cascade, ts timestamptz not null default now(), country text, city text, device text, browser text, os text, referrer text, bio_tag text, visitor_hash text);
+    create table page_views(id bigint generated always as identity primary key, page_id uuid not null references pages(id) on delete cascade, ts timestamptz not null default now(), country text, city text, device text, browser text, os text, referrer text, bio_tag text, visitor_hash text);
+  `);
+  await db.exec(readFileSync("supabase/migrations/0012_analytics.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/0013_analytics_tuning.sql", "utf8"));
+  LINK = (await db.query("insert into links(owner, slug, destination) values ($1,'dec','https://example.com/dec') returning id", [OWNER])).rows[0] as never as string;
+  LINK = (LINK as unknown as { id: string }).id;
+  PAGE = ((await db.query("insert into pages(owner) values ($1) returning id", [OWNER])).rows[0] as { id: string }).id;
+  await db.query("insert into blocks(page_id, link_id) values ($1,$2)", [PAGE, LINK]);
+});
+afterAll(async () => { await db.close(); });
+beforeEach(async () => { await db.exec("delete from clicks; delete from page_views;"); monthUsed = 0; asOwner = false; pending.length = 0; });
+
+async function click(path: string, o: { ip?: string; ua?: string; method?: string; headers?: Record<string, string> } = {}) {
+  const { GET } = await import("@/app/l/[slug]/route");
+  const slug = path.split("?")[0].split("/").pop()!;
+  const req = new NextRequest(`https://rinkbio.com${path}`, { method: o.method ?? "GET", headers: { "user-agent": o.ua ?? PHONE, "x-forwarded-for": o.ip ?? "41.0.0.1", "x-vercel-ip-country": "GH", "x-vercel-ip-city": "Accra", ...(o.headers ?? {}) } });
+  const res = await GET(req, { params: Promise.resolve({ slug }) });
+  await Promise.all(pending.splice(0));
+  return res;
+}
+const rows = async () => (await db.query("select * from clicks order by id")).rows as Record<string, unknown>[];
+
+describe("a click on a short link", () => {
+  it("sends the person on and counts it once, with where and how", async () => {
+    const r = await click("/l/dec");
+    expect(r.status).toBe(302);
+    expect(r.headers.get("location")).toBe("https://example.com/dec");
+    const [c] = await rows();
+    expect(c).toMatchObject({ country: "GH", city: "Accra", device: "mobile", os: "iOS", browser: "Safari", referrer: null, bio_tag: null });
+  });
+  it("counts a double tap once, and another person separately", async () => {
+    await click("/l/dec"); await click("/l/dec");
+    expect(await rows()).toHaveLength(1);
+    await click("/l/dec", { ip: "41.0.0.2" });
+    expect(await rows()).toHaveLength(2);
+  });
+  it("still opens the link for robots, previews, prefetches and HEAD requests, but does not count them", async () => {
+    for (const o of [{ ua: "WhatsApp/2.23.20.0 A" }, { ua: "Slackbot-LinkExpanding 1.0" }, { ua: "Googlebot/2.1" }, { method: "HEAD" }, { headers: { purpose: "prefetch" } }, { ua: "" }]) {
+      const r = await click("/l/dec", { ip: "41.9.9." + Math.floor(Math.random() * 200), ...o });
+      expect(r.status).toBe(302);
+    }
+    expect(await rows()).toHaveLength(0);
+  });
+  it("does not count the owner testing their own link", async () => {
+    asOwner = true;
+    const r = await click("/l/dec", { ip: "41.7.7.7" });
+    expect(r.status).toBe(302);
+    expect(await rows()).toHaveLength(0);
+  });
+  it("marks a scan of the printed QR code as a QR scan", async () => {
+    await click("/l/dec?s=qr", { ip: "41.0.0.3" });
+    expect((await rows())[0]).toMatchObject({ bio_tag: null });
+    const v = (await db.query("select via from clicks")).rows[0] as { via: string };
+    expect(v.via).toBe("qr");
+  });
+  it("keeps the tag of a bio link", async () => {
+    await click("/l/dec?t=ig", { ip: "41.0.0.4" });
+    expect((await rows())[0]).toMatchObject({ bio_tag: "ig" });
+  });
+  it("credits a card tap to where the visit came from, not to our own page", async () => {
+    await click("/l/dec?r=Instagram", { ip: "41.0.0.5", headers: { referer: "https://rinkbio.com/zuribloom" } });
+    expect((await rows())[0]).toMatchObject({ referrer: "Instagram" });
+  });
+  it("never lets a made-up source in", async () => {
+    await click("/l/dec?r=%3Cscript%3E", { ip: "41.0.0.6", headers: { referer: "https://rinkbio.com/zuribloom" } });
+    expect((await rows())[0]).toMatchObject({ referrer: null });
+    await click("/l/dec?r=Instagram", { ip: "41.0.0.7", headers: { referer: "https://t.co/abc" } }); // a real referrer wins
+    expect((await rows())[1]).toMatchObject({ referrer: "X" });
+  });
+  it("stops counting (but still opens) when the month's allowance is used up", async () => {
+    monthUsed = 1000;
+    const r = await click("/l/dec", { ip: "41.0.0.8" });
+    expect(r.status).toBe(302);
+    expect(await rows()).toHaveLength(0);
+  });
+  it("keeps a flood from one visitor in check", async () => {
+    await db.query("insert into clicks(link_id, visitor_hash, ts) select $1, 'x', now() - interval '20 minutes' from generate_series(1, 300)", [LINK]);
+    const before = (await rows()).length;
+    // a visitor with 300 counted clicks this hour gets no more
+    const { rows: h } = await db.query("select record_click($1,'GH','Accra','mobile','Chrome','Android',null,null,'x','link') r", [LINK]);
+    expect((h[0] as { r: boolean }).r).toBe(false);
+    expect((await rows()).length).toBe(before);
+  });
+});
+
+describe("a page view", () => {
+  it("counts once for a refresh, not for the same person twice in a row", async () => {
+    const { logView, requestMeta } = await import("@/lib/track");
+    const h = { get: (k: string) => ({ "user-agent": PHONE, "x-forwarded-for": "41.0.0.9", "x-vercel-ip-country": "NG" } as Record<string, string>)[k.toLowerCase()] ?? null };
+    await logView(PAGE, requestMeta(h, null, null)); await logView(PAGE, requestMeta(h, null, null));
+    expect(((await db.query("select count(*)::int n from page_views")).rows[0] as { n: number }).n).toBe(1);
+  });
+});
+
+describe("the numbers read back out", () => {
+  it("add up to what was counted, in the right places", async () => {
+    await click("/l/dec", { ip: "41.1.0.1" });
+    await click("/l/dec?t=ig", { ip: "41.1.0.2", ua: DESKTOP });
+    await click("/l/dec?s=qr", { ip: "41.1.0.3" });
+    await click("/l/dec?r=Instagram", { ip: "41.1.0.4", headers: { referer: "https://rinkbio.com/zuribloom" } });
+    const { logView, requestMeta } = await import("@/lib/track");
+    for (const ip of ["41.1.1.1", "41.1.1.2", "41.1.1.3"]) {
+      await logView(PAGE, requestMeta({ get: (k: string) => ({ "user-agent": PHONE, "x-forwarded-for": ip, "x-vercel-ip-country": "GH" } as Record<string, string>)[k.toLowerCase()] ?? null }, null, null));
+    }
+    const link = ((await db.query("select link_stats($1, 7, 'Africa/Accra') r", [LINK])).rows[0] as { r: Record<string, unknown> }).r as { clicks: number; qr: number; days: { n: number }[]; sources: { tag: string | null; referrer: string | null; via: string; n: number }[]; devices: { label: string; n: number }[]; today: number };
+    expect(link.clicks).toBe(4);
+    expect(link.qr).toBe(1);
+    expect(link.today).toBe(4);
+    expect(link.days.reduce((s, d) => s + d.n, 0)).toBe(4);
+    expect(link.sources.find((s) => s.tag === "ig")!.n).toBe(1);
+    expect(link.sources.find((s) => s.referrer === "Instagram")!.n).toBe(1);
+    expect(link.sources.find((s) => s.via === "qr")!.n).toBe(1);
+    expect(link.devices.find((d) => d.label === "mobile")!.n).toBe(3);
+    const page = ((await db.query("select page_stats($1, 7, 'Africa/Accra') r", [PAGE])).rows[0] as { r: Record<string, number> }).r;
+    expect(page.views).toBe(3);
+    expect(page.taps).toBe(4); // the link is a card on this page
+    expect(page.people).toBeGreaterThan(0);
+    expect(page.tappers).toBeGreaterThan(0);
+  });
+});

@@ -2,6 +2,7 @@ import { after, NextResponse, type NextRequest } from "next/server";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { isBlockedDomain } from "@/lib/safe-url";
 import { countsAsVisit, logClick, requestMeta } from "@/lib/track";
+import { isOwnVisit } from "@/lib/visitor";
 import type { LinkRow } from "@/lib/types";
 
 /**
@@ -27,16 +28,20 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
 
   const tag = req.nextUrl.searchParams.get("t");
   const via = req.nextUrl.searchParams.get("s");
+  // where the visit that led to this tap came from (the page hands it on)
+  const src = req.nextUrl.searchParams.get("r");
   if (link.password_hash) {
     const url = new URL(`/link/locked/${link.slug}`, req.url);
     if (tag) url.searchParams.set("t", tag);
     if (via) url.searchParams.set("s", via);
+    if (src) url.searchParams.set("r", src);
     return NextResponse.redirect(url);
   }
 
   // robots, link previews and browsers guessing ahead are sent on but not counted
-  if (countsAsVisit(req.headers, req.method)) {
-    const meta = requestMeta(req.headers, tag, via);
+  // (and the owner testing their own link is not a click either)
+  if (countsAsVisit(req.headers, req.method) && !(await isOwnVisit(link.owner))) {
+    const meta = requestMeta(req.headers, tag, via, src);
     after(() => logClick(link.id, meta, link.owner));
   }
   return NextResponse.redirect(link.destination, { status: 302, headers: { "Cache-Control": "no-store" } });

@@ -11,7 +11,9 @@ type Key = "views" | "taps" | "rate" | "people";
  * Insights · Overview (Figma D4): four numbers you can tap, each with how it
  * moved against the period before, and one big chart for whichever is chosen.
  */
-export function Overview({ views, taps, people, change, days, before, initial = "views" }: {
+export function Overview({ views, taps, people, rate: exactRate, change, days, before, initial = "views" }: {
+  /** the exact tap rate, when the database has worked it out */
+  rate?: number | null;
   /** which number is chosen when the screen opens (Home's cards link here) */
   initial?: Key;
   views: number; taps: number; people: number;
@@ -21,11 +23,11 @@ export function Overview({ views, taps, people, change, days, before, initial = 
   before: string;
 }) {
   const [on, setOn] = useState<Key>(initial);
-  const rate = views ? Math.min(100, Math.round((taps / views) * 100)) : null;
+  const rate = exactRate !== undefined ? exactRate : views ? Math.min(100, Math.round((taps / views) * 100)) : null;
   const metrics: { key: Key; label: string; value: string; delta: number | null; unit: string; note: string }[] = [
     { key: "views", label: "Page views", value: fmtNumber(views), delta: change?.views ?? null, unit: "%", note: "Times your page was opened" },
-    { key: "taps", label: "Card taps", value: fmtNumber(taps), delta: change?.taps ?? null, unit: "%", note: "Taps on any card" },
-    { key: "rate", label: "Tap rate", value: rate === null ? "—" : `${rate}%`, delta: change?.rate ?? null, unit: " pts", note: "Of 100 visitors, how many tapped" },
+    { key: "taps", label: "Card taps", value: fmtNumber(taps), delta: change?.taps ?? null, unit: "%", note: "Taps on your cards (one visit can have several)" },
+    { key: "rate", label: "Tap rate", value: rate === null ? "—" : `${rate}%`, delta: change?.rate ?? null, unit: " pts", note: "Of 100 visitors, how many tapped a card" },
     { key: "people", label: "People", value: fmtNumber(people), delta: null, unit: "", note: "Each person counted once a day" },
   ];
   const series = days.map((d) => on === "views" ? d.visits : on === "taps" ? d.taps : on === "people" ? (d.people ?? 0) : d.visits ? Math.round((d.taps / d.visits) * 100) : 0);

@@ -12,11 +12,14 @@ describe("shares and changes", () => {
     expect(pctOf(1, 3)).toBe(33);
     expect(pctOf(5, 0)).toBe(0);
   });
-  it("change needs something before to compare with", () => {
+  it("change needs a fair amount before to compare with", () => {
     expect(pctChange(12, 10)).toBe(20);
     expect(pctChange(8, 10)).toBe(-20);
     expect(pctChange(5, 0)).toBe(null);
     expect(pctChange(5, null)).toBe(null);
+    // 1 → 2 is not "+100%": too few to say
+    expect(pctChange(2, 1)).toBe(null);
+    expect(pctChange(9, 9)).toBe(null);
   });
   it("rows past the limit become Other and shares add up", () => {
     const rows = countRows([{ label: "a", n: 50 }, { label: "b", n: 30 }, { label: "c", n: 10 }, { label: "d", n: 6 }, { label: "e", n: 4 }], 100, 3);
@@ -85,11 +88,27 @@ describe("one short link", () => {
     recent: [{ ts: new Date().toISOString(), country: "GH", city: "Accra", device: "mobile", tag: "ig", referrer: null, via: "link" }],
   };
   const d = mapLinkStats(raw, { places, ago: () => "2 min", canExport: false, exportHref: "/x" });
-  it("carries the totals and changes", () => {
+  it("makes no big claims from a handful of clicks", () => {
+    expect(d.change).toBe(null);
+    expect(d.todayChange).toBe(null);
+    expect(d.extra!.bestDay).toBe(null);
+    expect(d.extra!.bestHour).toBe(null);
+    expect(d.extra!.enough).toBe(false);
+    // under 10 clicks there is no one-line summary either
+    expect(mapLinkStats({ ...raw, clicks: 6 }, { places, ago: () => "2 min", canExport: false, exportHref: "/x" }).extra!.line).toBe(null);
+  });
+  it("says it once there is enough", () => {
+    const big: RawLinkStats = { ...raw, clicks: 60, previous: 30, today: 12, yesterday: 10, hours: raw.hours.map((n) => n * 6), weekdays: raw.weekdays.map((n) => n * 6) };
+    const e = mapLinkStats(big, { places, ago: () => "2 min", canExport: true, exportHref: "/x" });
+    expect(e.change).toBe(100);
+    expect(e.todayChange).toBe(20);
+    expect(e.extra!.enough).toBe(true);
+    expect(e.extra!.bestHour).toMatchObject({ label: "8 am" });
+    expect(e.extra!.line).toContain("Most clicks came");
+  });
+  it("carries the totals", () => {
     expect(d.clicks).toBe(10);
-    expect(d.change).toBe(100);
     expect(d.today).toBe(2);
-    expect(d.todayChange).toBe(100);
     expect(d.days).toHaveLength(7);
     expect(d.days[6].label).toBe("Today");
     expect(d.days.reduce((s, x) => s + x.taps, 0)).toBe(10);
@@ -104,7 +123,6 @@ describe("one short link", () => {
   it("splits link clicks from QR scans", () => {
     expect(d.extra!.via).toEqual([{ label: "Link", n: 7, pct: 70 }, { label: "QR code", n: 3, pct: 30 }]);
     expect(d.extra!.lifetime.total).toBe(40);
-    expect(d.extra!.bestHour).toMatchObject({ label: "8 am", n: 6 });
     expect(d.extra!.canExport).toBe(false);
   });
 });
@@ -125,6 +143,11 @@ describe("the bio page", () => {
     expect(d.headline).toBe("In the last 30 days 200 people opened your page and 50 tapped a card.");
     expect(d.top[0]).toMatchObject({ id: "L1", title: "Watch the video", taps: 30 });
     expect(d.top[1].title).toBe("A card");
+  });
+  it("tap rate counts people who tapped, not taps", () => {
+    const withPeople = mapPageStats({ ...raw, tappers: 45, previous_tappers: 30, previous_people: 100 }, { places, cards: new Map(), maxDays: 90, canExport: false, exportHref: "/x" });
+    expect(withPeople.rate).toBe(30); // 45 of 150 people
+    expect(withPeople.change!.rate).toBe(0); // 30 of 100 people before, 45 of 150 now: the same 30%
   });
   it("works out the changes", () => {
     expect(d.change).toEqual({ views: 100, taps: 25, rate: -15 });

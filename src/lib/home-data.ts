@@ -3,6 +3,7 @@ import type { HomeData, HomeMoney } from "@/components/dashboard/HomeScreen";
 import type { Summary } from "@/lib/invoice-summary";
 import { money, moneyCompact } from "@/lib/invoices";
 import { pct, rollup } from "@/lib/analytics";
+import { groupSources, MIN_CHANGE_BASE, type HomeStats } from "@/lib/stats";
 import { PLATFORMS } from "@/lib/presets";
 import type { BlockRow } from "@/lib/types";
 import { compactNumber, countryName, fmtNumber, hostOf, shortAgo } from "@/lib/utils";
@@ -41,6 +42,8 @@ export function homeData(x: {
   allViews: Ev[]; allClicks: Click[]; blocks: BlockRow[]; bios: { platform: string; label: string; tag: string }[];
   url: string; cap: number | null; used: number; planName: string; everClicked: boolean; avatar: boolean; themed: boolean;
   smartRules: number; themeLabel: string; base?: string;
+  /** exact totals from the database (migration 0012); without them Home counts from the recent rows */
+  stats?: HomeStats;
 }): Omit<HomeData, "title" | "url" | "name" | "page" | "blocks" | "money"> {
   const base = x.base ?? "/dashboard";
   const weekAgo = Date.now() - 7 * 86_400_000;
@@ -54,22 +57,35 @@ export function homeData(x: {
   const prevViews = prevWeek(x.allViews), prevClicks = prevWeek(cardClicks);
   const v = rollup(views as never, 7), c = rollup(clicks as never, 7);
 
+  const S = x.stats;
+  // exact numbers when the database has them; otherwise counted from the recent rows
+  const viewsTotal = S ? Number(S.week.views) : v.total, tapsTotal = S ? Number(S.week.taps) : c.total;
+  const prevViewsN = S ? Number(S.week.previous_views) : prevViews, prevTapsN = S ? Number(S.week.previous_taps) : prevClicks;
+
   const srcCounts = new Map<string, number>();
   for (const r of views) if (r.referrer) srcCounts.set(r.referrer, (srcCounts.get(r.referrer) ?? 0) + 1);
-  const top = [...srcCounts.entries()].sort((a, b) => b[1] - a[1])[0];
+  // where visitors come from: your tagged links, QR codes and other apps all count (the same as Insights)
+  const statTop = S ? groupSources(S.week.sources, S.places, "platform").filter((g) => g.label !== "Opened your link directly" && g.label !== "QR code")[0] : undefined;
+  const top = S ? (statTop ? ([statTop.label, statTop.n] as [string, number]) : undefined) : [...srcCounts.entries()].sort((a, b) => b[1] - a[1])[0];
 
   const change = (now: number, before: number): Pick<HomeData["tiles"][number], "delta" | "note"> => {
     if (before <= 0) return { note: now > 0 ? "Your first week" : "No visits yet" };
+    // a handful of visits is too few for a percentage: say the plain numbers
+    if (before < MIN_CHANGE_BASE) return { note: now === before ? `Same as last week (${before})` : `${now > before ? "Up" : "Down"} from ${before} last week` };
     const p = Math.round(((now - before) / before) * 100);
     return { delta: { text: `${p >= 0 ? "+" : ""}${p}%`, good: p >= 0, after: "vs last week" } };
   };
   // the chart: the last 30 days
   const v30 = rollup(x.allViews as never, 30), c30 = rollup(cardClicks as never, 30);
-  const days = v30.byDay.map((dv, i) => ({ label: dv.label.replace(/^(\w+) (\d+)$/, "$2 $1"), visits: dv.count, taps: c30.byDay[i]?.count ?? 0 }));
+  const days = S
+    ? S.month.days.map((d) => ({ label: new Date(d.d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }), visits: Number(d.views), taps: Number(d.taps) }))
+    : v30.byDay.map((dv, i) => ({ label: dv.label.replace(/^(\w+) (\d+)$/, "$2 $1"), visits: dv.count, taps: c30.byDay[i]?.count ?? 0 }));
   // top card this week
   const perCard = new Map<string, number>();
   for (const r of clicks) { const t = r.link?.title || (r.link?.destination ? hostOf(r.link.destination) : ""); if (t) perCard.set(t, (perCard.get(t) ?? 0) + 1); }
-  const topCard = [...perCard.entries()].sort((a, b) => b[1] - a[1])[0];
+  const topCard = S
+    ? (S.week.top_cards[0] ? ([S.cards.get(S.week.top_cards[0].link_id)?.title ?? "A card", Number(S.week.top_cards[0].n)] as [string, number]) : undefined)
+    : [...perCard.entries()].sort((a, b) => b[1] - a[1])[0];
 
   const igTag = PLATFORMS.find((p) => p.key === "instagram")?.tag ?? "ig";
   const steps: HomeData["steps"] = [
@@ -82,7 +98,7 @@ export function homeData(x: {
 
   const firstIsVideo = x.blocks[0] && (x.blocks[0].kind === "video" || /youtu|tiktok|vimeo/.test(x.blocks[0].link?.destination ?? ""));
   const idea = x.smartRules === 0 && top
-    ? { title: `${pct(top[1], Math.max(1, v.total))}% of your visitors come from ${top[0]}. Greet them and pin your newest ${firstIsVideo ? "video" : "card"}.`, cta: "Set it up in 2 taps", href: `${base}/editor?mode=smart` }
+    ? { title: `${pct(top[1], Math.max(1, viewsTotal))}% of your visitors come from ${top[0]}. Greet them and pin your newest ${firstIsVideo ? "video" : "card"}.`, cta: "Set it up in 2 taps", href: `${base}/editor?mode=smart` }
     : x.smartRules === 0
       ? { title: "Show different things to different visitors, like a hello for TikTok fans.", cta: "Try Smart", href: `${base}/editor?mode=smart` }
       : !x.blocks.some((b) => b.kind === "now")
@@ -93,12 +109,12 @@ export function homeData(x: {
     planChip: x.cap !== null ? `${x.planName} · ${fmtNumber(x.used)} of ${fmtNumber(x.cap)} clicks this month` : null,
     cardsLine: `${x.blocks.length} ${x.blocks.length === 1 ? "card" : "cards"} · ${x.themeLabel} look`,
     topCard: topCard ? `${topCard[0]} · ${fmtNumber(topCard[1])}` : null,
-    topPlace: top ? `${top[0]} · ${pct(top[1], Math.max(1, v.total))}%` : null,
+    topPlace: top ? `${top[0]} · ${pct(top[1], Math.max(1, viewsTotal))}%` : null,
     days,
     steps,
     tiles: [
-      { label: "Page views", value: compactNumber(v.total), full: fmtNumber(v.total), ...change(views.length, prevViews) },
-      { label: "Card taps", value: compactNumber(c.total), full: fmtNumber(c.total), ...change(clicks.length, prevClicks) },
+      { label: "Page views", value: compactNumber(viewsTotal), full: fmtNumber(viewsTotal), ...change(viewsTotal, prevViewsN) },
+      { label: "Card taps", value: compactNumber(tapsTotal), full: fmtNumber(tapsTotal), ...change(tapsTotal, prevTapsN) },
     ],
     clicks: feed.slice(0, 5).map((r) => ({
       title: r.link?.title || (r.link?.destination ? hostOf(r.link.destination) : "A link"),

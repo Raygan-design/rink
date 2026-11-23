@@ -6,6 +6,7 @@ import { CopyBtn } from "@/components/dashboard/CopyBtn";
 import { Illustration } from "@/components/Illustration";
 import { DashPage } from "@/components/dashboard/DashPage";
 import { Overview } from "@/components/insights/Overview";
+import { Words } from "@/components/insights/Words";
 import { SourcesRing } from "@/components/insights/SourcesRing";
 import { AllTime, BestDay, BestTime, CountPanel, CsvButton } from "@/components/insights/extra";
 import { Panel } from "@/components/insights/parts";
@@ -50,7 +51,9 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show }:
           </section>
         )}
 
-        <Overview initial={show} views={d.views} taps={d.taps} people={d.people} change={d.change} days={d.days} before={words.before} />
+        <Overview initial={show} rate={d.rate} views={d.views} taps={d.taps} people={d.people} change={d.change} days={d.days} before={words.before} />
+
+        <Words open={d.views < 100} />
 
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <TopCards d={d} base={base} q={q} />

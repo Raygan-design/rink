@@ -6,10 +6,10 @@ export default async function Locked({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ error?: string; t?: string; s?: string }>;
+  searchParams: Promise<{ error?: string; t?: string; s?: string; r?: string }>;
 }) {
   const { slug } = await params;
-  const { error, t, s } = await searchParams;
+  const { error, t, s, r } = await searchParams;
   return (
     <main className="grid min-h-dvh place-items-center px-6">
       <form action={unlockLink} className="w-full max-w-sm rounded-3xl border border-line bg-surface p-7 text-center">
@@ -19,6 +19,7 @@ export default async function Locked({
         <input type="hidden" name="slug" value={slug} />
         <input type="hidden" name="tag" value={t ?? ""} />
         <input type="hidden" name="via" value={s ?? ""} />
+        <input type="hidden" name="src" value={r ?? ""} />
         <input
           name="password" type="password" required autoFocus placeholder="Password"
           className={`mt-5 w-full rounded-xl border bg-app px-4 py-3 text-sm ${error ? "border-danger" : "border-line"}`}

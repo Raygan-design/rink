@@ -74,7 +74,7 @@ export interface HomeData {
 /** The four numbers before there is anything to count: a soft dash, and when it will fill up. */
 const FIRST_TILES = [
   ["Page views", "Fills up when people open your page"],
-  ["Card taps", "Counts every tap on your cards"],
+  ["Card taps", "Every tap on a card of your page"],
   ["Money in this month", "Shows when you mark an invoice paid"],
   ["Waiting to be paid", "Invoices you sent that are still open"],
 ] as const;
@@ -89,8 +89,8 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
   const inv = `${base}/invoices`;
   // each number opens the screen that explains it
   const tileLink = (label: string) => ({
-    "Page views": { href: `${base}/analytics?show=views`, more: "See visits by day, where they came from and who they are" },
-    "Card taps": { href: `${base}/analytics?show=taps`, more: "See which cards get tapped and where from" },
+    "Page views": { href: `${base}/analytics?show=views`, more: "Page views: how many times your page was opened. See them by day, where from and who" },
+    "Card taps": { href: `${base}/analytics?show=taps`, more: "Card taps: taps on the cards on your page. One visit can have several. See which cards and where from" },
     "Money in this month": { href: inv, more: "See every invoice and payment" },
     "Waiting to be paid": { href: inv, more: "See which invoices are waiting or late" },
   } as Record<string, { href: string; more: string } | undefined>)[label];

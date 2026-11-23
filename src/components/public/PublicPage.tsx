@@ -21,6 +21,8 @@ interface Props {
   blocks: BlockRow[];
   /** bio link tag, forwarded to short links so clicks can be attributed to it */
   tag?: string;
+  /** where this visit came from, handed on to the taps (?r=Instagram, ?s=qr) so a tap is credited to the same source */
+  visit?: { source: string | null; via: "link" | "qr" };
   /** inside the dashboard: nothing is clickable */
   preview?: boolean;
   /** Smart page: a note for this visitor, shown above the links */
@@ -54,8 +56,15 @@ export function isLive(b: BlockRow, now = Date.now()) {
   return true;
 }
 
-function hrefFor(b: BlockRow, tag?: string): string | null {
-  if (b.link) return `/l/${b.link.slug}${tag ? `?t=${tag}` : ""}`;
+function hrefFor(b: BlockRow, tag?: string, visit?: Props["visit"]): string | null {
+  if (b.link) {
+    const q = new URLSearchParams();
+    if (tag) q.set("t", tag);
+    if (visit?.source) q.set("r", visit.source);
+    if (visit?.via === "qr") q.set("s", "qr");
+    const qs = q.toString();
+    return `/l/${b.link.slug}${qs ? `?${qs}` : ""}`;
+  }
   if (b.kind === "whatsapp" && b.data.phone) {
     const text = b.data.message ? `?text=${encodeURIComponent(b.data.message)}` : "";
     return `https://wa.me/${b.data.phone.replace(/\D/g, "")}${text}`;
@@ -83,8 +92,8 @@ function remaining(iso?: string) {
   return `${String(d).padStart(2, "0")}d  ${String(h).padStart(2, "0")}h  ${String(m).padStart(2, "0")}m`;
 }
 
-export function Tile({ b, variant, page, tag, preview, edit, stacked }: {
-  b: BlockRow; variant: Variant; page: Props["page"]; tag?: string; preview?: boolean; edit?: EditMode;
+export function Tile({ b, variant, page, tag, visit, preview, edit, stacked }: {
+  b: BlockRow; variant: Variant; page: Props["page"]; tag?: string; visit?: Props["visit"]; preview?: boolean; edit?: EditMode;
   /** Featured stacks every card across the whole row, whatever its width setting */
   stacked?: boolean;
 }) {
@@ -149,7 +158,7 @@ export function Tile({ b, variant, page, tag, preview, edit, stacked }: {
       </div>
     );
   }
-  const href = hrefFor(b, tag);
+  const href = hrefFor(b, tag, visit);
   const title = b.data.title || b.link?.title || "";
   const sub = b.data.subtitle || (b.link ? hostOf(b.link.destination) : b.data.url ? hostOf(b.data.url) : "");
   const hero = variant === "hero";
@@ -384,7 +393,7 @@ export function pageBackground(t: PageRow["theme"]) {
     : t.bg;
 }
 
-export function PublicPage({ page, blocks, tag, preview, greeting, greetingStyle, edit }: Props) {
+export function PublicPage({ page, blocks, tag, visit, preview, greeting, greetingStyle, edit }: Props) {
   const t = page.theme;
   // the editor shows every card (hidden ones dimmed) in the order it holds them
   const live = edit ? blocks : blocks.filter((b) => isLive(b)).sort((a, b) => a.position - b.position);
@@ -408,17 +417,17 @@ export function PublicPage({ page, blocks, tag, preview, greeting, greetingStyle
   if (page.layout === "bento") {
     content = (
       <div className="grid grid-cols-2 gap-2.5" style={{ gridAutoRows: "minmax(148px, auto)" }}>
-        {live.map((b) => b.kind === "heading" ? renderHeading(b) : <Tile key={b.id} b={b} variant="bento" page={page} tag={tag} preview={preview} edit={edit} />)}
+        {live.map((b) => b.kind === "heading" ? renderHeading(b) : <Tile key={b.id} b={b} variant="bento" page={page} tag={tag} visit={visit} preview={preview} edit={edit} />)}
       </div>
     );
   } else if (page.layout === "featured") {
     const first = live.find((b) => b.kind !== "heading");
     content = (
       <div className="flex flex-col gap-2.5">
-        {first && <Tile b={first} variant="hero" page={page} tag={tag} preview={preview} edit={edit} />}
+        {first && <Tile b={first} variant="hero" page={page} tag={tag} visit={visit} preview={preview} edit={edit} />}
         {live.filter((b) => b !== first).map((b) => b.kind === "heading"
           ? renderHeading(b)
-          : <Tile key={b.id} b={b} variant="list" stacked page={page} tag={tag} preview={preview} edit={edit} />)}
+          : <Tile key={b.id} b={b} variant="list" stacked page={page} tag={tag} visit={visit} preview={preview} edit={edit} />)}
       </div>
     );
   } else {
@@ -426,7 +435,7 @@ export function PublicPage({ page, blocks, tag, preview, greeting, greetingStyle
       <div className="grid grid-cols-2 gap-2.5">
         {live.map((b) => b.kind === "heading"
           ? renderHeading(b)
-          : <Tile key={b.id} b={b} variant="list" page={page} tag={tag} preview={preview} edit={edit} />)}
+          : <Tile key={b.id} b={b} variant="list" page={page} tag={tag} visit={visit} preview={preview} edit={edit} />)}
       </div>
     );
   }

@@ -30,5 +30,5 @@ export default async function Public({ params, searchParams }: { params: Params;
   if (countsAsVisit(h) && !(await isOwnVisit(data.page.owner))) after(() => logView(data.page.id, meta));
   const visitor = await currentVisitor(data.page.id, { ref: q.ref ?? q.utm_source });
   const smart = applyRules(data.page.smart_rules, visitor, data.blocks);
-  return <PublicPage page={data.page} blocks={smart.blocks} greeting={smart.greeting} greetingStyle={smart.greetingStyle} />;
+  return <PublicPage visit={{ source: meta.referrer, via: meta.via }} page={data.page} blocks={smart.blocks} greeting={smart.greeting} greetingStyle={smart.greetingStyle} />;
 }

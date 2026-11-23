@@ -28,6 +28,8 @@ export interface RawLinkStats extends RawCommon {
 export interface RawPageStats extends RawCommon {
   views: number; previous_views: number; taps: number; previous_taps: number; today_views: number;
   lifetime_views: number; lifetime_taps: number; qr_views: number; people: number;
+  /** people who tapped a card, and the earlier period's (migration 0013; missing before it) */
+  tappers?: number; previous_tappers?: number; previous_people?: number;
   days: { d: string; views: number; taps: number; people: number }[];
   top_cards: { link_id: string; n: number }[];
   tap_sources: RawSource[];
@@ -36,11 +38,22 @@ export interface RawPageStats extends RawCommon {
 /** A tagged link or a place: tag → the place's name and the platform it belongs to. */
 export type Places = Map<string, { label: string; platform: string }>;
 
+// ───────────────────────── how much data before we say something
+/** A change in % only means something when there was a fair amount before to compare with (1 → 2 is not "+100%"). */
+export const MIN_CHANGE_BASE = 10;
+/** "Best day", "best time" and "most came from…" need about this many visits or clicks before they are more than chance. */
+export const MIN_FOR_PATTERNS = 20;
+/** The one-line summary needs at least this many. */
+export const MIN_FOR_SUMMARY = 10;
+
+/** What Home needs from the database: this week, this month, your places and your cards. */
+export interface HomeStats { week: RawPageStats; month: RawPageStats; places: Places; cards: Map<string, { title: string }> }
+
 // ───────────────────────── small helpers
 export const pctOf = (n: number, total: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
 
 /** % change against the period before; null when there was nothing before to compare with. */
-export const pctChange = (now: number, before: number | null | undefined) => (before && before > 0 ? Math.round(((now - before) / before) * 100) : null);
+export const pctChange = (now: number, before: number | null | undefined) => (before && before >= MIN_CHANGE_BASE ? Math.round(((now - before) / before) * 100) : null);
 
 const PLATFORM_NAME: Record<string, string> = {
   instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", whatsapp: "WhatsApp", x: "X", linkedin: "LinkedIn",
@@ -127,7 +140,8 @@ const toolRows = (raw: { label: string | null; n: number }[], total: number) => 
 function commonExtra(raw: RawCommon, total: number, o: { canExport: boolean; exportHref: string }) {
   return {
     hours: raw.hours ?? [], weekdays: raw.weekdays ?? [],
-    bestDay: bestWeekday(raw.weekdays ?? []), bestHour: bestHour(raw.hours ?? []),
+    enough: total >= MIN_FOR_PATTERNS,
+    bestDay: total >= MIN_FOR_PATTERNS ? bestWeekday(raw.weekdays ?? []) : null, bestHour: total >= MIN_FOR_PATTERNS ? bestHour(raw.hours ?? []) : null,
     cities: countRows(raw.cities.map((c) => ({ label: placeName(c.city, c.country), n: Number(c.n) })), total, 4),
     browsers: toolRows(raw.browsers, total), systems: toolRows(raw.systems, total),
     canExport: o.canExport, exportHref: o.exportHref, tz: raw.tz,
@@ -147,7 +161,7 @@ export function mapLinkStats(raw: RawLinkStats, ctx: { places: Places; ago: (iso
     lifetime: { total: Number(raw.lifetime), qr: Number(raw.qr), link: Math.max(0, total - Number(raw.qr)), views: undefined, taps: undefined, rate: null },
     qr: Number(raw.qr), via: [{ label: "Link", n: total - Number(raw.qr), pct: pctOf(total - Number(raw.qr), total) }, { label: "QR code", n: Number(raw.qr), pct: pctOf(Number(raw.qr), total) }],
     people: Number(raw.people),
-    line: summaryLine({ sources: how, countries, devices, verb: "Most clicks came" }),
+    line: total >= MIN_FOR_SUMMARY ? summaryLine({ sources: how, countries, devices, verb: "Most clicks came" }) : null,
   };
   return {
     clicks: total,
@@ -168,8 +182,13 @@ export function mapPageStats(raw: RawPageStats, ctx: {
   places: Places; cards: Map<string, { title: string; tile: string | null }>; maxDays: number; canExport: boolean; exportHref: string;
 }): InsightsData {
   const views = Number(raw.views), taps = Number(raw.taps);
-  const rate = views ? Math.min(100, Math.round((taps / views) * 100)) : null;
-  const prevRate = Number(raw.previous_views) ? Math.min(100, Math.round((Number(raw.previous_taps) / Number(raw.previous_views)) * 100)) : null;
+  // tap rate = people who tapped out of people who visited (each person once a day). Before migration 0013 it falls back to taps per view.
+  const exact = typeof raw.tappers === "number";
+  const people = Number(raw.people), prevPeople = Number(raw.previous_people ?? 0);
+  const rate = exact ? (people ? Math.min(100, Math.round((Number(raw.tappers) / people) * 100)) : null)
+    : (views ? Math.min(100, Math.round((taps / views) * 100)) : null);
+  const prevRate = exact ? (prevPeople ? Math.min(100, Math.round((Number(raw.previous_tappers ?? 0) / prevPeople) * 100)) : null)
+    : (Number(raw.previous_views) ? Math.min(100, Math.round((Number(raw.previous_taps) / Number(raw.previous_views)) * 100)) : null);
   const sources = countRows(groupSources(raw.sources, ctx.places, "platform"), views, 4).map((r) => ({ label: r.label, pct: r.pct, n: r.n, tile: r.label === DIRECT || r.label === "QR code" || r.label === "Other" ? null : tileFor(r.label) } as BarRow));
   const tapSources = countRows(groupSources(raw.tap_sources, ctx.places, "platform"), taps, 4);
   const countries = countryRows(raw.countries, views);
@@ -179,7 +198,7 @@ export function mapPageStats(raw: RawPageStats, ctx: {
   const change = { views: pctChange(views, raw.previous_views), taps: pctChange(taps, raw.previous_taps), rate: rate !== null && prevRate !== null ? rate - prevRate : null };
   const has = views + taps > 0;
   const sourceRows = countRows(groupSources(raw.sources, ctx.places, "platform"), views, 4);
-  const line = summaryLine({ sources: sourceRows, countries, devices });
+  const line = views >= MIN_FOR_SUMMARY ? summaryLine({ sources: sourceRows, countries, devices }) : null;
   const parts: string[] = [];
   if (change.views !== null) parts.push(change.views > 0 ? `Up ${change.views}% on ${words.before}.` : change.views < 0 ? `Down ${-change.views}% on ${words.before}.` : `The same as ${words.before}.`);
   if (line) parts.push(line);
@@ -193,7 +212,7 @@ export function mapPageStats(raw: RawPageStats, ctx: {
     range: raw.range, maxDays: ctx.maxDays,
     headline: has ? `${words.now} ${fmtNumber(views)} ${views === 1 ? "person" : "people"} opened your page and ${fmtNumber(taps)} tapped a card.` : null,
     summary: has ? parts.join(" ") || null : null,
-    views, taps, people: Number(raw.people), change,
+    views, taps, people: Number(raw.people), rate, change,
     days: raw.days.map((x, i) => ({ label: dayLabel(x.d, raw.range, i === raw.days.length - 1), visits: Number(x.views), taps: Number(x.taps), people: Number(x.people) })),
     top, sources, countries: countries.map((c) => ({ label: c.label, pct: c.pct, n: c.n, code: c.code })), devices: devices.map((d) => ({ label: d.label, pct: d.pct, n: d.n })),
     extra,

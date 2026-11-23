@@ -1,0 +1,30 @@
+import { ChevronDown } from "lucide-react";
+
+/**
+ * Plain words for the numbers, because "visits" and "taps" are easy to mix up. Open by default while a page is new
+ * (few visits), tucked away once someone has seen it. A native <details>, so it needs no script and works by keyboard.
+ */
+export function Words({ open }: { open?: boolean }) {
+  const rows: [string, string, string][] = [
+    ["Visit", "Someone opens your page.", "1 person opens your page = 1 visit. Opening it again a few seconds later is not a new visit."],
+    ["Tap", "Someone taps a card on your page.", "One visit can have several taps (a video, then WhatsApp), or none at all."],
+    ["Tap rate", "Of the people who visit, how many tap a card.", "Each person is counted once a day, so tapping three cards still counts as one person."],
+    ["People", "Each person counted once a day.", "The same person on two different days counts twice, because we do not follow anyone from day to day."],
+  ];
+  return (
+    <details open={open} className="group rounded-[20px] border border-line bg-surface">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-5 py-3 text-sm font-semibold marker:hidden [&::-webkit-details-marker]:hidden">
+        Visits and taps: what is the difference?
+        <ChevronDown size={16} className="ml-auto text-muted transition group-open:rotate-180" aria-hidden />
+      </summary>
+      <dl className="grid gap-x-8 gap-y-4 border-t border-line px-5 py-4 md:grid-cols-2">
+        {rows.map(([term, short, more]) => (
+          <div key={term}>
+            <dt className="text-[13px] font-semibold">{term} <span className="font-normal text-muted">· {short}</span></dt>
+            <dd className="mt-0.5 text-[13px] leading-5 text-muted">{more}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
