@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ExternalLink, MoreHorizontal, Plus, Search, Trash2 } from "lucide-react";
+import { FloatingMenu } from "@/components/FloatingMenu";
 import { createInvoice, deleteClient } from "@/app/dashboard/invoices/actions";
 import type { ClientStat } from "@/lib/invoice-summary";
 import { cx } from "@/lib/utils";
@@ -11,20 +12,15 @@ import { ClientDot } from "@/components/invoices/ClientDot";
 /** The ••• on each client: open, bill them, or remove them. */
 function ClientMenu({ c, base, demo }: { c: ClientStat; base: string; demo?: boolean }) {
   const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [open]);
+  const box = useRef<HTMLButtonElement>(null);
+  const closeMenu = useCallback(() => setOpen(false), []);
   const item = "flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left md:min-h-0 text-[13px] font-medium hover:bg-app";
   return (
-    <div ref={box} className="relative">
-      <button type="button" onClick={() => setOpen(!open)} aria-label={`More for ${c.name}`} aria-expanded={open}
+    <div className="relative">
+      <button ref={box} type="button" onClick={() => setOpen(!open)} aria-label={`More for ${c.name}`} aria-expanded={open}
         className="hit grid h-7 w-7 place-items-center rounded-lg hover:bg-subtle"><MoreHorizontal size={17} /></button>
-      {open && (
-        <div className="absolute right-0 top-8 z-20 w-52 rounded-xl border border-line bg-surface p-1 shadow-lg">
+      <FloatingMenu anchorRef={box} open={open} onClose={closeMenu} width={208}>
+        <div>
           <Link href={`${base}/clients?c=${c.id}`} scroll={false} onClick={() => setOpen(false)} className={item}><ExternalLink size={15} className="text-muted" /> Open</Link>
           <form action={demo ? undefined : createInvoice}>
             <input type="hidden" name="client_id" value={c.id} />
@@ -35,7 +31,7 @@ function ClientMenu({ c, base, demo }: { c: ClientStat; base: string; demo?: boo
             <button type={demo ? "button" : "submit"} className={cx(item, "text-danger")}><Trash2 size={15} /> Remove client</button>
           </form>
         </div>
-      )}
+      </FloatingMenu>
     </div>
   );
 }

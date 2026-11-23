@@ -1,13 +1,15 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
-import { BarChart3, Copy, Globe, Link2, Lock, MoreHorizontal, Pause, Pencil, Play, Plus, QrCode, Search, Trash2 } from "lucide-react";
+import { BarChart3, Check, Copy, Globe, Link2, Lock, MoreHorizontal, Pause, Pencil, Play, Plus, QrCode, Search, Trash2 } from "lucide-react";
 import { BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
+import { FloatingMenu } from "@/components/FloatingMenu";
 import { checkEnding, createShortLink, deleteLink, renameLink, toggleLink, updateLink } from "@/app/dashboard/actions";
 import { BottomSheet } from "@/components/BottomSheet";
 import { ShareModal } from "@/components/editor/extras";
+import { copyText } from "@/lib/copy";
 import { cx, fmtNumber } from "@/lib/utils";
 
 /**
@@ -104,10 +106,8 @@ function EditLinkDialog({ l, demo, onClose }: { l: LinkItem; demo?: boolean; onC
   );
 }
 
-/** The shorten box. Expiry and password open under it, or show the plan they need. */
-export function CreateLinkForm({ host, protection, demo, sheet, formId }: { host: string; protection: boolean; demo?: boolean; /** inside the phone sheet: no card, stacked, the button is in the sheet's footer (formId) */ sheet?: boolean; formId?: string }) {
-  const [expiry, setExpiry] = useState(false);
-  const [password, setPassword] = useState(false);
+/** The shorten box: a long link, an optional ending of your own, and the Shorten button. */
+export function CreateLinkForm({ host, demo, sheet, formId }: { host: string; protection?: boolean; demo?: boolean; /** inside the phone sheet: no card, stacked, the button is in the sheet's footer (formId) */ sheet?: boolean; formId?: string }) {
   const [ending, setEnding] = useState("");
   // phone sheet: is the ending free? (endings are shared by everyone, so the server checks)
   const [endState, setEndState] = useState<EndState>("idle");
@@ -123,7 +123,6 @@ export function CreateLinkForm({ host, protection, demo, sheet, formId }: { host
     return () => clearTimeout(t);
   }, [ending, sheet, demo]);
   useEffect(() => { slugInput.current?.setCustomValidity(endState === "taken" ? "That ending is taken. Try another." : ""); }, [endState]);
-  const chip = (on: boolean) => cx("inline-flex items-center gap-[5px] rounded-full px-2.5 py-[5px] text-xs font-medium", sheet && "min-h-11 px-3.5", on ? "bg-ink text-white" : "bg-subtle text-muted hover:text-ink", !protection && "cursor-not-allowed hover:text-muted");
   return (
     <form id={formId} action={demo ? undefined : createShortLink}
       onSubmit={sheet ? async (e) => {
@@ -149,22 +148,6 @@ export function CreateLinkForm({ host, protection, demo, sheet, formId }: { host
           <Plus size={16} strokeWidth={2.4} /> Shorten
         </button>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-muted">Options:</span>
-        <button type="button" disabled={!protection} onClick={() => setExpiry((v) => !v)} className={chip(expiry)} title={protection ? undefined : "On the Starter plan and up"}>
-          <Lock size={12} /> Expiry date
-        </button>
-        <button type="button" disabled={!protection} onClick={() => setPassword((v) => !v)} className={chip(password)} title={protection ? undefined : "On the Starter plan and up"}>
-          <Lock size={12} /> Password
-        </button>
-        {!protection && <span className="rounded-full bg-accent-soft px-2 py-[3px] text-xs font-semibold text-[#FF5A36]">Starter</span>}
-      </div>
-      {(expiry || password) && protection && (
-        <div className={cx("grid gap-2.5", !sheet && "md:grid-cols-2")}>
-          {expiry && <label className="block text-xs font-semibold">Turn off on<input name="expires_at" type="datetime-local" className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm font-normal" /></label>}
-          {password && <label className="block text-xs font-semibold">Ask for a password<input name="password" type="password" autoComplete="new-password" className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm font-normal" /></label>}
-        </div>
-      )}
     </form>
   );
 }
@@ -215,13 +198,8 @@ function MoreMenu({ l, base, demo, onQr, onDelete }: { l: LinkItem; base: string
   const [open, setOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [editing, setEditing] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) { setOpen(false); setRenaming(false); } };
-    document.addEventListener("mousedown", away);
-    return () => document.removeEventListener("mousedown", away);
-  }, [open]);
+  const btn = useRef<HTMLButtonElement>(null);
+  const closeMenu = useCallback(() => { setOpen(false); setRenaming(false); }, []);
   const item = "flex w-full items-center gap-2.5 rounded-[9px] px-3 py-2 text-left text-[13px] font-medium hover:bg-app";
   const act = (action: (f: FormData) => Promise<void>, children: React.ReactNode, extra?: Record<string, string>, cls?: string) => demo
     ? <button type="button" className={cx(item, cls)}>{children}</button>
@@ -232,8 +210,8 @@ function MoreMenu({ l, base, demo, onQr, onDelete }: { l: LinkItem; base: string
     ? <button type="button" onClick={() => setSheet(false)} className={cx(row, cls)}>{children}</button>
     : <form action={action}><input type="hidden" name="id" value={l.id} />{Object.entries(extra ?? {}).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}<button className={cx(row, cls)}>{children}</button></form>;
   return (
-    <div ref={box} className="relative">
-      <button type="button" aria-label={`More for ${l.title}`} aria-expanded={open || sheet} onClick={() => (window.matchMedia("(min-width: 768px)").matches ? setOpen((o) => !o) : setSheet(true))} className="grid h-11 w-11 place-items-center rounded-lg text-ink hover:bg-subtle md:h-7 md:w-7"><MoreHorizontal size={17} /></button>
+    <div className="relative">
+      <button ref={btn} type="button" aria-label={`More for ${l.title}`} aria-expanded={open || sheet} onClick={() => (window.matchMedia("(min-width: 768px)").matches ? setOpen((o) => !o) : setSheet(true))} className="grid h-11 w-11 place-items-center rounded-lg text-ink hover:bg-subtle md:h-7 md:w-7"><MoreHorizontal size={17} /></button>
       {sheet && createPortal(
         <BottomSheet title={l.title} sub={`${l.short.replace(/^https?:\/\//, "")} · ${fmtNumber(l.clicks)} ${l.clicks === 1 ? "click" : "clicks"}`} half={440} onClose={() => { setSheet(false); setRenaming(false); }}>
           <div className="flex flex-col px-3 pb-4">
@@ -244,7 +222,7 @@ function MoreMenu({ l, base, demo, onQr, onDelete }: { l: LinkItem; base: string
                 <button className="min-h-12 w-full rounded-xl bg-ink text-[15px] font-semibold text-white">Save name</button>
               </form>
             ) : (<>
-              <button type="button" className={row} onClick={async () => { try { await navigator.clipboard.writeText(l.short); } catch { /* blocked */ } setSheet(false); }}><Copy size={19} className="text-muted" /> Copy link</button>
+              <button type="button" className={row} onClick={async () => { await copyText(l.short); setSheet(false); }}><Copy size={19} className="text-muted" /> Copy link</button>
               <button type="button" className={row} onClick={() => { setSheet(false); onQr(); }}><QrCode size={19} className="text-muted" /> Show QR code</button>
               <Link href={`${base}/analytics/${l.id}`} className={row}><BarChart3 size={19} className="text-muted" /> See who clicked</Link>
               <button type="button" className={row} onClick={() => { setSheet(false); setEditing(true); }}><Pencil size={19} className="text-muted" /> Edit name, ending or link</button>
@@ -256,8 +234,8 @@ function MoreMenu({ l, base, demo, onQr, onDelete }: { l: LinkItem; base: string
         document.body,
       )}
       {editing && <EditLinkDialog l={l} demo={demo} onClose={() => setEditing(false)} />}
-      {open && (
-        <div role="menu" className="absolute right-0 top-full z-30 mt-1 w-52 rounded-[14px] border border-line bg-surface p-1.5 shadow-xl">
+      <FloatingMenu anchorRef={btn} open={open} onClose={closeMenu} width={208}>
+        <div>
           {renaming ? (
             <form action={demo ? undefined : renameLink} className="space-y-2 p-1.5">
               <input type="hidden" name="id" value={l.id} />
@@ -265,7 +243,7 @@ function MoreMenu({ l, base, demo, onQr, onDelete }: { l: LinkItem; base: string
               <button type={demo ? "button" : "submit"} className="w-full rounded-[9px] bg-ink py-2 text-xs font-semibold text-white">Save name</button>
             </form>
           ) : (<>
-            <button type="button" className={item} onClick={async () => { try { await navigator.clipboard.writeText(l.short); } catch { /* blocked */ } setOpen(false); }}><Copy size={15} className="text-muted" /> Copy link</button>
+            <button type="button" className={item} onClick={async () => { await copyText(l.short); setOpen(false); }}><Copy size={15} className="text-muted" /> Copy link</button>
             <button type="button" className={item} onClick={() => { setOpen(false); onQr(); }}><QrCode size={15} className="text-muted" /> QR code</button>
             <Link href={`${base}/analytics/${l.id}`} className={item}><BarChart3 size={15} className="text-muted" /> See insights</Link>
             <button type="button" className={item} onClick={() => setRenaming(true)}><Pencil size={15} className="text-muted" /> Rename</button>
@@ -274,16 +252,17 @@ function MoreMenu({ l, base, demo, onQr, onDelete }: { l: LinkItem; base: string
             <button type="button" className={cx(item, "text-danger")} onClick={() => { setOpen(false); onDelete(); }}><Trash2 size={15} /> Delete</button>
           </>)}
         </div>
-      )}
+      </FloatingMenu>
     </div>
   );
 }
 
-export function LinksList({ links, base = "/dashboard", demo }: { links: LinkItem[]; base?: string; demo?: boolean }) {
+export function LinksList({ links, base = "/dashboard", demo, freshId }: { links: LinkItem[]; base?: string; demo?: boolean; /** the link that was just made: its row is tinted */ freshId?: string }) {
   const [filter, setFilter] = useState<"all" | "page" | "own" | "paused">("all");
   const [q, setQ] = useState("");
   const [qr, setQr] = useState<LinkItem | null>(null);
   const [del, setDel] = useState<LinkItem | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   useEffect(() => {
     if (!del) return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setDel(null); };
@@ -326,14 +305,14 @@ export function LinksList({ links, base = "/dashboard", demo }: { links: LinkIte
                 <span className="text-muted">{l.onPage ? "One for each card. Change them from Page." : "For flyers, stories and anywhere else."}</span>
               </div>
             )}
-            <div className="row-tap group relative flex items-center gap-3.5 border-t border-line px-5 py-3 first:border-t-0">
+            <div className={cx("row-tap group relative flex items-center gap-3.5 border-t border-line px-5 py-3 first:border-t-0", l.id === freshId && "bg-accent-soft")}>
               <Link href={`${base}/analytics/${l.id}`} aria-label={`See insights for ${l.title}`} className="absolute inset-0" />
               <span className="pointer-events-none"><LinkIcon l={l} /></span>
               <div className="pointer-events-none flex min-w-0 flex-1 flex-col gap-0.5 lg:w-[330px] lg:flex-none">
                 <span className="truncate text-sm font-semibold">{l.title}</span>
                 <span className="pointer-events-auto relative z-10 flex w-fit min-w-0 max-w-full items-center gap-1.5">
                   <span className="truncate text-xs font-medium text-accent">{l.short.replace(/^https?:\/\//, "")}</span>
-                  <button type="button" aria-label="Copy short link" onClick={async () => { try { await navigator.clipboard.writeText(l.short); } catch { /* blocked */ } }} className="-m-[18px] shrink-0 p-[18px] text-muted hover:text-ink"><Copy size={13} /></button>
+                  <button type="button" aria-label={copiedId === l.id ? "Copied" : "Copy short link"} onClick={async () => { if (await copyText(l.short)) { setCopiedId(l.id); setTimeout(() => setCopiedId((c) => (c === l.id ? null : c)), 1800); } }} className={cx("-m-[18px] shrink-0 p-[18px]", copiedId === l.id ? "text-ok" : "text-muted hover:text-ink")}>{copiedId === l.id ? <Check size={13} strokeWidth={3} /> : <Copy size={13} />}</button>
                   {l.locked && <Lock size={12} className="text-muted" aria-label="Password protected" />}
                 </span>
               </div>

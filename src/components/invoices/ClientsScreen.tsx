@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageAlert } from "@/components/PageAlert";
 import { Plus, Trash2, Users } from "lucide-react";
 import { addClientForm, deleteClient, updateClient } from "@/app/dashboard/invoices/actions";
 import { DashPage } from "@/components/dashboard/DashPage";
@@ -29,8 +30,8 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice }
         <Link href={`${base}/clients?add=1`} className="hit inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:brightness-95"><Plus size={16} /> Add a client</Link>
       </>}
     >
-      {notice && <p role="status" className="mb-5 rounded-2xl bg-[#FFF4D6] p-5 text-sm font-medium text-[#7A5A00]">{notice}</p>}
-      {error && <p role="alert" className="mb-5 rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{error}</p>}
+      {notice && <PageAlert tone="notice" param="notice" message={notice} className="mb-5" />}
+      {error && <PageAlert message={error} className="mb-5" />}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0">

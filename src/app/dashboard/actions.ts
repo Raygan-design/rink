@@ -35,7 +35,7 @@ export async function createShortLink(formData: FormData) {
   if ((expires || password) && !PLAN_LIMITS[await getPlan(supabase, user.id)].linkProtection) {
     return done("/dashboard/links", "Passwords and expiry dates on short links are on the Starter plan and above.");
   }
-  const { error } = await insertShortLink(supabase, user.id, {
+  const { link, error } = await insertShortLink(supabase, user.id, {
     // Figma has no name box: the link is named after its website, and can be renamed from its ••• menu
     title: (str(formData, "title") || guessTitle(destination) || destination).slice(0, 80),
     destination,
@@ -43,7 +43,10 @@ export async function createShortLink(formData: FormData) {
     expires_at: expires ? new Date(expires).toISOString() : null,
     password_hash: password ? hashPassword(password) : null,
   });
-  done("/dashboard/links", error, "link-created");
+  if (error || !link) return done("/dashboard/links", error ?? "Couldn't make that link. Please try again.");
+  // the Links screen shows "Your short link is ready" with a Copy button for this one
+  revalidatePath("/dashboard", "layout");
+  redirect(`/dashboard/links?new=${encodeURIComponent(link.slug)}`);
 }
 
 /**

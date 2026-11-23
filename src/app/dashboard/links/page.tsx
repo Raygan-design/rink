@@ -9,8 +9,8 @@ export const metadata = { title: "Short links" };
 
 type Row = LinkRow & { clicks: { count: number }[] };
 
-export default async function Links({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams;
+export default async function Links({ searchParams }: { searchParams: Promise<{ error?: string; new?: string }> }) {
+  const { error, new: newSlug } = await searchParams;
   const { supabase, user } = await requirePage();
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const [plan, used, { data }, { data: onPageRows }, { data: week }] = await Promise.all([
@@ -31,9 +31,11 @@ export default async function Links({ searchParams }: { searchParams: Promise<{ 
     ? { plan, title: `${fmtLimit(used)} of ${fmtLimit(limits.clicks)} tracked clicks used this month`, used, of: limits.clicks }
     : null;
 
+  const items = links.map((l) => linkItem(l, onPage.has(l.id), byLink.get(l.id) ?? []));
+  const fresh = newSlug ? items.find((l) => l.slug.toLowerCase() === newSlug.toLowerCase()) ?? null : null;
   return (
     <LinksScreen
-      links={links.map((l) => linkItem(l, onPage.has(l.id), byLink.get(l.id) ?? []))}
+      links={items} fresh={fresh}
       host={BRAND.host} protection={limits.linkProtection} error={error} capped={capped}
       reported={links.filter((l) => l.locked && l.disabled_reason === "reported").length}
     />

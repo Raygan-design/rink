@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Ban, Check, CheckSquare, Copy, ExternalLink, MoreHorizontal, Pencil, ReceiptText, Search, Trash2, X } from "lucide-react";
+import { FloatingMenu } from "@/components/FloatingMenu";
 import { cancelInvoice, duplicateInvoice } from "@/app/dashboard/invoices/actions";
 import { DeleteInvoice } from "@/components/invoices/DeleteInvoice";
 import { DeleteMany } from "@/components/invoices/DeleteMany";
@@ -23,13 +24,8 @@ const COLS = "lg:grid-cols-[minmax(0,1fr)_112px_136px_96px_150px]";
 function RowMenu({ r, base, demo }: { r: InvoiceListRow; base: string; demo?: boolean }) {
   const [open, setOpen] = useState(false);
   const [del, setDel] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [open]);
+  const btn = useRef<HTMLButtonElement>(null);
+  const closeMenu = useCallback(() => setOpen(false), []);
   const item = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium hover:bg-app";
   const act = (action: (fd: FormData) => Promise<void>, children: ReactNode, ask?: string, danger?: boolean) => (
     <form action={demo ? undefined : action} onSubmit={(e) => { if (ask && !window.confirm(ask)) e.preventDefault(); }}>
@@ -38,13 +34,13 @@ function RowMenu({ r, base, demo }: { r: InvoiceListRow; base: string; demo?: bo
     </form>
   );
   return (
-    <div ref={box} className="relative">
-      <button type="button" onClick={() => setOpen(!open)} aria-label={`More for ${r.number}`} aria-expanded={open}
+    <div className="relative">
+      <button ref={btn} type="button" onClick={() => setOpen(!open)} aria-label={`More for ${r.number}`} aria-expanded={open}
         className="hit grid h-7 w-7 place-items-center rounded-lg text-ink hover:bg-subtle"><MoreHorizontal size={17} /></button>
       <DeleteInvoice open={del} onClose={() => setDel(false)} id={r.id} number={r.number} client={r.client || undefined} demo={demo}
         paidLabel={r.paid > 0 ? money(r.currency, r.paid) : undefined} />
-      {open && (
-        <div className="absolute right-0 top-8 z-20 w-48 rounded-xl border border-line bg-surface p-1 shadow-lg">
+      <FloatingMenu anchorRef={btn} open={open} onClose={closeMenu} width={192}>
+        <div>
           <Link href={r.href} className={item}><ExternalLink size={15} className="text-muted" /> Open</Link>
           {r.status !== "cancelled" && <Link href={`${base}/${r.id}/edit`} className={item}><Pencil size={15} className="text-muted" /> Edit</Link>}
           {act(duplicateInvoice, <><Copy size={15} className="text-muted" /> Make a copy</>)}
@@ -55,7 +51,7 @@ function RowMenu({ r, base, demo }: { r: InvoiceListRow; base: string; demo?: bo
             </button>
           )}
         </div>
-      )}
+      </FloatingMenu>
     </div>
   );
 }

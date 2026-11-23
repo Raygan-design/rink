@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageAlert } from "@/components/PageAlert";
 import { ChevronLeft } from "lucide-react";
 import { BrandTile } from "@/components/BrandIcon";
 import { DashPage } from "@/components/dashboard/DashPage";
@@ -28,7 +29,7 @@ export function CardInsightsScreen({ d, slug, base = "/dashboard", error, demo }
       </span>}
       actions={<CardActions id={d.id} short={d.short} slug={slug} paused={d.status === "Paused"} back={`/dashboard/analytics/${d.id}`} demo={demo} />}>
       <div className="flex flex-col gap-4">
-        {error && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{error}</p>}
+        {error && <PageAlert message={error} />}
 
         <section className="flex items-center gap-3.5 rounded-[20px] border border-line bg-surface p-5">
           {d.tile ? <BrandTile k={d.tile} size={44} radius={12} />

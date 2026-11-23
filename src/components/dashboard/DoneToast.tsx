@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Check } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { DONE } from "@/lib/done";
 
 /** Shows "Invoice deleted" and the like for a few seconds after an action sends you to another screen. */
@@ -34,8 +34,9 @@ function Notice() {
   return (
     <div key={shown.id} role="status" aria-live="polite"
       className="pointer-events-none fixed inset-x-0 bottom-40 z-[70] flex justify-center px-4 md:bottom-6">
-      <div className="flex items-center gap-2.5 rounded-[14px] bg-ink px-4 py-3 text-sm font-semibold text-white shadow-[0_12px_32px_rgba(20,19,15,0.25)]">
+      <div className="pointer-events-auto flex items-center gap-2.5 rounded-[14px] bg-ink py-3 pl-4 pr-2 text-sm font-semibold text-white shadow-[0_12px_32px_rgba(20,19,15,0.25)]">
         <Check size={16} strokeWidth={3} className="shrink-0 text-[#7CE3A9]" /> {shown.text}
+        <button type="button" onClick={() => setShown(null)} aria-label="Close message" className="hit grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white"><X size={15} /></button>
       </div>
     </div>
   );

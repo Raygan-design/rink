@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageAlert } from "@/components/PageAlert";
 import { changeUsername, saveName } from "@/app/dashboard/settings/actions";
 import type { NavUser } from "@/components/dashboard/DashNav";
 import { DashPage } from "@/components/dashboard/DashPage";
@@ -70,9 +71,8 @@ export function SettingsScreen({ d, tab = "account", phoneList, base = "/dashboa
   );
   return (
     <DashPage demo={demo} title={title} max="max-w-none" lead={notice && (
-      <p role="status" className={notice === "done" ? "mb-4 rounded-2xl bg-ok-soft px-4 py-3 text-sm font-medium text-ok-ink" : "mb-4 rounded-2xl bg-[#FFF4D6] px-4 py-3 text-sm font-medium text-[#7A5A00]"}>
-        {notice === "done" ? "Your email is changed. Use the new one to log in from now on." : "Half done: open the link we sent to your other email too, and the change is finished."}
-      </p>
+      <PageAlert tone={notice === "done" ? "ok" : "notice"} param="notice" className="mb-4"
+        message={notice === "done" ? "Your email is changed. Use the new one to log in from now on." : "Half done: open the link we sent to your other email too, and the change is finished."} />
     )}>
       {/* one layout on every screen (Figma D6, D6b, D6c and Phone · Settings): the pages (Account,
           Security, Plan and billing, Your domain) are a list on the left on a computer and a row of tabs on a phone */}

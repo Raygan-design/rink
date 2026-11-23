@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { PageAlert } from "@/components/PageAlert";
 import Link from "next/link";
 import { BellRing, Check, Download, ExternalLink, Mail, Pencil, Plus, RotateCcw, Trash2, Wallet, X } from "lucide-react";
 import { cancelInvoice, deleteInvoice, deletePayment, reopenInvoice } from "@/app/dashboard/invoices/actions";
@@ -105,7 +106,7 @@ export function InvoiceDetail({
       </>}
     >
 
-      {error && <p role="alert" className="mb-4 rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{error}</p>}
+      {error && <PageAlert message={error} className="mb-4" />}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_336px]">
         <div className="min-w-0 space-y-4">
           {/* how much */}

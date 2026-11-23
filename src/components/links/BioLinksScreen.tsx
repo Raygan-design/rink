@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageAlert } from "@/components/PageAlert";
 import { Lock, Sparkles, Trash2 } from "lucide-react";
 import { deleteBioLink } from "@/app/dashboard/actions";
 import { PlaceTile } from "@/components/BrandIcon";
@@ -54,7 +55,7 @@ export function BioLinksScreen({
   return (
     <DashPage demo={demo} title="Links" centre={<SectionTabs items={LINK_TABS("places", base)} />}>
       <div className="flex flex-col gap-4">
-        {error && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{error}</p>}
+        {error && <PageAlert message={error} />}
 
         <LinksExplainer kind="track" base={base} pageHost={pageHost}
           action={<AddPlaceButton platforms={platforms} disabled={!!limit} plansHref={`${base}/settings?tab=billing`} demo={demo} />} />

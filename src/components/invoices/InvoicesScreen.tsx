@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageAlert } from "@/components/PageAlert";
 import { Bell, Plus, Receipt } from "lucide-react";
 import { createInvoice } from "@/app/dashboard/invoices/actions";
 import { DashPage } from "@/components/dashboard/DashPage";
@@ -65,7 +66,7 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
     // Figma F1: no Invoices/Clients switch yet, and the card sits in the middle of the screen
     return (
       <DashPage demo={demo} title="Invoices" actions={<NewInvoiceButton demo={demo} />}>
-        {error && <p role="alert" className="mb-5 rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{error}</p>}
+        {error && <PageAlert message={error} className="mb-5" />}
         <div className="grid min-h-[calc(100dvh-56px-68px)] place-items-center md:-mb-12 md:-mt-7 md:min-h-[calc(100dvh-64px)]">
           <section className={cx(card, "flex w-full max-w-[680px] flex-col items-center gap-[18px] px-6 py-10 text-center md:px-12 md:py-11")}>
             <span className="grid h-[58px] w-[58px] place-items-center rounded-full bg-accent-soft text-accent"><Receipt size={26} /></span>
@@ -117,7 +118,7 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
 
   return shell(
     <>
-      {error && <p role="alert" className="mb-5 rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{error}</p>}
+      {error && <PageAlert message={error} className="mb-5" />}
       <PrivateLinksNotice count={legacyLinks} demo={demo} />
       <SaysPaidNotice rows={saysPaid} demo={demo} />
       {period && <PeriodBar base={base} current={period.period.key} label={period.period.label}
