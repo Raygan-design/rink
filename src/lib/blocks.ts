@@ -24,12 +24,12 @@ export const FIELDS: Record<BlockKind, FieldDef[]> = {
     ] },
   ],
   whatsapp: [
-    { key: "title", label: "Button text", placeholder: "Chat on WhatsApp" },
+    { key: "title", label: "Card text", placeholder: "Chat on WhatsApp" },
     { key: "phone", label: "Number (with country code)", placeholder: "2348012345678" },
     { key: "message", label: "Pre-filled message", placeholder: "Hi! I saw your page" },
   ],
   tip: [
-    { key: "title", label: "Button text", placeholder: "Send a tip" },
+    { key: "title", label: "Card text", placeholder: "Send a tip" },
     { key: "subtitle", label: "Short line", placeholder: "Buy me a coffee" },
     { key: "url", label: "Payment link", placeholder: "paystack.com/pay/you" },
   ],

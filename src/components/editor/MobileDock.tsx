@@ -12,7 +12,7 @@ export const TOOLS: { key: ToolKey; label: string; title: string; sub: string; i
   { key: "header", label: "Header", title: "Header", sub: "How your name and photo show", icon: <UserRound size={20} /> },
   { key: "background", label: "Background", title: "Background", sub: "What is behind your page", icon: <Paintbrush size={20} /> },
   { key: "font", label: "Font", title: "Font", sub: "For your whole page", icon: <span className="font-display text-[17px] font-bold leading-none">Aa</span> },
-  { key: "buttons", label: "Buttons", title: "Buttons", sub: "How your cards look", icon: <RectangleHorizontal size={20} /> },
+  { key: "buttons", label: "Cards", title: "Cards", sub: "How your cards look", icon: <RectangleHorizontal size={20} /> },
   { key: "colours", label: "Colours", title: "Colours", sub: "Every colour on your page", icon: <Palette size={20} /> },
   { key: "smart", label: "Smart", title: "Smart rules", sub: "Show different cards to different people", icon: <Sparkles size={20} /> },
 ];

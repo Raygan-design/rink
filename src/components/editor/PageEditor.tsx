@@ -109,6 +109,8 @@ export function PageEditor({
   const fitBox = useRef<HTMLDivElement>(null);
   const fitInner = useRef<HTMLDivElement>(null);
   const dockBox = useRef<HTMLDivElement>(null);
+  // the open panel on a phone, so a tap on the grey area around the page can slide it closed
+  const sheetHandle = useRef<{ close: () => void } | null>(null);
   const [status, setStatus] = useState<Status>("saved"); // the page is saved as it stands (Figma B1 "Saved")
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
@@ -688,7 +690,7 @@ export function PageEditor({
   const toolPanel = (only: string[]) => <DesignPanel page={page} onLayout={(l) => patchPage({ layout: l }, "design")} onTheme={patchTheme} track={track} only={only} />;
   const toolBody: Record<Exclude<ToolKey, "smart">, string[]> = {
     theme: ["Themes"], header: ["Header", "Profile picture", "Alignment", "Icons under your name"], background: ["Background"],
-    font: ["Font"], buttons: ["Buttons", "Corners"], colours: ["Fine-tune colours"],
+    font: ["Font"], buttons: ["Cards", "Corners"], colours: ["Fine-tune colours"],
   };
   return (
     // phones: the editor fills the screen (no tab bar): the page above, a bar or panel below. Computer: as before.
@@ -727,7 +729,11 @@ export function PageEditor({
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* canvas: the page itself is the editor. On a phone it is the same phone frame as on a computer, shrunk to fit above the panel. */}
         <div ref={canvasRef} className="relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-[#F2F4F7]"
-          onClick={() => setSelected(null)}>
+          onClick={() => {
+            // phones: a tap on the grey area around the page closes the open panel (it slides down); computer: deselect
+            if (window.innerWidth < 1024 && sheetHandle.current) sheetHandle.current.close();
+            else setSelected(null);
+          }}>
           {(pull > 0 || refreshing) && (
             <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center lg:hidden" style={{ transform: `translateY(${refreshing ? 12 : Math.max(0, pull - 36)}px)` }}>
               <span className="grid h-9 w-9 place-items-center rounded-full border border-line bg-surface text-ink">
@@ -783,15 +789,15 @@ export function PageEditor({
           Drag the panel's bar to make it bigger or smaller. The page above it shrinks and stays in view. */}
       <div className="absolute inset-x-0 bottom-0 z-20 lg:hidden">
         {sel ? (
-          <BottomSheet key={`c:${sel.id}`} inline bare snap={snap} onSnap={setSnap} onHeight={applyFit} onClose={() => setSelected(null)}>
+          <BottomSheet key={`c:${sel.id}`} inline bare handle={sheetHandle} snap={snap} onSnap={setSnap} onHeight={applyFit} onClose={() => setSelected(null)}>
             {cardInspector}
           </BottomSheet>
         ) : profileSheet ? (
-          <BottomSheet key="profile" inline title="Your profile" sub="Name, photo, bio and the icons under your name" snap={snap} onSnap={setSnap} onHeight={applyFit} half={460} onClose={() => setProfileSheet(false)}>
+          <BottomSheet key="profile" inline handle={sheetHandle} title="Your profile" sub="Name, photo, bio and the icons under your name" snap={snap} onSnap={setSnap} onHeight={applyFit} half={460} onClose={() => setProfileSheet(false)}>
             <div className="px-5 pb-6 pt-1">{pagePanel}</div>
           </BottomSheet>
         ) : tool && toolDef ? (
-          <BottomSheet key={`t:${tool}`} inline title={toolDef.title} sub={toolDef.sub} snap={snap} onSnap={setSnap} onHeight={applyFit} half={sheetHalf[tool]} onClose={closeTool}>
+          <BottomSheet key={`t:${tool}`} inline handle={sheetHandle} title={toolDef.title} sub={toolDef.sub} snap={snap} onSnap={setSnap} onHeight={applyFit} half={sheetHalf[tool]} onClose={closeTool}>
             <div className="px-5 pb-6 pt-1">{tool === "smart" ? <>{smartView && <div className="mb-4" onClick={(e) => e.stopPropagation()}><PreviewAs v={visitor} onChange={setVisitor} matched={smartView.matched} /></div>}{smartPanel}</> : toolPanel(toolBody[tool])}</div>
           </BottomSheet>
         ) : (
@@ -1625,8 +1631,8 @@ function DesignPanel({
           <ColourField label="Background" value={t.bg} onChange={(v) => onTheme({ bg: v })} />
           <ColourField label="Text" value={t.text} onChange={(v) => onTheme({ text: v })} />
           <ColourField label="Accent" value={t.accent} onChange={(v) => onTheme({ accent: v })} />
-          <ColourField label="Buttons" value={t.button} onChange={(v) => onTheme({ button: v })} />
-          <ColourField label="Button text" value={t.buttonText} onChange={(v) => onTheme({ buttonText: v })} />
+          <ColourField label="Cards" value={t.button} onChange={(v) => onTheme({ button: v })} />
+          <ColourField label="Card text" value={t.buttonText} onChange={(v) => onTheme({ buttonText: v })} />
         </div>
       </DesignSection>
 
@@ -1709,7 +1715,7 @@ function DesignPanel({
         </div>
       </DesignSection>
 
-      <DesignSection title="Buttons" sub="how your cards look">
+      <DesignSection title="Cards" sub="how your cards look">
         <SubLabel>Style</SubLabel>
         <div className="grid grid-cols-3 gap-2.5">
           {([["solid", "Solid"], ["outline", "Outline"], ["soft", "Soft"]] as const).map(([k, n]) => (

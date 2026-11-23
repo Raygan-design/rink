@@ -28,7 +28,7 @@ const CLOSE_MS = 240;
 
 export function BottomSheet({
   open = true, onClose, title, sub, bare, snap: snapProp, onSnap, start = "half", half, peek, topGap = 56,
-  inline, footer, className, children, onHeight,
+  inline, footer, className, children, onHeight, handle,
 }: {
   open?: boolean;
   onClose: () => void;
@@ -47,6 +47,8 @@ export function BottomSheet({
   inline?: boolean;
   /** told the height the panel is at or heading to, and whether it is gliding there (true) or following a finger (false) */
   onHeight?: (height: number, animate: boolean) => void;
+  /** lets the screen around close the panel with its slide (e.g. a tap on the grey area around the page) */
+  handle?: React.MutableRefObject<{ close: () => void } | null>;
   /** stays at the bottom while the content scrolls */
   footer?: ReactNode;
   className?: string;
@@ -95,6 +97,12 @@ export function BottomSheet({
     setClosing(true);
     setTimeout(onClose, CLOSE_MS);
   };
+
+  const mine = useRef<{ close: () => void } | null>(null);
+  mine.current = { close };
+  if (handle) handle.current = mine.current;
+  // when this panel goes, forget it (unless another panel has already taken its place)
+  useEffect(() => () => { if (handle && handle.current === mine.current) handle.current = null; }, [handle]);
 
   // Escape closes an overlay sheet
   useEffect(() => {
