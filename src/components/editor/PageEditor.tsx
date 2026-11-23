@@ -443,7 +443,7 @@ export function PageEditor({
     if (!el) return;
     let t: { x: number; y: number; on: boolean } | null = null;
     const start = (e: TouchEvent) => {
-      t = window.innerWidth >= 1024 || e.touches.length !== 1 || el.scrollTop > 0 ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY, on: false };
+      t = window.innerWidth >= 1024 || e.touches.length !== 1 || el.scrollTop > 0 || (pageRoot.current?.scrollTop ?? 0) > 0 ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY, on: false };
     };
     const move = (e: TouchEvent) => {
       if (!t) return;
@@ -563,8 +563,8 @@ export function PageEditor({
       const card = pageRoot.current?.querySelector(`[data-card="${selected}"]`);
       const stage = canvasRef.current;
       if (!card || !stage) return;
-      const c = card.getBoundingClientRect(), r = stage.getBoundingClientRect();
-      if (c.top >= r.top + 8 && c.bottom <= r.bottom - 8) return;
+      const c = card.getBoundingClientRect(), r = stage.getBoundingClientRect(), p = pageRoot.current!.getBoundingClientRect();
+      if (c.top >= Math.max(r.top, p.top) + 8 && c.bottom <= Math.min(r.bottom, p.bottom) - 8) return;
       card.scrollIntoView({ block: "center", behavior: "smooth" });
     }, 420);
     return () => clearTimeout(t);
@@ -760,7 +760,7 @@ export function PageEditor({
            <div ref={fitInner} className="py-2.5 will-change-transform lg:pb-5 lg:pt-3.5">
             <div className="mx-auto w-[340px] overflow-hidden rounded-[44px] border-8 border-ink bg-ink shadow-xl">
               {/* the page is laid out at real phone width (390) and shrunk to fit the 340 frame, as in Figma B1 */}
-              <div ref={pageRoot} className="edit-canvas grid min-h-[847px] w-[390px] overflow-hidden rounded-[43px] [zoom:0.8308]" onClick={(e) => e.stopPropagation()}>
+              <div ref={pageRoot} className="edit-canvas block h-[847px] w-[390px] overflow-y-auto overscroll-contain rounded-[43px] [scrollbar-width:none] [zoom:0.8308] [&::-webkit-scrollbar]:hidden" onClick={(e) => e.stopPropagation()}>
                 {smartView
                   ? <PublicPage page={page} blocks={smartView.blocks} greeting={smartView.greeting} greetingStyle={smartView.greetingStyle} preview />
                   : <PublicPage page={page} blocks={blocks} preview edit={edit} />}
