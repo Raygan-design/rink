@@ -207,7 +207,7 @@ export function ShareModal({ url, name, onClose, title = "Share your page", tip 
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <span className="grid h-[132px] w-[132px] shrink-0 place-items-center rounded-2xl border border-line bg-white p-3">
             {qr
-              // eslint-disable-next-line @next/next/no-img-element
+               
               ? <img src={qr} alt={`QR code for ${name}`} className="h-full w-full" />
               : <Loader2 className="animate-spin text-muted" />}
           </span>

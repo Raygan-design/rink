@@ -115,7 +115,7 @@ export function BottomSheet({
   });
 
   // the page behind an inline panel follows it: gliding with it, or step by step while a finger drags
-  useLayoutEffect(() => { if (open && live.current === null) onHeight?.(settled, true); }, [open, settled, onHeight]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { if (open && live.current === null) onHeight?.(settled, true); }, [open, settled, onHeight]);  
 
   /** While dragging: put the panel at h now, and tell the page on the next frame. */
   const follow = (h: number) => {

@@ -574,7 +574,7 @@ function TwoStepOn({ demo, onClose }: { demo?: boolean; onClose: () => void }) {
           {start?.ok && (
             <>
               <div className="flex flex-col items-center gap-3 rounded-2xl bg-app p-4">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
+                { }
                 <img src={start.qr} alt="QR code to scan with your authenticator app" width={176} height={176} className="rounded-xl bg-white" />
                 <div className="flex w-full flex-wrap items-center justify-center gap-2 text-xs text-muted">
                   <span>Can&apos;t scan? Type this key:</span>
@@ -711,7 +711,7 @@ export function SettingsList({ name, address, avatar, accent, plan, email, twoSt
     <div className="flex flex-col gap-5 md:hidden">
       <Link href={go("account")} className="flex items-center gap-3.5 rounded-2xl border border-line bg-surface p-4">
         {avatar
-          // eslint-disable-next-line @next/next/no-img-element
+           
           ? <img src={avatar} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover" />
           : <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full font-display text-xl font-bold text-white" style={{ background: accent }}>{(name || "?").slice(0, 1).toUpperCase()}</span>}
         <span className="min-w-0 flex-1">
@@ -744,55 +744,84 @@ export function SettingsList({ name, address, avatar, accent, plan, email, twoSt
 }
 
 
+/** Country codes people in Rink's countries use most. Ghana first. */
+const DIAL: [string, string, string][] = [
+  ["GH", "+233", "Ghana"], ["NG", "+234", "Nigeria"], ["KE", "+254", "Kenya"], ["ZA", "+27", "South Africa"], ["UG", "+256", "Uganda"],
+  ["TZ", "+255", "Tanzania"], ["CI", "+225", "Côte d'Ivoire"], ["SN", "+221", "Senegal"], ["CM", "+237", "Cameroon"], ["RW", "+250", "Rwanda"],
+  ["ZM", "+260", "Zambia"], ["ZW", "+263", "Zimbabwe"], ["ET", "+251", "Ethiopia"], ["EG", "+20", "Egypt"], ["MA", "+212", "Morocco"],
+  ["GB", "+44", "United Kingdom"], ["US", "+1", "United States / Canada"], ["DE", "+49", "Germany"], ["FR", "+33", "France"], ["AE", "+971", "UAE"],
+];
+
 /**
- * Phone number (Account): optional. Once it is added and checked with a texted code, it is a
- * second way back in: forgot your password, and get the code on your phone instead of by email.
+ * Phone number (Account): optional. A country code to pick and the number to type, right in the row,
+ * then "Confirm number": the password (so we know it's you), then the code texted to the number.
+ * Once checked it is a second way back in: forgot your password, and get the code by text instead of email.
  */
 export function PhoneField({ phone, hasPassword, demo }: { phone: string; hasPassword: boolean; demo?: boolean }) {
+  const [code, setCode] = useState("+233");
+  const [digits, setDigits] = useState("");
+  const [editing, setEditing] = useState(!phone);
   const [open, setOpen] = useState(false);
+  // the number as it will be sent: country code, then the number without a leading 0
+  const full = digits ? `${code}${digits.replace(/\D/g, "").replace(/^0+/, "")}` : "";
+  const ok = /^\+[1-9]\d{7,14}$/.test(full);
+  const field = "h-11 rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-ink";
+  if (!editing && phone) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-1 sm:flex-nowrap">
+        <span className="w-full shrink-0 text-[13px] font-semibold sm:w-[120px]">Phone number</span>
+        <span className="min-w-0 flex-1 truncate rounded-xl border border-line bg-app px-3 py-2.5 text-sm">{phone}</span>
+        <button type="button" onClick={() => { setEditing(true); setDigits(""); }} className="-my-2 min-h-11 w-[52px] shrink-0 text-left text-[13px] font-semibold text-accent hover:underline sm:min-h-0">Change</button>
+      </div>
+    );
+  }
   return (
     <div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-1 sm:flex-nowrap">
         <span className="w-full shrink-0 text-[13px] font-semibold sm:w-[120px]">Phone number</span>
-        <span className={cx("min-w-0 flex-1 truncate text-sm", phone ? "rounded-xl border border-line bg-app px-3 py-2.5" : "text-[13px] text-muted")}>{phone || "Optional. Lets you get a code by text if you forget your password."}</span>
-        <button type="button" onClick={() => setOpen(true)} className="-my-2 min-h-11 shrink-0 text-left text-[13px] font-semibold text-accent hover:underline sm:min-h-0">{phone ? "Change" : "Add"}</button>
+        <div className="flex min-w-0 flex-1 gap-2">
+          <select value={code} onChange={(e) => setCode(e.target.value)} aria-label="Country code" className={cx(field, "w-[108px] shrink-0 pr-1")}>
+            {DIAL.map(([k, c, n]) => <option key={k} value={c}>{k} {c}</option>)}
+          </select>
+          <input value={digits} onChange={(e) => setDigits(e.target.value.replace(/[^\d\s]/g, "").slice(0, 14))} type="tel" inputMode="tel" autoComplete="tel-national"
+            aria-label="Phone number" placeholder="24 123 4567" className={cx(field, "min-w-0 flex-1")} />
+        </div>
+        <button type="button" disabled={!ok} onClick={() => setOpen(true)} className="-my-2 min-h-11 shrink-0 text-left text-[13px] font-semibold text-accent hover:underline disabled:text-muted disabled:no-underline sm:min-h-0">Confirm</button>
       </div>
-      {open && <AddPhone current={phone} hasPassword={hasPassword} demo={demo} onClose={() => setOpen(false)} />}
+      <p className="text-xs text-muted sm:pl-[132px]">Optional. Lets you get a code by text if you forget your password.</p>
+      {open && <AddPhone number={full} hasPassword={hasPassword} demo={demo} onClose={() => setOpen(false)} onAdded={() => { setEditing(false); setOpen(false); }} />}
     </div>
   );
 }
 
-function AddPhone({ current, hasPassword, demo, onClose }: { current: string; hasPassword: boolean; demo?: boolean; onClose: () => void }) {
+function AddPhone({ number, hasPassword, demo, onClose, onAdded }: { number: string; hasPassword: boolean; demo?: boolean; onClose: () => void; onAdded: () => void }) {
   const router = useRouter();
   const [sent, send, sending] = useActionState(async (prev: SettingsState, fd: FormData) => {
-    if (demo) return { message: "Sample data", sent: String(fd.get("phone") ?? "+233241234567") };
+    if (demo) return { message: "Sample data", sent: number };
     return addPhone(prev, fd);
   }, none);
   const [checked, check, checking] = useActionState(async (prev: SettingsState, fd: FormData) => {
-    if (demo) return /^\d{4,10}$/.test(String(fd.get("code") ?? "").replace(/\D/g, "")) ? { message: "Sample data", changed: "+233241234567" } : { error: "Type the numbers from the text message." };
+    if (demo) return /^\d{4,10}$/.test(String(fd.get("code") ?? "").replace(/\D/g, "")) ? { message: "Sample data", changed: number } : { error: "Type the numbers from the text message." };
     return verifyPhone(prev, fd);
   }, none);
-  const [step, setStep] = useState<"form" | "code" | "done">("form");
+  const [step, setStep] = useState<"password" | "code" | "done">("password");
   const [code, setCode] = useState("");
   useEffect(() => { if (sent.sent) { setStep("code"); setCode(""); } }, [sent]);
   useEffect(() => { if (checked.changed) { setStep("done"); router.refresh(); } }, [checked, router]);
   const input = "h-12 w-full rounded-xl border border-line bg-surface px-3.5 text-[15px] outline-none focus:border-ink";
   return (
-    <Dialog label="Phone number" onClose={onClose}>
-      {step === "form" && (
+    <Dialog label="Confirm your phone number" onClose={step === "done" ? onAdded : onClose}>
+      {step === "password" && (
         <form action={send} className="flex flex-col gap-4">
+          <input type="hidden" name="phone" value={number} />
           <div>
-            <h2 className="font-display text-[24px] font-bold leading-tight">{current ? "Change your phone number" : "Add your phone number"}</h2>
-            <p className="mt-1 text-sm text-muted">If you ever forget your password, you can get the code by text instead of email. We never use it for anything else.</p>
+            <h2 className="font-display text-[24px] font-bold leading-tight">Confirm your number</h2>
+            <p className="mt-1 text-sm text-muted">We will text a code to <b className="font-semibold text-ink">{number}</b>.{hasPassword ? " Type your password first, so we know it's you." : ""}</p>
           </div>
-          <label className="block">
-            <span className="mb-1.5 block text-[13px] font-semibold">Phone number, with country code</span>
-            <input name="phone" type="tel" inputMode="tel" required autoFocus autoComplete="tel" placeholder="+233 24 123 4567" defaultValue={sent.sent ?? ""} className={input} />
-          </label>
           {hasPassword && (
             <label className="block">
-              <span className="mb-1.5 flex text-[13px] font-semibold">Your password <span className="ml-auto font-normal text-muted">So we know it&apos;s you</span></span>
-              <PasswordInput name="password" required autoComplete="current-password" className={input} />
+              <span className="mb-1.5 block text-[13px] font-semibold">Your password</span>
+              <PasswordInput name="password" required autoFocus autoComplete="current-password" className={input} />
             </label>
           )}
           {sent.error && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{sent.error}</p>}
@@ -804,16 +833,16 @@ function AddPhone({ current, hasPassword, demo, onClose }: { current: string; ha
       )}
       {step === "code" && (
         <form action={check} className="flex flex-col gap-4">
-          <input type="hidden" name="phone" value={sent.sent ?? ""} />
+          <input type="hidden" name="phone" value={number} />
           <div>
             <h2 className="font-display text-[24px] font-bold leading-tight">Type your code</h2>
-            <p className="mt-1 text-sm text-muted">We texted a code to <b className="font-semibold text-ink">{maskPhone(sent.sent ?? "")}</b>. It can take a minute.</p>
+            <p className="mt-1 text-sm text-muted">We texted a code to <b className="font-semibold text-ink">{maskPhone(number)}</b>. It can take a minute.</p>
           </div>
           <input name="code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 8))} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" autoFocus required
             aria-label="Code from the text message" placeholder="••••••" className={codeBox} />
           {checked.error && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{checked.error}</p>}
           <button disabled={checking || code.length < 4} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white disabled:opacity-50">{checking ? "Checking…" : "Confirm number"}</button>
-          <button type="button" onClick={() => { setStep("form"); setCode(""); }} className="min-h-11 text-[13px] font-semibold text-ink hover:underline">Use a different number</button>
+          <button type="button" onClick={onClose} className="min-h-11 text-[13px] font-semibold text-ink hover:underline">Use a different number</button>
         </form>
       )}
       {step === "done" && (
@@ -823,7 +852,7 @@ function AddPhone({ current, hasPassword, demo, onClose }: { current: string; ha
             <h2 className="font-display text-[24px] font-bold leading-tight">Your number is added</h2>
             <p className="mt-1 text-sm text-muted">If you forget your password, choose &ldquo;Use my phone number&rdquo; and we will text you a code.</p>
           </div>
-          <button type="button" onClick={onClose} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white">Done</button>
+          <button type="button" onClick={onAdded} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white">Done</button>
         </div>
       )}
     </Dialog>

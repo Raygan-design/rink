@@ -44,7 +44,7 @@ export type NavCounts = Partial<Record<string, number>>;
 
 export function Avatar({ user, size = 30 }: { user: Pick<NavUser, "name" | "avatar" | "accent">; size?: number }) {
   return user.avatar
-    // eslint-disable-next-line @next/next/no-img-element
+     
     ? <img src={user.avatar} alt="" className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />
     : <span className="grid shrink-0 place-items-center rounded-full font-display font-bold text-white"
         style={{ width: size, height: size, fontSize: Math.round(size * 0.43), background: user.accent }}>

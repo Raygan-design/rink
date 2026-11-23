@@ -149,7 +149,7 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
             onPointerCancel={(e) => { fingers.current.delete(e.pointerId); pinch.current = null; drag.current = null; }}
             onWheel={(e) => setZoom((z) => Math.max(1, Math.min(4, z - e.deltaY * 0.002)))}>
             {img && (
-              // eslint-disable-next-line @next/next/no-img-element
+               
               <img src={url} alt="" draggable={false} className="pointer-events-none absolute max-w-none cursor-grab"
                 style={{ width: dw, height: dh, left: stage / 2 - dw / 2 + pos.x, top: stage / 2 - dh / 2 + pos.y }} />
             )}

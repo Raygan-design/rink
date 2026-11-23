@@ -111,7 +111,7 @@ export function LinkInBio({ sample }: { sample: { page: PageRow; blocks: BlockRo
     <div key="3" className="flex flex-col gap-[18px]">
       <p className="font-display text-2xl font-bold leading-7 tracking-[-0.01em]">Share it everywhere</p>
       <p className="font-display text-lg font-bold text-accent">rinkbio.com/zuribloom</p>
-      {qr && /* eslint-disable-next-line @next/next/no-img-element */ <img src={qr} alt="QR code for rinkbio.com/zuribloom" className="h-36 w-36 rounded-xl border border-line bg-white p-2" />}
+      {qr &&   <img src={qr} alt="QR code for rinkbio.com/zuribloom" className="h-36 w-36 rounded-xl border border-line bg-white p-2" />}
       <p className="text-sm text-muted">Put it in every bio. Print the QR on flyers and posters.</p>
     </div>,
   ];

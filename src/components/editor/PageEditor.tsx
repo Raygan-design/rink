@@ -81,7 +81,7 @@ function CardIcon({ b, size = 28 }: { b: BlockRow; size?: number }) {
   const brand = dest ? brandKeyForUrl(dest) : null;
   if (brand) return <BrandTile k={brand} size={size} radius={Math.round(size * 0.28)} />;
   if (b.kind === "link" && dest) {
-    // eslint-disable-next-line @next/next/no-img-element
+     
     return <span className="grid shrink-0 place-items-center rounded-lg bg-app" style={{ width: size, height: size }}><img src={favicon(dest)} alt="" width={18} height={18} className="h-[18px] w-[18px] rounded" /></span>;
   }
   const Icon = KIND_ICON[b.kind];
@@ -874,7 +874,7 @@ function AvatarUpload({
       <button type="button" onClick={() => input.current?.click()} aria-label="Change profile photo"
         className="group relative grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full text-2xl font-bold text-white" style={{ background: accent }}>
         {url
-          // eslint-disable-next-line @next/next/no-img-element
+           
           ? <img src={url} alt="" className="h-full w-full object-cover" />
           : (name || "?").slice(0, 1).toUpperCase()}
         <span className="absolute inset-0 grid place-items-center bg-black/40 opacity-0 transition group-hover:opacity-100">
@@ -1279,7 +1279,7 @@ function StylePanel({ block: b, layout, onPatch, track, finding = false, onFind 
             {canSite && sitePic && (
               <div className={cx("flex w-[116px] flex-col items-center gap-1.5 rounded-2xl border bg-surface px-2 pb-2 pt-3 text-xs font-medium", pictureNow === "site" ? "border-2 border-ink font-semibold" : "border-line text-muted")}>
                 <button type="button" onClick={() => onPatch({ data: { thumb: "site" } })} className="flex w-full flex-col items-center gap-2">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  { }
                   <img src={sitePic} alt="" className="h-[54px] w-full rounded-xl object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = "hidden"; }} />
                   Website preview
                 </button>
@@ -1298,13 +1298,13 @@ function StylePanel({ block: b, layout, onPatch, track, finding = false, onFind 
             {thumb && (
               <button type="button" onClick={() => onPatch({ data: { thumb: "video" } })}
                 className={cx("flex w-[116px] flex-col items-center gap-2 rounded-2xl border bg-surface px-2 pb-2.5 pt-3 text-xs font-medium", pictureNow === "video" ? "border-2 border-ink font-semibold" : "border-line text-muted hover:bg-app")}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
+                { }
                 <img src={thumb} alt="" className="h-[54px] w-full rounded-xl object-cover" />Video thumbnail
               </button>
             )}
             <label className={cx("flex w-[116px] cursor-pointer flex-col items-center gap-2 rounded-2xl border bg-surface px-2 pb-2.5 pt-3 text-xs font-medium", pictureNow === "image" ? "border-2 border-ink font-semibold" : "border-line text-muted hover:bg-app")}>
               {b.data.image
-                // eslint-disable-next-line @next/next/no-img-element
+                 
                 ? <img src={b.data.image} alt="" className="h-[54px] w-full rounded-xl object-cover" />
                 : <span className="grid h-[54px] w-full place-items-center rounded-xl border border-dashed border-line text-muted">{uploading ? <Loader2 size={18} className="animate-spin" /> : <Camera size={18} />}</span>}
               {b.data.image ? "My image" : "Upload image"}
@@ -1467,7 +1467,7 @@ function FieldInput({
       ) : def.type === "image" ? (
         <span className="flex items-center gap-3">
           {value
-            // eslint-disable-next-line @next/next/no-img-element
+             
             ? <img src={value} alt="" className="h-14 w-14 rounded-xl object-cover" />
             : <span className="grid h-14 w-14 place-items-center rounded-xl bg-app text-muted"><ImageIcon size={20} /></span>}
           <span className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm font-semibold hover:bg-subtle">
@@ -1563,7 +1563,7 @@ function DesignPanel({
           </Choice>
           <Choice on={mode === "image"} onClick={() => onTheme({ bgMode: "image" })} label="Photo">
             {t.bgImage
-              // eslint-disable-next-line @next/next/no-img-element
+               
               ? <img src={t.bgImage} alt="" className="h-8 w-full rounded-lg object-cover" />
               : <span className="grid h-8 w-full place-items-center rounded-lg bg-[#2F3E55] text-white/80"><ImageIcon size={15} /></span>}
           </Choice>

@@ -43,7 +43,7 @@ export function MeMenu({ name, address, avatar, accent, support, base = "/dashbo
     <>
       <button type="button" onClick={show} aria-label="Your account menu" aria-haspopup="dialog" className="-m-1.5 shrink-0 p-1.5 md:hidden">
         {avatar
-          // eslint-disable-next-line @next/next/no-img-element
+           
           ? <img src={avatar} alt="" className="h-8 w-8 rounded-full object-cover" />
           : <span className="grid h-8 w-8 place-items-center rounded-full text-sm font-bold text-white" style={{ background: accent }}>{initial}</span>}
       </button>

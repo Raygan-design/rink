@@ -67,7 +67,7 @@ export function InvoicePaper({
       {/* header */}
       <header className="flex items-center gap-3 px-6 py-5 sm:px-7" style={{ background: band, color: onBand, borderTop: look.template === "clean" ? `5px solid ${look.colour}` : undefined }}>
         {picture
-          // eslint-disable-next-line @next/next/no-img-element
+           
           ? <img src={picture} alt="" className="h-10 w-10 shrink-0 rounded-full bg-white object-cover" />
           : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-base font-bold"
               style={{ ...display, background: look.template === "clean" ? look.colour : "#FFFFFF", color: look.template === "clean" ? readableOn(look.colour) : look.template === "classic" ? "#14130F" : look.colour }}>

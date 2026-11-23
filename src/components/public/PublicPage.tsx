@@ -122,7 +122,7 @@ export function Tile({ b, variant, page, tag, preview, edit, stacked }: {
         <div className="relative grid w-full place-items-center overflow-hidden bg-ink text-white"
           style={{ borderRadius: Math.min(t.radius, 20), aspectRatio: embed.ratio ?? "16/9", maxHeight: embed.ratio === "9/16" ? 520 : undefined }}>
           {poster && (
-            // eslint-disable-next-line @next/next/no-img-element
+             
             <img src={poster} alt="" className="absolute inset-0 h-full w-full object-cover" />
           )}
           <span aria-hidden className="relative grid h-12 w-12 place-items-center rounded-full bg-black/60 pl-0.5 text-lg">▶</span>
@@ -250,7 +250,7 @@ export function Tile({ b, variant, page, tag, preview, edit, stacked }: {
       const dest = b.link?.destination ?? b.data.url ?? "";
       const brand = dest ? brandKeyForUrl(dest) : null;
       const icon = brand ? <BrandTile k={brand} size={26} radius={8} /> : dest ? (
-        // eslint-disable-next-line @next/next/no-img-element
+         
         <img src={`https://www.google.com/s2/favicons?domain=${hostOf(dest)}&sz=64`} alt="" width={24} height={24} className="h-6 w-6 rounded-md bg-white/60 object-contain" />
       ) : null;
       body = compact ? <CompactRow icon={icon} title={title} half={half} /> : (
@@ -277,7 +277,7 @@ export function Tile({ b, variant, page, tag, preview, edit, stacked }: {
     if (compact) {
       body = (
         <div className="flex items-center gap-3 text-left">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+          { }
           <img src={picture} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
           <div className="min-w-0"><p className="truncate text-[15px] font-semibold">{title}</p>{sub && <p className="truncate text-xs opacity-60">{sub}</p>}</div>
         </div>
@@ -461,7 +461,7 @@ export function PublicPage({ page, blocks, tag, preview, greeting, greetingStyle
           onClick={edit?.onProfile}
         >
           {showPicture && (page.avatar_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
+             
             <img src={page.avatar_url} alt="" className={`h-16 w-16 shrink-0 object-cover ${pictureCls}`} />
           ) : (
             <div className={`grid h-16 w-16 shrink-0 place-items-center text-2xl font-bold ${pictureCls}`} style={{ background: t.accent, color: readableOn(t.accent) }}>{initial}</div>

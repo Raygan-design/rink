@@ -120,7 +120,7 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
     id: "draft", owner: "draft", username: username || "yourname", display_name: name || "Your name", bio, avatar_url: null,
     layout, use_case: null, theme, published: true, created_at: "",
     socials: asIcons ? profileLinks.map((p) => ({ platform: p.key, url: p.url })) : [],
-  }), [username, name, bio, layout, theme, asIcons, profileLinks]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [username, name, bio, layout, theme, asIcons, profileLinks]);  
 
   const previewBlocks = useMemo<BlockRow[]>(() => {
     const cards = [...(asIcons ? [] : profileLinks), ...extra];
@@ -131,7 +131,7 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
       position: i, data: { title: c.title }, link_id: null, visible: true, starts_at: null, ends_at: null,
       link: c.url ? { slug: "", destination: c.url, title: c.title } : null,
     }));
-  }, [asIcons, profileLinks, extra, layout]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [asIcons, profileLinks, extra, layout]);  
 
   function next() {
     setError("");
@@ -275,7 +275,7 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
                 ))}
                 {extra.map((l, i) => (
                   <div key={i} className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    { }
                     <img src={`https://www.google.com/s2/favicons?domain=${hostOf(l.url)}&sz=64`} alt="" width={24} height={24} className="h-6 w-6 rounded" />
                     <span className="min-w-0 flex-1 truncate text-sm font-semibold">{l.title}</span>
                     <button type="button" aria-label="Remove link" onClick={() => setExtra(extra.filter((_, j) => j !== i))} className="p-1 text-muted hover:text-ink"><X size={16} /></button>

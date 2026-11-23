@@ -48,7 +48,7 @@ V3 is now the live design (V2 stays in Figma as history). Same screens and flows
 
 ## Stack and services
 
-- Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS 4. Scripts: `npm run dev` (port 3100), `npm run typecheck`, `npm run build`. No automated tests.
+- Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS 4. Scripts: `npm run dev` (port 3100), `npm run typecheck`, `npm run build`. Tests: `npm test` (vitest, logic only).
 - **Supabase** (Postgres, Auth, Storage, RLS), region eu-west-1. There is no `.env.local` in a fresh clone, so **the dashboard cannot run locally** — use the `/demo/*` routes or the live site.
 - **Vercel** hosts it, personal account only. `vercel.json` pins functions to `dub1` (near the database). Pushing to `main` on GitHub (`Raygan-design/rink`) deploys automatically.
 - **Resend** sends all email through Supabase SMTP, sender `dev@rinkbio.com`.
@@ -66,9 +66,17 @@ V3 is now the live design (V2 stays in Figma as history). Same screens and flows
    - Supabase → Authentication → URL Configuration: Site URL `https://rinkbio.com`, Redirect URLs include `https://rinkbio.com/auth/callback`.
    - For the **Connect Google** row in Settings, also switch on **manual linking** in Supabase Auth settings.
 3. Migration 0006 (invoicing) has been run, and invoicing is live on `main`.
-3b. **Run `supabase/migrations/0010_feedback.sql`** (the Send feedback button saves to a `feedback` table; read it in Supabase → Table editor). Until it is run the button says "Feedback isn't switched on yet."
+3b. **Run `supabase/migrations/0010_feedback.sql`** (the Send feedback button saves to a `feedback` table; read it in Supabase → Table editor). Until it is run the button says "Feedback isn't switched on yet." Each message is also emailed to **support@rinkbio.com** (env `FEEDBACK_TO_EMAIL` to change it) through Resend, so `RESEND_API_KEY` must be set in Vercel and the support@ alias must exist in Zoho; replying answers the person directly.
 3c. **Phone number and "Use my phone number" on Forgot password** need texting switched on: Supabase → Authentication → Sign In / Providers → **Phone** → enable and connect an SMS provider (Twilio, MessageBird, Vonage or Textlocal), OTP length 6. Until then the screens say "Texting codes isn't switched on yet." SMS costs money per text; check the provider's rates for Ghana/Nigeria/Kenya before turning it on.
 3d. **Two-step login: "Don't ask again on this device for 30 days"** (`src/lib/trusted-device.ts`) is a signed cookie tied to the account and the authenticator, signed with `SUPABASE_SERVICE_ROLE_KEY`; log out clears it. A reset-password link always asks for the code first.
+3e. **Rate limits (you click these in Vercel and Supabase; no code needed).**
+   - Vercel → your Rink project → **Firewall → Add Rule → Rate limit** (one rule each, action **Block**/"Too many requests", counting per **IP**):
+     1. Name "Log in and sign up": request **Path** matches any of `/login`, `/signup`, `/forgot-password`, `/login/verify`, `/reset-password` **and Method equals POST** → **10 requests per 1 minute**.
+     2. Name "Invoice links": **Path starts with** `/i/` → **60 requests per 1 minute** (a real client opens a link a few times; a guesser hits it thousands).
+     3. Name "Reports and free shortener": **Path** is `/report` or `/shorten` **and Method equals POST** → **10 per 1 minute**.
+   - Supabase → Authentication → **Rate Limits**: keep emails sent low (for example 30 an hour while small), **SMS sent** low (each text costs money: 10 an hour is plenty), and the token-verification limit (the 6-digit codes) at 30 per 5 minutes per IP.
+   - Already in the app: feedback is limited to 5 messages an hour per person; short link creation has a database limit; reports are limited to 5 a day per person.
+3f. Tests and lint: `npm test` (logic tests in `src/lib/logic.test.ts`: invoice numbers, link safety, plan limits, masking, private links, trust-this-device) and `npm run lint`. Run both with `npm run typecheck` and `npm run build` before pushing.
 4. A `support@rinkbio.com` alias in Zoho; a final logo (then refresh the email templates); Paystack when paid plans start.
 
 ## Database

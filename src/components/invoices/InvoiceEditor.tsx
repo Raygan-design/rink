@@ -731,7 +731,7 @@ function LookStep({ look, setLook, tagline, setTagline, avatar, demo, track }: {
         <span className={label}>Your logo</span>
         <div className="flex items-center gap-3">
           <span className="grid h-[52px] w-[52px] shrink-0 place-items-center overflow-hidden rounded-xl border border-dashed border-line bg-app text-muted">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
+            { }
             {look.logo || avatar ? <img src={look.logo || avatar!} alt="" className="h-full w-full object-cover" /> : <ImageIcon size={20} />}
           </span>
           <span className="space-y-1">
