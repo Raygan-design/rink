@@ -156,7 +156,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-semibold">Live clicks</h2>
               {d.clicks.length > 0 && <span className="rounded-full bg-ok-soft px-2 py-[3px] text-xs font-semibold text-ok-ink">● now</span>}
-              <Link href={`${base}/analytics`} className="-my-2.5 ml-auto py-2.5 pl-3 text-xs font-semibold text-muted hover:text-ink">See all</Link>
+              <Link href={`${base}/analytics`} className="hit -my-2.5 ml-auto py-2.5 pl-3 text-xs font-semibold text-muted hover:text-ink">See all</Link>
             </div>
             {d.clicks.length === 0 ? (
               <div className="grid flex-1 place-items-center gap-1.5 rounded-2xl border border-dashed border-line px-6 py-6 text-center">
@@ -179,7 +179,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
           <section className={cx(card, "flex min-w-0 flex-col gap-3 p-[18px] lg:h-[300px]")}>
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-semibold">Invoices</h2>
-              <Link href={inv} className="-my-2.5 ml-auto py-2.5 pl-3 text-xs font-semibold text-accent hover:underline">See all</Link>
+              <Link href={inv} className="hit -my-2.5 ml-auto py-2.5 pl-3 text-xs font-semibold text-accent hover:underline">See all</Link>
             </div>
             {d.money.any ? (
               <>
@@ -227,7 +227,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
                   {next.action.kind === "link"
                     ? <Link href={next.action.href} className="-my-2.5 shrink-0 py-2.5 pl-2 font-semibold text-accent hover:underline">{next.action.label}</Link>
                     : next.action.kind === "copy"
-                      ? <CopyBtn text={next.action.text} label={next.action.label} icon={false} className="shrink-0 font-semibold text-accent hover:underline" />
+                      ? <CopyBtn text={next.action.text} label={next.action.label} icon={false} className="hit shrink-0 font-semibold text-accent hover:underline" />
                       : <ShareButton url={d.url} name={d.name} kind="onDark" label={next.action.label} />}
                 </div>
               </div>

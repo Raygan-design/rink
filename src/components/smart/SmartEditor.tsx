@@ -33,7 +33,7 @@ export function previewFor(rules: SmartRule[], v: Visitor, blocks: BlockRow[]) {
 }
 
 export function PreviewAs({ v, onChange, matched }: { v: Visitor; onChange: (v: Visitor) => void; matched: number }) {
-  const pill = "rounded-full border border-line bg-surface px-3.5 py-1.5 text-[12px] font-semibold";
+  const pill = "min-h-11 rounded-full border border-line bg-surface px-3.5 py-1.5 text-[12px] font-semibold lg:min-h-0";
   return (
     <div className="flex flex-wrap items-center justify-center gap-2">
       <span className="text-xs font-semibold text-muted">Viewing as</span>

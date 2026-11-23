@@ -13,9 +13,9 @@ export function PageTopBar({ url, name }: { url: string; name: string }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="flex items-center pb-[18px]">
-      <a href="/" aria-label="Made with Rink" className="rounded-lg"><LogoMark size={30} tile /></a>
+      <a href="/" aria-label="Made with Rink" className="grid h-11 min-w-11 place-items-center rounded-lg"><LogoMark size={30} tile /></a>
       <button type="button" onClick={() => setOpen(true)} aria-label="Share this page"
-        className="ml-auto grid h-9 w-9 place-items-center rounded-full bg-white/85 text-ink shadow-[0_2px_6px_rgba(0,0,0,0.06)] hover:bg-white">
+        className="ml-auto grid h-11 w-11 place-items-center rounded-full bg-white/85 text-ink shadow-[0_2px_6px_rgba(0,0,0,0.06)] hover:bg-white">
         <Share size={17} />
       </button>
       {open && <ShareModal url={url} name={name} title="Share this page" tip={false} onClose={() => setOpen(false)} />}

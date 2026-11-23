@@ -13,7 +13,7 @@ import { cx } from "@/lib/utils";
 export function Logo({ href = "/", className = "", size = "md" }: { href?: string; className?: string; size?: "sm" | "md" }) {
   const sm = size === "sm";
   return (
-    <Link href={href} className={cx("inline-flex items-center", sm ? "gap-2" : "gap-2.5", className)}>
+    <Link href={href} className={cx("-my-2 inline-flex min-h-11 items-center", sm ? "gap-2" : "gap-2.5", className)}>
       <LogoMark size={sm ? 28 : 30} tile />
       <span className={cx("font-display font-bold leading-none tracking-[-0.02em]", sm ? "text-[22px]" : "text-[24px]")}>{BRAND.name}</span>
     </Link>

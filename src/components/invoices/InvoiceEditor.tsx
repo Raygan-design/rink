@@ -41,10 +41,12 @@ const KIND_ICON: Record<PayKind, React.ComponentType<{ size?: number }>> = { mob
 
 /** a phone is narrower than md (768px); the editor lays itself out differently there */
 function usePhone() {
-  return useSyncExternalStore(
+  // null while the page is still loading (the server can't know the screen): the layout stays hidden on a phone
+  // until the real answer is in, so it never flashes the computer layout first
+  return useSyncExternalStore<boolean | null>(
     (cb) => { const m = window.matchMedia("(max-width: 767px)"); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); },
     () => window.matchMedia("(max-width: 767px)").matches,
-    () => false,
+    () => null,
   );
 }
 
@@ -320,7 +322,7 @@ export function InvoiceEditor({
   }
 
   return (
-    <div className="-mb-24 md:mb-0 lg:flex lg:h-dvh lg:flex-col">
+    <div className={cx("-mb-24 md:mb-0 lg:flex lg:h-dvh lg:flex-col", phone === null && "max-md:invisible")}>
       {/* top bar */}
       <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-surface px-3 py-3 md:px-5 lg:static lg:h-16 lg:gap-3 lg:px-7 lg:py-0">
         <InvoiceSwitcher current={initial.id} items={switchItems} demo={demo} />

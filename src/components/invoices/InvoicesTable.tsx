@@ -40,7 +40,7 @@ function RowMenu({ r, base, demo }: { r: InvoiceListRow; base: string; demo?: bo
   return (
     <div ref={box} className="relative">
       <button type="button" onClick={() => setOpen(!open)} aria-label={`More for ${r.number}`} aria-expanded={open}
-        className="grid h-7 w-7 place-items-center rounded-lg text-ink hover:bg-subtle"><MoreHorizontal size={17} /></button>
+        className="hit grid h-7 w-7 place-items-center rounded-lg text-ink hover:bg-subtle"><MoreHorizontal size={17} /></button>
       <DeleteInvoice open={del} onClose={() => setDel(false)} id={r.id} number={r.number} client={r.client || undefined} demo={demo}
         paidLabel={r.paid > 0 ? money(r.currency, r.paid) : undefined} />
       {open && (
@@ -109,10 +109,10 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, e
         <label className="relative order-last w-full sm:order-none sm:w-[240px]">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or number" aria-label="Search invoices"
-            className="h-9 w-full rounded-xl border border-line bg-surface pl-9 pr-3 text-[13px] placeholder:text-muted focus:border-ink" />
+            className="h-11 w-full rounded-xl border border-line bg-surface pl-9 pr-3 text-[13px] placeholder:text-muted focus:border-ink md:h-9" />
         </label>
         <button type="button" onClick={() => (selecting ? stopSelecting() : setSelecting(true))} aria-pressed={selecting}
-            className={cx("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-semibold", selecting ? "border-ink bg-ink text-white" : "border-line bg-surface hover:bg-app")}>
+            className={cx("hit inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-semibold", selecting ? "border-ink bg-ink text-white" : "border-line bg-surface hover:bg-app")}>
             {selecting ? <><X size={14} /> Done</> : <><CheckSquare size={14} /> Select</>}
           </button>
       </div>
@@ -120,7 +120,7 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, e
       <div className="swipe-row gap-1.5 border-t border-line px-4 py-2.5 md:px-5">
         {FILTERS.filter(([f]) => f !== "cancelled" || count(f) > 0).map(([f, label]) => (
           <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f}
-            className={cx("inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px]", filter === f ? "bg-ink text-white" : "text-muted hover:bg-app hover:text-ink")}>
+            className={cx("hit inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px]", filter === f ? "bg-ink text-white" : "text-muted hover:bg-app hover:text-ink")}>
             <span className="font-semibold">{label}</span><span className={filter === f ? "text-white/70" : "text-muted"}>{count(f)}</span>
           </button>
         ))}
@@ -171,7 +171,7 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, e
               <div className={cx("relative z-10 flex items-center justify-end gap-2.5", selecting && "invisible")}>
                 {r.left > 0 && (
                   <MarkPaidButton demo={demo} info={{ id: r.id, number: r.number, client: r.client, currency: r.currency, left: r.left }}
-                    className="inline-flex shrink-0 items-center gap-[5px] whitespace-nowrap rounded-[9px] bg-subtle px-2.5 py-1.5 text-xs font-semibold leading-[15px] hover:bg-line">
+                    className="hit inline-flex shrink-0 items-center gap-[5px] whitespace-nowrap rounded-[9px] bg-subtle px-2.5 py-1.5 text-xs font-semibold leading-[15px] hover:bg-line">
                     <Check size={13} strokeWidth={2.6} /> Mark paid
                   </MarkPaidButton>
                 )}

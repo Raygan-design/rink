@@ -211,7 +211,7 @@ export function BottomSheet({
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSnap(snap === "half" ? "full" : "half"); } if (e.key === "ArrowUp") setSnap(snap === "peek" ? "half" : "full"); if (e.key === "ArrowDown") setSnap(snap === "full" ? "half" : "peek"); }}
       className="flex shrink-0 cursor-grab touch-none select-none flex-col outline-offset-[-2px] active:cursor-grabbing">
-      <span className={cx("flex justify-center", bare ? "pb-2 pt-3" : "pb-1.5 pt-2.5")}><i className="block h-[5px] w-10 rounded-full bg-[#D5D7DA]" /></span>
+      <span className={cx("flex justify-center", bare ? "pb-3 pt-3.5" : "pb-1.5 pt-2.5")}><i className="block h-[5px] w-10 rounded-full bg-[#D5D7DA]" /></span>
       {!bare && (
         <span className="flex items-center gap-3 px-5 pb-2.5 pt-0.5">
           <span className="min-w-0 flex-1">
@@ -219,7 +219,7 @@ export function BottomSheet({
             {sub && <span className="mt-0.5 block truncate text-xs text-muted">{sub}</span>}
           </span>
           <button type="button" aria-label="Close" onPointerDown={(e) => e.stopPropagation()} onClick={close}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-subtle text-muted hover:text-ink"><X size={18} /></button>
+            className="-mr-1 grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted hover:text-ink"><span className="grid h-9 w-9 place-items-center rounded-full bg-subtle"><X size={18} /></span></button>
         </span>
       )}
     </div>

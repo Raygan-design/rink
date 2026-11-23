@@ -63,7 +63,7 @@ function TopCards({ d, base, q }: { d: InsightsData; base: string; q: string }) 
   const all = Math.max(1, d.taps);
   return (
     <Panel title="Top cards" aside="most tapped first" gap={false}
-      right={<Link href={`${base}/links`} className="-my-2 py-2 text-xs font-semibold text-accent hover:underline">See all links</Link>}>
+      right={<Link href={`${base}/links`} className="hit -my-2 py-2 text-xs font-semibold text-accent hover:underline">See all links</Link>}>
       {d.top.length === 0 ? (
         <p className="border-t border-line py-4 text-[13px] text-muted">No taps yet. When people tap your cards, the most tapped show here.</p>
       ) : (

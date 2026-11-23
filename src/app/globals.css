@@ -47,6 +47,15 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
   :where(a, button, [role="button"], summary, label, select) { touch-action: manipulation; }
 }
 
+/* a small control keeps its look but gets a 44px area to tap (the app's tap rule on phones).
+   Add the class `hit` to a button or link that is smaller than 44px; it works by growing an invisible layer around it. */
+@layer components {
+  @media (max-width: 767px) {
+    .hit { position: relative; }
+    .hit::after { content: ""; position: absolute; inset: min(0px, calc((100% - 44px) / 2)); }
+  }
+}
+
 /* a row that swipes sideways on a phone, without a scrollbar
    (in the components layer, so md:hidden and friends still win) */
 @layer components {

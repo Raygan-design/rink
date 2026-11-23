@@ -944,7 +944,7 @@ function PanelTitle({ title, sub }: { title: string; sub?: string }) {
   return <p className="mb-2.5 flex items-baseline gap-2 text-sm font-semibold">{title}{sub && <span className="text-xs font-normal text-muted">{sub}</span>}</p>;
 }
 
-const inputCls = "w-full rounded-xl border border-line bg-app px-3.5 py-2.5 text-sm focus:border-ink focus:bg-surface";
+const inputCls = "min-h-11 w-full rounded-xl border border-line bg-app px-3.5 py-2.5 text-sm focus:border-ink focus:bg-surface lg:min-h-0";
 
 /** Nothing selected: the page's own details and the list of cards. */
 function PagePanel({
@@ -1042,7 +1042,7 @@ function CardInspector({
   const restFields = fields.filter((f) => f.key !== "title");
   const hasStyle = true;
   const t = (k: typeof tab, label: string) => (
-    <button type="button" onClick={() => setTab(k)} className={cx("flex-1 rounded-[9px] py-2.5 text-[13px]", tab === k ? "bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>{label}</button>
+    <button type="button" onClick={() => setTab(k)} className={cx("flex-1 rounded-[9px] py-3 text-[13px] lg:py-2.5", tab === k ? "bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>{label}</button>
   );
   void index; void count;
   return (
@@ -1055,7 +1055,7 @@ function CardInspector({
             <p className="truncate font-display text-lg font-bold">{titleOf(b)}</p>
             <p className="truncate text-xs text-muted">{BLOCK_KIND_LABEL[b.kind]}{b.kind === "link" ? " · opens in a new tab" : ""}</p>
           </div>
-          <button type="button" onClick={onBack} aria-label="Close" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-subtle text-muted lg:hidden"><X size={18} /></button>
+          <button type="button" onClick={onBack} aria-label="Close" className="-mr-1 grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted lg:hidden"><span className="grid h-9 w-9 place-items-center rounded-full bg-subtle"><X size={18} /></span></button>
         </div>
         <div className="flex rounded-xl bg-subtle p-1">{t("content", "Content")}{hasStyle && t("style", "Style")}{t("visibility", "Visibility")}</div>
       </div>

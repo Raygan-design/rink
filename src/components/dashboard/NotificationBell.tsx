@@ -63,7 +63,7 @@ export function NotificationBell({ notes, newCount }: { notes: ShownNote[]; newC
     <div className="relative">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
         aria-label={newCount ? `Notifications, ${newCount} new` : "Notifications"}
-        className="relative grid h-10 w-10 place-items-center rounded-[10px] hover:bg-subtle md:h-9 md:w-9 md:border md:border-line md:bg-surface">
+        className="relative grid h-11 w-11 place-items-center rounded-[10px] hover:bg-subtle md:h-9 md:w-9 md:border md:border-line md:bg-surface">
         <Bell size={18} strokeWidth={1.8} className="h-[22px] w-[22px] md:h-[18px] md:w-[18px]" />
         {newCount > 0 && <i aria-hidden className="absolute right-[7px] top-[7px] block h-[9px] w-[9px] rounded-full border-2 border-surface bg-accent md:right-[5px] md:top-[4px]" />}
       </button>

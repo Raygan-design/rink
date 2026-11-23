@@ -186,7 +186,7 @@ function SignupInner({ claim, host, onReset, children }: { claim?: string; host:
           <EmailField />
           <PasswordField autoComplete="new-password" />
           <Button kind="accent" className="w-full" disabled={pending}>{pending ? "Creating…" : "Create my page"}</Button>
-          <p className="text-center text-xs text-muted">By continuing you agree to our <Link href="/terms" className="underline underline-offset-2">Terms</Link> and <Link href="/privacy" className="underline underline-offset-2">Privacy Policy</Link>.</p>
+          <p className="text-center text-xs text-muted">By continuing you agree to our <Link href="/terms" className="-my-3 inline-block py-3 underline underline-offset-2">Terms</Link> and <Link href="/privacy" className="-my-3 inline-block py-3 underline underline-offset-2">Privacy Policy</Link>.</p>
         </form>
       </div>
     </>

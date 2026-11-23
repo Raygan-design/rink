@@ -53,7 +53,7 @@ export function AuthShell({
 /** Two tabs, so anyone who lands on the wrong one can switch in one tap. */
 export function AuthSwitch({ mode, claim }: { mode: "signup" | "login"; claim?: string }) {
   const q = claim ? `?claim=${encodeURIComponent(claim)}` : "";
-  const tab = (on: boolean) => cx("flex-1 rounded-full py-2.5 text-center text-sm font-semibold transition",
+  const tab = (on: boolean) => cx("flex-1 rounded-full py-3 text-center text-sm font-semibold transition",
     on ? "bg-surface text-ink shadow-[0_1px_3px_rgba(0,0,0,0.08)]" : "text-muted hover:text-ink");
   return (
     <nav aria-label="Create account or log in" className="mb-7 flex gap-1 rounded-full bg-[#F2F4F7] p-1">

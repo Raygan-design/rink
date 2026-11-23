@@ -20,10 +20,12 @@ const PROFILES = ["instagram", "tiktok", "youtube", "whatsapp", "x", "spotify", 
 
 /** a phone is narrower than md (768px) */
 function usePhone() {
-  return useSyncExternalStore(
+  // null while the page is still loading (the server can't know the screen): the layout stays hidden on a phone
+  // until the real answer is in, so it never flashes the computer layout first
+  return useSyncExternalStore<boolean | null>(
     (cb) => { const m = window.matchMedia("(max-width: 767px)"); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); },
     () => window.matchMedia("(max-width: 767px)").matches,
-    () => false,
+    () => null,
   );
 }
 
@@ -201,7 +203,7 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
   }
 
   return (
-    <main className={cx("grid min-h-dvh grid-cols-[minmax(0,1fr)]", step === 2 ? "lg:grid-cols-[minmax(0,1fr)_520px]" : "lg:grid-cols-[minmax(0,1fr)_560px]")}>
+    <main className={cx("grid min-h-dvh grid-cols-[minmax(0,1fr)]", phone === null && "max-md:invisible", step === 2 ? "lg:grid-cols-[minmax(0,1fr)_520px]" : "lg:grid-cols-[minmax(0,1fr)_560px]")}>
       <AddPicker open={picking} onClose={() => setPicking(false)} linksOnly
         api={{ addLink: async (url, title) => { setExtra((l) => (l.length >= 6 ? l : [...l, { title, url }])); return null; }, addBlock: async () => "You can add that once your page is live." }} />
       <div className="flex min-w-0 flex-col px-5 pb-44 pt-5 sm:px-12 sm:py-7 lg:px-24 lg:pt-9">

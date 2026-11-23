@@ -304,7 +304,7 @@ export function LinksList({ links, base = "/dashboard", demo }: { links: LinkIte
         <div className="swipe-row -mx-5 gap-2 px-5 sm:mx-0 sm:px-0">
         {([["all", "All"], ["page", "On your page"], ["own", "Your own"], ["paused", "Paused"]] as const).map(([k, n]) => (
           <button key={k} type="button" onClick={() => setFilter(k)}
-            className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2.5 text-[13px] font-semibold sm:py-[7px]", filter === k ? "bg-ink text-white" : "border border-line bg-surface hover:bg-app")}>
+            className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-3 text-[13px] font-semibold sm:py-[7px]", filter === k ? "bg-ink text-white" : "border border-line bg-surface hover:bg-app")}>
             {n} <span className={cx("text-xs font-normal", filter === k ? "text-[#D5D7DA]" : "text-muted")}>{counts[k]}</span>
           </button>
         ))}
@@ -312,7 +312,7 @@ export function LinksList({ links, base = "/dashboard", demo }: { links: LinkIte
         <label className="relative w-full sm:ml-auto sm:w-60">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search links" aria-label="Search links"
-            className={cx("h-10 w-full rounded-full border border-line bg-surface pl-9 pr-3 text-[13px] focus:border-ink sm:h-[34px]", placeholder)} />
+            className={cx("h-11 w-full rounded-full border border-line bg-surface pl-9 pr-3 text-[13px] focus:border-ink sm:h-[34px]", placeholder)} />
         </label>
       </div>
 
@@ -333,7 +333,7 @@ export function LinksList({ links, base = "/dashboard", demo }: { links: LinkIte
                 <span className="truncate text-sm font-semibold">{l.title}</span>
                 <span className="pointer-events-auto relative z-10 flex w-fit min-w-0 max-w-full items-center gap-1.5">
                   <span className="truncate text-xs font-medium text-accent">{l.short.replace(/^https?:\/\//, "")}</span>
-                  <button type="button" aria-label="Copy short link" onClick={async () => { try { await navigator.clipboard.writeText(l.short); } catch { /* blocked */ } }} className="-m-3 shrink-0 p-3 text-muted hover:text-ink"><Copy size={13} /></button>
+                  <button type="button" aria-label="Copy short link" onClick={async () => { try { await navigator.clipboard.writeText(l.short); } catch { /* blocked */ } }} className="-m-3.5 shrink-0 p-3.5 text-muted hover:text-ink"><Copy size={13} /></button>
                   {l.locked && <Lock size={12} className="text-muted" aria-label="Password protected" />}
                 </span>
               </div>
