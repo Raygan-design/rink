@@ -119,16 +119,23 @@ export function InvoicePaper({
           </div>
         ))}
 
-        <div className="print-keep ml-auto w-full max-w-[260px] space-y-1 text-xs">
-          <Row label="Subtotal" value={m(t.subtotal)} />
-          {t.discount > 0 && <Row label="Discount" value={`-${m(t.discount)}`} />}
-          {t.tax > 0 && <Row label={`Tax ${inv.tax_percent}%`} value={m(t.tax)} />}
-          <div className="flex items-baseline justify-between gap-4 pt-1.5">
-            <span className="text-[13px] font-semibold">{totalLabel}</span>
-            <span className="text-2xl font-bold tracking-tight" style={display}>{m(t.total)}</span>
+        {/* the sums sit in their own box: small lines on top, then the amount to pay big on its own row */}
+        <div className="print-keep ml-auto w-full rounded-2xl border border-line bg-app text-[13px] sm:max-w-[330px]">
+          <div className="space-y-2.5 px-4 py-3.5">
+            <Row label="Subtotal" value={m(t.subtotal)} />
+            {t.discount > 0 && <Row label="Discount" value={`-${m(t.discount)}`} />}
+            {t.tax > 0 && <Row label={`Tax (${inv.tax_percent}%)`} value={m(t.tax)} />}
           </div>
-          {t.deposit > 0 && t.deposit < t.total && paid < t.deposit && <Row label={`Deposit to pay now (${inv.deposit_percent}%)`} value={m(t.deposit)} strong />}
-          {paid > 0 && inv.status !== "paid" && <><Row label="Paid so far" value={m(paid)} /><Row label="Left to pay" value={m(left)} strong /></>}
+          <div className="flex items-center justify-between gap-4 border-t border-line px-4 py-3.5">
+            <span className="text-[13px] font-semibold">{totalLabel}</span>
+            <span className="text-[28px] font-bold leading-none tracking-tight" style={display}>{m(t.total)}</span>
+          </div>
+          {((t.deposit > 0 && t.deposit < t.total && paid < t.deposit) || (paid > 0 && inv.status !== "paid")) && (
+            <div className="space-y-2.5 border-t border-line px-4 py-3.5">
+              {t.deposit > 0 && t.deposit < t.total && paid < t.deposit && <Row label={`Deposit to pay now (${inv.deposit_percent}%)`} value={m(t.deposit)} strong />}
+              {paid > 0 && inv.status !== "paid" && <><Row label="Paid so far" value={m(paid)} /><Row label="Left to pay" value={m(left)} strong /></>}
+            </div>
+          )}
         </div>
 
         {part("pay", (

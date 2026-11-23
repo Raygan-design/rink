@@ -11,9 +11,9 @@ export const DEMO_BILLING: Required<Billing> = cleanBilling({
   currency: "GHS",
   dueDays: 14,
   pay: [
-    { id: "mtn", kind: "mobile_money", label: "MTN Mobile Money", details: "024 123 4567 · Zuri Bloom" },
-    { id: "absa", kind: "bank", label: "Absa bank transfer", details: "0123456789 · Zuri Bloom" },
-    { id: "telecel", kind: "mobile_money", label: "Telecel Cash", details: "020 765 4321" },
+    { id: "mtn", kind: "mobile_money", label: "MTN Mobile Money", details: "024 *** **** · Zuri Bloom" },
+    { id: "absa", kind: "bank", label: "Absa bank transfer", details: "**** *** *** · Zuri Bloom" },
+    { id: "telecel", kind: "mobile_money", label: "Telecel Cash", details: "020 *** ****" },
     { id: "link", kind: "link", label: "Pay online", details: "paystack.com/pay/zuribloom" },
   ],
 });
