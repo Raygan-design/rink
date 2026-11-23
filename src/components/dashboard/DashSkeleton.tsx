@@ -19,10 +19,9 @@ function Tiles({ n = 4 }: { n?: number }) {
   return (
     <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
       {Array.from({ length: n }, (_, i) => (
-        <div key={i} className={cx(card, "flex h-[104px] flex-col justify-between p-4 lg:h-28")}>
+        <div key={i} className={cx(card, "flex h-[112px] flex-col justify-between p-3.5 md:h-[128px] md:px-5 md:py-[18px]")}>
           <Bar w="55%" h={9} />
-          <Bar w="70%" h={22} />
-          <Bar w="45%" h={8} />
+          <span className="flex flex-col gap-1.5"><Bar w="70%" h={24} /><Bar w="48%" h={9} /></span>
         </div>
       ))}
     </div>
@@ -69,6 +68,80 @@ function Chips({ search }: { search?: boolean }) {
   );
 }
 
+
+/**
+ * The page editor while it loads (Figma "Loading · Page editor"): the same full-height layout as the loaded editor.
+ * Top bar, the grey stage with the phone frame (340 wide, 8px frame), the 420px panel with its three tabs on a
+ * computer; on a phone the page with the paste bar and the design tools under it. Nothing moves when it arrives.
+ */
+function EditorSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading Page" className="fixed inset-0 z-40 flex flex-col bg-surface md:relative md:inset-auto md:z-auto md:h-dvh">
+      <header className="z-30 flex shrink-0 items-center gap-1 border-b border-line bg-surface py-1.5 pl-1.5 pr-3 md:gap-2 md:px-6 md:py-3 lg:h-16 lg:gap-3 lg:py-0">
+        <span className="grid h-11 w-11 shrink-0 place-items-center md:hidden"><span className="h-5 w-5 rounded-md bg-[#F2F4F7]" /></span>
+        <div className="flex min-w-0 flex-col md:flex-row md:items-center md:gap-3">
+          <h1 className="truncate font-display text-[15px] font-bold leading-tight md:text-xl"><span className="md:hidden">Your page</span><span className="hidden md:inline">Page</span></h1>
+          <Bar w="64px" h={9} className="hidden md:block" />
+        </div>
+        <span className="flex items-center gap-1 md:ml-1 lg:gap-1.5"><span className="h-9 w-9 rounded-lg bg-[#F2F4F7]/70" /><span className="h-9 w-9 rounded-lg bg-[#F2F4F7]/70" /></span>
+        <span className="flex-1" />
+        <span className="h-10 w-10 rounded-xl border border-line md:h-[38px] md:w-[112px]" />
+        <span className="h-10 w-[84px] rounded-xl bg-[#FFD9CC] md:h-[38px] md:w-[96px]" />
+        <span className="hidden h-9 w-9 rounded-[10px] bg-[#F2F4F7]/70 md:block" />
+      </header>
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <div className="skeleton-shimmer relative min-h-0 flex-1 overflow-hidden bg-[#F2F4F7]">
+          <div className="hidden items-center justify-center pt-9 lg:flex"><Bar w="260px" h={10} /></div>
+          <div className="py-2.5 lg:pb-5 lg:pt-3.5">
+            <div className="mx-auto w-[300px] overflow-hidden rounded-[44px] border-8 border-ink bg-ink shadow-xl lg:w-[340px]">
+              {/* the page itself, at the same height as the real one (847 shrunk to 704) */}
+              <div className="flex h-[560px] flex-col gap-3 overflow-hidden rounded-[36px] bg-[#FFF1EC] p-5 lg:h-[704px] lg:rounded-[35px]">
+                <div className="flex flex-col items-center gap-2.5 pt-4">
+                  <span className="h-[72px] w-[72px] rounded-full bg-white/70" />
+                  <Bar w="120px" h={14} className="bg-white/70" /><Bar w="180px" h={9} className="bg-white/70" />
+                  <div className="mt-1 flex gap-2.5">{[0, 1, 2, 3].map((i) => <span key={i} className="h-8 w-8 rounded-full bg-white/70" />)}</div>
+                </div>
+                <span className="mt-2 h-[84px] rounded-2xl bg-ink/80" />
+                <div className="grid grid-cols-2 gap-2.5">{[0, 1, 2, 3].map((i) => <span key={i} className={cx("h-[108px] rounded-2xl bg-white/70", i === 3 && "col-span-2 h-[72px]")} />)}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <aside className="skeleton-shimmer hidden w-[420px] shrink-0 flex-col border-l border-line bg-surface lg:flex">
+          <div className="border-b border-line p-5 pb-4">
+            <div className="flex gap-1 rounded-xl bg-[#F2F4F7]/70 p-1">{[0, 1, 2].map((i) => <span key={i} className={cx("h-9 flex-1 rounded-lg", i === 0 && "bg-surface")} />)}</div>
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-hidden p-5">
+            <div className="flex items-center gap-3.5"><span className="h-16 w-16 shrink-0 rounded-full bg-[#F2F4F7]" /><span className="flex flex-1 flex-col gap-2.5"><span className="h-11 rounded-xl bg-[#F2F4F7]/70" /></span></div>
+            <span className="h-[84px] rounded-xl bg-[#F2F4F7]/70" />
+            <div className="flex flex-col gap-2.5"><Bar w="110px" h={11} /><div className="flex gap-2.5">{[0, 1, 2, 3, 4].map((i) => <span key={i} className="h-10 w-10 rounded-full bg-[#F2F4F7]" />)}</div></div>
+            <div className="flex flex-col gap-2.5">
+              <Bar w="90px" h={11} />
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="flex items-center gap-3 rounded-2xl border border-line p-3">
+                  <span className="h-10 w-10 shrink-0 rounded-xl bg-[#F2F4F7]" />
+                  <span className="flex min-w-0 flex-1 flex-col gap-1.5"><Bar w="55%" h={10} /><Bar w="35%" h={8} /></span>
+                  <span className="h-6 w-10 rounded-full bg-[#F2F4F7]" />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="border-t border-line p-4"><span className="block h-11 w-full rounded-xl bg-[#FFD9CC]" /></div>
+        </aside>
+      </div>
+      {/* phones: the paste bar and the design tools under the page */}
+      <div className="skeleton-shimmer border-t border-line bg-surface pb-[max(env(safe-area-inset-bottom),10px)] pt-2.5 lg:hidden">
+        <div className="mx-3 flex items-center gap-1.5 rounded-2xl border border-line py-1 pl-3.5 pr-1">
+          <Bar w="42%" h={10} className="flex-1" /><span className="h-11 w-[76px] rounded-xl bg-[#F2F4F7]" /><span className="h-11 w-[84px] rounded-xl bg-[#FFD9CC]" />
+        </div>
+        <div className="mt-1.5 flex gap-1 overflow-hidden px-2">
+          {[0, 1, 2, 3, 4, 5].map((i) => <span key={i} className="flex w-[66px] shrink-0 flex-col items-center gap-1 py-1"><span className="h-10 w-10 rounded-[13px] bg-[#F2F4F7]" /><Bar w="36px" h={8} /></span>)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
  * The same widths and blocks as the real screens (all full width, like
  * Invoices), so nothing jumps when the real screen arrives.
@@ -76,6 +149,8 @@ function Chips({ search }: { search?: boolean }) {
 export function DashSkeleton({ title, kind = "list", tabs, action }: { title: string; kind?: SkeletonKind; tabs?: number;
   /** a main button on the right of the bar (New invoice) */
   action?: boolean }) {
+  // the editor has its own full-height layout (no padded page around it)
+  if (kind === "editor") return <EditorSkeleton />;
   return (
     <div aria-busy="true" aria-label={`Loading ${title}`}>
       <header className="sticky top-0 z-30 flex h-14 items-center gap-x-2 border-b border-line bg-surface pl-5 pr-4 md:h-16 md:gap-x-3 md:px-7">
@@ -91,7 +166,7 @@ export function DashSkeleton({ title, kind = "list", tabs, action }: { title: st
         <div className="mx-auto flex max-w-[1680px] flex-col gap-4">
           {kind === "home" && <>
             <Tiles />
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"><Block h={280} /><Block h={280} /></div>
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"><Block h={292} /><Block h={292} className="hidden md:flex" /></div>
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3"><Block h={300} /><Block h={300} /><Block h={300} className="md:col-span-2 lg:col-span-1" /></div>
           </>}
           {kind === "list" && <>
@@ -124,9 +199,9 @@ export function DashSkeleton({ title, kind = "list", tabs, action }: { title: st
               <span className="flex flex-1 flex-col gap-2"><Bar w="180px" h={20} /><Bar w="120px" h={9} /></span>
               <span className="h-10 w-[148px] rounded-xl border border-line bg-surface" />
             </div>
-            <div className="grid grid-cols-2 gap-3 md:gap-3.5 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
               {Array.from({ length: 4 }, (_, i) => (
-                <div key={i} className={cx(card, "flex h-[108px] flex-col justify-between p-4")}><Bar w="40%" h={9} /><Bar w="55%" h={22} /><Bar w="45%" h={8} /></div>
+                <div key={i} className={cx(card, "flex h-[112px] flex-col justify-between p-3.5 md:h-[128px] md:px-5 md:py-[18px]")}><Bar w="40%" h={9} /><span className="flex flex-col gap-1.5"><Bar w="55%" h={24} /><Bar w="45%" h={9} /></span></div>
               ))}
             </div>
             <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_328px]"><Block h={373} /><Block h={373} /></div>
@@ -156,9 +231,9 @@ export function DashSkeleton({ title, kind = "list", tabs, action }: { title: st
               <span className="flex flex-1 flex-col gap-2"><Bar w="200px" h={20} /><Bar w="140px" h={9} /></span>
               <span className="h-10 w-[260px] rounded-xl bg-[#F2F4F7]/70" />
             </div>
-            <Block h={443} />
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"><Block h={291} /><Block h={291} /></div>
-            <div className="grid gap-4 lg:grid-cols-2"><Block h={212} /><Block h={212} /></div>
+            <Block h={378} />
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"><Block h={370} /><Block h={370} /></div>
+            <div className="grid gap-4 lg:grid-cols-2"><Block h={198} /><Block h={198} /></div>
           </>}
           {kind === "detail" && (
             <div className="mx-auto grid w-full max-w-[1180px] gap-4 lg:grid-cols-[minmax(0,1fr)_336px]">
@@ -170,15 +245,6 @@ export function DashSkeleton({ title, kind = "list", tabs, action }: { title: st
             <div className="flex flex-col gap-4 md:flex-row md:gap-6">
               <div className="hidden w-[200px] shrink-0 flex-col gap-2 md:flex">{[0, 1, 2, 3].map((i) => <Bar key={i} w="100%" h={36} className="rounded-xl" />)}</div>
               <div className="flex w-full max-w-[700px] flex-col gap-4"><Block h={330} /><Block h={120} /></div>
-            </div>
-          )}
-          {kind === "editor" && (
-            <div className="flex justify-center gap-6">
-              <div className="h-[640px] w-full max-w-[360px] rounded-[44px] border-8 border-[#E9EAEB] bg-[#F2F4F7]/50 p-5">
-                <div className="flex items-center gap-3"><span className="h-14 w-14 rounded-full bg-[#F2F4F7]" /><span className="flex flex-1 flex-col gap-2"><Bar w="60%" h={14} /><Bar w="80%" h={9} /></span></div>
-                <div className="mt-6 grid grid-cols-2 gap-2.5">{[2, 1, 1, 2, 1, 1].map((s, i) => <span key={i} className={cx("h-28 rounded-2xl bg-[#F2F4F7]", s === 2 && "col-span-2")} />)}</div>
-              </div>
-              <div className="hidden w-[380px] flex-col gap-4 lg:flex"><Block h={180} /><Rows n={5} /></div>
             </div>
           )}
         </div>

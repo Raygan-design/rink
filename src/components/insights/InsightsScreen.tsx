@@ -2,6 +2,8 @@ import Link from "next/link";
 import { ChevronRight, Monitor, Smartphone, Tablet } from "lucide-react";
 import { BrandTile } from "@/components/BrandIcon";
 import { RangeTabs } from "@/components/RangeTabs";
+import { CopyBtn } from "@/components/dashboard/CopyBtn";
+import { Illustration } from "@/components/Illustration";
 import { DashPage } from "@/components/dashboard/DashPage";
 import { Overview } from "@/components/insights/Overview";
 import { Panel } from "@/components/insights/parts";
@@ -14,7 +16,7 @@ import { cx, fmtNumber } from "@/lib/utils";
  * chart) → which cards get tapped and where people come from → where they are
  * and what they use.
  */
-export function InsightsScreen({ d, base = "/dashboard", demo }: { d: InsightsData; base?: string; demo?: boolean }) {
+export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl }: { d: InsightsData; base?: string; demo?: boolean; /** your page link, for the Copy button when nobody has visited yet */ shareUrl?: string }) {
   const q = d.range === 7 ? "" : `?range=${d.range}`;
   const words = periodWords(d.range);
   return (
@@ -34,6 +36,16 @@ export function InsightsScreen({ d, base = "/dashboard", demo }: { d: InsightsDa
             <p className="mt-1.5 text-xs text-muted md:text-right">Compared with {words.before}</p>
           </div>
         </div>
+
+        {/* nobody has visited yet: say what this screen will show, and the one thing to do */}
+        {!d.headline && shareUrl && (
+          <section className="flex flex-col items-center gap-2 rounded-[20px] border border-line bg-surface px-6 py-7 text-center">
+            <Illustration name="insights" className="w-[150px]" />
+            <h2 className="font-display text-xl font-bold">Insights fill up as people visit</h2>
+            <p className="max-w-[460px] text-sm leading-[21px] text-muted">See who visits, which cards they tap, and where they come from. Share your link to get the first numbers.</p>
+            <CopyBtn text={shareUrl} label="Copy my link" className="hit mt-1 inline-flex h-10 items-center justify-center gap-[7px] rounded-[11px] bg-accent px-4 text-[13px] font-semibold text-white hover:brightness-95 [&_svg]:text-white" />
+          </section>
+        )}
 
         <Overview views={d.views} taps={d.taps} people={d.people} change={d.change} days={d.days} before={words.before} />
 

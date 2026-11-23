@@ -4,8 +4,8 @@ import { demoBlocks, demoPage } from "@/lib/demo";
 import { DEMO_BASE, DEMO_PAGE_URL } from "@/lib/demo-dash";
 
 /** Local only: Home with the numbers from Figma D1. */
-export default async function DemoHome({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
-  const { welcome } = await searchParams;
+export default async function DemoHome({ searchParams }: { searchParams: Promise<{ welcome?: string; first?: string }> }) {
+  const { welcome, first } = await searchParams;
   const page = demoPage("list");
   const url = DEMO_PAGE_URL;
   return (
@@ -16,7 +16,14 @@ export default async function DemoHome({ searchParams }: { searchParams: Promise
       { k: "whatsapp", title: "Post it on your WhatsApp status", body: "Opens WhatsApp with a message", href: "https://wa.me/" },
     ]} />}
     <HomeScreen demo base={DEMO_BASE} d={{
-      title: "Good afternoon, Zuri", url, name: "Zuri Bloom",
+      // ?first=1 shows Home for a brand-new account
+      ...(first ? { first: { igUrl: `${url}/ig`, steps: [
+        { key: "live", done: true, title: "Your page is live", body: url.replace(/^https?:\/\//, ""), action: { kind: "copy", label: "Copy my link", text: url } },
+        { key: "share", done: false, title: "Share your link", body: "Paste it in your Instagram bio.", action: { kind: "copy", label: "Copy my link", text: url } },
+        { key: "invoice", done: false, title: "Make your first invoice", body: "Send it on WhatsApp in a minute.", action: { kind: "link", label: "Make an invoice", href: `${DEMO_BASE}/invoices` } },
+        { key: "card", done: false, title: "Add your first card", body: "A video, song or WhatsApp chat.", action: { kind: "link", label: "Add a card", href: `${DEMO_BASE}/editor` } },
+      ] } } : {}),
+      title: first ? "Welcome to Rink, Zuri" : "Good afternoon, Zuri", url, name: "Zuri Bloom",
       planChip: "Free · 312 of 1,000 clicks this month",
       page, blocks: demoBlocks(), cardsLine: "6 cards · Sunrise look",
       steps: [
@@ -38,7 +45,7 @@ export default async function DemoHome({ searchParams }: { searchParams: Promise
         return { label: day.toLocaleDateString("en-GB", { day: "numeric", month: "short" }), visits: v, taps: Math.round(v * 0.26) };
       }),
       topCard: "New video · 128", topPlace: "Instagram · 58%",
-      money: {
+      money: first ? { any: false, paid: "—", waiting: "—", late: "—", parts: { paid: 0, waiting: 0, late: 0 }, owing: [] } : {
         any: true, paid: "GH₵4,250", waiting: "GH₵2,100", late: "GH₵600",
         parts: { paid: 4250 / 6950, waiting: 2100 / 6950, late: 600 / 6950 },
         owing: [
@@ -47,7 +54,7 @@ export default async function DemoHome({ searchParams }: { searchParams: Promise
           { id: "inv13", name: "Serwaa Events", when: "Still a draft", late: false, amount: "GH₵900" },
         ],
       },
-      clicks: [
+      clicks: first ? [] : [
         { title: "Watch the new video", meta: "Accra, Ghana · from TikTok", ago: "2 min", brand: "youtube" },
         { title: "Listen on Spotify", meta: "Lagos, Nigeria · from Instagram", ago: "9 min", brand: "spotify" },
         { title: "Book me on WhatsApp", meta: "Kumasi, Ghana · direct", ago: "14 min", brand: "whatsapp" },

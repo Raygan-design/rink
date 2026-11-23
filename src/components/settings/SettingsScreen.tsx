@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PageAlert } from "@/components/PageAlert";
+import { ChecklistRow } from "@/components/settings/ChecklistRow";
 import { changeUsername, saveName } from "@/app/dashboard/settings/actions";
 import type { NavUser } from "@/components/dashboard/DashNav";
 import { DashPage } from "@/components/dashboard/DashPage";
@@ -89,6 +90,7 @@ export function SettingsScreen({ d, tab = "account", phoneList, base = "/dashboa
                 <h2 className="text-base font-semibold leading-[19px]">Account</h2>
                 <FieldRow {...fields.name} />
                 <FieldRow {...fields.link} />
+                <ChecklistRow />
               </section>
               <DeleteAccount username={d.username} hasPassword={d.hasPassword} demo={demo} />
               {/* phones: Log out lives here, the computer has it in the list on the left */}

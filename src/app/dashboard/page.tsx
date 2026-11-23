@@ -33,6 +33,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const cap = PLAN_LIMITS[plan].clicks;
 
+  // a brand-new account: nothing viewed, tapped or invoiced yet. Home shows the first-time version (Figma D1 · Home · First time)
+  const noActivity = allViews.length === 0 && allClicks.length === 0 && !((everClicked ?? 0) > 0) && !m.money.any;
   const d = homeData({
     allViews, allClicks, blocks, bios, url, cap, used, planName: PLAN_NAME[plan],
     everClicked: (everClicked ?? 0) > 0, avatar: Boolean(page.avatar_url),
@@ -45,11 +47,20 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
     { k: "tiktok", title: "Add it to your TikTok bio", body: "Copies your TikTok link", copy: pageUrl(page.username, "tt"), where: "In TikTok: Edit profile → Website." },
     { k: "whatsapp", title: "Post it on your WhatsApp status", body: "Opens WhatsApp with a message", href: `https://wa.me/?text=${encodeURIComponent(`Find everything I do here: ${url}`)}` },
   ];
+  const firstTime = noActivity ? {
+    igUrl: pageUrl(page.username, "ig"),
+    steps: [
+      { key: "live", done: true, title: "Your page is live", body: url.replace(/^https?:\/\//, ""), action: { kind: "copy" as const, label: "Copy my link", text: url } },
+      { key: "share", done: false, title: "Share your link", body: "Paste it in your Instagram bio.", action: { kind: "copy" as const, label: "Copy my link", text: url } },
+      { key: "invoice", done: false, title: "Make your first invoice", body: "Send it on WhatsApp in a minute.", action: { kind: "link" as const, label: "Make an invoice", href: "/dashboard/invoices" } },
+      { key: "card", done: blocks.length > 0, title: "Add your first card", body: "A video, song or WhatsApp chat.", action: { kind: "link" as const, label: "Add a card", href: "/dashboard/editor" } },
+    ],
+  } : undefined;
   return (
     <>
     {welcome && <WelcomeModal url={url} name={name} steps={steps} />}
     <HomeScreen d={{
-      ...d, tiles: [...d.tiles, ...m.tiles], money: m.money, url, name, title: welcome ? `Welcome, ${first}` : `${hello}, ${first}`,
+      ...d, tiles: [...d.tiles, ...m.tiles], money: m.money, url, name, first: firstTime, title: welcome ? `Welcome, ${first}` : noActivity ? `Welcome to Rink, ${first}` : `${hello}, ${first}`,
       page: { id: page.id, username: page.username, display_name: page.display_name, bio: page.bio, avatar_url: page.avatar_url, layout: page.layout, theme: page.theme, socials: page.socials ?? [] },
       blocks,
     }} />

@@ -6,11 +6,12 @@ import { historyDaysFor } from "@/lib/plan-limits";
 import { loadEvents } from "@/lib/queries";
 import { requirePage } from "@/lib/session";
 import { hostOf } from "@/lib/utils";
+import { pageUrl } from "@/lib/brand";
 
 export const metadata = { title: "Insights" };
 
 export default async function Analytics({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
-  const { supabase, user } = await requirePage();
+  const { supabase, user, page } = await requirePage();
   const maxDays = await historyDaysFor(supabase, user.id);
   const range = Math.min(parseRange((await searchParams).range), maxDays);
   const [{ clicks, views }, { data: linkRows }, { count: prevViews }, { count: prevClicks }] = await Promise.all([
@@ -24,5 +25,5 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
     id: l.id as string, title: (l.title as string) || hostOf(l.destination as string), destination: l.destination as string,
     tile: brandKeyForUrl((l.destination as string) ?? ""),
   }));
-  return <InsightsScreen d={buildInsights({ range, maxDays, views, clicks, prevViews: prevViews ?? 0, prevClicks: prevClicks ?? 0, links })} />;
+  return <InsightsScreen d={buildInsights({ range, maxDays, views, clicks, prevViews: prevViews ?? 0, prevClicks: prevClicks ?? 0, links })} shareUrl={pageUrl(page.username)} />;
 }

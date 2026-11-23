@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PageAlert } from "@/components/PageAlert";
-import { Plus, Trash2, Users } from "lucide-react";
+import { Plus, Trash2, UserPlus } from "lucide-react";
+import { Illustration } from "@/components/Illustration";
 import { addClientForm, deleteClient, updateClient } from "@/app/dashboard/invoices/actions";
 import { DashPage } from "@/components/dashboard/DashPage";
 import { SectionTabs } from "@/components/dashboard/SectionTabs";
@@ -20,7 +21,9 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice }
   clients: ClientStat[]; selected: { stat: ClientStat; rows: InvoiceListRow[] } | null; adding: boolean; error?: string; demo?: boolean; notice?: string;
 }) {
   const base = demo ? "/demo/dash/invoices" : "/dashboard/invoices";
-  const showForm = adding || clients.length === 0;
+  // with no clients yet the screen is the first-time card (Figma Clients · First time); "Add your first client" opens the form
+  const showForm = adding;
+  const noneYet = clients.length === 0;
 
   return (
     <DashPage demo={demo}
@@ -33,13 +36,33 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice }
       {notice && <PageAlert tone="notice" param="notice" message={notice} className="mb-5" />}
       {error && <PageAlert message={error} className="mb-5" />}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className={cx("grid gap-4", (!noneYet || showForm) && "lg:grid-cols-[minmax(0,1fr)_360px]")}>
         <div className="min-w-0">
           {clients.length === 0 ? (
-            <div className={cx(card, "grid place-items-center gap-2 px-6 py-12 text-center")}>
-              <Users size={26} className="text-muted/60" />
-              <p className="text-sm font-semibold">No clients yet</p>
-              <p className="max-w-sm text-xs text-muted">Clients are saved the first time you make an invoice for them. You can also add them here.</p>
+            <div className={cx(card, "relative min-h-[460px] overflow-hidden")}>
+              {/* a faded table behind, so it is clear what will fill up */}
+              <div aria-hidden>
+                <div className="grid grid-cols-[1fr_90px_110px_110px] gap-3 border-b border-line bg-app px-5 py-3 text-xs font-medium text-muted max-sm:hidden"><span>Client</span><span>Invoices</span><span>Paid all time</span><span>Still waiting</span></div>
+                {[120, 150, 110, 160, 130, 100].map((w, i) => (
+                  <div key={i} className="flex items-center gap-3 border-b border-line px-5 py-3.5 last:border-b-0">
+                    <i className="block size-8 shrink-0 rounded-full bg-subtle" />
+                    <i className="block h-2.5 rounded-full bg-subtle" style={{ width: w }} />
+                    <span className="ml-auto flex gap-6 max-sm:hidden"><i className="block h-2.5 w-10 rounded-full bg-subtle" /><i className="block h-2.5 w-12 rounded-full bg-subtle" /><i className="block h-2.5 w-12 rounded-full bg-subtle" /></span>
+                  </div>
+                ))}
+              </div>
+              <div className="absolute inset-0 flex items-start justify-center p-4 pt-8 md:pt-12">
+                <div className="flex w-full max-w-[490px] flex-col items-center gap-3 rounded-[20px] border border-line bg-surface px-6 py-6 text-center shadow-[0_8px_28px_rgba(24,29,39,0.1)] md:px-10">
+                  <Illustration name="clients" className="w-[150px]" />
+                  <h2 className="font-display text-2xl font-bold leading-8">Add your first client</h2>
+                  <p className="text-sm leading-[21px] text-muted">Put the people you work for here once. Next time, an invoice is two taps.</p>
+                  <div className="flex flex-wrap items-center justify-center gap-2.5">
+                    <Link href={`${base}/clients?add=1`} className="hit inline-flex h-10 items-center gap-2 rounded-[11px] bg-accent px-4 text-[13px] font-semibold text-white hover:brightness-95"><UserPlus size={15} /> Add your first client</Link>
+                    <NewInvoiceButton demo={demo} label="Make an invoice" className="h-10 rounded-[11px] border border-line !bg-surface px-4 text-[13px] !text-ink hover:!bg-app" />
+                  </div>
+                  <p className="text-xs text-muted">Clients also appear here by themselves when you make an invoice.</p>
+                </div>
+              </div>
             </div>
           ) : <ClientsTable clients={clients} selected={selected?.stat.id ?? null} base={base} demo={demo} />}
         </div>

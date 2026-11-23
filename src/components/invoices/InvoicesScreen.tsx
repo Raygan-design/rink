@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PageAlert } from "@/components/PageAlert";
-import { Bell, Plus, Receipt } from "lucide-react";
+import { Bell, Eye, Plus } from "lucide-react";
+import { Illustration } from "@/components/Illustration";
 import { createInvoice } from "@/app/dashboard/invoices/actions";
 import { DashPage } from "@/components/dashboard/DashPage";
 import { SectionTabs } from "@/components/dashboard/SectionTabs";
@@ -69,12 +70,13 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
         {error && <PageAlert message={error} className="mb-5" />}
         <div className="grid min-h-[calc(100dvh-56px-68px)] place-items-center md:-mb-12 md:-mt-7 md:min-h-[calc(100dvh-64px)]">
           <section className={cx(card, "flex w-full max-w-[680px] flex-col items-center gap-[18px] px-6 py-10 text-center md:px-12 md:py-11")}>
-            <span className="grid h-[58px] w-[58px] place-items-center rounded-full bg-accent-soft text-accent"><Receipt size={26} /></span>
+            <Illustration name="invoice" className="w-[190px] md:w-[210px]" />
             <h2 className="font-display text-[28px] font-bold leading-9">Get paid for your work</h2>
-            <p className="text-sm leading-[22px] text-muted">Make an invoice, send the link on WhatsApp, and tick it off when the money lands. Rink keeps the running total of what you have earned.</p>
-            <ol className="grid w-full items-start gap-3 text-left sm:grid-cols-3">
-              {[["Make it", "Add what you did and the price."], ["Send the link", "WhatsApp, email, anywhere."], ["Tick it off", "When the money lands."]].map(([t, d], i) => (
-                <li key={t} className="flex flex-col gap-2 rounded-[14px] bg-app p-4">
+            <p className="max-w-[560px] text-sm leading-[22px] text-muted">Make an invoice in a minute, send the link on WhatsApp, and tick it off when the money lands.</p>
+            {/* the three steps are always the same height */}
+            <ol className="grid w-full items-stretch gap-3 text-left sm:grid-cols-3">
+              {[["Make it", "Add what you did and the price."], ["Send the link", "On WhatsApp, email or anywhere."], ["Tick it off", "When the money lands, mark it paid."]].map(([t, d], i) => (
+                <li key={t} className="flex h-full flex-col gap-2 rounded-[14px] bg-app p-4">
                   <span className="grid h-[22px] w-[22px] place-items-center rounded-full bg-ink font-display text-xs font-bold text-white">{i + 1}</span>
                   <p className="text-sm font-semibold">{t}</p>
                   <p className="text-xs leading-[17px] text-muted">{d}</p>
@@ -83,7 +85,7 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
             </ol>
             <div className="flex flex-wrap items-center justify-center gap-2.5">
               <NewInvoiceButton demo={demo} label="Make your first invoice" className="h-10 rounded-[11px] px-[18px] text-[13px]" />
-              <a href="/i/example" target="_blank" rel="noopener noreferrer" className="inline-flex h-[42px] items-center rounded-[11px] border border-line bg-surface px-[18px] text-[13px] font-semibold hover:bg-app">Look at an example</a>
+              <a href="/i/example" target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-[11px] border border-line bg-surface px-[18px] text-[13px] font-semibold hover:bg-app"><Eye size={15} /> See an example</a>
             </div>
             <p className="text-xs text-muted">Your client does not need an account to open it.</p>
           </section>

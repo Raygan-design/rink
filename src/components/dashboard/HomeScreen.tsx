@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, Bell, MousePointerClick, Palette, Plus, Sparkles } from "lucide-react";
+import { ArrowUpRight, Bell, Palette, Plus, Sparkles } from "lucide-react";
 import { createInvoice } from "@/app/dashboard/invoices/actions";
 import { BrandTile } from "@/components/BrandIcon";
 import { ShareButton } from "@/components/ShareButton";
@@ -7,6 +7,9 @@ import { AddLinkBar } from "@/components/dashboard/AddLinkBar";
 import { CopyBtn } from "@/components/dashboard/CopyBtn";
 import { DashPage } from "@/components/dashboard/DashPage";
 import { HomeChart, type DayPoint } from "@/components/dashboard/HomeChart";
+import { HomeChartEmpty } from "@/components/dashboard/HomeChartEmpty";
+import { FirstTip, SetupChecklist, type SetupStep } from "@/components/dashboard/SetupChecklist";
+import { Illustration } from "@/components/Illustration";
 import { StatCard } from "@/components/StatCard";
 import { ClientDot } from "@/components/invoices/ClientDot";
 import { PublicPage } from "@/components/public/PublicPage";
@@ -64,7 +67,17 @@ export interface HomeData {
   clicks: { title: string; meta: string; ago: string; brand: string | null }[];
   idea: { title: string; cta: string; href: string };
   money: HomeMoney;
+  /** a brand-new account with nothing happening yet: the first-time Home (Figma D1 · Home · First time) */
+  first?: { steps: SetupStep[]; igUrl: string };
 }
+
+/** The four numbers before there is anything to count: a soft dash, and when it will fill up. */
+const FIRST_TILES = [
+  ["Page views", "Fills up when people open your page"],
+  ["Link taps", "Counts every tap on your links"],
+  ["Money in this month", "Shows when you mark an invoice paid"],
+  ["Waiting to be paid", "Invoices you sent that are still open"],
+] as const;
 
 const card = "rounded-[20px] border border-line bg-surface";
 const newBtn = "mt-auto inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] bg-accent md:h-[34px] text-[13px] font-semibold text-white hover:brightness-95";
@@ -74,11 +87,12 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
   const doneCount = d.steps.filter((s) => s.done).length;
   const next = d.steps.find((s) => !s.done);
   const inv = `${base}/invoices`;
+  const first = d.first;
   return (
     <DashPage
       demo={demo}
       title={d.title}
-      actionsOnPhone={false}
+      actionsOnPhone={!!first}
       actions={<>
         {d.planChip && (
           <Link href={`${base}/settings?tab=billing`} className="hidden rounded-full bg-subtle px-2 py-[3px] text-xs font-semibold text-muted hover:text-ink lg:block">{d.planChip}</Link>
@@ -87,9 +101,10 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
       </>}
     >
       <div className="-mt-1 flex flex-col gap-4">
-        {/* phone only: paste a link to add it, then your live page with its preview */}
-        <AddLinkBar base={base} />
-        <section className={cx(card, "flex gap-3.5 p-3.5 md:hidden")}>
+        {/* phone only: paste a link to add it, then your live page with its preview (a first-time Home shows the checklist and the page card further down instead) */}
+        {!first && <AddLinkBar base={base} />}
+        {first && <SetupChecklist steps={first.steps} />}
+        <section className={cx(card, "flex gap-3.5 p-3.5 md:hidden", first && "hidden")}>
           <div className="relative w-[84px] shrink-0 self-start overflow-hidden rounded-[18px] bg-ink p-[3px]" aria-hidden>
             <div className="pointer-events-none h-[172px] select-none overflow-hidden rounded-[15px]" style={{ background: d.page.theme.bg }}>
               <div style={{ zoom: 0.2, width: 390, height: 860 }}><PublicPage page={d.page} blocks={d.blocks} preview /></div>
@@ -110,18 +125,20 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
 
         {/* 1 · four numbers (Figma V3 number cards: name, number, change; no bars or icons) */}
         <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
-          {d.tiles.map((t) => (
-            <StatCard key={t.label} label={t.label} value={t.value} full={t.full} change={t.delta ?? null} note={t.note} noteTone={t.noteTone} />
-          ))}
+          {first
+            ? FIRST_TILES.map(([label, hint]) => <StatCard key={label} empty label={label} value="—" note={hint} />)
+            : d.tiles.map((t) => (
+              <StatCard key={t.label} label={t.label} value={t.value} full={t.full} change={t.delta ?? null} note={t.note} noteTone={t.noteTone} />
+            ))}
         </div>
 
         {/* 2 · the chart and your page */}
         <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <section className={cx(card, "flex h-[280px] min-w-0 flex-col p-[18px]")}>
-            <HomeChart days={d.days} />
+          <section className={cx(card, "flex h-[292px] min-w-0 flex-col p-[18px]")}>
+            {first ? <HomeChartEmpty url={d.url} /> : <HomeChart days={d.days} />}
           </section>
 
-          <section className={cx(card, "hidden min-w-0 flex-col gap-3 p-[18px] md:flex lg:h-[280px]")}>
+          <section className={cx(card, "min-w-0 flex-col gap-3 p-[18px] lg:h-[292px]", first ? "flex" : "hidden md:flex")}>
             <div className="flex items-center gap-3">
               <div className="relative h-[104px] w-16 shrink-0 overflow-hidden rounded-xl border-[3px] border-ink" style={{ background: d.page.theme.bg }}>
                 <div className="pointer-events-none absolute left-0 top-0 w-[390px] origin-top-left scale-[0.149]" aria-hidden>
@@ -138,7 +155,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
               {([["Top card", d.topCard], ["Top place", d.topPlace]] as const).map(([k, v]) => (
                 <div key={k} className="min-w-0 rounded-xl bg-app px-3 py-2.5">
                   <p className="text-xs font-medium text-muted">{k}</p>
-                  <p className="truncate text-xs font-semibold">{v ?? "Shows after a few visits"}</p>
+                  <p className="truncate text-xs font-semibold">{v ?? (first ? "Nothing yet" : "Shows after a few visits")}</p>
                 </div>
               ))}
             </div>
@@ -152,18 +169,23 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
 
         {/* 3 · live clicks, invoices, the idea */}
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <section className={cx(card, "flex min-w-0 flex-col gap-[11px] p-[18px] lg:h-[300px]")}>
+          <section className={cx(card, "flex min-w-0 flex-col gap-[11px] p-[18px]", first ? "lg:h-[276px]" : "lg:h-[300px]")}>
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-semibold">Live clicks</h2>
               {d.clicks.length > 0 && <span className="rounded-full bg-ok-soft px-2 py-[3px] text-xs font-semibold text-ok-ink">● now</span>}
-              <Link href={`${base}/analytics`} className="hit -my-2.5 ml-auto py-2.5 pl-3 text-xs font-semibold text-muted hover:text-ink">See all</Link>
+              {first
+                ? <span className="ml-auto rounded-full bg-subtle px-2 py-[3px] text-[11px] font-semibold text-muted">Quiet</span>
+                : <Link href={`${base}/analytics`} className="hit -my-2.5 ml-auto py-2.5 pl-3 text-xs font-semibold text-muted hover:text-ink">See all</Link>}
             </div>
             {d.clicks.length === 0 ? (
-              <div className="grid flex-1 place-items-center gap-1.5 rounded-2xl border border-dashed border-line px-6 py-6 text-center">
-                <MousePointerClick size={24} className="text-muted/60" />
-                <p className="text-sm font-semibold">Clicks will show up here</p>
-                <p className="max-w-xs text-xs text-muted">With where people came from, where they are and when.</p>
-              </div>
+              <>
+                <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 text-center">
+                  <Illustration name="live-clicks" className="w-28" />
+                  <p className="text-sm font-semibold">Your first tap will show up here</p>
+                  <p className="max-w-[300px] text-xs leading-4 text-muted">Every tap on your links appears here, live, with where it came from.</p>
+                </div>
+                <CopyBtn text={d.url} label="Copy your link" className={cx(ghostBtn, "w-full")} />
+              </>
             ) : d.clicks.map((r, i) => (
               <div key={i} className="flex items-center gap-2.5">
                 {r.brand ? <BrandTile k={r.brand} size={28} radius={8} /> : <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[8px] bg-accent-soft text-accent"><ArrowUpRight size={15} /></span>}
@@ -176,10 +198,10 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
             ))}
           </section>
 
-          <section className={cx(card, "flex min-w-0 flex-col gap-3 p-[18px] lg:h-[300px]")}>
+          <section className={cx(card, "flex min-w-0 flex-col gap-3 p-[18px]", first ? "lg:h-[276px]" : "lg:h-[300px]")}>
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-semibold">Invoices</h2>
-              <Link href={inv} className="hit -my-2.5 ml-auto py-2.5 pl-3 text-xs font-semibold text-accent hover:underline">See all</Link>
+              {d.money.any && <Link href={inv} className="hit -my-2.5 ml-auto py-2.5 pl-3 text-xs font-semibold text-accent hover:underline">See all</Link>}
             </div>
             {d.money.any ? (
               <>
@@ -208,13 +230,18 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
                   ))}
               </>
             ) : (
-              <p className="text-[13px] text-muted">Make a branded invoice in a minute, send the link, and see where it stands here.</p>
+              <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 text-center">
+                <Illustration name="invoice" className="w-[132px]" />
+                <p className="text-sm font-semibold">Get paid for your work</p>
+                <p className="max-w-[300px] text-xs leading-4 text-muted">Make an invoice in a minute and send the link on WhatsApp.</p>
+              </div>
             )}
             {demo
-              ? <Link href={`${inv}/inv13/edit`} className={newBtn}><Plus size={15} /> New invoice</Link>
-              : <form action={createInvoice} className="mt-auto"><button className={cx(newBtn, "w-full")}><Plus size={15} /> New invoice</button></form>}
+              ? <Link href={`${inv}/inv13/edit`} className={newBtn}><Plus size={15} /> {d.money.any ? "New invoice" : "Make your first invoice"}</Link>
+              : <form action={createInvoice} className="mt-auto"><button className={cx(newBtn, "w-full")}><Plus size={15} /> {d.money.any ? "New invoice" : "Make your first invoice"}</button></form>}
           </section>
 
+          {first ? <FirstTip igUrl={first.igUrl} /> : (
           <section className="flex min-w-0 flex-col gap-3 rounded-[20px] bg-ink p-[18px] text-white md:col-span-2 lg:col-span-1 lg:h-[300px]">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-accent"><Sparkles size={14} /> Idea for you</p>
             <p className="font-display text-lg font-bold leading-[23px]">{d.idea.title}</p>
@@ -233,7 +260,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
               </div>
             )}
             <Link href={d.idea.href} className={cx("hit inline-flex h-[34px] w-fit items-center rounded-[10px] bg-accent px-3 text-[13px] font-semibold text-white hover:brightness-95", !next && "mt-auto")}>{d.idea.cta}</Link>
-          </section>
+          </section>)}
         </div>
       </div>
     </DashPage>
