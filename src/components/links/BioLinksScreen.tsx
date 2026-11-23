@@ -63,7 +63,7 @@ export function BioLinksScreen({
           <div className="flex items-center gap-2.5 rounded-xl bg-[#FFF4D6] px-4 py-2.5 text-[13px] text-[#7A5A00]">
             <Lock size={15} className="shrink-0" />
             <span className="flex-1 font-medium">{limit}</span>
-            <Link href={`${base}/settings?tab=billing`} className="-my-2.5 shrink-0 py-2.5 pl-2 font-semibold hover:underline">See plans</Link>
+            <Link href={`${base}/settings?tab=billing`} className="-my-3.5 shrink-0 py-3.5 pl-2 font-semibold hover:underline">See plans</Link>
           </div>
         )}
 
@@ -109,7 +109,7 @@ export function BioLinksScreen({
         <div className="flex flex-col gap-3.5 rounded-[20px] bg-ink p-5 text-white sm:flex-row sm:items-center">
           <Sparkles size={18} className="hidden shrink-0 text-accent sm:block" />
           <p className="flex-1 font-display text-base font-bold leading-[22px]">{insight}</p>
-          <Link href={`${base}/editor?mode=smart`} className="inline-flex h-8 w-fit shrink-0 items-center rounded-[10px] bg-accent px-3 text-[13px] font-semibold hover:brightness-95">Make a Smart rule</Link>
+          <Link href={`${base}/editor?mode=smart`} className="hit inline-flex h-8 w-fit shrink-0 items-center rounded-[10px] bg-accent px-3 text-[13px] font-semibold hover:brightness-95">Make a Smart rule</Link>
         </div>
       </div>
     </DashPage>

@@ -251,3 +251,45 @@ export async function stopTwoStep(_: SettingsState, formData: FormData): Promise
   revalidatePath("/dashboard/settings");
   return { message: "Two-step login is off." };
 }
+
+// ───────────────────────── phone number (a second way back into the account)
+
+/** "024 123 4567" with a country code typed → "+233241234567". Needs the + and a country code. */
+function cleanPhone(raw: string): string | null {
+  const v = raw.trim().replace(/[\s().-]/g, "");
+  return /^\+[1-9]\d{7,14}$/.test(v) ? v : null;
+}
+
+const phoneError = (m: string) =>
+  /rate|too many|seconds|security purposes/i.test(m) ? "Too many tries. Please wait a minute and try again."
+  : /provider|sms|twilio|not enabled|disabled|unsupported/i.test(m) ? "Texting codes isn't switched on yet. We are setting it up, please try again soon."
+  : /already|registered|exists|taken/i.test(m) ? "That number is already used on another account."
+  : m;
+
+/** Step 1: the number, and the password (it becomes a way back into the account). A code is texted to it. */
+export async function addPhone(_: SettingsState, formData: FormData): Promise<SettingsState> {
+  const { user } = await requirePage();
+  const phone = cleanPhone(String(formData.get("phone") ?? ""));
+  if (!phone) return { error: "Type the number with its country code, like +233 24 123 4567." };
+  const wrong = await wrongPassword(user, String(formData.get("password") ?? ""));
+  if (wrong) return { error: wrong };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ phone });
+  if (error) return { error: phoneError(error.message) };
+  return { message: "We texted a code.", sent: phone };
+}
+
+/** Step 2: the code from the text. The number is only added once it is right. */
+export async function verifyPhone(_: SettingsState, formData: FormData): Promise<SettingsState> {
+  const { user } = await requirePage();
+  const code = String(formData.get("code") ?? "").replace(/\D/g, "");
+  if (code.length < 4 || code.length > 10) return { error: "Type the numbers from the text message." };
+  const phone = user.new_phone || String(formData.get("phone") ?? "");
+  if (!phone) return { error: "There's no number waiting. Start again." };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({ phone: phone.startsWith("+") ? phone : `+${phone}`, token: code, type: "phone_change" });
+  if (error) return { error: /expired|invalid|not found|incorrect/i.test(error.message) ? "That code isn't right, or it has run out. Check it, or send a new one." : phoneError(error.message) };
+  sendSecurityAlert(user.email, "phone_added");
+  revalidatePath("/dashboard", "layout");
+  return { message: "Your number is added.", changed: phone };
+}

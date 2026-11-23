@@ -98,7 +98,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <span className="w-fit rounded-full bg-ok-soft px-2 py-[3px] text-xs font-semibold text-ok-ink">● Live</span>
             <p className="font-display text-base font-bold leading-tight">Your page is live</p>
-            <a href={d.url} target="_blank" rel="noopener noreferrer" className="-my-1 truncate py-1 text-sm font-semibold hover:underline">{d.url.replace(/^https?:\/\//, "")}</a>
+            <a href={d.url} target="_blank" rel="noopener noreferrer" className="-my-3.5 truncate py-3.5 text-sm font-semibold hover:underline">{d.url.replace(/^https?:\/\//, "")}</a>
             <p className="text-xs text-muted">{d.cardsLine.split(" · ")[0]} · {d.tiles[0]?.value ?? "0"} visits this week</p>
             <Link href={`${base}/editor`} className="mt-1 inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] bg-ink px-3 text-[13px] font-semibold text-white hover:bg-ink/90"><Palette size={15} /> Edit page</Link>
             <div className="grid grid-cols-2 gap-2">
@@ -197,7 +197,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
                 {d.money.owing.length === 0
                   ? <p className="text-xs text-muted">Nobody owes you right now.</p>
                   : d.money.owing.map((o) => (
-                    <Link key={o.id} href={`${inv}/${o.id}`} className="row-tap -mx-2 flex items-center gap-2.5 rounded-[10px] px-2 py-1">
+                    <Link key={o.id} href={`${inv}/${o.id}`} className="row-tap -mx-2 flex min-h-11 items-center gap-2.5 rounded-[10px] px-2 py-1 md:min-h-0">
                       <ClientDot name={o.name} size={28} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] font-semibold">{o.name}</span>
@@ -232,7 +232,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
                 </div>
               </div>
             )}
-            <Link href={d.idea.href} className={cx("inline-flex h-[34px] w-fit items-center rounded-[10px] bg-accent px-3 text-[13px] font-semibold text-white hover:brightness-95", !next && "mt-auto")}>{d.idea.cta}</Link>
+            <Link href={d.idea.href} className={cx("hit inline-flex h-[34px] w-fit items-center rounded-[10px] bg-accent px-3 text-[13px] font-semibold text-white hover:brightness-95", !next && "mt-auto")}>{d.idea.cta}</Link>
           </section>
         </div>
       </div>

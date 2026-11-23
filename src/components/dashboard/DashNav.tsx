@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Check, Copy, Home, Link2, LogOut, ReceiptText, Settings, Smartphone } from "lucide-react";
+import { BarChart3, Check, Copy, Home, Link2, LogOut, MessageSquare, ReceiptText, Settings, Smartphone } from "lucide-react";
+import { FeedbackDialog } from "@/components/FeedbackDialog";
 import { LogOutDialog } from "@/components/LogOutDialog";
 import { Logo } from "@/components/Logo";
 import { ShareModal } from "@/components/editor/extras";
@@ -107,9 +108,12 @@ function LiveCard({ pageUrl, display, name }: { pageUrl: string; display: string
 /** You at the bottom of the sidebar, with a log out button (Settings is already in the list above). */
 function UserMenu({ user, demo }: { user: NavUser; demo: boolean }) {
   const [ask, setAsk] = useState(false);
+  const [feedback, setFeedback] = useState(false);
   const out = "ml-auto grid h-9 w-9 shrink-0 place-items-center rounded-[8px] text-danger hover:bg-[#FEF3F2]";
   return (
-    <div className="flex w-full items-center gap-2 px-2 pt-3">
+    <div className="flex w-full flex-wrap items-center gap-2 px-2 pt-3">
+      <button type="button" onClick={() => setFeedback(true)} className="flex min-h-9 w-full items-center gap-2 rounded-[10px] px-1 text-[13px] font-semibold text-muted hover:bg-app hover:text-ink"><MessageSquare size={15} /> Send feedback</button>
+      <FeedbackDialog open={feedback} onClose={() => setFeedback(false)} demo={demo} />
       <Avatar user={user} />
       <span className="min-w-0 truncate text-[13px] font-semibold">{user.name}</span>
       <span className="shrink-0 rounded-full bg-app px-2 py-[3px] text-xs font-semibold text-muted">{user.plan}</span>

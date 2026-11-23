@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Bell, ChevronRight, LifeBuoy, LogOut, Settings } from "lucide-react";
+import { Bell, ChevronRight, LifeBuoy, LogOut, MessageSquare, Settings } from "lucide-react";
 import { BottomSheet } from "@/components/BottomSheet";
+import { FeedbackDialog } from "@/components/FeedbackDialog";
 import { LogOutDialog } from "@/components/LogOutDialog";
 import { cx } from "@/lib/utils";
 
@@ -20,6 +21,7 @@ export function MeMenu({ name, address, avatar, accent, support, base = "/dashbo
 }) {
   const [open, setOpen] = useState(false);
   const [ask, setAsk] = useState(false);
+  const [feedback, setFeedback] = useState(false);
   const [fresh, setFresh] = useState(0);
 
   const show = () => {
@@ -59,10 +61,15 @@ export function MeMenu({ name, address, avatar, accent, support, base = "/dashbo
               {fresh > 0 && <span className="rounded-full bg-accent-soft px-2 py-[3px] text-xs font-semibold text-accent">{fresh} new</span>}
               <ChevronRight size={18} className="text-muted" />
             </button>
+            <button type="button" onClick={() => { setOpen(false); setTimeout(() => setFeedback(true), 50); }} className={row}>
+              <span className={icon}><MessageSquare size={18} /></span>
+              <span className="min-w-0 flex-1 text-[15px] font-semibold">Send feedback</span>
+              <ChevronRight size={18} className="text-muted" />
+            </button>
             {support && (
               <a href={`mailto:${support}`} className={row}>
                 <span className={icon}><LifeBuoy size={18} /></span>
-                <span className="min-w-0 flex-1 text-[15px] font-semibold">Help and feedback</span>
+                <span className="min-w-0 flex-1 text-[15px] font-semibold">Help</span>
                 <ChevronRight size={18} className="text-muted" />
               </a>
             )}
@@ -74,6 +81,7 @@ export function MeMenu({ name, address, avatar, accent, support, base = "/dashbo
         </BottomSheet>
       )}
       <LogOutDialog open={ask} onClose={() => setAsk(false)} demo={demo} />
+      <FeedbackDialog open={feedback} onClose={() => setFeedback(false)} demo={demo} />
     </>
   );
 }

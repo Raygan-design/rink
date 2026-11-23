@@ -225,13 +225,16 @@ export function ShareModal({ url, name, onClose, title = "Share your page", tip 
         </div>
         <div>
           <p className="mb-2.5 text-[13px] font-semibold text-muted">Send it</p>
-          <div className="swipe-row -mx-6 flex gap-1 overflow-x-auto px-5 pb-1">
+          <div className="relative">
+          <div className="swipe-row -mx-6 flex gap-1 overflow-x-auto px-5 pb-1 pr-12">
             {send.map(([k, label, go]) => {
               const icon = <span className="transition group-active:scale-95 group-hover:opacity-90"><RealBrandIcon k={k} size={56} /></span>;
               return typeof go === "string"
                 ? <a key={k} href={go} target="_blank" rel="noopener noreferrer" className={tile}>{icon}{label}</a>
                 : <button key={k} type="button" onClick={go} className={tile}>{icon}{label}</button>;
             })}
+          </div>
+          <span aria-hidden className="pointer-events-none absolute inset-y-0 -right-6 w-12 bg-gradient-to-l from-surface to-transparent sm:hidden" />
           </div>
         </div>
         {tip && (

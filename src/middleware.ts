@@ -3,7 +3,7 @@ import { updateSession } from "@/lib/supabase/middleware";
 
 const PROTECTED = ["/dashboard", "/onboarding"];
 /** Needs the two-step code as well, when the account has it switched on. */
-const TWO_STEP = [...PROTECTED, "/welcome"];
+const TWO_STEP = [...PROTECTED, "/welcome", "/reset-password"]; // a reset link must not get round the code
 const AUTH_ONLY = ["/login", "/signup", "/forgot-password"];
 
 export async function middleware(request: NextRequest) {

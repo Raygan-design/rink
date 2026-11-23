@@ -304,7 +304,7 @@ export function LinksList({ links, base = "/dashboard", demo }: { links: LinkIte
         <div className="swipe-row -mx-5 gap-2 px-5 sm:mx-0 sm:px-0">
         {([["all", "All"], ["page", "On your page"], ["own", "Your own"], ["paused", "Paused"]] as const).map(([k, n]) => (
           <button key={k} type="button" onClick={() => setFilter(k)}
-            className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-3 text-[13px] font-semibold sm:py-[7px]", filter === k ? "bg-ink text-white" : "border border-line bg-surface hover:bg-app")}>
+            className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-3.5 text-[13px] font-semibold sm:py-[7px]", filter === k ? "bg-ink text-white" : "border border-line bg-surface hover:bg-app")}>
             {n} <span className={cx("text-xs font-normal", filter === k ? "text-[#D5D7DA]" : "text-muted")}>{counts[k]}</span>
           </button>
         ))}
@@ -333,7 +333,7 @@ export function LinksList({ links, base = "/dashboard", demo }: { links: LinkIte
                 <span className="truncate text-sm font-semibold">{l.title}</span>
                 <span className="pointer-events-auto relative z-10 flex w-fit min-w-0 max-w-full items-center gap-1.5">
                   <span className="truncate text-xs font-medium text-accent">{l.short.replace(/^https?:\/\//, "")}</span>
-                  <button type="button" aria-label="Copy short link" onClick={async () => { try { await navigator.clipboard.writeText(l.short); } catch { /* blocked */ } }} className="-m-3.5 shrink-0 p-3.5 text-muted hover:text-ink"><Copy size={13} /></button>
+                  <button type="button" aria-label="Copy short link" onClick={async () => { try { await navigator.clipboard.writeText(l.short); } catch { /* blocked */ } }} className="-m-[18px] shrink-0 p-[18px] text-muted hover:text-ink"><Copy size={13} /></button>
                   {l.locked && <Lock size={12} className="text-muted" aria-label="Password protected" />}
                 </span>
               </div>

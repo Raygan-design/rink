@@ -66,6 +66,9 @@ V3 is now the live design (V2 stays in Figma as history). Same screens and flows
    - Supabase → Authentication → URL Configuration: Site URL `https://rinkbio.com`, Redirect URLs include `https://rinkbio.com/auth/callback`.
    - For the **Connect Google** row in Settings, also switch on **manual linking** in Supabase Auth settings.
 3. Migration 0006 (invoicing) has been run, and invoicing is live on `main`.
+3b. **Run `supabase/migrations/0010_feedback.sql`** (the Send feedback button saves to a `feedback` table; read it in Supabase → Table editor). Until it is run the button says "Feedback isn't switched on yet."
+3c. **Phone number and "Use my phone number" on Forgot password** need texting switched on: Supabase → Authentication → Sign In / Providers → **Phone** → enable and connect an SMS provider (Twilio, MessageBird, Vonage or Textlocal), OTP length 6. Until then the screens say "Texting codes isn't switched on yet." SMS costs money per text; check the provider's rates for Ghana/Nigeria/Kenya before turning it on.
+3d. **Two-step login: "Don't ask again on this device for 30 days"** (`src/lib/trusted-device.ts`) is a signed cookie tied to the account and the authenticator, signed with `SUPABASE_SERVICE_ROLE_KEY`; log out clears it. A reset-password link always asks for the code first.
 4. A `support@rinkbio.com` alias in Zoho; a final logo (then refresh the email templates); Paystack when paid plans start.
 
 ## Database

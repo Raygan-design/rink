@@ -18,11 +18,11 @@ function ClientMenu({ c, base, demo }: { c: ClientStat; base: string; demo?: boo
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, [open]);
-  const item = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium hover:bg-app";
+  const item = "flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left md:min-h-0 text-[13px] font-medium hover:bg-app";
   return (
     <div ref={box} className="relative">
       <button type="button" onClick={() => setOpen(!open)} aria-label={`More for ${c.name}`} aria-expanded={open}
-        className="grid h-7 w-7 place-items-center rounded-lg hover:bg-subtle"><MoreHorizontal size={17} /></button>
+        className="hit grid h-7 w-7 place-items-center rounded-lg hover:bg-subtle"><MoreHorizontal size={17} /></button>
       {open && (
         <div className="absolute right-0 top-8 z-20 w-52 rounded-xl border border-line bg-surface p-1 shadow-lg">
           <Link href={`${base}/clients?c=${c.id}`} scroll={false} onClick={() => setOpen(false)} className={item}><ExternalLink size={15} className="text-muted" /> Open</Link>
@@ -54,7 +54,7 @@ export function ClientsTable({ clients, selected, base, demo }: { clients: Clien
         <label className="relative ml-auto w-full sm:w-56">
           <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search clients" aria-label="Search clients"
-            className="w-full rounded-full border border-line bg-surface py-2 pl-9 pr-4 text-[13px] focus:border-ink" />
+            className="min-h-11 w-full rounded-full border border-line bg-surface py-2 pl-9 pr-4 text-[13px] focus:border-ink md:min-h-0" />
         </label>
       </div>
       <div className="rounded-[20px] border border-line bg-surface">

@@ -30,12 +30,12 @@ export function SaysPaidNotice({ rows, demo, back }: { rows: SaysPaid[]; demo?: 
             </span>
             {r.left > 0 && (
               <MarkPaidButton demo={demo} info={{ id: r.id, number: r.number, client: r.client, currency: r.currency, left: r.left }}
-                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-ok px-3 py-2 text-xs font-semibold text-white hover:brightness-95">
+                className="hit inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-ok px-3 py-2 text-xs font-semibold text-white hover:brightness-95">
                 Record the payment
               </MarkPaidButton>
             )}
             {demo ? (
-              <span className="shrink-0 whitespace-nowrap rounded-[10px] px-2.5 py-2 text-xs font-semibold text-ok-ink">Not yet</span>
+              <span className="hit shrink-0 whitespace-nowrap rounded-[10px] px-2.5 py-2 text-xs font-semibold text-ok-ink">Not yet</span>
             ) : (
               <form action={clearSaysPaid}>
                 <input type="hidden" name="id" value={r.id} />

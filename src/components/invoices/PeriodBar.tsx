@@ -34,7 +34,7 @@ export function PeriodBar({ base, current, label, line, months }: {
   const named = CHOICES.find(([k]) => k === current)?.[1] ?? label;
   const item = (k: string, l: string) => (
     <button key={k} type="button" role="menuitemradio" aria-checked={current === k} onClick={() => go(k)}
-      className={cx("flex min-h-10 w-full items-center gap-2 rounded-[10px] px-3 text-left text-[13px] hover:bg-app", current === k ? "font-semibold" : "font-medium")}>
+      className={cx("flex min-h-11 w-full items-center gap-2 rounded-[10px] px-3 md:min-h-10 text-left text-[13px] hover:bg-app", current === k ? "font-semibold" : "font-medium")}>
       <span className="flex-1">{l}</span>{current === k && <Check size={15} className="text-accent" />}
     </button>
   );
@@ -46,7 +46,7 @@ export function PeriodBar({ base, current, label, line, months }: {
       </div>
       <div ref={box} className="relative shrink-0">
         <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}
-          className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app">
+          className="inline-flex h-11 items-center gap-2 rounded-xl border md:h-10 border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app">
           <CalendarDays size={16} className="text-muted" /> {named} <ChevronDown size={15} className={cx("text-muted transition", open && "rotate-180")} />
         </button>
         {open && (

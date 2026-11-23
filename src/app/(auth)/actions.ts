@@ -1,6 +1,8 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { makeTrust, TRUST_COOKIE, TRUST_DAYS } from "@/lib/trusted-device";
 import { BRAND } from "@/lib/brand";
 import { linkClient, linkTo } from "@/lib/supabase/links";
 import { createClient, hasSupabase } from "@/lib/supabase/server";
@@ -148,5 +150,42 @@ export async function verifyLoginCode(_: FormState, formData: FormData): Promise
     if (/rate|too many|seconds/i.test(error.message)) return { error: "Too many tries. Please wait a minute and try again." };
     return { error: "That code isn't right. The numbers change every 30 seconds, so type the newest ones." };
   }
+  // "don't ask again on this device": a signed cookie for this account, for 30 days
+  if (formData.get("trust") === "on") {
+    const { data: { user } } = await supabase.auth.getUser();
+    const value = user ? await makeTrust(user.id, factor.id) : "";
+    if (value) (await cookies()).set(TRUST_COOKIE, value, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: TRUST_DAYS * 86400 });
+  }
   redirect(safeNext(formData.get("next")));
+}
+
+// ───────────────────────── forgot password, by text message
+
+/** "+233 24 123 4567" → "+233241234567", or null when it is not a full number with a country code. */
+const toPhone = (raw: string) => { const v = raw.trim().replace(/[\s().-]/g, ""); return /^\+[1-9]\d{7,14}$/.test(v) ? v : null; };
+
+/**
+ * Step 1: text a code to the number on the account. The answer is the same whether or not an
+ * account has that number, so nobody can use this to find out who is on Rink.
+ */
+export async function requestPhoneReset(_: FormState, formData: FormData): Promise<FormState> {
+  if (!hasSupabase()) return NOT_CONFIGURED;
+  const phone = toPhone(String(formData.get("phone") ?? ""));
+  if (!phone) return { error: "Type your number with its country code, like +233 24 123 4567." };
+  const { error } = await linkClient().auth.signInWithOtp({ phone, options: { shouldCreateUser: false } });
+  if (error && /rate|too many|seconds|security purposes/i.test(error.message)) return { error: "Too many tries. Please wait a minute and try again." };
+  if (error && /provider|sms|twilio|not enabled|disabled|unsupported/i.test(error.message)) return { error: "Texting codes isn't switched on yet. Please use your email instead." };
+  return { message: "If that number is on an account, a code is on its way.", sent: phone };
+}
+
+/** Step 2: the code. Right: log in with it and go on to choose a new password (two-step login, if on, is still asked for). */
+export async function verifyPhoneReset(_: FormState, formData: FormData): Promise<FormState> {
+  if (!hasSupabase()) return NOT_CONFIGURED;
+  const phone = toPhone(String(formData.get("phone") ?? ""));
+  const code = String(formData.get("code") ?? "").replace(/\D/g, "");
+  if (!phone || code.length < 4) return { error: "Type the numbers from the text message.", sent: phone ?? undefined };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({ phone, token: code, type: "sms" });
+  if (error) return { error: /rate|too many|seconds/i.test(error.message) ? "Too many tries. Please wait a minute and try again." : "That code isn't right, or it has run out.", sent: phone };
+  redirect("/reset-password");
 }

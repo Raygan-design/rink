@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
     }
   }
   for (const c of request.cookies.getAll()) {
-    if (c.name.startsWith("sb-")) response.cookies.set(c.name, "", { maxAge: 0, path: "/" });
+    if (c.name.startsWith("sb-") || c.name === "rink_2fa") response.cookies.set(c.name, "", { maxAge: 0, path: "/" });
   }
   return response;
 }

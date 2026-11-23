@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { ArrowLeft, Eye, EyeOff, Link2, Mail, MailCheck } from "lucide-react";
 import { useEffect, useState } from "react";
-import { login, requestReset, resendConfirmation, signInWithGoogle, signup, updatePassword, verifyLoginCode, type FormState } from "@/app/(auth)/actions";
+import { login, requestPhoneReset, requestReset, resendConfirmation, signInWithGoogle, signup, updatePassword, verifyLoginCode, verifyPhoneReset, type FormState } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui";
 import { GoogleIcon } from "@/components/GoogleIcon";
-import { maskEmail } from "@/lib/mask";
+import { maskEmail, maskPhone } from "@/lib/mask";
 
 // 48px tall, and 16px text on a phone so iPhones don't zoom in when you tap a box
 const input = "h-12 w-full rounded-xl border border-line bg-surface px-3.5 text-base placeholder:text-muted/70 focus:border-ink sm:text-sm";
@@ -164,8 +164,8 @@ function SignupInner({ claim, host, onReset, children }: { claim?: string; host:
   if (state.sent) return <CheckEmail email={state.sent} onBack={onReset} />;
   return (
     <>
-      <h1 className="font-display text-[30px] font-bold leading-[1.15] sm:text-4xl">{claim ? "Your link is waiting" : "Make a page that feels like you"}</h1>
-      <p className="mb-6 mt-2 text-[15px] text-muted">{claim ? "Create your account, then lock it in on the next step. It takes a minute." : "Free forever. Links, short links and click tracking."}</p>
+      <h1 className="font-display text-[30px] font-bold leading-[1.15] sm:text-4xl">{claim ? "Your link is waiting" : "Welcome to Rink"}</h1>
+      <p className="mb-7 mt-2 text-[15px] text-muted">{claim ? "Create your account to lock it in." : "One tool for everything you do."}</p>
       <div className="space-y-4">
         {claim && (
           <p className="flex items-center gap-2 rounded-xl bg-accent-soft px-4 py-3 text-sm">
@@ -186,7 +186,7 @@ function SignupInner({ claim, host, onReset, children }: { claim?: string; host:
           <EmailField />
           <PasswordField autoComplete="new-password" />
           <Button kind="accent" className="w-full" disabled={pending}>{pending ? "Creating…" : "Create my page"}</Button>
-          <p className="text-center text-xs text-muted">By continuing you agree to our <Link href="/terms" className="-my-3 inline-block py-3 underline underline-offset-2">Terms</Link> and <Link href="/privacy" className="-my-3 inline-block py-3 underline underline-offset-2">Privacy Policy</Link>.</p>
+          <p className="text-center text-xs text-muted">By continuing you agree to our <Link href="/terms" className="-my-3.5 inline-block py-3.5 underline underline-offset-2">Terms</Link> and <Link href="/privacy" className="-my-3.5 inline-block py-3.5 underline underline-offset-2">Privacy Policy</Link>.</p>
         </form>
       </div>
     </>
@@ -194,6 +194,18 @@ function SignupInner({ claim, host, onReset, children }: { claim?: string; host:
 }
 
 export function ForgotForm() {
+  const [by, setBy] = useState<"email" | "phone">("email");
+  return (
+    <div className="space-y-4">
+      {by === "email" ? <ForgotByEmail /> : <ForgotByPhone />}
+      <button type="button" onClick={() => setBy(by === "email" ? "phone" : "email")} className="mx-auto flex min-h-11 items-center text-sm font-semibold text-accent hover:underline">
+        {by === "email" ? "Use my phone number instead" : "Use my email instead"}
+      </button>
+    </div>
+  );
+}
+
+function ForgotByEmail() {
   const [state, action, pending] = useActionState(requestReset, {});
   return (
     <form action={action} className="space-y-4">
@@ -201,6 +213,39 @@ export function ForgotForm() {
       <EmailField />
       <Button kind="accent" className="w-full" disabled={pending}>{pending ? "Sending…" : "Send reset link"}</Button>
       <p className="text-center text-xs text-muted">Can&apos;t find it? Check your spam folder.</p>
+    </form>
+  );
+}
+
+/** For anyone who added a phone number in Settings: a code by text, then a new password. */
+function ForgotByPhone() {
+  const [asked, ask, asking] = useActionState(requestPhoneReset, {});
+  const [checked, check, checking] = useActionState(verifyPhoneReset, {});
+  const [code, setCode] = useState("");
+  const phone = checked.sent ?? asked.sent;
+  if (!phone) {
+    return (
+      <form action={ask} className="space-y-4">
+        <Notice state={asked} />
+        <label className="block">
+          <span className="mb-1.5 block text-[13px] font-semibold">Phone number, with country code</span>
+          <input name="phone" type="tel" inputMode="tel" autoComplete="tel" required placeholder="+233 24 123 4567"
+            className="h-12 w-full rounded-xl border border-line bg-surface px-3.5 text-[15px] outline-none focus:border-ink" />
+        </label>
+        <Button kind="accent" className="w-full" disabled={asking}>{asking ? "Sending…" : "Text me a code"}</Button>
+        <p className="text-center text-xs text-muted">Only works if you added your number in Settings.</p>
+      </form>
+    );
+  }
+  return (
+    <form action={check} className="space-y-4">
+      <input type="hidden" name="phone" value={phone} />
+      <p role="status" className="rounded-xl bg-ok-soft px-3.5 py-2.5 text-sm font-medium text-ok-ink">If that number is on an account, we texted a code to {maskPhone(phone)}.</p>
+      {checked.error && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{checked.error}</p>}
+      <input name="code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 8))} type="text" inputMode="numeric" pattern="[0-9]*"
+        autoComplete="one-time-code" autoFocus required aria-label="Code from the text message" placeholder="••••••"
+        className="h-14 w-full rounded-xl border border-line bg-surface text-center font-display text-[28px] font-bold tracking-[0.5em] outline-none placeholder:text-line focus:border-ink" />
+      <Button kind="accent" className="w-full" disabled={checking || code.length < 4}>{checking ? "Checking…" : "Continue"}</Button>
     </form>
   );
 }
@@ -229,6 +274,10 @@ export function TwoStepLoginForm({ next }: { next: string }) {
         <input name="code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} type="text" inputMode="numeric" pattern="[0-9]*"
           autoComplete="one-time-code" autoFocus required aria-label="6-digit code from your authenticator app" placeholder="••••••"
           className="h-14 w-full rounded-xl border border-line bg-surface text-center font-display text-[28px] font-bold tracking-[0.5em] outline-none placeholder:text-line focus:border-ink" />
+        <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-muted">
+          <input type="checkbox" name="trust" defaultChecked className="h-[18px] w-[18px] shrink-0 accent-[#181D27]" />
+          Don&apos;t ask again on this device for 30 days
+        </label>
         <Button kind="accent" className="w-full" disabled={pending || code.length < 6}>{pending ? "Checking…" : "Continue"}</Button>
       </form>
       <form action="/auth/signout" method="post" className="text-center">

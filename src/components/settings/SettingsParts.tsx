@@ -2,12 +2,14 @@
 
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Check, ClipboardPaste, Copy, CreditCard, Eye, EyeOff, Globe, LogOut, Mail, ShieldCheck, User, X } from "lucide-react";
 import { connectGoogle } from "@/app/(auth)/actions";
+import { FeedbackDialog } from "@/components/FeedbackDialog";
 import { LogOutDialog } from "@/components/LogOutDialog";
-import { cancelEmailChange, changeEmail, changePassword, deleteAccount, finishTwoStep, resendEmailChange, sendPasswordLink, startTwoStep, stopTwoStep, verifyEmailCode, type SettingsState, type TwoStepStart } from "@/app/dashboard/settings/actions";
-import { maskEmail } from "@/lib/mask";
+import { addPhone, cancelEmailChange, changeEmail, changePassword, deleteAccount, finishTwoStep, resendEmailChange, sendPasswordLink, startTwoStep, stopTwoStep, verifyEmailCode, verifyPhone, type SettingsState, type TwoStepStart } from "@/app/dashboard/settings/actions";
+import { maskEmail, maskPhone } from "@/lib/mask";
 import { GoogleIcon } from "@/components/GoogleIcon";
 import type { Currency } from "@/lib/currency";
 import { bestSavingFor, PLANS, priceLabel } from "@/lib/plans";
@@ -510,17 +512,19 @@ const codeBox = "h-14 w-full rounded-xl border border-line bg-surface text-cente
  * off with the password and a code.
  */
 export function TwoStepField({ on, hasPassword, demo }: { on: boolean; hasPassword: boolean; demo?: boolean }) {
-  const [open, setOpen] = useState(false);
+  // which window is open is fixed when it opens: turning it on flips `on` behind the window, and the window must not change under the person
+  const [open, setOpen] = useState<null | "on" | "off">(null);
   return (
     <div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-1 sm:flex-nowrap">
         <span className="w-full shrink-0 text-[13px] font-semibold sm:w-[120px]">Two-step login</span>
         <span className="min-w-0 flex-1 text-[13px] text-muted">
-          <b className={cx("font-semibold", on ? "text-ok-ink" : "text-ink")}>{on ? "On" : "Off"}</b> · {on ? "Logging in needs a code from your app" : "Add a code from an authenticator app"}
+          <b className={cx("font-semibold", on ? "text-ok-ink" : "text-ink")}>{on ? "On" : "Off"}</b> · {on ? "Logging in on a new device needs a code from your app" : "Add a code from an authenticator app"}
         </span>
-        <button type="button" onClick={() => setOpen(true)} className={btn}>{on ? "Turn off" : "Set up"}</button>
+        <button type="button" onClick={() => setOpen(on ? "off" : "on")} className={btn}>{on ? "Turn off" : "Set up"}</button>
       </div>
-      {open && (on ? <TwoStepOff hasPassword={hasPassword} demo={demo} onClose={() => setOpen(false)} /> : <TwoStepOn demo={demo} onClose={() => setOpen(false)} />)}
+      {open === "off" && <TwoStepOff hasPassword={hasPassword} demo={demo} onClose={() => setOpen(null)} />}
+      {open === "on" && <TwoStepOn demo={demo} onClose={() => setOpen(null)} />}
     </div>
   );
 }
@@ -528,6 +532,7 @@ export function TwoStepField({ on, hasPassword, demo }: { on: boolean; hasPasswo
 const DEMO_QR = `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="176" height="176"><rect width="176" height="176" fill="#fff"/><g fill="#181D27"><rect x="12" y="12" width="44" height="44"/><rect x="120" y="12" width="44" height="44"/><rect x="12" y="120" width="44" height="44"/><rect x="72" y="72" width="32" height="32"/></g></svg>')}`;
 
 function TwoStepOn({ demo, onClose }: { demo?: boolean; onClose: () => void }) {
+  const router = useRouter();
   const [start, setStart] = useState<TwoStepStart | null>(null);
   const [step, setStep] = useState<"scan" | "done">("scan");
   const [code, setCode] = useState("");
@@ -543,7 +548,9 @@ function TwoStepOn({ demo, onClose }: { demo?: boolean; onClose: () => void }) {
     if (!start?.ok) return;
     setError("");
     const r = demo ? (/^\d{6}$/.test(code) ? { message: "ok" } : { error: "Type the 6 numbers from your authenticator app." }) : await finishTwoStep(start.factorId, code);
-    if (r.error) setError(r.error); else setStep("done");
+    if (r.error) { setError(r.error); return; }
+    setStep("done");
+    router.refresh(); // the page behind says "On" straight away, no reload needed
   });
   return (
     <Dialog label="Set up two-step login" onClose={onClose}>
@@ -594,7 +601,8 @@ function TwoStepOn({ demo, onClose }: { demo?: boolean; onClose: () => void }) {
 function TwoStepOff({ hasPassword, demo, onClose }: { hasPassword: boolean; demo?: boolean; onClose: () => void }) {
   const [state, action, pending] = useActionState(demo ? noop : stopTwoStep, none);
   const [code, setCode] = useState("");
-  useEffect(() => { if (state.message) onClose(); }, [state, onClose]);
+  const router = useRouter();
+  useEffect(() => { if (state.message) { router.refresh(); onClose(); } }, [state, onClose, router]);
   const input = "h-12 w-full rounded-xl border border-line bg-surface px-3.5 text-[15px] outline-none focus:border-ink";
   return (
     <Dialog label="Turn off two-step login" onClose={onClose}>
@@ -680,6 +688,7 @@ export function SettingsList({ name, address, avatar, accent, plan, email, twoSt
   name: string; address: string; avatar: string | null; accent: string; plan: string; email: string; twoStep: boolean;
   support?: string | null; base: string; demo?: boolean;
 }) {
+  const [feedback, setFeedback] = useState(false);
   const go = (tab: SettingsTab) => `${base}/settings?tab=${tab}`;
   const row = "flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left hover:bg-app";
   const Group = ({ title, children }: { title: string; children: React.ReactNode }) => (
@@ -725,9 +734,98 @@ export function SettingsList({ name, address, avatar, accent, plan, email, twoSt
         <Row tab="domain" label="Your own domain" />
       </Group>
       <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
-        {support && <a href={`mailto:${support}`} className={row}><span className="text-sm font-semibold">Help and feedback</span><span aria-hidden className="ml-auto text-lg leading-none text-muted">›</span></a>}
+        <button type="button" onClick={() => setFeedback(true)} className={cx(row, "w-full text-left")}><span className="text-sm font-semibold">Send feedback</span><span aria-hidden className="ml-auto text-lg leading-none text-muted">›</span></button>
+        {support && <a href={`mailto:${support}`} className={row}><span className="text-sm font-semibold">Help</span><span aria-hidden className="ml-auto text-lg leading-none text-muted">›</span></a>}
+        <FeedbackDialog open={feedback} onClose={() => setFeedback(false)} demo={demo} />
         <div className="text-danger"><LogOutItem demo={demo} /></div>
       </div>
     </div>
+  );
+}
+
+
+/**
+ * Phone number (Account): optional. Once it is added and checked with a texted code, it is a
+ * second way back in: forgot your password, and get the code on your phone instead of by email.
+ */
+export function PhoneField({ phone, hasPassword, demo }: { phone: string; hasPassword: boolean; demo?: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-1 sm:flex-nowrap">
+        <span className="w-full shrink-0 text-[13px] font-semibold sm:w-[120px]">Phone number</span>
+        <span className={cx("min-w-0 flex-1 truncate text-sm", phone ? "rounded-xl border border-line bg-app px-3 py-2.5" : "text-[13px] text-muted")}>{phone || "Optional. Lets you get a code by text if you forget your password."}</span>
+        <button type="button" onClick={() => setOpen(true)} className="-my-2 min-h-11 shrink-0 text-left text-[13px] font-semibold text-accent hover:underline sm:min-h-0">{phone ? "Change" : "Add"}</button>
+      </div>
+      {open && <AddPhone current={phone} hasPassword={hasPassword} demo={demo} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+function AddPhone({ current, hasPassword, demo, onClose }: { current: string; hasPassword: boolean; demo?: boolean; onClose: () => void }) {
+  const router = useRouter();
+  const [sent, send, sending] = useActionState(async (prev: SettingsState, fd: FormData) => {
+    if (demo) return { message: "Sample data", sent: String(fd.get("phone") ?? "+233241234567") };
+    return addPhone(prev, fd);
+  }, none);
+  const [checked, check, checking] = useActionState(async (prev: SettingsState, fd: FormData) => {
+    if (demo) return /^\d{4,10}$/.test(String(fd.get("code") ?? "").replace(/\D/g, "")) ? { message: "Sample data", changed: "+233241234567" } : { error: "Type the numbers from the text message." };
+    return verifyPhone(prev, fd);
+  }, none);
+  const [step, setStep] = useState<"form" | "code" | "done">("form");
+  const [code, setCode] = useState("");
+  useEffect(() => { if (sent.sent) { setStep("code"); setCode(""); } }, [sent]);
+  useEffect(() => { if (checked.changed) { setStep("done"); router.refresh(); } }, [checked, router]);
+  const input = "h-12 w-full rounded-xl border border-line bg-surface px-3.5 text-[15px] outline-none focus:border-ink";
+  return (
+    <Dialog label="Phone number" onClose={onClose}>
+      {step === "form" && (
+        <form action={send} className="flex flex-col gap-4">
+          <div>
+            <h2 className="font-display text-[24px] font-bold leading-tight">{current ? "Change your phone number" : "Add your phone number"}</h2>
+            <p className="mt-1 text-sm text-muted">If you ever forget your password, you can get the code by text instead of email. We never use it for anything else.</p>
+          </div>
+          <label className="block">
+            <span className="mb-1.5 block text-[13px] font-semibold">Phone number, with country code</span>
+            <input name="phone" type="tel" inputMode="tel" required autoFocus autoComplete="tel" placeholder="+233 24 123 4567" defaultValue={sent.sent ?? ""} className={input} />
+          </label>
+          {hasPassword && (
+            <label className="block">
+              <span className="mb-1.5 flex text-[13px] font-semibold">Your password <span className="ml-auto font-normal text-muted">So we know it&apos;s you</span></span>
+              <PasswordInput name="password" required autoComplete="current-password" className={input} />
+            </label>
+          )}
+          {sent.error && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{sent.error}</p>}
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button type="button" onClick={onClose} className="min-h-12 rounded-xl px-4 text-sm font-semibold text-muted hover:bg-app hover:text-ink">Cancel</button>
+            <button disabled={sending} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white disabled:opacity-60">{sending ? "Sending…" : "Text me a code"}</button>
+          </div>
+        </form>
+      )}
+      {step === "code" && (
+        <form action={check} className="flex flex-col gap-4">
+          <input type="hidden" name="phone" value={sent.sent ?? ""} />
+          <div>
+            <h2 className="font-display text-[24px] font-bold leading-tight">Type your code</h2>
+            <p className="mt-1 text-sm text-muted">We texted a code to <b className="font-semibold text-ink">{maskPhone(sent.sent ?? "")}</b>. It can take a minute.</p>
+          </div>
+          <input name="code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 8))} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" autoFocus required
+            aria-label="Code from the text message" placeholder="••••••" className={codeBox} />
+          {checked.error && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{checked.error}</p>}
+          <button disabled={checking || code.length < 4} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white disabled:opacity-50">{checking ? "Checking…" : "Confirm number"}</button>
+          <button type="button" onClick={() => { setStep("form"); setCode(""); }} className="min-h-11 text-[13px] font-semibold text-ink hover:underline">Use a different number</button>
+        </form>
+      )}
+      {step === "done" && (
+        <div className="flex flex-col gap-4">
+          <span className="grid h-12 w-12 place-items-center rounded-full bg-ok-soft text-ok-ink"><Check size={22} strokeWidth={2.6} /></span>
+          <div>
+            <h2 className="font-display text-[24px] font-bold leading-tight">Your number is added</h2>
+            <p className="mt-1 text-sm text-muted">If you forget your password, choose &ldquo;Use my phone number&rdquo; and we will text you a code.</p>
+          </div>
+          <button type="button" onClick={onClose} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white">Done</button>
+        </div>
+      )}
+    </Dialog>
   );
 }

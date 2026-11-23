@@ -30,7 +30,7 @@ export function LinksExplainer({ kind, base, pageHost, action }: {
         </p>
       </div>
       {action ?? (
-        <Link href={short ? `${base}/bio-links` : `${base}/links`} className="-my-2.5 shrink-0 py-2.5 text-xs font-semibold text-[#FF5A36] hover:underline">
+        <Link href={short ? `${base}/bio-links` : `${base}/links`} className="-my-3.5 shrink-0 py-3.5 text-xs font-semibold text-[#FF5A36] hover:underline">
           {short ? "Which bio brings people? Link tracking →" : "Need a short link for something else? Short links →"}
         </Link>
       )}

@@ -12,7 +12,7 @@ import { cx } from "@/lib/utils";
 import { ClientDot } from "@/components/invoices/ClientDot";
 
 const card = "rounded-[20px] border border-line bg-surface";
-const input = "w-full rounded-[11px] border border-line bg-surface px-3 py-2.5 text-[13px] placeholder:text-muted/70 focus:border-ink";
+const input = "min-h-11 w-full rounded-[11px] border border-line bg-surface px-3 py-2.5 text-[13px] placeholder:text-muted/70 focus:border-ink";
 
 /** Clients: the people you bill again and again. Pick one to see what they paid and what they still owe. */
 export function ClientsScreen({ clients, selected, adding, error, demo, notice }: {
@@ -26,7 +26,7 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice }
       title="Invoices"
       centre={<SectionTabs items={INVOICE_TABS("clients", base)} />}
       actions={<>
-        <Link href={`${base}/clients?add=1`} className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:brightness-95"><Plus size={16} /> Add a client</Link>
+        <Link href={`${base}/clients?add=1`} className="hit inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:brightness-95"><Plus size={16} /> Add a client</Link>
       </>}
     >
       {notice && <p role="status" className="mb-5 rounded-2xl bg-[#FFF4D6] p-5 text-sm font-medium text-[#7A5A00]">{notice}</p>}
@@ -52,7 +52,7 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice }
                 <input name="email" type="email" maxLength={120} placeholder="Email (optional)" aria-label="Email" className={input} />
                 <input name="phone" maxLength={40} inputMode="tel" placeholder="WhatsApp number with country code (optional)" aria-label="Phone" className={input} />
                 <div className="flex items-center gap-2 pt-1">
-                  <button type={demo ? "button" : "submit"} className="rounded-xl bg-ink px-4 py-2.5 text-[13px] font-semibold text-white">Save client</button>
+                  <button type={demo ? "button" : "submit"} className="hit rounded-xl bg-ink px-4 py-2.5 text-[13px] font-semibold text-white">Save client</button>
                   {adding && clients.length > 0 && <Link href={`${base}/clients`} className="rounded-xl px-3 py-2.5 text-[13px] font-semibold text-muted hover:text-ink">Cancel</Link>}
                 </div>
               </form>
@@ -109,7 +109,7 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice }
                   <input name="name" defaultValue={selected.stat.name} required maxLength={80} aria-label="Name" className={input} />
                   <input name="email" type="email" defaultValue={selected.stat.email} maxLength={120} placeholder="Email" aria-label="Email" className={input} />
                   <input name="phone" defaultValue={selected.stat.phone} maxLength={40} placeholder="WhatsApp number with country code" aria-label="Phone" className={input} />
-                  <button type={demo ? "button" : "submit"} className="rounded-[10px] bg-ink px-3.5 py-2 text-xs font-semibold text-white">Save</button>
+                  <button type={demo ? "button" : "submit"} className="hit rounded-[10px] bg-ink px-3.5 py-2 text-xs font-semibold text-white">Save</button>
                 </form>
               </details>
               {!demo && (

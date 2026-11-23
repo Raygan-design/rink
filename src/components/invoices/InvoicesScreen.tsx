@@ -22,7 +22,7 @@ export const INVOICE_TABS = (on: "invoices" | "clients", base = "/dashboard/invo
 ];
 
 export function NewInvoiceButton({ demo, clientId, label = "New invoice", className }: { demo?: boolean; clientId?: string; label?: string; className?: string }) {
-  const cls = cx("inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:brightness-95", className);
+  const cls = cx("hit inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:brightness-95", className);
   if (demo) return <Link href="/demo/dash/invoices/inv13/edit" className={cls}><Plus size={16} /> {label}</Link>;
   return (
     <form action={createInvoice} className={className?.includes("w-full") ? "w-full" : undefined}>
@@ -152,7 +152,7 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
               <ul className="mt-3 space-y-3">
                 {summary.owing.map((o) => (
                   <li key={o.id}>
-                    <Link href={`${base}/${o.id}`} className="flex items-center gap-2.5">
+                    <Link href={`${base}/${o.id}`} className="flex min-h-11 items-center gap-2.5 md:min-h-0">
                       <ClientDot name={o.name} size={30} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] font-semibold">{o.name}</span>
@@ -165,7 +165,7 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
               </ul>
             )}
             {summary.owing.some((o) => !o.draft) && (
-              <Link href={`${base}/${summary.owing.find((o) => !o.draft)!.id}`} className="mt-3 flex items-center justify-center gap-[7px] rounded-[11px] bg-app px-3 py-2.5 text-xs font-semibold hover:bg-subtle">
+              <Link href={`${base}/${summary.owing.find((o) => !o.draft)!.id}`} className="hit mt-3 flex items-center justify-center gap-[7px] rounded-[11px] bg-app px-3 py-2.5 text-xs font-semibold hover:bg-subtle">
                 <Bell size={14} /> Send a friendly reminder
               </Link>
             )}
@@ -175,8 +175,8 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
             <p className="text-xs font-semibold text-accent">Get paid faster</p>
             <p className="mt-2.5 font-display text-sm font-bold leading-5">Put your mobile money number on every invoice. People pay on the spot when they don’t have to ask for it.</p>
             {askPay && (demo
-              ? <Link href={`${base}/inv13/edit?step=3`} className="mt-2.5 inline-flex rounded-[10px] bg-accent px-3 py-2 text-xs font-semibold text-white hover:brightness-95">Add it once</Link>
-              : <form action={createInvoice} className="mt-2.5"><input type="hidden" name="step" value="3" /><button className="inline-flex rounded-[10px] bg-accent px-3 py-2 text-xs font-semibold text-white hover:brightness-95">Add it once</button></form>)}
+              ? <Link href={`${base}/inv13/edit?step=3`} className="hit mt-2.5 inline-flex rounded-[10px] bg-accent px-3 py-2 text-xs font-semibold text-white hover:brightness-95">Add it once</Link>
+              : <form action={createInvoice} className="mt-2.5"><input type="hidden" name="step" value="3" /><button className="hit inline-flex rounded-[10px] bg-accent px-3 py-2 text-xs font-semibold text-white hover:brightness-95">Add it once</button></form>)}
           </section>
         </div>
       </div>

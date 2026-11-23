@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isTrusted, TRUST_COOKIE } from "@/lib/trusted-device";
 
 /**
  * The verified user, handed from the middleware to the screen so the screen
@@ -31,9 +32,12 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getUser();
   // two-step login: an account with an authenticator app is only let in once this login has passed it
   let mfaPending = false;
-  if (data.user && (data.user.factors ?? []).some((f) => f.factor_type === "totp" && f.status === "verified")) {
+  const factorIds = (data.user?.factors ?? []).filter((f) => f.factor_type === "totp" && f.status === "verified").map((f) => f.id);
+  if (data.user && factorIds.length) {
     const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
     mfaPending = aal?.currentLevel !== "aal2";
+    // a device that already passed the code in the last 30 days (and asked not to be asked again) goes straight in
+    if (mfaPending && (await isTrusted(request.cookies.get(TRUST_COOKIE)?.value, data.user.id, factorIds))) mfaPending = false;
   }
   if (data.user) {
     // pass the checked user on to the screen, keeping any refreshed cookies

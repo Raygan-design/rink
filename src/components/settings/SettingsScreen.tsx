@@ -3,7 +3,7 @@ import { changeUsername, saveName } from "@/app/dashboard/settings/actions";
 import type { NavUser } from "@/components/dashboard/DashNav";
 import { DashPage } from "@/components/dashboard/DashPage";
 import {
-  DeleteAccount, EmailField, FieldRow, GoogleField, LogOutItem, PasswordField, PlanCard, PlansGrid, SettingsList, SettingsNav, TwoStepField,
+  DeleteAccount, EmailField, FieldRow, GoogleField, LogOutItem, PasswordField, PhoneField, PlanCard, PlansGrid, SettingsList, SettingsNav, TwoStepField,
   type FieldProps, type SettingsTab, type Usage,
 } from "@/components/settings/SettingsParts";
 import { cx } from "@/lib/utils";
@@ -16,6 +16,8 @@ export interface SettingsData {
   user: NavUser;
   name: string;
   email: string;
+  /** the verified phone number, "" when none: a second way to get a code if the password is forgotten */
+  phone?: string;
   /** a new email waiting to be confirmed */
   newEmail: string | null;
   username: string;
@@ -86,8 +88,8 @@ export function SettingsScreen({ d, tab = "account", phoneList, base = "/dashboa
               <section className="flex flex-col gap-3.5 rounded-[20px] border border-line bg-surface p-5">
                 <h2 className="text-base font-semibold leading-[19px]">Account</h2>
                 <FieldRow {...fields.name} />
-                <EmailField email={d.email} hasPassword={d.hasPassword} demo={demo} />
                 <FieldRow {...fields.link} />
+                <PhoneField phone={d.phone ?? ""} hasPassword={d.hasPassword} demo={demo} />
               </section>
               <DeleteAccount username={d.username} hasPassword={d.hasPassword} demo={demo} />
               {/* phones: Log out lives here, the computer has it in the list on the left */}
@@ -101,6 +103,7 @@ export function SettingsScreen({ d, tab = "account", phoneList, base = "/dashboa
                   <h2 className="text-base font-semibold leading-[19px]">How you log in</h2>
                   <p className="mt-1 text-[13px] text-muted">Keep your password to yourself. You can also log in with Google.</p>
                 </div>
+                <EmailField email={d.email} hasPassword={d.hasPassword} demo={demo} />
                 <PasswordField lastChanged={d.lastChanged} hasPassword={d.hasPassword} demo={demo} />
                 <GoogleField connected={d.hasGoogle} demo={demo} />
               </section>

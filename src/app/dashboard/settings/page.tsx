@@ -32,6 +32,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       user: { name: page.display_name || page.username, avatar: page.avatar_url, accent: page.theme.accent, plan: PLAN_NAME[plan] },
       name: page.display_name,
       email: user.email ?? "",
+      phone: user.phone && user.phone_confirmed_at ? (user.phone.startsWith("+") ? user.phone : `+${user.phone}`) : "",
       newEmail: user.new_email ?? null,
       username: page.username,
       linkLocked: lockedLine(page.username_changed_at),

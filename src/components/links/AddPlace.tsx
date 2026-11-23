@@ -15,7 +15,7 @@ import { cx } from "@/lib/utils";
 export function AddPlaceButton({ platforms, disabled, plansHref, demo }: { platforms: { key: string; label: string; abbr: string; color: string }[]; disabled?: boolean; plansHref: string; demo?: boolean }) {
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState(platforms[0]?.key ?? "instagram");
-  const look = "inline-flex h-8 w-fit shrink-0 items-center gap-1.5 rounded-[10px] bg-accent px-3 text-[13px] font-semibold text-white hover:brightness-95";
+  const look = "hit inline-flex h-8 w-fit shrink-0 items-center gap-1.5 rounded-[10px] bg-accent px-3 text-[13px] font-semibold text-white hover:brightness-95";
   // every place on the plan is used: the button looks the same (as in Figma) and opens the plans
   if (disabled) return <Link href={plansHref} className={look} title="Every place on your plan is used. See bigger plans."><Plus size={15} strokeWidth={2.4} /> Add a place</Link>;
   return (
