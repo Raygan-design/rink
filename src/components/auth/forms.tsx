@@ -18,12 +18,12 @@ function Notice({ state }: { state: FormState }) {
   return null;
 }
 
-function EmailField() {
+function EmailField({ defaultValue }: { defaultValue?: string }) {
   return (
     <label className="block">
       <span className="mb-1.5 block text-[13px] font-semibold">Email</span>
       <span className="relative block">
-        <input name="email" type="email" required autoComplete="email" placeholder="you@email.com" className={input} />
+        <input name="email" type="email" required autoComplete="email" placeholder="you@email.com" defaultValue={defaultValue} className={input} />
       </span>
     </label>
   );
@@ -203,7 +203,8 @@ function ForgotByEmail() {
   return (
     <form action={action} className="space-y-4">
       <Notice state={state} />
-      <EmailField />
+      {state.none && <p className="-mt-2 text-center text-sm"><a href="/signup" className="font-semibold text-accent hover:underline">Make a new account instead</a></p>}
+      <EmailField key={state.email ?? ""} defaultValue={state.email} />
       <Button kind="accent" className="w-full" disabled={pending}>{pending ? "Sending…" : "Send reset link"}</Button>
       <p className="text-center text-xs text-muted">Can&apos;t find it? Check your spam folder.</p>
     </form>

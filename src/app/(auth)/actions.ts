@@ -4,11 +4,12 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { makeTrust, TRUST_COOKIE, TRUST_DAYS } from "@/lib/trusted-device";
 import { BRAND } from "@/lib/brand";
+import { accountExists } from "@/lib/account-exists";
 import { linkClient, linkTo } from "@/lib/supabase/links";
 import { createClient, hasSupabase } from "@/lib/supabase/server";
 
 /** `resend` is set when the email still needs confirming, so the form can offer a new link. */
-export interface FormState { error?: string; message?: string; resend?: string; sent?: string }
+export interface FormState { error?: string; message?: string; resend?: string; sent?: string; /** forgot password: no account uses that email */ none?: boolean; /** forgot password: what was typed, so the box keeps it */ email?: string }
 
 /** A link name picked on the landing page. Only plain names get through. */
 const cleanClaim = (v: FormDataEntryValue | null) => {
@@ -87,12 +88,14 @@ export async function signup(_: FormState, formData: FormData): Promise<FormStat
 
 export async function requestReset(_: FormState, formData: FormData): Promise<FormState> {
   if (!hasSupabase()) return NOT_CONFIGURED;
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  if (!/^\S+@\S+\.\S+$/.test(email)) return { error: "Type the email you signed up with.", email };
+  // say so when no account uses this email, so a typo doesn't leave someone waiting for an email that never comes
+  if ((await accountExists(email)) === false) return { error: "There is no Rink account with that email. Check the spelling, or sign up.", none: true, email };
   // the reset link works in any browser or app (see lib/supabase/links)
-  const { error } = await linkClient().auth.resetPasswordForEmail(String(formData.get("email") ?? "").trim(), {
-    redirectTo: linkTo("/reset-password"),
-  });
-  if (error) return { error: error.message };
-  return { message: "If that email has an account, a reset link is on its way. It works for 30 minutes." };
+  const { error } = await linkClient().auth.resetPasswordForEmail(email, { redirectTo: linkTo("/reset-password") });
+  if (error) return { error: /rate|seconds|too many/i.test(error.message) ? "A reset link was just sent. Wait a minute, then ask again." : error.message, email };
+  return { message: `A reset link is on its way to ${email}. It works for 10 minutes. Check your spam folder too.`, email };
 }
 
 export async function updatePassword(_: FormState, formData: FormData): Promise<FormState> {
