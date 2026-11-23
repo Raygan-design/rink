@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { ChevronLeft, Globe, TrendingDown, TrendingUp } from "lucide-react";
+import { ChevronLeft, Globe } from "lucide-react";
 import { BrandTile } from "@/components/BrandIcon";
 import { DashPage } from "@/components/dashboard/DashPage";
 import { Illustration } from "@/components/Illustration";
 import { PageAlert } from "@/components/PageAlert";
 import { RangeTabs } from "@/components/RangeTabs";
+import { StatCard, type StatChange } from "@/components/StatCard";
 import { CopyBtn } from "@/components/dashboard/CopyBtn";
 import { LinkDataButtons, RenameButton } from "@/components/links/LinkDataActions";
 import type { LinkData, LinkDataRow } from "@/lib/insights";
@@ -48,11 +49,20 @@ export function LinkDataScreen({ d, base = "/dashboard", error, demo }: { d: Lin
           </div>
         </section>
 
-        <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-          <StatCard label="Clicks" value={empty ? "—" : fmtNumber(d.clicks)} change={empty ? null : d.change} vs={`vs ${vs}`} fallback="Fills up when people click" />
-          <StatCard label="Today" value={d.today ? fmtNumber(d.today) : "—"} change={d.today ? d.todayChange : null} vs="vs yesterday" fallback="Nothing yet today" />
-          <StatCard label="Top source" value={d.topSource?.label ?? "—"} text small fallback="Shows where clicks come from" sub={d.topSource ? `${d.topSource.pct}% of clicks` : undefined} />
-          <StatCard label="Top device" value={d.topDevice?.label ?? "—"} text small fallback="Phone, computer or tablet" sub={d.topDevice ? `${d.topDevice.pct}% of clicks` : undefined} />
+        {/* the same number card as Home and Invoices (Figma "Number cards · every case") */}
+        <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
+          {empty ? <>
+            <StatCard empty label="Clicks" value="—" note="Fills up when people click" />
+            <StatCard empty label="Today" value="—" note="Nothing yet today" />
+            <StatCard empty label="Top source" value="—" note="Shows where clicks come from" />
+            <StatCard empty label="Top device" value="—" note="Phone, computer or tablet" />
+          </> : <>
+            <StatCard label="Clicks" value={fmtNumber(d.clicks)} change={change(d.change, `vs ${vs}`)} />
+            {d.today ? <StatCard label="Today" value={fmtNumber(d.today)} change={change(d.todayChange, "vs yesterday")} />
+              : <StatCard label="Today" value="0" note="Nothing yet today" />}
+            <StatCard label="Top source" value={d.topSource?.label ?? "—"} note={d.topSource ? `${d.topSource.pct}% of clicks` : "Shows where clicks come from"} />
+            <StatCard label="Top device" value={d.topDevice?.label ?? "—"} note={d.topDevice ? `${d.topDevice.pct}% of clicks` : "Phone, computer or tablet"} />
+          </>}
         </div>
 
         <section className="rounded-[20px] border border-line bg-surface p-5">
@@ -100,27 +110,10 @@ export function LinkDataScreen({ d, base = "/dashboard", error, demo }: { d: Lin
   );
 }
 
-function StatCard({ label, value, change, vs, fallback, sub, text, small }: {
-  label: string; value: string; change?: number | null; vs?: string; fallback: string; sub?: string; text?: boolean; small?: boolean;
-}) {
-  const none = value === "—";
-  return (
-    <div className="flex min-h-[128px] min-w-0 flex-col justify-between rounded-[20px] border border-line bg-surface px-5 py-[18px]">
-      <p className="text-[13px] font-medium text-muted">{label}</p>
-      <div>
-        <p className={cx("truncate font-display font-bold leading-none", text && !none ? "text-[22px] md:text-[26px]" : "text-[28px]", small && "")}>{value}</p>
-        <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted">
-          {none ? fallback : change != null ? (
-            <>
-              <span className={cx("inline-flex items-center gap-1 font-semibold", change < 0 ? "text-danger" : "text-ok-ink")}>
-                {change < 0 ? <TrendingDown size={14} /> : <TrendingUp size={14} />}{change > 0 ? "+" : ""}{change}%
-              </span> {vs}
-            </>
-          ) : (sub ?? "")}
-        </p>
-      </div>
-    </div>
-  );
+/** "+12% vs last week": green up, red down, grey when nothing changed; no line when there is nothing to compare with. */
+function change(pct: number | null, after: string): StatChange | null {
+  if (pct === null) return null;
+  return { text: `${pct > 0 ? "+" : pct < 0 ? "−" : ""}${Math.abs(pct)}%`, good: pct >= 0, after };
 }
 
 function Bars({ days, empty }: { days: LinkData["days"]; empty: boolean }) {
