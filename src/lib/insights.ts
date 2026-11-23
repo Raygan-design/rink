@@ -204,3 +204,66 @@ export function buildCardInsights({ clicks, range, places }: {
     places: placeCounts.map(([label, n]) => ({ label, pct: pctOf(n, clicks.length), tile: tiles.get(label) ?? null })),
   };
 }
+
+
+// ───────────────────────── one short link (Figma "One link · data")
+export interface LinkDataRow { label: string; n: number; pct: number }
+export interface LinkData {
+  id: string;
+  title: string;
+  tile: string | null;
+  short: string;
+  slug: string;
+  /** "Goes to tickets.example.com/dec · Made 12 Nov" */
+  line: string;
+  status: "Active" | "Paused" | "Expired";
+  range: number;
+  maxDays: number;
+  clicks: number;
+  /** % against the period before; null when there is nothing to compare */
+  change: number | null;
+  today: number;
+  /** % against yesterday; null when yesterday had none */
+  todayChange: number | null;
+  topSource: { label: string; pct: number } | null;
+  topDevice: { label: string; pct: number } | null;
+  days: DayCount[];
+  where: LinkDataRow[];
+  how: LinkDataRow[];
+  devices: LinkDataRow[];
+  recent: { id: string; when: string; where: string; how: string; device: string }[];
+}
+
+/** The numbers and lists on one short link's own page. */
+export function buildLinkData({ clicks, range, prevClicks, places, ago }: {
+  clicks: EventRow[]; range: number; prevClicks: number | null;
+  /** bio tag → place name, e.g. "ig" → Instagram bio */
+  places: Map<string, { label: string }>;
+  ago: (iso: string) => string;
+}) {
+  const total = clicks.length;
+  const day = (offset: number) => new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10);
+  const today = clicks.filter((r) => r.ts.slice(0, 10) === day(0)).length;
+  const yesterday = clicks.filter((r) => r.ts.slice(0, 10) === day(1)).length;
+  const pct = (now: number, before: number | null) => (before && before > 0 ? Math.round(((now - before) / before) * 100) : null);
+  const placeOf = (r: EventRow) => {
+    const c = r.country && r.country !== "Unknown" ? countryName(r.country) : "";
+    return [r.city && r.city !== "Unknown" ? r.city : "", c].filter(Boolean).join(", ") || "Unknown place";
+  };
+  const howOf = (r: EventRow) => (r.bio_tag && places.get(r.bio_tag)?.label) || r.referrer || "Direct";
+  const rows = (list: [string, number][]): LinkDataRow[] => list.map(([label, n]) => ({ label, n, pct: pctOf(n, total) }));
+  const where = rows(shares(count(clicks, placeOf), total, 4));
+  const how = rows(shares(count(clicks, howOf), total, 4));
+  const devices = rows(shares(count(clicks, (r) => deviceWord(r.device)), total, 3));
+  return {
+    clicks: total,
+    change: pct(total, prevClicks),
+    today,
+    todayChange: pct(today, yesterday),
+    topSource: how[0] ? { label: how[0].label, pct: how[0].pct } : null,
+    topDevice: devices[0] ? { label: devices[0].label, pct: devices[0].pct } : null,
+    days: perDay([], clicks, range),
+    where, how, devices,
+    recent: clicks.slice(0, 5).map((r, i) => ({ id: `${r.ts}-${i}`, when: `${ago(r.ts)} ago`, where: placeOf(r), how: howOf(r), device: deviceWord(r.device) })),
+  };
+}

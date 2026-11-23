@@ -100,9 +100,12 @@ export async function toggleLink(formData: FormData) {
 export async function renameLink(formData: FormData) {
   const { supabase } = await requirePage();
   const title = str(formData, "title").slice(0, 80);
-  if (!title) return done("/dashboard/links", "Give the link a name.");
+  // the link's own page sends you back to it; the list goes to Links
+  const back = str(formData, "back");
+  const to = /^\/dashboard\/analytics\/[\w-]+$/.test(back) ? back : "/dashboard/links";
+  if (!title) return done(to, "Give the link a name.");
   const { error } = await supabase.from("links").update({ title }).eq("id", str(formData, "id"));
-  done("/dashboard/links", error ? friendlyDbError(error.message) ?? error.message : undefined, "link-renamed");
+  done(to, error ? friendlyDbError(error.message) ?? error.message : undefined, "link-renamed");
 }
 
 export async function deleteLink(formData: FormData) {

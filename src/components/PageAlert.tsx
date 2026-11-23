@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { cx } from "@/lib/utils";
 
 const TONES = {
@@ -9,6 +9,9 @@ const TONES = {
   notice: "bg-[#FFF4D6] text-[#7A5A00] rounded-2xl",
   ok: "bg-ok-soft text-ok-ink rounded-2xl",
 };
+
+/** every message has a small drawing in front of it, so it is not only a colour: a red warning, a yellow info, a green tick */
+const ICONS = { error: AlertCircle, notice: Info, ok: CheckCircle2 } as const;
 
 /**
  * A message banner at the top of a screen (an error from the last action, a notice) that you can close.
@@ -29,8 +32,10 @@ export function PageAlert({ message, tone = "error", param = "error", className,
       window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash);
     }
   };
+  const Icon = ICONS[tone];
   return (
     <div role={tone === "error" ? "alert" : "status"} className={cx("flex items-start gap-3 px-4 py-3 text-sm font-medium", TONES[tone], className)}>
+      <Icon size={18} strokeWidth={2.2} aria-hidden className="mt-px shrink-0" />
       <span className="min-w-0 flex-1">{children ?? message}</span>
       <button type="button" onClick={close} aria-label="Close message" className="hit -mr-1.5 -mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg opacity-70 hover:bg-black/5 hover:opacity-100"><X size={16} /></button>
     </div>

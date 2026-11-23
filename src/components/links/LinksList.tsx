@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
-import { BarChart3, Check, Copy, Globe, Link2, Lock, MoreHorizontal, Pause, Pencil, Play, Plus, QrCode, Search, Trash2 } from "lucide-react";
+import { AlertCircle, BarChart3, Check, CheckCircle2, Copy, Loader2, Globe, Link2, Lock, MoreHorizontal, Pause, Pencil, Play, Plus, QrCode, Search, Trash2 } from "lucide-react";
 import { BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
 import { FloatingMenu } from "@/components/FloatingMenu";
 import { checkEnding, createShortLink, deleteLink, renameLink, toggleLink, updateLink } from "@/app/dashboard/actions";
@@ -40,11 +40,12 @@ type EndState = "idle" | "checking" | "free" | "taken" | "bad" | "unknown";
 
 /** The line under an ending box: free, taken, or what the link will be. */
 function EndingNote({ state, host, ending }: { state: EndState; host: string; ending: string }) {
-  const cls = "-mt-1 px-1 text-xs";
-  if (state === "bad") return <p className={cx(cls, "text-danger")}>Use letters, numbers, dashes or underscores.</p>;
-  if (state === "taken") return <p role="alert" className={cx(cls, "font-medium text-danger")}>That ending is taken. Try another.</p>;
-  if (state === "free") return <p className={cx(cls, "text-ok-ink")}>✓ <b className="font-semibold">{host}/l/{ending}</b> is free</p>;
-  if (state === "checking") return <p className={cx(cls, "text-muted")}>Checking…</p>;
+  const cls = "-mt-1 flex items-start gap-1.5 px-1 text-xs";
+  // the note goes away by itself once the ending is fine, so it has no close button; each state has its own small drawing
+  if (state === "bad") return <p role="alert" className={cx(cls, "text-danger")}><AlertCircle size={14} className="mt-px shrink-0" aria-hidden /> Use letters, numbers, dashes or underscores.</p>;
+  if (state === "taken") return <p role="alert" className={cx(cls, "font-medium text-danger")}><AlertCircle size={14} className="mt-px shrink-0" aria-hidden /> That ending is taken. Try another.</p>;
+  if (state === "free") return <p className={cx(cls, "text-ok-ink")}><CheckCircle2 size={14} className="mt-px shrink-0" aria-hidden /> <span><b className="font-semibold">{host}/l/{ending}</b> is free</span></p>;
+  if (state === "checking") return <p className={cx(cls, "text-muted")}><Loader2 size={14} className="mt-px shrink-0 animate-spin" aria-hidden /> Checking…</p>;
   return <p className={cx(cls, "text-muted")}>Your link will be <b className="font-semibold text-ink">{host}/l/{ending}</b></p>;
 }
 

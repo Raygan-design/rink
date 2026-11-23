@@ -34,6 +34,10 @@ function useActive(demo: boolean) {
   return (n: (typeof NAV)[number]) => {
     const href = demo ? toDemo(n.href) : n.href;
     const also = demo ? n.also.map(toDemo) : n.also;
+    // one short link's own page (/analytics/<id>) belongs to the Link shortener, not to Insights
+    const ownPage = /\/analytics\/[^/]+$/.test(path);
+    if (n.href === "/dashboard/analytics") return !ownPage && hit(href);
+    if (n.href === "/dashboard/links" && ownPage) return true;
     return n.exact ? path === href : hit(href) || also.some(hit);
   };
 }

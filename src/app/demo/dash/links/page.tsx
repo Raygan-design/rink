@@ -2,8 +2,8 @@ import { LinksScreen } from "@/components/links/LinksScreen";
 import { DEMO_BASE } from "@/lib/demo-dash";
 
 /** Local only: Links · Short links with the rows from Figma D2. */
-export default async function DemoLinks({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
-  const { new: newSlug } = await searchParams;
+export default async function DemoLinks({ searchParams }: { searchParams: Promise<{ new?: string; empty?: string }> }) {
+  const { new: newSlug, empty } = await searchParams;
   const l = (id: string, title: string, slug: string, dest: string, destination: string, clicks: number, spark: number[], onPage: boolean, status: "Active" | "Paused" = "Active") =>
     ({ id, title, dest, short: `https://rinkbio.com/l/${slug}`, slug, clicks, spark, status, locked: false, onPage, destination });
   const links = [
@@ -13,7 +13,8 @@ export default async function DemoLinks({ searchParams }: { searchParams: Promis
       l("d", "Flyer · December show", "dec-show", "tickets.example.com/…", "https://tickets.example.com/dec", 63, [2, 3, 10, 16, 21, 18, 26], false),
       l("e", "Old merch drop", "merch", "shop.example.com/…", "https://shop.example.com/merch", 0, [0, 0, 0, 0, 0, 0, 0], false, "Paused"),
   ];
+  // ?empty=1 shows "Shorten your first link" (nothing shortened yet)
   // ?new=dec-show shows the "Your short link is ready" card, as right after shortening a link
   const fresh = newSlug ? links.find((x) => x.slug === newSlug) ?? null : null;
-  return <LinksScreen demo base={DEMO_BASE} host="rinkbio.com" protection={false} links={links} fresh={fresh} />;
+  return <LinksScreen demo base={DEMO_BASE} host="rinkbio.com" protection={false} links={empty ? [] : links} fresh={fresh} />;
 }

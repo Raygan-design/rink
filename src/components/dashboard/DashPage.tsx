@@ -58,7 +58,7 @@ export function DashPage({
       )}
       <div className="px-5 pb-12 pt-5 md:px-7 md:pt-7">
         <div className={cx("mx-auto", max)}>
-          {sub && <p className="-mt-1 mb-5 text-sm text-muted">{sub}</p>}
+          {sub && <p className="-mt-1 mb-5 hidden text-sm text-muted md:block">{sub}</p>}
           {lead}
           {children}
         </div>

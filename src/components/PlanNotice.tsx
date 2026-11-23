@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Lock } from "lucide-react";
+import { Info, Lock } from "lucide-react";
 import { NEXT_PLAN, PLAN_NAME, type PlanKey } from "@/lib/plan-limits";
 import { cx } from "@/lib/utils";
 
@@ -9,7 +9,7 @@ export function PlanNotice({ title, children, plan, className, bar }: { title: s
   const next = NEXT_PLAN[plan];
   return (
     <div role="status" className={cx("rounded-2xl bg-[#FFF4D6] p-4 text-[#7A5A00] md:p-5", className)}>
-      <p className="text-[15px] font-semibold">{title}</p>
+      <p className="flex items-start gap-2 text-[15px] font-semibold"><Info size={18} strokeWidth={2.2} aria-hidden className="mt-px shrink-0" /> {title}</p>
       {children && <p className="mt-1.5 text-sm leading-relaxed">{children}</p>}
       {bar && (
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#F0DC9A]" aria-hidden>
