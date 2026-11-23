@@ -549,9 +549,10 @@ export function PageEditor({
   useEffect(() => { if (panelKey) setSnap("half"); }, [panelKey]);
   // back to the bar at the bottom (a panel closed): the page grows back to fit above it
   const firstDock = useRef(true);
+  const dockH = useRef(150); // how tall the bar is, so a closing panel slides down to exactly that
   useLayoutEffect(() => {
-    if (firstDock.current) { firstDock.current = false; return; }
-    if (!panelKey && dockBox.current) applyFit(dockBox.current.offsetHeight, true);
+    if (firstDock.current) { firstDock.current = false; if (dockBox.current) dockH.current = dockBox.current.offsetHeight; return; }
+    if (!panelKey && dockBox.current) { dockH.current = dockBox.current.offsetHeight; applyFit(dockH.current, true); }
   }, [panelKey, applyFit]);
   const closeTool = () => { setTool(null); setMode((m) => (m === "smart" ? "content" : m)); };
   // phones: keep the card you are editing in view above the panel
@@ -789,15 +790,15 @@ export function PageEditor({
           Drag the panel's bar to make it bigger or smaller. The page above it shrinks and stays in view. */}
       <div className="absolute inset-x-0 bottom-0 z-20 lg:hidden">
         {sel ? (
-          <BottomSheet key={`c:${sel.id}`} inline bare handle={sheetHandle} snap={snap} onSnap={setSnap} onHeight={applyFit} onClose={() => setSelected(null)}>
+          <BottomSheet key={`c:${sel.id}`} inline bare closedTo={dockH.current} handle={sheetHandle} snap={snap} onSnap={setSnap} onHeight={applyFit} onClose={() => setSelected(null)}>
             {cardInspector}
           </BottomSheet>
         ) : profileSheet ? (
-          <BottomSheet key="profile" inline handle={sheetHandle} title="Your profile" sub="Name, photo, bio and the icons under your name" snap={snap} onSnap={setSnap} onHeight={applyFit} half={460} onClose={() => setProfileSheet(false)}>
+          <BottomSheet key="profile" inline closedTo={dockH.current} handle={sheetHandle} title="Your profile" sub="Name, photo, bio and the icons under your name" snap={snap} onSnap={setSnap} onHeight={applyFit} half={460} onClose={() => setProfileSheet(false)}>
             <div className="px-5 pb-6 pt-1">{pagePanel}</div>
           </BottomSheet>
         ) : tool && toolDef ? (
-          <BottomSheet key={`t:${tool}`} inline handle={sheetHandle} title={toolDef.title} sub={toolDef.sub} snap={snap} onSnap={setSnap} onHeight={applyFit} half={sheetHalf[tool]} onClose={closeTool}>
+          <BottomSheet key={`t:${tool}`} inline closedTo={dockH.current} handle={sheetHandle} title={toolDef.title} sub={toolDef.sub} snap={snap} onSnap={setSnap} onHeight={applyFit} half={sheetHalf[tool]} onClose={closeTool}>
             <div className="px-5 pb-6 pt-1">{tool === "smart" ? <>{smartView && <div className="mb-4" onClick={(e) => e.stopPropagation()}><PreviewAs v={visitor} onChange={setVisitor} matched={smartView.matched} /></div>}{smartPanel}</> : toolPanel(toolBody[tool])}</div>
           </BottomSheet>
         ) : (

@@ -24,11 +24,11 @@ export type Snap = "peek" | "half" | "full";
 
 const EASE = "cubic-bezier(0.32, 0.72, 0, 1)"; // the same curve as Linktree's panel
 const OPEN_MS = 380;
-const CLOSE_MS = 240;
+const CLOSE_MS = 340; // the page behind an inline panel grows back over 380ms; the two finish together
 
 export function BottomSheet({
   open = true, onClose, title, sub, bare, snap: snapProp, onSnap, start = "half", half, peek, topGap = 56,
-  inline, footer, className, children, onHeight, handle,
+  inline, closedTo, footer, className, children, onHeight, handle,
 }: {
   open?: boolean;
   onClose: () => void;
@@ -45,6 +45,8 @@ export function BottomSheet({
   /** space kept above the sheet when it is full */
   topGap?: number;
   inline?: boolean;
+  /** inline panels: the height of the bar they hand back to, so the slide ends exactly there */
+  closedTo?: number;
   /** told the height the panel is at or heading to, and whether it is gliding there (true) or following a finger (false) */
   onHeight?: (height: number, animate: boolean) => void;
   /** lets the screen around close the panel with its slide (e.g. a tap on the grey area around the page) */
@@ -87,7 +89,7 @@ export function BottomSheet({
   const peekH = Math.min(peek ?? (bare ? 104 : 76), halfH - 40);
   const heights: Record<Snap, number> = { peek: peekH, half: halfH, full: fullH };
   const current = freeH === null ? heights[snap] : Math.max(peekH, Math.min(fullH, freeH));
-  const closedH = inline ? 150 : 0; // inline panels slide from and to the height of the bar they replace
+  const closedH = inline ? (closedTo ?? 150) : 0; // inline panels slide from and to the height of the bar they replace
   const settled = closing ? closedH : !entered ? closedH : current;
 
   /** Slide down, then close. */
