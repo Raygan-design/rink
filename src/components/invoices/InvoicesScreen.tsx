@@ -20,9 +20,9 @@ const card = "rounded-[20px] border border-line bg-surface";
 
 /** The three tabs of Invoices: the numbers, the list, and the people you bill. */
 export const INVOICE_TABS = (on: "analytics" | "invoices" | "clients", base = "/dashboard/invoices") => [
-  { href: `${base}/analytics`, label: "Analytics", on: on === "analytics" },
   { href: base, label: "Invoices", on: on === "invoices" },
   { href: `${base}/clients`, label: "Clients", on: on === "clients" },
+  { href: `${base}/analytics`, label: "Analytics", on: on === "analytics" },
 ];
 
 export function NewInvoiceButton({ demo, clientId, label = "New invoice", className }: { demo?: boolean; clientId?: string; label?: string; className?: string }) {
