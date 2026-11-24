@@ -40,11 +40,14 @@ export interface PeriodInfo {
   days: number | null;
   endsToday: boolean;
 }
+/** How one Smart rule did: who was shown it and how many of them tapped a card. */
+export interface SmartResult { id: string; label: string; views: number; people: number; taps: number; tappers: number; /** % of people who tapped a card */ rate: number | null }
+export interface Idea { id: string; title: string; body: string; cta?: { label: string; href: string } }
 export interface FilterOpt { value: string; label: string; n: number }
 /** The filters on a screen: what is on, what can be chosen, and how many of the whole period they leave. */
 export interface Filtering {
-  active: { key: "src" | "country" | "device"; label: string }[];
-  options: { sources: FilterOpt[]; countries: FilterOpt[]; devices: FilterOpt[] };
+  active: { key: "src" | "country" | "device" | "city" | "browser" | "os"; label: string }[];
+  options: { sources: FilterOpt[]; countries: FilterOpt[]; devices: FilterOpt[]; cities: FilterOpt[]; browsers: FilterOpt[]; systems: FilterOpt[] };
   shown: number;
   of: number;
 }
@@ -164,6 +167,10 @@ export interface InsightsData {
   extra?: StatsExtra;
   period?: PeriodInfo;
   filtering?: Filtering;
+  /** how each Smart rule did (a page with Smart rules) */
+  smart?: SmartResult[];
+  /** things worth doing, from the numbers (see ideas.ts) */
+  ideas?: Idea[];
 }
 
 /** Everything on Insights (D4), from this period's events and the period before. */
@@ -224,49 +231,6 @@ export function buildInsights({ range, maxDays, views, clicks, prevViews, prevCl
     devices: rows(used),
   };
 }
-
-export interface CardInsightsData {
-  id: string;
-  title: string;
-  tile: string | null;
-  short: string;
-  /** "Goes to youtube.com/watch?v=… · On your page · made 12 Nov" */
-  line: string;
-  status: "Active" | "Paused" | "Expired";
-  range: number;
-  taps: number;
-  people: number;
-  bestDay: string;
-  topPlace: string;
-  days: DayCount[];
-  latest: { id: string; when: string; where: string; from: string; device: string }[];
-  places: BarRow[];
-}
-
-/** The per-day numbers and lists on one card's Insights (D5). */
-export function buildCardInsights({ clicks, range, places }: {
-  clicks: EventRow[]; range: number;
-  /** bio tag → place name and logo, e.g. "tt" → TikTok bio */
-  places: Map<string, { label: string; tile: string | null }>;
-}) {
-  const c = rollup(clicks, range);
-  const days = perDay([], clicks, range);
-  // best weekday over the period
-  const byWeekday = count(clicks, (r) => weekday(r.ts.slice(0, 10), "long")).sort((a, b) => b[1] - a[1]);
-  const from = (r: EventRow) => (r.bio_tag && places.get(r.bio_tag)?.label) || r.referrer || "Direct";
-  const placeCounts = shares(count(clicks, (r) => (r.bio_tag && places.get(r.bio_tag)?.label) || "Direct"), clicks.length, 5);
-  const tiles = new Map([...places.values()].map((p) => [p.label, p.tile]));
-  return {
-    taps: c.total,
-    people: c.unique,
-    bestDay: byWeekday[0] ? `${byWeekday[0][0]} · ${fmtNumber(byWeekday[0][1])}` : "—",
-    topPlace: placeCounts[0]?.[0] ?? "—",
-    days,
-    from,
-    places: placeCounts.map(([label, n]) => ({ label, pct: pctOf(n, clicks.length), tile: tiles.get(label) ?? null })),
-  };
-}
-
 
 // ───────────────────────── one short link (Figma "One link · data")
 export interface LinkDataRow { label: string; n: number; pct: number }

@@ -5,7 +5,7 @@ import { buildControls, parseFilters, parseSelection, todayIn, type Params } fro
 import type { PlanKey } from "@/lib/plan-limits";
 
 /** Local only: Insights with the numbers from Figma D4. */
-export default async function DemoInsights({ searchParams }: { searchParams: Promise<Params & { show?: string; plan?: string }> }) {
+export default async function DemoInsights({ searchParams }: { searchParams: Promise<Params & { show?: string; plan?: string; warning?: string }> }) {
   const sp = await searchParams;
   const { show } = sp;
   // ?plan=free|starter|pro|studio shows what each plan can open; ?range=30&country=GH shows a period and a filter
@@ -17,7 +17,7 @@ export default async function DemoInsights({ searchParams }: { searchParams: Pro
   const on = Object.keys(filters).length > 0;
   const visits = [60, 80, 70, 105, 90, 115, 122];
   return (
-    <InsightsScreen demo base={DEMO_BASE} controls={controls} show={show === "taps" || show === "people" || show === "rate" ? show : "views"} d={{
+    <InsightsScreen demo base={DEMO_BASE} controls={controls} warning={sp.warning ? "Some visits or taps in the last 24 hours may not have been counted (3 counting problems). If it keeps happening, write to support." : undefined} show={show === "taps" || show === "people" || show === "rate" ? show : "views"} d={{
       range: 7, maxDays: 7,
       headline: "This week 1,284 people opened your page and 312 tapped a card.",
       summary: "Up 18% on last week. Most came from Instagram, most are in Ghana, and your new video is the most tapped.",
@@ -38,10 +38,19 @@ export default async function DemoInsights({ searchParams }: { searchParams: Pro
       ],
       countries: [{ label: "Ghana", code: "GH", pct: 61 }, { label: "Nigeria", code: "NG", pct: 22 }, { label: "United Kingdom", code: "GB", pct: 9 }, { label: "Elsewhere", pct: 8 }],
       devices: [{ label: "Phone", pct: 82 }, { label: "Computer", pct: 15 }, { label: "Tablet", pct: 3 }],
+      smart: [
+        { id: "r1", label: "TikTok visitors · “Hey TikTok fam”", views: 310, people: 268, taps: 140, tappers: 118, rate: 44 },
+        { id: "", label: "No rule (everyone else)", views: 974, people: 820, taps: 172, tappers: 150, rate: 18 },
+      ],
+      ideas: [
+        { id: "direct", title: "48% of your visits are \"Direct\"", body: "We can't tell where they came from. Put your tagged link in each bio (rinkbio.com/you/ig for Instagram, /tt for TikTok), so each place is counted on its own and you see which one works." },
+        { id: "cold", title: "A card nobody tapped", body: "“Old merch drop” had no taps in this period. Try moving it higher or changing the words.", cta: { label: "Edit page", href: "/demo/dash/editor" } },
+        { id: "hour", title: "Most people visit around 8 pm", body: "Share your link a little before then, in your story or a post, so it is fresh when they look." },
+      ],
       period: { key: sel.key, label: sel.label, sub: sel.from ? `${sel.from} – ${sel.to}` : "", now: "This week", before: sel.key === "all" ? null : "last week", gran: (sel.days ?? 0) > 93 ? "week" : "day", days: sel.days, endsToday: true },
       filtering: {
         active: [...(filters.country ? [{ key: "country" as const, label: "Country: Ghana" }] : []), ...(filters.device ? [{ key: "device" as const, label: "Device: Phone" }] : [])],
-        options: { sources: [{ value: "tag:ig", label: "Instagram bio", n: 600 }, { value: "tag:tt", label: "TikTok bio", n: 300 }, { value: "qr", label: "QR code", n: 62 }, { value: "direct", label: "Direct", n: 120 }], countries: [{ value: "GH", label: "Ghana", n: 780 }, { value: "NG", label: "Nigeria", n: 282 }], devices: [{ value: "mobile", label: "Phone", n: 1050 }, { value: "desktop", label: "Computer", n: 190 }] },
+        options: { sources: [{ value: "tag:ig", label: "Instagram bio", n: 600 }, { value: "tag:tt", label: "TikTok bio", n: 300 }, { value: "qr", label: "QR code", n: 62 }, { value: "direct", label: "Direct", n: 120 }], countries: [{ value: "GH", label: "Ghana", n: 780 }, { value: "NG", label: "Nigeria", n: 282 }], devices: [{ value: "mobile", label: "Phone", n: 1050 }, { value: "desktop", label: "Computer", n: 190 }], cities: [{ value: "Accra", label: "Accra, Ghana", n: 540 }, { value: "Lagos", label: "Lagos, Nigeria", n: 244 }], browsers: [{ value: "Safari", label: "Safari", n: 616 }, { value: "Chrome", label: "Chrome", n: 475 }], systems: [{ value: "iOS", label: "iOS", n: 706 }, { value: "Android", label: "Android", n: 488 }] },
         shown: on ? 412 : 1284, of: 1284,
       },
       extra: {

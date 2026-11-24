@@ -1,6 +1,7 @@
-import { deviceWord, DIRECT, flagOf, tileFor, type BarRow, type DayCount, type Filtering, type FilterOpt, type InsightsData, type LinkData, type PeriodInfo, type StatsExtra, type CountRow } from "@/lib/insights";
+import { deviceWord, DIRECT, flagOf, tileFor, type BarRow, type DayCount, type Filtering, type FilterOpt, type InsightsData, type LinkData, type PeriodInfo, type SmartResult, type StatsExtra, type CountRow } from "@/lib/insights";
 import { PLATFORMS } from "@/lib/presets";
-import { daysBetween, hasFilters, words as periodWords, type Filters, type Selection } from "@/lib/range";
+import { ideasFor } from "@/lib/ideas";
+import { words as periodWords, type Filters, type Selection } from "@/lib/range";
 import { countryName, fmtNumber } from "@/lib/utils";
 
 /**
@@ -17,7 +18,7 @@ interface RawCommon {
   range?: number; tz: string;
   from?: string; to?: string; span?: number; granularity?: "day" | "week" | "month"; has_previous?: boolean; all_time?: boolean;
   /** what you can filter by in this period (migration 0014) */
-  options?: { countries: { value: string; n: number }[]; devices: { value: string; n: number }[]; sources: RawSource[] };
+  options?: { countries: { value: string; n: number }[]; devices: { value: string; n: number }[]; sources: RawSource[]; cities?: { value: string; country?: string | null; n: number }[]; browsers?: { value: string; n: number }[]; systems?: { value: string; n: number }[] };
   hours: number[]; weekdays: number[];
   countries: (N & { country: string | null })[];
   cities: (N & { city: string | null; country: string | null })[];
@@ -44,6 +45,8 @@ export interface RawPageStats extends RawCommon {
   series?: { d: string; views: number; taps: number; people: number }[];
   top_cards: { link_id: string; n: number }[];
   tap_sources: RawSource[];
+  /** how each Smart rule did; rule "" means none was shown (migration 0015) */
+  smart?: { rule: string; views: number; people: number; taps: number; tappers: number }[];
 }
 
 /** A tagged link or a place: tag → the place's name and the platform it belongs to. */
@@ -216,13 +219,19 @@ export function filteringOf(raw: RawCommon, filters: Filters | undefined, places
   const sources = [...src.values()].sort((a, b) => b.n - a.n);
   const countries = raw.options.countries.map((c) => ({ value: c.value, label: countryName(c.value), n: Number(c.n) }));
   const devices = raw.options.devices.map((d) => ({ value: d.value, label: deviceWord(d.value), n: Number(d.n) }));
+  const cities = (raw.options.cities ?? []).map((c) => ({ value: c.value, label: placeName(c.value, c.country ?? null), n: Number(c.n) }));
+  const browsers = (raw.options.browsers ?? []).map((b) => ({ value: b.value, label: b.value, n: Number(b.n) }));
+  const systems = (raw.options.systems ?? []).map((b) => ({ value: b.value, label: b.value, n: Number(b.n) }));
   const f = filters ?? {};
   const active: Filtering["active"] = [];
   const srcVal = f.via === "qr" ? "qr" : f.direct ? "direct" : f.tag ? `tag:${f.tag}` : f.referrer ? `ref:${f.referrer}` : null;
   if (srcVal) active.push({ key: "src", label: `Where from: ${sources.find((o) => o.value === srcVal)?.label ?? (f.tag ? places.get(f.tag)?.label ?? f.tag : f.referrer ?? (srcVal === "qr" ? "QR code" : "Direct"))}` });
   if (f.country) active.push({ key: "country", label: `Country: ${countryName(f.country)}` });
   if (f.device) active.push({ key: "device", label: `Device: ${deviceWord(f.device)}` });
-  return { active, options: { sources, countries, devices }, shown, of };
+  if (f.city) active.push({ key: "city", label: `City: ${f.city}` });
+  if (f.browser) active.push({ key: "browser", label: `Browser: ${f.browser}` });
+  if (f.os) active.push({ key: "os", label: `System: ${f.os}` });
+  return { active, options: { sources, countries, devices, cities, browsers, systems }, shown, of };
 }
 
 // ───────────────────────── one short link
@@ -265,6 +274,9 @@ export function mapLinkStats(raw: RawLinkStats, ctx: { places: Places; ago: (iso
 export function mapPageStats(raw: RawPageStats, ctx: {
   places: Places; cards: Map<string, { title: string; tile: string | null }>; maxDays: number; canExport: boolean; exportHref: string;
   sel?: Selection; today?: string; filters?: Filters;
+  /** the page's Smart rules, to name them; and what Ideas for you needs to know about the page */
+  smartLabels?: Map<string, string>;
+  ideas?: { base: string; hasSmartRules: boolean; cards: { id: string; title: string }[] };
 }): InsightsData {
   const views = Number(raw.views), taps = Number(raw.taps);
   // tap rate = people who tapped out of people who visited (each person once a day). Before migration 0013 it falls back to taps per view.
@@ -304,7 +316,29 @@ export function mapPageStats(raw: RawPageStats, ctx: {
     extra,
     period,
     filtering: filteringOf(raw, ctx.filters, ctx.places, views, Number(raw.unfiltered_views ?? views)),
+    smart: smartResults(raw.smart, ctx.smartLabels),
+    // ideas are for the whole page, not for a filtered slice of it
+    ideas: ctx.ideas && !hasFilterOn(ctx.filters) ? ideasFor({
+      base: ctx.ideas.base, views, taps, rate,
+      directPct: sourceRows.find((r) => r.label === DIRECT)?.pct ?? 0,
+      topSource: (() => { const t = sourceRows.find((r) => r.label !== DIRECT && r.label !== "QR code" && r.label !== "Other"); return t ? { label: t.label, pct: t.pct } : null; })(),
+      bestHour: extra.bestHour?.label ?? null, qr: Number(raw.qr_views),
+      coldCards: ctx.ideas.cards.length > 0 && ctx.ideas.cards.length <= 8 ? ctx.ideas.cards.filter((c) => !raw.top_cards.some((t) => t.link_id === c.id)).map((c) => c.title) : [],
+      hasSmartRules: ctx.ideas.hasSmartRules,
+    }) : undefined,
   };
+}
+
+const hasFilterOn = (f: Filters | undefined) => !!f && Object.keys(f).length > 0;
+
+/** How each Smart rule did, named; only when some visit was shown a rule. */
+function smartResults(raw: RawPageStats["smart"], labels: Map<string, string> | undefined): SmartResult[] | undefined {
+  if (!raw || !raw.some((r) => r.rule !== "")) return undefined;
+  const pct = (a: number, b: number) => (b > 0 ? Math.min(100, Math.round((a / b) * 100)) : null);
+  return raw.map((r) => ({
+    id: r.rule, views: Number(r.views), people: Number(r.people), taps: Number(r.taps), tappers: Number(r.tappers), rate: pct(Number(r.tappers), Number(r.people)),
+    label: r.rule === "" ? "No rule (everyone else)" : labels?.get(r.rule) ?? "A rule you have removed",
+  })).sort((a, b) => b.views - a.views);
 }
 
 export { flagOf };

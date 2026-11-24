@@ -231,3 +231,31 @@ describe("any period", () => {
     expect(d.filtering).toMatchObject({ shown: 30, of: 90 });
   });
 });
+
+describe("Smart results and ideas on the bio page (0015)", () => {
+  const raw: RawPageStats = {
+    range: 7, tz: "UTC", views: 120, previous_views: 100, taps: 40, previous_taps: 30, today_views: 5, lifetime_views: 900, lifetime_taps: 300, qr_views: 0, people: 110,
+    days: [{ d: "2026-11-23", views: 120, taps: 40, people: 110 }], hours: Array(24).fill(0), weekdays: [0, 0, 0, 0, 0, 0, 0],
+    countries: [{ country: "GH", n: 120 }], cities: [], sources: [{ tag: null, referrer: null, via: "link", n: 90 }, { tag: "ig", referrer: null, via: "link", n: 30 }],
+    devices: [{ label: "mobile", n: 120 }], browsers: [], systems: [], tap_sources: [], top_cards: [{ link_id: "L1", n: 40 }],
+    smart: [{ rule: "", views: 70, people: 66, taps: 14, tappers: 12 }, { rule: "r1", views: 50, people: 44, taps: 26, tappers: 22 }, { rule: "gone", views: 3, people: 3, taps: 0, tappers: 0 }],
+  };
+  const labels = new Map([["r1", "TikTok visitors · “Hey”"]]);
+  const d = mapPageStats(raw, { places, cards: new Map([["L1", { title: "Video", tile: null }]]), maxDays: 7, canExport: false, exportHref: "/x", smartLabels: labels,
+    ideas: { base: "/dashboard", hasSmartRules: true, cards: [{ id: "L1", title: "Video" }, { id: "L2", title: "Old merch" }] } });
+  it("names each rule, says how its people did, and handles a removed rule", () => {
+    expect(d.smart!.map((r) => [r.label, r.rate])).toEqual([["No rule (everyone else)", 18], ["TikTok visitors · “Hey”", 50], ["A rule you have removed", 0]]);
+  });
+  it("no Smart panel when nobody was shown a rule", () => {
+    expect(mapPageStats({ ...raw, smart: [{ rule: "", views: 120, people: 110, taps: 40, tappers: 36 }] }, { places, cards: new Map(), maxDays: 7, canExport: false, exportHref: "/x", smartLabels: labels }).smart).toBeUndefined();
+  });
+  it("ideas: direct is the big one here, and a card nobody tapped is found", () => {
+    expect(d.ideas!.map((i) => i.id)).toEqual(["direct", "cold", "qr0"]);
+    expect(d.ideas![0].title).toContain("75%");
+    expect(d.ideas![1].body).toContain("Old merch");
+  });
+  it("no ideas for a filtered slice of the page", () => {
+    const f = mapPageStats(raw, { places, cards: new Map(), maxDays: 7, canExport: false, exportHref: "/x", filters: { country: "GH" }, ideas: { base: "/dashboard", hasSmartRules: false, cards: [] } });
+    expect(f.ideas).toBeUndefined();
+  });
+});

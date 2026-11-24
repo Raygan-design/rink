@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams;
   const kind = q.get("kind") === "link" ? "link" : "page";
   const tz = tzFromCookie(req.cookies.get("rink_tz")?.value);
-  const params: Params = Object.fromEntries(["range", "from", "to", "src", "country", "device"].map((k) => [k, q.get(k) ?? undefined]));
+  const params: Params = Object.fromEntries(["range", "from", "to", "src", "country", "device", "city", "browser", "os"].map((k) => [k, q.get(k) ?? undefined]));
   // the same period and filters as on screen, and the plan decides how far back (a refused period becomes 7 days)
   const { sel } = parseSelection(params, plan, todayIn(tz));
   const filters = parseFilters(params);
@@ -48,6 +48,9 @@ export async function GET(req: NextRequest) {
     if (since) x = x.gte("ts", since);
     if (f.country) x = x.eq("country", f.country);
     if (f.device) x = x.eq("device", f.device);
+    if (f.city) x = x.eq("city", f.city);
+    if (f.browser) x = x.eq("browser", f.browser);
+    if (f.os) x = x.eq("os", f.os);
     if (f.via) x = x.eq("via", f.via);
     if (f.tag) x = x.eq("bio_tag", f.tag);
     if (f.referrer) x = x.eq("referrer", f.referrer);

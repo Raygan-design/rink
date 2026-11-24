@@ -11,7 +11,7 @@ import { DashPage } from "@/components/dashboard/DashPage";
 import { Overview } from "@/components/insights/Overview";
 import { Words } from "@/components/insights/Words";
 import { SourcesRing } from "@/components/insights/SourcesRing";
-import { AllTime, BestDay, BestTime, CountPanel, CsvButton } from "@/components/insights/extra";
+import { AllTime, BestDay, BestTime, CountPanel, CsvButton, IdeasPanel, SmartPanel } from "@/components/insights/extra";
 import { Panel } from "@/components/insights/parts";
 import { DIRECT, flagOf, periodWords, type BarRow, type InsightsData } from "@/lib/insights";
 import { cx, fmtNumber } from "@/lib/utils";
@@ -22,13 +22,14 @@ import { cx, fmtNumber } from "@/lib/utils";
  * chart) → which cards get tapped and where people come from → where they are
  * and what they use.
  */
-export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, controls, notice }: { d: InsightsData; /** the period menu and filters (left out on the sample screens, which keep the simple 7/30/90 tabs) */ controls?: Controls; /** "90 days is on the Pro plan and above. Showing the last 7 days." */ notice?: string; show?: "views" | "taps" | "rate" | "people"; base?: string; demo?: boolean; /** your page link, for the Copy button when nobody has visited yet */ shareUrl?: string }) {
+export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, controls, notice, warning }: { /** counting problems lately: some visits may be missing */ warning?: string; d: InsightsData; /** the period menu and filters (left out on the sample screens, which keep the simple 7/30/90 tabs) */ controls?: Controls; /** "90 days is on the Pro plan and above. Showing the last 7 days." */ notice?: string; show?: "views" | "taps" | "rate" | "people"; base?: string; demo?: boolean; /** your page link, for the Copy button when nobody has visited yet */ shareUrl?: string }) {
   const q = d.range === 7 ? "" : `?range=${d.range}`;
   const words = d.period ? { now: d.period.now, before: d.period.before ?? "" } : periodWords(d.range);
   const filtered = (d.filtering?.active.length ?? 0) > 0;
   return (
     <DashPage demo={demo} title="Insights">
       <div className="flex flex-col gap-4 md:gap-5">
+        {warning && <PageAlert param="warning" message={warning} />}
         {notice && <PageAlert tone="notice" param="notice" message={notice} />}
         {/* the week in one line, then the period */}
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-6">
@@ -81,6 +82,8 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, c
 
         <Words open={d.views < 100} />
 
+        {d.ideas && <IdeasPanel ideas={d.ideas} />}
+
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <TopCards d={d} base={base} q={q} />
           <Sources rows={d.sources} visits={d.views} />
@@ -112,6 +115,7 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, c
           {d.extra.tapSources && d.extra.tapSources.length > 0 && (
             <CountPanel title="Where card taps come from" aside="app or site" rows={d.extra.tapSources} />
           )}
+          {d.smart && <SmartPanel results={d.smart} />}
           <AllTime aside="since your page went live" items={[
             ["Page views", fmtNumber(d.extra.lifetime.views ?? 0)],
             ["Card taps", fmtNumber(d.extra.lifetime.taps ?? 0)],

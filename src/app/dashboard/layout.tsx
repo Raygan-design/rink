@@ -1,6 +1,7 @@
 import { SetupNotice } from "@/components/SetupNotice";
 import { DashShell } from "@/components/dashboard/DashShell";
 import { TimeZoneCookie } from "@/components/dashboard/TimeZoneCookie";
+import { viewerTimeZone } from "@/lib/stats-load";
 import { pageUrl } from "@/lib/brand";
 import { getPlan, PLAN_NAME } from "@/lib/plan-limits";
 import { requirePage } from "@/lib/session";
@@ -21,5 +22,5 @@ export default async function DashboardLayout({ children }: { children: React.Re
   ]);
   const counts = { "/dashboard/invoices": count ?? 0 };
   const navUser = { name: page.display_name || page.username, avatar: page.avatar_url, accent: page.theme.accent, plan: PLAN_NAME[plan] };
-  return <DashShell pageUrl={url} user={navUser} counts={counts}><TimeZoneCookie />{children}</DashShell>;
+  return <DashShell pageUrl={url} user={navUser} counts={counts}><TimeZoneCookie used={await viewerTimeZone()} />{children}</DashShell>;
 }

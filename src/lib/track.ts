@@ -13,6 +13,10 @@ export interface Meta {
   visitor_hash: string;
   /** opened from a printed QR code, or from a link */
   via: "link" | "qr";
+  /** the address alone, scrambled and changing daily: stops a changed browser name getting past the per-network limits */
+  net: string;
+  /** which Smart rule was shown to this visitor (null: none) */
+  smart: string | null;
 }
 
 /**
@@ -46,6 +50,14 @@ function visitorId(ip: string, ua: string, day: string) {
   const key = process.env.TRACKING_SALT || process.env.SUPABASE_SERVICE_ROLE_KEY || "rink-dev-salt";
   return createHmac("sha256", key).update(`${ip}|${ua}|${day}`).digest("hex").slice(0, 24);
 }
+/** The same for the address alone (no browser name), so it cannot be dodged by changing the browser. */
+function networkId(ip: string, day: string) {
+  const key = process.env.TRACKING_SALT || process.env.SUPABASE_SERVICE_ROLE_KEY || "rink-dev-salt";
+  return createHmac("sha256", key).update(`net|${ip}|${day}`).digest("hex").slice(0, 16);
+}
+
+/** A Smart rule id handed on from the page (?g=): plain letters and digits only. */
+export const cleanSmart = (v: string | null | undefined) => (v && /^[a-z0-9]{1,16}$/i.test(v) ? v : null);
 
 export function parseUA(ua: string) {
   const u = ua.toLowerCase();
@@ -89,7 +101,7 @@ export function sourceFromReferrer(ref: string | null): string | null {
  */
 export const cleanSource = (v: string | null | undefined) => (v && /^[A-Za-z0-9][A-Za-z0-9.\- ]{0,38}$/.test(v) ? v : null);
 
-export function requestMeta(h: { get(name: string): string | null }, bioTag?: string | null, via?: string | null, visitSource?: string | null): Meta {
+export function requestMeta(h: { get(name: string): string | null }, bioTag?: string | null, via?: string | null, visitSource?: string | null, smart?: string | null): Meta {
   const ua = h.get("user-agent") ?? "";
   const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "0.0.0.0";
   const day = new Date().toISOString().slice(0, 10);
@@ -105,18 +117,53 @@ export function requestMeta(h: { get(name: string): string | null }, bioTag?: st
     bio_tag: bioTag && /^[a-z0-9_-]{1,20}$/.test(bioTag) ? bioTag : null,
     visitor_hash: visitorId(ip, ua, day),
     via: via === "qr" ? "qr" : "link",
+    net: networkId(ip, day),
+    smart: cleanSmart(smart),
   };
+}
+
+type Admin = ReturnType<typeof createAdmin>;
+const notInstalled = (e: { code?: string; message: string }) => e.code === "PGRST202" || e.code === "42883" || /could not find the function/i.test(e.message);
+const args = (id: string, key: "p_link" | "p_page", m: Meta, full = true) => ({
+  [key]: id, p_country: m.country, p_city: m.city, p_device: m.device, p_browser: m.browser, p_os: m.os,
+  p_referrer: m.referrer, p_bio_tag: m.bio_tag, p_visitor: m.visitor_hash, p_via: m.via,
+  ...(full ? { p_net: m.net, p_smart: m.smart } : {}),
+});
+
+/**
+ * Counts through the database's counting function. Newest version first (migration 0015), then the one before it
+ * (0012/0013), and only if none is installed the plain insert. Any other error is an error, never a way around the checks.
+ */
+async function count(admin: Admin, fn: "record_click" | "record_view", id: string, meta: Meta, table: "clicks" | "page_views") {
+  const key = fn === "record_click" ? "p_link" : "p_page";
+  let { error } = await admin.rpc(fn, args(id, key, meta, true));
+  if (error && notInstalled(error)) ({ error } = await admin.rpc(fn, args(id, key, meta, false)));
+  if (error && notInstalled(error)) {
+    const { via: _via, net: _net, smart: _smart, ...old } = meta;
+    void _via; void _net; void _smart;
+    await admin.from(table).insert({ [fn === "record_click" ? "link_id" : "page_id"]: id, ...old });
+  } else if (error) throw error;
+}
+
+/** Writes down that counting failed, so the owner can be told some visits may be missing. Best effort: it must never break anything. */
+async function noteFailure(admin: Admin | null, kind: "click" | "view", id: string, e: unknown) {
+  const message = e instanceof Error ? e.message : String(e);
+  console.error(`[tracking-failure] ${kind} ${id}: ${message}`);
+  try {
+    await admin?.rpc("log_tracking_failure", { p_kind: kind, p_link: kind === "click" ? id : null, p_page: kind === "view" ? id : null, p_message: message });
+  } catch { /* the log is down too: the console line above is all there is */ }
 }
 
 /**
  * Records a click, unless the owner has used up this month's tracked clicks on their plan.
  * The redirect always works; only the counting stops. The database ignores double taps and floods
- * (see migration 0012), so one visitor cannot pump up the numbers or use up the monthly allowance.
+ * (see migrations 0012 to 0015), so one visitor cannot pump up the numbers or use up the monthly allowance.
  */
 export async function logClick(linkId: string, meta: Meta, owner?: string) {
   if (!hasAdmin()) return;
+  let admin: Admin | null = null;
   try {
-    const admin = createAdmin();
+    admin = createAdmin();
     if (owner) {
       const { data: acc } = await admin.from("accounts").select("plan").eq("user_id", owner).maybeSingle();
       const cap = PLAN_LIMITS[isPlan(acc?.plan) ? acc.plan : "free"].clicks;
@@ -125,41 +172,19 @@ export async function logClick(linkId: string, meta: Meta, owner?: string) {
         if (Number(used ?? 0) >= cap) return;
       }
     }
-    await countClick(admin, linkId, meta);
+    await count(admin, "record_click", linkId, meta, "clicks");
   } catch (e) {
-    console.error("logClick failed", e);
+    await noteFailure(admin, "click", linkId, e);
   }
-}
-
-type Admin = ReturnType<typeof createAdmin>;
-const notInstalled = (e: { code?: string; message: string }) => e.code === "PGRST202" || e.code === "42883" || /could not find the function/i.test(e.message);
-const args = (id: string, key: "p_link" | "p_page", m: Meta) => ({
-  [key]: id, p_country: m.country, p_city: m.city, p_device: m.device, p_browser: m.browser, p_os: m.os,
-  p_referrer: m.referrer, p_bio_tag: m.bio_tag, p_visitor: m.visitor_hash, p_via: m.via,
-});
-
-async function countClick(admin: Admin, linkId: string, meta: Meta) {
-  const { error } = await admin.rpc("record_click", args(linkId, "p_link", meta));
-  // before migration 0012 is run the old way still works, so nothing is lost. Only when the function is truly
-  // not installed: any other error must not slip past the double-tap and flood checks.
-  if (error && notInstalled(error)) {
-    const { via: _via, ...old } = meta;
-    void _via;
-    await admin.from("clicks").insert({ link_id: linkId, ...old });
-  } else if (error) throw error;
 }
 
 export async function logView(pageId: string, meta: Meta) {
   if (!hasAdmin()) return;
+  let admin: Admin | null = null;
   try {
-    const admin = createAdmin();
-    const { error } = await admin.rpc("record_view", args(pageId, "p_page", meta));
-    if (error && notInstalled(error)) {
-      const { via: _via, ...old } = meta;
-      void _via;
-      await admin.from("page_views").insert({ page_id: pageId, ...old });
-    } else if (error) throw error;
+    admin = createAdmin();
+    await count(admin, "record_view", pageId, meta, "page_views");
   } catch (e) {
-    console.error("logView failed", e);
+    await noteFailure(admin, "view", pageId, e);
   }
 }

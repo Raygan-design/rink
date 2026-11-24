@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 
 /**
  * The small dark label that follows your finger or mouse over a chart ("Mon 18 Nov · 251 views"), shared by every
@@ -22,7 +22,7 @@ export function ChartTip({ x, y = 0, yPct, children }: { x: number; y?: number; 
  * that covers the chart and spread `bind` on it; `index` is the point being looked at (null when none). On a phone the
  * label stays until you tap somewhere else, and a vertical swipe still scrolls the page.
  */
-export function useScrub(count: number) {
+export function useScrub(count: number, label = "Chart") {
   const [index, setIndex] = useState<number | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const at = (e: PointerEvent) => {
@@ -37,7 +37,25 @@ export function useScrub(count: number) {
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
   }, [index]);
+  // keyboard: Tab to the chart, then the arrows (or Home and End) step through the points, Escape lets go
+  const step = (e: KeyboardEvent) => {
+    if (count < 1) return;
+    const last = count - 1, cur = index ?? last;
+    const to = e.key === "ArrowRight" || e.key === "ArrowUp" ? (index === null ? last : Math.min(last, cur + 1))
+      : e.key === "ArrowLeft" || e.key === "ArrowDown" ? (index === null ? last : Math.max(0, cur - 1))
+      : e.key === "Home" ? 0 : e.key === "End" ? last : null;
+    if (e.key === "Escape") { setIndex(null); return; }
+    if (to === null) return;
+    e.preventDefault();
+    setIndex(to);
+  };
   const bind = {
+    tabIndex: 0,
+    role: "group" as const,
+    "aria-label": `${label}. Use the arrow keys to move between points.`,
+    onKeyDown: step,
+    onFocus: () => setIndex((i) => (i === null && count > 0 ? count - 1 : i)),
+    onBlur: () => setIndex(null),
     onPointerMove: at,
     onPointerDown: at,
     onPointerLeave: (e: PointerEvent) => { if (e.pointerType === "mouse") setIndex(null); },

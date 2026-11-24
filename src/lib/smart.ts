@@ -73,17 +73,19 @@ const matches = (c: Cond, v: Visitor) => {
 export const ruleMatches = (r: SmartRule, v: Visitor) => r.enabled && r.when.every((c) => matches(c, v));
 
 /** Applies every matching rule: pins go to the top, hidden blocks disappear, the first greeting wins. */
-export function applyRules(rules: SmartRule[] | undefined, v: Visitor, blocks: BlockRow[]): { greeting?: string; greetingStyle?: MsgStyle; blocks: BlockRow[]; matched: number } {
+export function applyRules(rules: SmartRule[] | undefined, v: Visitor, blocks: BlockRow[]): { greeting?: string; greetingStyle?: MsgStyle; blocks: BlockRow[]; matched: number; /** the ids of the rules that matched, in order */ matchedIds: string[] } {
   const sorted = [...blocks].sort((a, b) => a.position - b.position);
-  if (!rules?.length) return { blocks: sorted, matched: 0 };
+  if (!rules?.length) return { blocks: sorted, matched: 0, matchedIds: [] };
   let greeting: string | undefined;
   let greetingStyle: MsgStyle | undefined;
   const pins: string[] = [];
   const hidden = new Set<string>();
   let matched = 0;
+  const matchedIds: string[] = [];
   for (const r of rules) {
     if (!ruleMatches(r, v)) continue;
     matched++;
+    matchedIds.push(r.id);
     for (const a of r.then) {
       if (a.t === "greeting" && !greeting && a.v.trim()) { greeting = a.v.trim(); greetingStyle = a.s; }
       if (a.t === "pin" && !pins.includes(a.v)) pins.push(a.v);
@@ -93,7 +95,7 @@ export function applyRules(rules: SmartRule[] | undefined, v: Visitor, blocks: B
   const visible = sorted.filter((b) => !hidden.has(b.id));
   const top = pins.map((id) => visible.find((b) => b.id === id)).filter((b): b is BlockRow => !!b);
   const rest = visible.filter((b) => !top.includes(b));
-  return { greeting, greetingStyle, blocks: [...top, ...rest].map((b, i) => ({ ...b, position: i })), matched };
+  return { greeting, greetingStyle, blocks: [...top, ...rest].map((b, i) => ({ ...b, position: i })), matched, matchedIds };
 }
 
 const ABBR: Record<string, string> = { ig: "Instagram", tt: "TikTok", yt: "YouTube", tw: "X", x: "X", fb: "Facebook", wa: "WhatsApp", li: "LinkedIn", sc: "Snapchat", tg: "Telegram" };
@@ -126,4 +128,12 @@ export const newRuleId = () => Math.random().toString(36).slice(2, 10);
 
 export function blockLabel(b: Pick<BlockRow, "data" | "link" | "kind">) {
   return b.data.title || b.link?.title || b.data.text?.slice(0, 40) || b.kind;
+}
+
+/** A rule in plain words for a list: "TikTok visitors · “Hey TikTok fam”". */
+export function ruleLabel(r: SmartRule): string {
+  const parts = r.when.map((c) => c.t === "source" ? `${c.v} visitors` : c.t === "country" ? `Visitors in ${countryLabel(c.v)}` : c.t === "returning" ? (c.v === "yes" ? "Returning visitors" : "New visitors") : c.t === "before" ? `Before ${c.v}` : `After ${c.v}`);
+  const g = r.then.find((a): a is Extract<Action, { t: "greeting" }> => a.t === "greeting" && !!a.v.trim());
+  const base = parts.join(" · ") || "Everyone";
+  return g ? `${base} · “${g.v.trim().length > 28 ? g.v.trim().slice(0, 27) + "…" : g.v.trim()}”` : base;
 }

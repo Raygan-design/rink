@@ -48,21 +48,24 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 const PHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
 const DESKTOP = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
-const OWNER = "owner-signed-in";
+const OWNER = "00000000-0000-0000-0000-0000000000aa";
 let LINK = "", PAGE = "";
 
 beforeAll(async () => {
   db = new PGlite();
   await db.exec(`
     create role anon; create role authenticated; create role service_role;
-    create table links(id uuid primary key default gen_random_uuid(), owner text, slug text unique, destination text, active boolean default true, locked boolean default false, disabled_reason text, expires_at timestamptz, password_hash text, title text);
-    create table pages(id uuid primary key default gen_random_uuid(), owner text);
-    create table blocks(id uuid primary key default gen_random_uuid(), page_id uuid references pages(id), link_id uuid references links(id));
+    create schema auth; create function auth.uid() returns uuid language sql as $$ select null::uuid $$;
+    create table links(id uuid primary key default gen_random_uuid(), owner uuid, slug text unique, destination text, active boolean default true, locked boolean default false, disabled_reason text, expires_at timestamptz, password_hash text, title text);
+    create table pages(id uuid primary key default gen_random_uuid(), owner uuid);
+    create table blocks(id uuid primary key default gen_random_uuid(), page_id uuid references pages(id), link_id uuid references links(id), position int default 0);
     create table clicks(id bigint generated always as identity primary key, link_id uuid not null references links(id) on delete cascade, ts timestamptz not null default now(), country text, city text, device text, browser text, os text, referrer text, bio_tag text, visitor_hash text);
     create table page_views(id bigint generated always as identity primary key, page_id uuid not null references pages(id) on delete cascade, ts timestamptz not null default now(), country text, city text, device text, browser text, os text, referrer text, bio_tag text, visitor_hash text);
   `);
   await db.exec(readFileSync("supabase/migrations/0012_analytics.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/0013_analytics_tuning.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/0014_analytics_ranges.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/0015_analytics_hardening.sql", "utf8"));
   LINK = (await db.query("insert into links(owner, slug, destination) values ($1,'dec','https://example.com/dec') returning id", [OWNER])).rows[0] as never as string;
   LINK = (LINK as unknown as { id: string }).id;
   PAGE = ((await db.query("insert into pages(owner) values ($1) returning id", [OWNER])).rows[0] as { id: string }).id;
@@ -127,6 +130,22 @@ describe("a click on a short link", () => {
     expect((await rows())[0]).toMatchObject({ referrer: null });
     await click("/l/dec?r=Instagram", { ip: "41.0.0.7", headers: { referer: "https://t.co/abc" } }); // a real referrer wins
     expect((await rows())[1]).toMatchObject({ referrer: "X" });
+  });
+  it("credits a campaign name on the link itself (?ref= or ?utm_source=) when no other source is known", async () => {
+    await click("/l/dec?ref=newsletter", { ip: "41.0.1.1" });
+    await click("/l/dec?utm_source=podcast", { ip: "41.0.1.2" });
+    await click("/l/dec?ref=newsletter", { ip: "41.0.1.3", headers: { referer: "https://t.co/abc" } }); // a real referrer still wins
+    const r = (await rows()).map((x) => x.referrer);
+    expect(r).toEqual(["newsletter", "podcast", "X"]);
+  });
+  it("remembers the Smart rule and the card's page, and the network", async () => {
+    await click("/l/dec?g=ab12cd", { ip: "41.0.1.4" });
+    const c = (await db.query("select smart, page_id, net from clicks")).rows[0] as Record<string, string>;
+    expect(c.smart).toBe("ab12cd");
+    expect(c.page_id).toBe(PAGE);
+    expect(c.net).toHaveLength(16);
+    await click("/l/dec?g=%3Cscript%3E", { ip: "41.0.1.5" });
+    expect(((await db.query("select smart from clicks order by id desc limit 1")).rows[0] as { smart: string | null }).smart).toBe(null);
   });
   it("stops counting (but still opens) when the month's allowance is used up", async () => {
     monthUsed = 1000;

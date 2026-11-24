@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { Filters, Selection } from "@/lib/range";
 import { tzFromCookie, withDefaultPlaces, type Places, type RawLinkStats, type RawPageStats } from "@/lib/stats";
 
@@ -7,7 +7,10 @@ import { tzFromCookie, withDefaultPlaces, type Places, type RawLinkStats, type R
 
 /** The viewer's time zone, from the cookie the dashboard sets. */
 export async function viewerTimeZone() {
-  return tzFromCookie((await cookies()).get("rink_tz")?.value);
+  const saved = (await cookies()).get("rink_tz")?.value;
+  if (saved) return tzFromCookie(saved);
+  // the first visit, before the browser has told us: the host knows roughly where the request came from
+  return tzFromCookie((await headers()).get("x-vercel-ip-timezone"));
 }
 
 /** null when the reporting functions are not installed yet (migration 0012 not run), so the screens fall back to the older counting. */

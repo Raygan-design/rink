@@ -20,7 +20,7 @@ export function HomeChart({ days, maxDays = 30 }: { days: DayPoint[]; /** how ma
   // the first tab the plan allows: 14 days when there is room for it, otherwise 7
   const [range, setRange] = useState<(typeof RANGES)[number]>(maxDays >= 14 ? 14 : 7);
   const shown = days.slice(-range);
-  const { index: hover, ref, bind } = useScrub(shown.length);
+  const { index: hover, ref, bind } = useScrub(shown.length, "Visits and taps per day");
   const W = 1000, H = 170;
   const max = Math.max(4, ...shown.map((d) => Math.max(d.visits, d.taps))) * 1.1;
   const x = (i: number) => (shown.length < 2 ? 0 : (i / (shown.length - 1)) * W);
@@ -78,7 +78,7 @@ export function HomeChart({ days, maxDays = 30 }: { days: DayPoint[]; /** how ma
             style={{ left: "100%", top: `calc((100% - 20px) * ${y(last.visits) / H})` }} />
         )}
         {/* hover or drag across the chart: a guide line, a dot on each line and the day's numbers */}
-        <div ref={ref} {...bind} className="absolute inset-x-0 top-0 h-[calc(100%-20px)] cursor-crosshair select-none">
+        <div ref={ref} {...bind} className="absolute inset-x-0 top-0 h-[calc(100%-20px)] cursor-crosshair select-none rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
           {hover !== null && shown.length > 1 && (() => {
             const px = (x(hover) / W) * 100;
             return (

@@ -111,11 +111,11 @@ function AreaChart({ values, labels, titles, gran = "day", name, unit }: { value
   const area = `${line} L${W} ${H} L0 ${H} Z`;
   const step = Math.max(1, Math.ceil(labels.length / 7));
   const last = values.length - 1;
-  const { index: hot, ref, bind } = useScrub(values.length);
+  const { index: hot, ref, bind } = useScrub(values.length, `${name} per ${gran}`);
   const lastX = (x(last) / W) * 100;
   return (
     <div>
-      <div ref={ref} {...bind} className="relative cursor-crosshair select-none">
+      <div ref={ref} {...bind} className="relative cursor-crosshair select-none rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-[180px] w-full md:h-[220px]" role="img"
           aria-label={`${name} per ${gran}: ${values.map((v, i) => `${titles?.[i] ?? labels[i]} ${fmtNumber(v)}${unit}`).join(", ")}`}>
           <defs>

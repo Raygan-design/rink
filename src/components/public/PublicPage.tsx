@@ -22,7 +22,7 @@ interface Props {
   /** bio link tag, forwarded to short links so clicks can be attributed to it */
   tag?: string;
   /** where this visit came from, handed on to the taps (?r=Instagram, ?s=qr) so a tap is credited to the same source */
-  visit?: { source: string | null; via: "link" | "qr" };
+  visit?: { source: string | null; via: "link" | "qr"; /** the Smart rule shown to this visitor */ smart?: string | null };
   /** inside the dashboard: nothing is clickable */
   preview?: boolean;
   /** Smart page: a note for this visitor, shown above the links */
@@ -62,6 +62,7 @@ function hrefFor(b: BlockRow, tag?: string, visit?: Props["visit"]): string | nu
     if (tag) q.set("t", tag);
     if (visit?.source) q.set("r", visit.source);
     if (visit?.via === "qr") q.set("s", "qr");
+    if (visit?.smart) q.set("g", visit.smart);
     const qs = q.toString();
     return `/l/${b.link.slug}${qs ? `?${qs}` : ""}`;
   }

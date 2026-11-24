@@ -29,19 +29,23 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   const tag = req.nextUrl.searchParams.get("t");
   const via = req.nextUrl.searchParams.get("s");
   // where the visit that led to this tap came from (the page hands it on)
-  const src = req.nextUrl.searchParams.get("r");
+  // (or a campaign name on the link itself: ?ref=newsletter, ?utm_source=newsletter)
+  const sp = req.nextUrl.searchParams;
+  const src = sp.get("r") ?? sp.get("ref") ?? sp.get("utm_source");
+  const smart = sp.get("g");
   if (link.password_hash) {
     const url = new URL(`/link/locked/${link.slug}`, req.url);
     if (tag) url.searchParams.set("t", tag);
     if (via) url.searchParams.set("s", via);
     if (src) url.searchParams.set("r", src);
+    if (smart) url.searchParams.set("g", smart);
     return NextResponse.redirect(url);
   }
 
   // robots, link previews and browsers guessing ahead are sent on but not counted
   // (and the owner testing their own link is not a click either)
   if (countsAsVisit(req.headers, req.method) && !(await isOwnVisit(link.owner))) {
-    const meta = requestMeta(req.headers, tag, via, src);
+    const meta = requestMeta(req.headers, tag, via, src, smart);
     after(() => logClick(link.id, meta, link.owner));
   }
   return NextResponse.redirect(link.destination, { status: 302, headers: { "Cache-Control": "no-store" } });

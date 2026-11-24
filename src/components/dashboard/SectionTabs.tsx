@@ -22,7 +22,3 @@ export const PAGE_TABS = (on: "content" | "design" | "smart", base = "/dashboard
   { href: `${base}/editor?mode=smart`, label: "Smart", on: on === "smart" },
 ];
 
-export const LINK_TABS = (on: "short" | "places", base = "/dashboard") => [
-  { href: `${base}/links`, label: "Short links", on: on === "short" },
-  { href: `${base}/bio-links`, label: "Link tracking", on: on === "places" },
-];

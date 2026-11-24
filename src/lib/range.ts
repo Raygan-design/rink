@@ -96,7 +96,7 @@ export function allowed(sel: Selection, plan: PlanKey, today: string) {
 /** "Starter", for the lock label on a period the plan cannot open. */
 export const planNeeded = (sel: Selection, today: string) => PLAN_NAME[planFor(sel, today)];
 
-export interface Params { range?: string; from?: string; to?: string; src?: string; country?: string; device?: string; via?: string; tag?: string; ref?: string; direct?: string }
+export interface Params { range?: string; from?: string; to?: string; src?: string; country?: string; device?: string; city?: string; browser?: string; os?: string; via?: string; tag?: string; ref?: string; direct?: string }
 
 /**
  * The period asked for in the address. Anything missing or odd means the last 7 days; a period the plan may not
@@ -110,11 +110,15 @@ export function parseSelection(p: Params, plan: PlanKey, today: string): { sel: 
 }
 
 /** What the filters in the address mean for the database (see clean_filters in migration 0014). */
-export interface Filters { country?: string; device?: string; via?: "link" | "qr"; tag?: string; referrer?: string; direct?: true }
+export interface Filters { country?: string; device?: string; city?: string; browser?: string; os?: string; via?: "link" | "qr"; tag?: string; referrer?: string; direct?: true }
 export function parseFilters(p: Params): Filters {
   const f: Filters = {};
   if (p.country && /^[A-Za-z]{2}$/.test(p.country)) f.country = p.country.toUpperCase();
   if (p.device === "mobile" || p.device === "desktop" || p.device === "tablet") f.device = p.device;
+  // a place or a browser name: letters, digits and a few marks only
+  if (p.city && /^[\p{L}\p{N} .'(),-]{1,80}$/u.test(p.city)) f.city = p.city;
+  if (p.browser && /^[A-Za-z0-9 .-]{1,20}$/.test(p.browser)) f.browser = p.browser;
+  if (p.os && /^[A-Za-z0-9 .-]{1,20}$/.test(p.os)) f.os = p.os;
   const src = p.src ?? "";
   if (src === "qr") f.via = "qr";
   else if (src === "direct") f.direct = true;

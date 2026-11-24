@@ -94,6 +94,9 @@ describe("reading the address", () => {
     expect(parseFilters({ src: "direct" })).toEqual({ direct: true });
     expect(parseFilters({ src: "ref:Instagram" })).toEqual({ referrer: "Instagram" });
     expect(parseFilters({ country: "GHANA", device: "toaster", src: "tag:Bad Tag!" })).toEqual({});
+    expect(parseFilters({ city: "Accra", browser: "Safari", os: "iOS" })).toEqual({ city: "Accra", browser: "Safari", os: "iOS" });
+    expect(parseFilters({ city: "São Paulo", os: "Windows 11" })).toEqual({ city: "São Paulo", os: "Windows 11" });
+    expect(parseFilters({ city: "<script>", browser: "x'; drop", os: "a".repeat(30) })).toEqual({});
     expect(hasFilters({})).toBe(false);
     expect(hasFilters({ device: "mobile" })).toBe(true);
   });

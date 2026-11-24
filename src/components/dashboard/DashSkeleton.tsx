@@ -7,7 +7,7 @@ import { cx } from "@/lib/utils";
  * same places as the real ones. The real screen replaces it when it's ready.
  * The sidebar and the tab bar stay as they are, with the tapped item already on.
  */
-export type SkeletonKind = "home" | "list" | "links" | "biolinks" | "invoices" | "clients" | "detail" | "editor" | "settings" | "insights" | "linkdata";
+export type SkeletonKind = "home" | "list" | "links" | "invoices" | "clients" | "detail" | "editor" | "settings" | "insights" | "linkdata";
 
 const bar = "rounded-md bg-[#F2F4F7]";
 const card = "rounded-[20px] border border-line bg-surface";
@@ -39,6 +39,17 @@ function Rows({ n = 6 }: { n?: number }) {
           <Bar w="56px" h={12} />
         </div>
       ))}
+    </div>
+  );
+}
+
+/** The period chips, Filter and Download row that Insights and a link's page open with. */
+function ControlsRow() {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {[58, 78, 78, 70].map((w, i) => <span key={i} className="h-9 rounded-full border border-line bg-surface" style={{ width: w }} />)}
+      <span className="ml-auto hidden h-9 w-[84px] rounded-xl border border-line bg-surface md:block" />
+      <span className="hidden h-9 w-[132px] rounded-xl border border-line bg-surface md:block" />
     </div>
   );
 }
@@ -195,14 +206,6 @@ export function DashSkeleton({ title, kind = "list", tabs, action, back }: { tit
               </div>
             ))}
           </>}
-          {kind === "biolinks" && <>
-            <div className="flex flex-col gap-3 rounded-[20px] bg-accent-soft p-5" style={{ minHeight: 198 }}>
-              <Bar w="30%" h={14} /><Bar w="55%" h={9} />
-              <span className="mt-auto h-12 w-full rounded-xl bg-surface/70" />
-            </div>
-            <span className="h-9 rounded-xl bg-[#FFF4D6]" />
-            <Rows n={4} />
-          </>}
           {kind === "invoices" && <>
             <div className="flex items-center gap-3">
               <span className="flex flex-1 flex-col gap-2"><Bar w="180px" h={20} /><Bar w="120px" h={9} /></span>
@@ -240,9 +243,12 @@ export function DashSkeleton({ title, kind = "list", tabs, action, back }: { tit
               <span className="flex flex-1 flex-col gap-2"><Bar w="200px" h={20} /><Bar w="140px" h={9} /></span>
               <span className="h-10 w-[260px] rounded-xl bg-[#F2F4F7]/70" />
             </div>
+            <ControlsRow />
             <Block h={378} />
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"><Block h={370} /><Block h={370} /></div>
             <div className="grid gap-4 lg:grid-cols-2"><Block h={198} /><Block h={198} /></div>
+            <div className="grid gap-4 lg:grid-cols-2"><Block h={200} /><Block h={200} /></div>
+            <div className="grid gap-4 lg:grid-cols-3"><Block h={190} /><Block h={190} className="hidden md:flex" /><Block h={190} className="hidden lg:flex" /></div>
           </>}
           {kind === "detail" && (
             <div className="mx-auto grid w-full max-w-[1180px] gap-4 lg:grid-cols-[minmax(0,1fr)_336px]">
@@ -256,10 +262,12 @@ export function DashSkeleton({ title, kind = "list", tabs, action, back }: { tit
               <span className="flex flex-1 flex-col gap-2"><Bar w="min(240px, 60%)" h={16} /><Bar w="min(320px, 80%)" h={9} /></span>
               <span className="hidden h-10 w-[110px] rounded-xl bg-[#E4E7EC] md:block" /><span className="hidden h-10 w-[96px] rounded-xl bg-[#F2F4F7]/70 md:block" />
             </div>
+            <ControlsRow />
             <Tiles />
             <Block h={236} />
             <div className="grid gap-4 lg:grid-cols-3"><Block h={190} /><Block h={190} /><Block h={190} /></div>
             <Block h={300} />
+            <div className="grid gap-4 lg:grid-cols-2"><Block h={200} /><Block h={200} /></div>
           </>}
           {kind === "settings" && (
             <div className="flex flex-col gap-4 md:flex-row md:gap-6">

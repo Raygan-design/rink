@@ -6,10 +6,10 @@ export default async function Locked({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ error?: string; t?: string; s?: string; r?: string }>;
+  searchParams: Promise<{ error?: string; t?: string; s?: string; r?: string; g?: string }>;
 }) {
   const { slug } = await params;
-  const { error, t, s, r } = await searchParams;
+  const { error, t, s, r, g } = await searchParams;
   return (
     <main className="grid min-h-dvh place-items-center px-6">
       <form action={unlockLink} className="w-full max-w-sm rounded-3xl border border-line bg-surface p-7 text-center">
@@ -20,11 +20,14 @@ export default async function Locked({
         <input type="hidden" name="tag" value={t ?? ""} />
         <input type="hidden" name="via" value={s ?? ""} />
         <input type="hidden" name="src" value={r ?? ""} />
+        <input type="hidden" name="smart" value={g ?? ""} />
         <input
           name="password" type="password" required autoFocus placeholder="Password"
           className={`mt-5 w-full rounded-xl border bg-app px-4 py-3 text-sm ${error ? "border-danger" : "border-line"}`}
         />
-        {error && <p className="mt-2 text-left text-xs font-medium text-danger">That password isn&apos;t right. Try again.</p>}
+        {error === "2"
+          ? <p role="alert" className="mt-2 text-left text-xs font-medium text-danger">Too many tries. Wait a few minutes, then try again.</p>
+          : error && <p role="alert" className="mt-2 text-left text-xs font-medium text-danger">That password isn&apos;t right. Try again.</p>}
         <button className="mt-4 w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white">Open link</button>
       </form>
     </main>

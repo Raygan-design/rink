@@ -42,7 +42,7 @@ export default async function LinkAnalytics({ params, searchParams }: { params: 
   if (!data) notFound();
   const link = data as LinkRow;
   const stats = raw
-    ? mapLinkStats(raw, { places, ago: shortAgo, canExport: PLAN_LIMITS[plan].csvExport, exportHref: `/dashboard/analytics/export?${new URLSearchParams({ kind: "link", id, ...Object.fromEntries((["range", "from", "to", "src", "country", "device"] as const).filter((k) => sp[k]).map((k) => [k, sp[k]!])) })}`, sel, today, filters })
+    ? mapLinkStats(raw, { places, ago: shortAgo, canExport: PLAN_LIMITS[plan].csvExport, exportHref: `/dashboard/analytics/export?${new URLSearchParams({ kind: "link", id, ...Object.fromEntries((["range", "from", "to", "src", "country", "device", "city", "browser", "os"] as const).filter((k) => sp[k]).map((k) => [k, sp[k]!])) })}`, sel, today, filters })
     : buildLinkData({ clicks: events.clicks, range, prevClicks: range * 2 <= maxDays ? prev.count ?? 0 : null, places: new Map([...places].map(([k, v]) => [k, { label: v.label }])), ago: shortAgo });
   const expired = !!(link.expires_at && new Date(link.expires_at).getTime() < Date.now());
   const made = new Date(link.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });

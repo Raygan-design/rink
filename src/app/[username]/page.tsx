@@ -25,10 +25,11 @@ export default async function Public({ params, searchParams }: { params: Params;
   const data = await loadPublicPage(username);
   if (!data) notFound();
   const h = await headers();
-  const meta = requestMeta(h, null, q.s);
-  // robots, link previews, prefetches and the owner looking at their own page are not visits
-  if (countsAsVisit(h) && !(await isOwnVisit(data.page.owner))) after(() => logView(data.page.id, meta));
+  // who is looking, and which Smart rule (if any) they are shown, before counting: the count remembers the rule
   const visitor = await currentVisitor(data.page.id, { ref: q.ref ?? q.utm_source });
   const smart = applyRules(data.page.smart_rules, visitor, data.blocks);
-  return <PublicPage visit={{ source: meta.referrer, via: meta.via }} page={data.page} blocks={smart.blocks} greeting={smart.greeting} greetingStyle={smart.greetingStyle} />;
+  const meta = requestMeta(h, null, q.s, q.ref ?? q.utm_source, smart.matchedIds[0] ?? null);
+  // robots, link previews, prefetches and the owner looking at their own page are not visits
+  if (countsAsVisit(h) && !(await isOwnVisit(data.page.owner))) after(() => logView(data.page.id, meta));
+  return <PublicPage visit={{ source: meta.referrer, via: meta.via, smart: meta.smart }} page={data.page} blocks={smart.blocks} greeting={smart.greeting} greetingStyle={smart.greetingStyle} />;
 }

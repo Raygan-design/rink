@@ -7,6 +7,7 @@ import { loadEvents } from "@/lib/queries";
 import { loadPageStatsFor, loadPlaces, viewerTimeZone } from "@/lib/stats-load";
 import { buildControls, parseFilters, parseSelection, planNeeded, todayIn, type Params } from "@/lib/range";
 import { mapPageStats } from "@/lib/stats";
+import { ruleLabel } from "@/lib/smart";
 import { requirePage } from "@/lib/session";
 import { hostOf } from "@/lib/utils";
 import { pageUrl } from "@/lib/brand";
@@ -31,12 +32,22 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
   // the exact way: the database adds everything up for this period and these filters, in your time zone (migrations 0012 to 0014)
   const raw = await loadPageStatsFor(supabase, page.id, sel, filters, tz);
   if (raw) {
-    const [{ data: linkRows }, places] = await Promise.all([supabase.from("links").select("id,title,destination"), loadPlaces(supabase, page.id)]);
+    const [{ data: linkRows }, places, { data: cardRows }, failures] = await Promise.all([
+      supabase.from("links").select("id,title,destination"), loadPlaces(supabase, page.id),
+      supabase.from("blocks").select("link_id").eq("page_id", page.id).not("link_id", "is", null),
+      // counting problems in the last 24 hours (migration 0015; none if it has not been run)
+      supabase.from("tracking_failures").select("id", { count: "exact", head: true }).gte("ts", new Date(Date.now() - 86_400_000).toISOString()),
+    ]);
     const cards = new Map((linkRows ?? []).map((l) => [l.id as string, { title: (l.title as string) || hostOf(l.destination as string), tile: brandKeyForUrl((l.destination as string) ?? "") }]));
     const q = new URLSearchParams({ kind: "page" });
-    for (const k of ["range", "from", "to", "src", "country", "device"] as const) if (sp[k]) q.set(k, sp[k]!);
+    for (const k of ["range", "from", "to", "src", "country", "device", "city", "browser", "os"] as const) if (sp[k]) q.set(k, sp[k]!);
+    const cardList = [...new Set((cardRows ?? []).map((r) => r.link_id as string))].map((id) => ({ id, title: cards.get(id)?.title ?? "A card" }));
+    const failed = failures.count ?? 0;
     return <InsightsScreen shareUrl={pageUrl(page.username)} show={show} controls={raw.options ? controls : undefined} notice={notice}
-      d={mapPageStats(raw, { places, cards, maxDays, sel, today, filters, canExport: PLAN_LIMITS[plan].csvExport, exportHref: `/dashboard/analytics/export?${q}` })} />;
+      warning={failed > 0 ? `Some visits or taps in the last 24 hours may not have been counted (${failed} counting ${failed === 1 ? "problem" : "problems"}). If it keeps happening, write to support.` : undefined}
+      d={mapPageStats(raw, { places, cards, maxDays, sel, today, filters, canExport: PLAN_LIMITS[plan].csvExport, exportHref: `/dashboard/analytics/export?${q}`,
+        smartLabels: new Map((page.smart_rules ?? []).map((r) => [r.id, ruleLabel(r)])),
+        ideas: { base: "/dashboard", hasSmartRules: (page.smart_rules ?? []).some((r) => r.enabled), cards: cardList } })} />;
   }
 
   // the older way, until migration 0012 has been run
