@@ -151,7 +151,7 @@ export function LinkDataScreen({ d, base = "/dashboard", error, demo, controls, 
               <TabbedPanels label="Browser, system or how they opened it" cols={3} tabs={[
                 { key: "browser", label: "Browser", node: <CountPanel title="Browser" rows={d.extra.browsers} /> },
                 { key: "system", label: "System", node: <CountPanel title="System" rows={d.extra.systems} /> },
-                { key: "via", label: "Link or QR", node: <CountPanel title="Link or QR code" aside="how they opened it" rows={d.extra.via} accent={(i) => (i === 1 ? "#FFB36B" : undefined)} /> },
+                { key: "via", label: "Link or QR", node: <CountPanel title="Link or QR code" aside="how they opened it" rows={d.extra.via} accent={(i) => (i === 1 ? "#D97F14" : undefined)} /> },
               ]} />
             </>}
           </>

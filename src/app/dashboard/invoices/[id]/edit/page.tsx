@@ -1,3 +1,5 @@
+import { viewerTimeZone } from "@/lib/stats-load";
+import { todayIn } from "@/lib/range";
 import { notFound, redirect } from "next/navigation";
 import { InvoiceEditor } from "@/components/invoices/InvoiceEditor";
 import { clientsLite, invoiceUrl, loadInvoicing, ownerOf, switchItemsFor } from "@/lib/invoice-data";
@@ -21,7 +23,7 @@ export default async function EditInvoice({ params, searchParams }: { params: Pr
       clients={clientsLite(data.clients, data.invoices)}
       billing={cleanBilling(page.billing)}
       owner={ownerOf(page)}
-      switchItems={switchItemsFor(data.invoices)}
+      switchItems={switchItemsFor(data.invoices, undefined, todayIn(await viewerTimeZone()))}
       publicUrl={invoiceUrl(inv.slug)}
       startStep={s === 2 || s === 3 || s === 4 ? s : inv.client_id ? 2 : 1}
     />

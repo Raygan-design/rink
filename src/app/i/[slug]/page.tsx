@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { BRAND } from "@/lib/brand";
 import { shareText } from "@/lib/invoice-share";
 import { PublicInvoice } from "@/components/invoices/PublicInvoice";
 import { cleanBilling, INVOICE_SELECT, paidSoFar, payFor, shapeInvoice, shownStatus, type InvoiceRow } from "@/lib/invoices";
+import { countsAsVisit } from "@/lib/track";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { createClient, hasSupabase } from "@/lib/supabase/server";
 
@@ -64,9 +66,12 @@ export default async function InvoiceLink({ params, searchParams }: { params: Pr
   }
   if (inv.status === "draft" && !isOwner) notFound();
 
-  // count the client's visits, not the owner's own checks
-  if (!isOwner && inv.status !== "draft") {
-    await admin.from("invoices").update({ views: inv.views + 1, ...(inv.first_seen_at ? {} : { first_seen_at: new Date().toISOString() }) }).eq("id", inv.id);
+  // Count the client's visits only: not the owner's own checks, not a chat app building a link preview, not a
+  // saved PDF (?print=1), and not a refresh a moment later (the database ignores a repeat within 30 minutes).
+  if (!isOwner && inv.status !== "draft" && print !== "1" && countsAsVisit(await headers())) {
+    const { error } = await admin.rpc("record_invoice_open", { p_invoice: inv.id });
+    // the function is installed by migration 0016: until it is run, count the old way
+    if (error) await admin.from("invoices").update({ views: inv.views + 1, ...(inv.first_seen_at ? {} : { first_seen_at: new Date().toISOString() }) }).eq("id", inv.id);
   }
 
   const billing = cleanBilling(page.billing);

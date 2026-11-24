@@ -4,6 +4,8 @@ import { INVOICE_SELECT, shapeInvoice } from "@/lib/invoices";
 import { pageFacts } from "@/lib/notification-facts";
 import { invoiceNotes, isNew, NOTES_SEEN_COOKIE, pageNotes, sortNotes } from "@/lib/notifications";
 import { hasSupabase } from "@/lib/supabase/server";
+import { viewerTimeZone } from "@/lib/stats-load";
+import { todayIn } from "@/lib/range";
 import { requirePage } from "@/lib/session";
 
 /** Works out what is worth telling them, then hands it to the bell. */
@@ -16,7 +18,7 @@ export async function Notifications() {
     pageFacts(supabase, user.id, page.id),
   ]);
   const invoices = (data ?? []).map((r) => shapeInvoice(r as Record<string, unknown>));
-  const notes = sortNotes([...invoiceNotes(invoices), ...pageNotes(facts)]).slice(0, 20);
+  const notes = sortNotes([...invoiceNotes(invoices, todayIn(await viewerTimeZone())), ...pageNotes(facts)]).slice(0, 20);
   const seenAt = (await cookies()).get(NOTES_SEEN_COOKIE)?.value ?? "";
   const shown = notes.map((n) => ({ ...n, isNew: isNew(n, seenAt) }));
   return <NotificationBell notes={shown} newCount={shown.filter((n) => n.isNew).length} />;

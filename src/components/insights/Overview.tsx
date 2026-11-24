@@ -10,7 +10,7 @@ type Key = "views" | "taps" | "rate" | "people";
 /** the brand orange for the main numbers, lighter shades for the others, kente green for the rate */
 const TONE: Record<Key, { c: string; soft: string }> = {
   views: { c: "#FF5A36", soft: "#FFF1EC" },
-  taps: { c: "#FFB36B", soft: "#FFF4E8" },
+  taps: { c: "#D97F14", soft: "#FFF4E8" },
   rate: { c: "#1F9D6B", soft: "#E3F4EC" },
   people: { c: "#FF8E70", soft: "#FFF1EC" },
 };

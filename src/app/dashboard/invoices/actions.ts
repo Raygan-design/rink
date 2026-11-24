@@ -1,12 +1,14 @@
 "use server";
 
+import { viewerTimeZone } from "@/lib/stats-load";
+import { todayIn } from "@/lib/range";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { CURRENCY_LIST, currencyForCountry, type Currency } from "@/lib/currency";
 import {
   addDays, cleanBilling, cleanItems, cleanLook, cleanPay, isStandardNumber, missingTables, nextNumber, numberForClient, paidSoFar, PAID_BY,
-  round2, shapeInvoice, todayISO, totals, type Billing, type ClientRow, type InvoiceItem, type InvoiceStatus, type PaidBy,
+  round2, shapeInvoice, totals, type Billing, type ClientRow, type InvoiceItem, type InvoiceStatus, type PaidBy,
 } from "@/lib/invoices";
 import { withDone } from "@/lib/done";
 import { isPrivateSlug, privateSlug } from "@/lib/invoice-link";
@@ -78,7 +80,7 @@ export async function createInvoice(formData: FormData) {
   // the money you used last time; on a first invoice, the one saved on the page or your country's
   const country = (await headers()).get("x-vercel-ip-country");
   const currency = (rows?.[0]?.currency as Currency | undefined) ?? ((page.billing as Billing | undefined)?.currency ? billing.currency : currencyForCountry(country));
-  const today = todayISO();
+  const today = todayIn(await viewerTimeZone());
   let id: string | null = null;
   let lastError = "Couldn’t make the invoice.";
   const taken: { number: string; client_id: string | null }[] = [];
@@ -224,7 +226,7 @@ export async function duplicateInvoice(formData: FormData) {
   const billing = cleanBilling(page.billing);
   const made = await numberFor(supabase, user.id, (src.client_id as string | null) ?? null);
   if (made.error) redirect(`/dashboard/invoices?error=${encodeURIComponent(friendly(made.error))}`);
-  const today = todayISO();
+  const today = todayIn(await viewerTimeZone());
   const { data, error } = await supabase.from("invoices").insert({
     owner: user.id, client_id: src.client_id, number: made.number, slug: privateSlug(),
     currency: src.currency, issue_date: today, due_date: addDays(today, billing.dueDays),
@@ -283,7 +285,7 @@ export async function recordPayment(input: NewPayment): Promise<Result<{ status:
   const amount = round2(input.amount);
   if (!(amount > 0)) return fail("Enter how much came in.");
   if (!DATE.test(input.paid_on)) return fail("That date isn’t valid.");
-  if (input.paid_on > addDays(todayISO(), 1)) return fail("That date is in the future.");
+  if (input.paid_on > addDays(todayIn(await viewerTimeZone()), 1)) return fail("That date is in the future.");
   const method = PAID_BY.some((m) => m.value === input.method) ? input.method : "other";
   const { data: inv } = await supabase.from("invoices").select("id,status").eq("id", input.invoice_id).maybeSingle();
   if (!inv) return fail("That invoice is gone. Refresh the page.");

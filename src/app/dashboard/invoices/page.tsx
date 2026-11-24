@@ -2,6 +2,8 @@ import { InvoicesScreen } from "@/components/invoices/InvoicesScreen";
 import { loadInvoicing } from "@/lib/invoice-data";
 import { isPrivateSlug } from "@/lib/invoice-link";
 import { inPeriod, listRows, mainCurrency, parsePeriod, saysPaidRows, summarize, summarizePeriod } from "@/lib/invoice-summary";
+import { viewerTimeZone } from "@/lib/stats-load";
+import { todayIn } from "@/lib/range";
 import { requirePage } from "@/lib/session";
 
 export const metadata = { title: "Invoices" };
@@ -13,11 +15,13 @@ export default async function Invoices({ searchParams }: { searchParams: Promise
   const { supabase, page } = await requirePage();
   const data = await loadInvoicing(supabase);
   const currency = mainCurrency(data.invoices, page.billing);
+  // "today" and "overdue" follow the owner's own time zone, not the server's
+  const today = todayIn(await viewerTimeZone());
   return (
     <InvoicesScreen
-      summary={summarize(data.invoices, currency)}
-      rows={listRows(inPeriod(data.invoices, period))}
-      period={summarizePeriod(data.invoices, currency, period)}
+      summary={summarize(data.invoices, currency, today)}
+      rows={listRows(inPeriod(data.invoices, period, today), today)}
+      period={summarizePeriod(data.invoices, currency, period, today)}
       hasAny={data.invoices.length > 0}
       legacyLinks={data.invoices.filter((i) => !isPrivateSlug(i.slug)).length}
       saysPaid={saysPaidRows(data.invoices)}

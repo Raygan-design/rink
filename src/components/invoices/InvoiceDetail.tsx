@@ -27,8 +27,10 @@ interface Event { at: string; title: string; sub: string; tone: Tone }
 
 /** One invoice after it is sent: how much is still owed, what has happened, and the money that came in. */
 export function InvoiceDetail({
-  inv, owner, pay, look, switchItems, publicUrl, clientStat, demo, base = "/dashboard/invoices", record, error, sums,
+  inv, owner, pay, look, switchItems, publicUrl, clientStat, demo, base = "/dashboard/invoices", record, error, sums, today: todayProp,
 }: {
+  /** today in the owner's time zone (YYYY-MM-DD) */
+  today?: string;
   inv: InvoiceRow; owner: PaperOwner; pay: PayMethod[]; look: InvoiceLook; switchItems: SwitchItem[];
   publicUrl: string; clientStat: ClientStat | null; demo?: boolean; base?: string;
   /** open "Mark as paid" straight away (from a notification) */
@@ -37,7 +39,7 @@ export function InvoiceDetail({
   /** your totals, for the delete warning */
   sums?: { currency: string; allTime: number; paidThisMonth: number };
 }) {
-  const today = todayISO();
+  const today = todayProp ?? todayISO();
   const status = shownStatus(inv, today);
   const t = totals(inv);
   const paid = paidSoFar(inv);

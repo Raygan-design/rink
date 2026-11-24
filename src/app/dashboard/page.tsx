@@ -35,7 +35,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
     loadPageStatsFor(supabase, page.id, chartSel, {}, tz),
     loadPlaces(supabase, page.id),
   ]);
-  const summary = invoicing.notice ? null : summarize(invoicing.invoices, mainCurrency(invoicing.invoices, page.billing));
+  const summary = invoicing.notice ? null : summarize(invoicing.invoices, mainCurrency(invoicing.invoices, page.billing), today);
   const m = homeMoney(summary);
   const blocks = (blockData ?? []) as unknown as BlockRow[];
   const bios = (bioData ?? []) as { platform: string; label: string; tag: string }[];
