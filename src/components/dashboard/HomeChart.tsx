@@ -9,7 +9,7 @@ import { PLAN_NAME } from "@/lib/plan-limits";
 import { cx, fmtNumber } from "@/lib/utils";
 
 /**
- * "Visits and taps" on Home (Figma D1): an orange area for visits, an ink line
+ * "Visits and taps" on Home (Figma D1): an orange area for visits, a lighter apricot line
  * for taps, the last day marked. 7 / 14 / 30 days.
  */
 export interface DayPoint { label: string; visits: number; taps: number }
@@ -54,7 +54,7 @@ export function HomeChart({ days, maxDays = 30 }: { days: DayPoint[]; /** how ma
       </div>
       <div className="flex items-center gap-3.5 text-xs font-medium text-muted">
         <span className="flex items-center gap-1.5" title="Someone opens your page"><i className="block h-2 w-2 rounded-full bg-accent" /> Visits</span>
-        <span className="flex items-center gap-1.5" title="Someone taps a card on your page"><i className="block h-2 w-2 rounded-full bg-ink" /> Taps</span>
+        <span className="flex items-center gap-1.5" title="Someone taps a card on your page"><i className="block h-2 w-2 rounded-full bg-[#FFB36B]" /> Taps</span>
       </div>
       <div className="relative min-h-[120px] flex-1">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-x-0 top-0 h-[calc(100%-20px)] w-full overflow-visible" aria-hidden
@@ -69,7 +69,7 @@ export function HomeChart({ days, maxDays = 30 }: { days: DayPoint[]; /** how ma
           {shown.length > 1 && <>
             <polygon points={`0,${H} ${line("visits")} ${W},${H}`} fill="url(#home-area)" />
             <polyline points={line("visits")} fill="none" stroke="#FF5A36" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-            <polyline points={line("taps")} fill="none" stroke="#181D27" strokeOpacity="0.85" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            <polyline points={line("taps")} fill="none" stroke="#FFB36B" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           </>}
         </svg>
         {/* the dot for today, drawn in HTML so it stays round */}
@@ -84,12 +84,12 @@ export function HomeChart({ days, maxDays = 30 }: { days: DayPoint[]; /** how ma
             return (
               <>
                 <i aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-ink/20" style={{ left: `${px}%` }} />
-                <span aria-hidden className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-ink" style={{ left: `${px}%`, top: `${(y(shown[hover].taps) / H) * 100}%` }} />
+                <span aria-hidden className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#FFB36B]" style={{ left: `${px}%`, top: `${(y(shown[hover].taps) / H) * 100}%` }} />
                 <span aria-hidden className="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-accent" style={{ left: `${px}%`, top: `${(y(shown[hover].visits) / H) * 100}%` }} />
                 <ChartTip x={px} yPct={(y(Math.max(shown[hover].visits, shown[hover].taps)) / H) * 100}>
                   <span className="mb-0.5 block font-normal text-white/70">{dayName(hover)}</span>
                   <span className="flex items-center gap-1.5"><i className="block h-2 w-2 rounded-full bg-accent" /> {fmtNumber(shown[hover].visits)} {shown[hover].visits === 1 ? "visit" : "visits"}</span>
-                  <span className="flex items-center gap-1.5"><i className="block h-2 w-2 rounded-full bg-white" /> {fmtNumber(shown[hover].taps)} {shown[hover].taps === 1 ? "tap" : "taps"}</span>
+                  <span className="flex items-center gap-1.5"><i className="block h-2 w-2 rounded-full bg-[#FFB36B]" /> {fmtNumber(shown[hover].taps)} {shown[hover].taps === 1 ? "tap" : "taps"}</span>
                 </ChartTip>
               </>
             );

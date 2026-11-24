@@ -29,7 +29,7 @@ export function ideasFor(f: IdeaFacts): Idea[] {
   if (f.directPct >= 50) {
     out.push({
       id: "direct", title: `${f.directPct}% of your visits are "Direct"`,
-      body: "We can't tell where they came from. Put your tagged link in each bio (rinkbio.com/you/ig for Instagram, /tt for TikTok), so each place is counted on its own and you see which one works.",
+      body: "We can't tell where they came from. Put your tagged link in each bio (rinkbio.com/you/ig for Instagram, /tt for TikTok), so each place is counted on its own and you see which one works. For a short link, add ?ref=instagram to the end.",
     });
   }
   if (f.topSource && f.topSource.pct >= 30 && !f.hasSmartRules) {

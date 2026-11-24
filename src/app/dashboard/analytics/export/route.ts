@@ -73,7 +73,7 @@ export async function GET(req: NextRequest) {
     if (!link) return new NextResponse("Not found", { status: 404 });
     const { data: rows, error } = await within(supabase.from("clicks").select(cols).eq("link_id", id), filters).order("ts", { ascending: false }).limit(MAX_ROWS);
     if (error) return new NextResponse("Could not read your data", { status: 500 });
-    body += line(["Date and time (" + tz + ")", "Country", "City", "Device", "Browser", "System", "How they got here", "Opened by"]);
+    body += line(["Date and time (" + tz + ")", "Country", "City", "Device", "Browser", "System", "Source", "Opened by"]);
     for (const r of rows ?? []) body += line([when(r.ts, tz), r.country, r.city, r.device, r.browser, r.os, shortSource(sourceLabel({ tag: r.bio_tag, referrer: r.referrer, via: r.via }, places, "place")), r.via === "qr" ? "QR code" : "Link"]);
     name = `rink-${String(link.slug).replace(/[^a-z0-9_-]/gi, "")}-${range ? range + "d" : "all-time"}`;
     if ((rows ?? []).length >= MAX_ROWS) body += line(["Note", "Only the newest " + MAX_ROWS.toLocaleString("en-US") + " rows are included. Pick a shorter period for the rest."]);
@@ -89,7 +89,7 @@ export async function GET(req: NextRequest) {
       ids.length ? within(supabase.from("clicks").select(cols + ",link_id").in("link_id", ids), filters).order("ts", { ascending: false }).limit(MAX_ROWS) : Promise.resolve({ data: [], error: null }),
     ]);
     if (views.error || taps.error) return new NextResponse("Could not read your data", { status: 500 });
-    body += line(["What", "Date and time (" + tz + ")", "Card", "Country", "City", "Device", "Browser", "System", "Where from", "Opened by"]);
+    body += line(["What", "Date and time (" + tz + ")", "Card", "Country", "City", "Device", "Browser", "System", "Source", "Opened by"]);
     type Row = { ts: string; country: string | null; city: string | null; device: string | null; browser: string | null; os: string | null; referrer: string | null; bio_tag: string | null; via: string | null };
     const all: (Row & { kind: string; card: string })[] = [
       ...((views.data ?? []) as Row[]).map((r) => ({ ...r, kind: "Page view", card: "" })),

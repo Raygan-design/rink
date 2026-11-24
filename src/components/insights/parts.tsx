@@ -1,6 +1,4 @@
 import type { ReactNode } from "react";
-import { BrandTile } from "@/components/BrandIcon";
-import type { BarRow } from "@/lib/insights";
 import { cx } from "@/lib/utils";
 
 /** The pieces the Insights screens are made of (Figma D4, D5). */

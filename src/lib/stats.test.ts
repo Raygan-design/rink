@@ -227,7 +227,7 @@ describe("any period", () => {
     expect(d.filtering!.options.sources.map((o) => [o.value, o.label])).toEqual([["tag:ig", "Instagram bio"], ["qr", "QR code"], ["direct", "Direct"]]);
     expect(d.filtering!.options.countries[0]).toMatchObject({ value: "GH", label: "Ghana" });
     expect(d.filtering!.options.devices[0]).toMatchObject({ value: "mobile", label: "Phone" });
-    expect(d.filtering!.active.map((a) => a.label)).toEqual(["Where from: Instagram bio", "Country: Ghana"]);
+    expect(d.filtering!.active.map((a) => a.label)).toEqual(["Source: Instagram bio", "Country: Ghana"]);
     expect(d.filtering).toMatchObject({ shown: 30, of: 90 });
   });
 });

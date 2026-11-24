@@ -13,7 +13,7 @@ import { Words } from "@/components/insights/Words";
 import { SourcesRing } from "@/components/insights/SourcesRing";
 import { AllTime, BestDay, BestTime, CountPanel, CsvButton, IdeasPanel, SmartPanel } from "@/components/insights/extra";
 import { Panel } from "@/components/insights/parts";
-import { DIRECT, flagOf, periodWords, type BarRow, type InsightsData } from "@/lib/insights";
+import { flagOf, periodWords, type BarRow, type InsightsData } from "@/lib/insights";
 import { cx, fmtNumber } from "@/lib/utils";
 
 /**
@@ -191,7 +191,7 @@ function ShareRows({ rows, lead, empty }: { rows: BarRow[]; lead: (r: BarRow) =>
                 {r.n !== undefined ? <><span className="group-hover:hidden">{r.pct}%</span><span className="hidden group-hover:inline">{fmtNumber(r.n)} · {r.pct}%</span></> : `${r.pct}%`}
               </span>
             </span>
-            <span className="block h-1.5 rounded-full bg-subtle"><i className={cx("block h-full rounded-full bg-accent")} style={{ width: `${r.pct ? Math.max(2, (r.pct / top) * 100) : 0}%` }} /></span>
+            <span className="block h-1.5 rounded-full bg-subtle"><i className="block h-full rounded-full bg-accent" style={{ width: `${r.pct ? Math.max(2, (r.pct / top) * 100) : 0}%` }} /></span>
           </span>
         </li>
       ))}

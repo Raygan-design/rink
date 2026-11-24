@@ -221,7 +221,7 @@ export function FilterBar({ filtering: f, controls: c }: { filtering: Filtering;
   );
   const form = (
     <div className="space-y-3">
-      {pick("Where from", src, setSrc, f.options.sources)}
+      {pick("Source", src, setSrc, f.options.sources)}
       {pick("Country", country, setCountry, f.options.countries)}
       {pick("City", city, setCity, f.options.cities)}
       {pick("Device", device, setDevice, f.options.devices)}

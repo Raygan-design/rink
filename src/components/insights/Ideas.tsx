@@ -1,0 +1,56 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Lightbulb, X } from "lucide-react";
+import type { Idea } from "@/lib/insights";
+
+const KEY = "rink_ideas_hidden";
+
+/** Which ideas this person closed, kept in this browser only. "all" hides the whole area. */
+function load(): string[] {
+  try { const v = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch { return []; }
+}
+function save(v: string[]) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private window: it just comes back next time */ } }
+
+/** "Ideas for you": each card can be closed with ×, the whole area can be hidden, and a small link brings them back. */
+export function IdeasPanel({ ideas }: { ideas: Idea[] }) {
+  const [hidden, setHidden] = useState<string[] | null>(null);
+  useEffect(() => setHidden(load()), []);
+  if (ideas.length === 0 || hidden === null) return null;
+
+  const update = (v: string[]) => { setHidden(v); save(v); };
+  const all = hidden.includes("all");
+  const shown = ideas.filter((i) => !hidden.includes(i.id));
+
+  if (all || shown.length === 0) {
+    return (
+      <div className="px-1">
+        <button type="button" onClick={() => update([])} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink">
+          <Lightbulb size={14} aria-hidden /> Show ideas for you
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <section aria-label="Ideas for you" className="flex flex-col gap-2.5">
+      <div className="flex items-center justify-between gap-3 px-1">
+        <h2 className="flex items-center gap-1.5 text-[15px] font-semibold"><Lightbulb size={16} className="text-accent" aria-hidden /> Ideas for you</h2>
+        <button type="button" onClick={() => update(["all"])} className="text-[13px] font-medium text-muted hover:text-ink">Hide ideas</button>
+      </div>
+      <div className="grid gap-3 md:grid-cols-3">
+        {shown.map((i) => (
+          <div key={i.id} className="relative flex flex-col gap-1.5 rounded-[20px] border border-line bg-surface p-5">
+            <button type="button" aria-label={`Close this idea: ${i.title}`} onClick={() => update([...hidden, i.id])} className="absolute right-3 top-3 grid h-7 w-7 place-items-center rounded-full text-muted hover:bg-app hover:text-ink">
+              <X size={14} aria-hidden />
+            </button>
+            <p className="pr-7 text-[14px] font-semibold leading-5">{i.title}</p>
+            <p className="text-[13px] leading-5 text-muted">{i.body}</p>
+            {i.cta && <Link href={i.cta.href} className="mt-auto pt-2 text-[13px] font-semibold text-accent hover:underline">{i.cta.label} →</Link>}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

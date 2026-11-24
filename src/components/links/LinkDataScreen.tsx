@@ -124,14 +124,14 @@ export function LinkDataScreen({ d, base = "/dashboard", error, demo, controls, 
         ) : (
           <>
             <div className="grid items-start gap-4 lg:grid-cols-3">
-              <Panel title="Where from" rows={d.where} />
-              <Panel title="How they got here" rows={d.how} />
+              <Panel title="Location" rows={d.where} />
+              <Panel title="Source" rows={d.how} />
               <Panel title="Devices" rows={d.devices} />
             </div>
             <section className="rounded-[20px] border border-line bg-surface p-5">
               <div className="flex items-center gap-3"><h2 className="text-sm font-semibold">Recent clicks</h2>{d.extra && !controls && <span className="ml-auto"><CsvButton extra={d.extra} /></span>}</div>
               <div className="mt-3 text-[13px]">
-                <div className="hidden grid-cols-[110px_1fr_1fr_110px] gap-3 pb-2 text-xs font-medium text-muted sm:grid"><span>When</span><span>Where from</span><span>How they got here</span><span>Device</span></div>
+                <div className="hidden grid-cols-[110px_1fr_1fr_110px] gap-3 pb-2 text-xs font-medium text-muted sm:grid"><span>When</span><span>Location</span><span>Source</span><span>Device</span></div>
                 {d.recent.map((r) => (
                   <div key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-line py-3 sm:grid sm:grid-cols-[110px_1fr_1fr_110px]">
                     <span className="font-semibold sm:font-normal">{r.when}</span>
@@ -150,7 +150,7 @@ export function LinkDataScreen({ d, base = "/dashboard", error, demo, controls, 
               <div className="grid items-start gap-4 lg:grid-cols-3">
                 <CountPanel title="Browser" rows={d.extra.browsers} />
                 <CountPanel title="System" rows={d.extra.systems} />
-                <CountPanel title="Link or QR code" aside="how they opened it" rows={d.extra.via} accent={(i) => (i === 1 ? "#181D27" : undefined)} />
+                <CountPanel title="Link or QR code" aside="how they opened it" rows={d.extra.via} accent={(i) => (i === 1 ? "#FFB36B" : undefined)} />
               </div>
               <AllTime aside="since the link was made" items={[
                 ["Total clicks", fmtNumber(d.extra.lifetime.total)],

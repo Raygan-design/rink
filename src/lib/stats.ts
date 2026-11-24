@@ -225,7 +225,7 @@ export function filteringOf(raw: RawCommon, filters: Filters | undefined, places
   const f = filters ?? {};
   const active: Filtering["active"] = [];
   const srcVal = f.via === "qr" ? "qr" : f.direct ? "direct" : f.tag ? `tag:${f.tag}` : f.referrer ? `ref:${f.referrer}` : null;
-  if (srcVal) active.push({ key: "src", label: `Where from: ${sources.find((o) => o.value === srcVal)?.label ?? (f.tag ? places.get(f.tag)?.label ?? f.tag : f.referrer ?? (srcVal === "qr" ? "QR code" : "Direct"))}` });
+  if (srcVal) active.push({ key: "src", label: `Source: ${sources.find((o) => o.value === srcVal)?.label ?? (f.tag ? places.get(f.tag)?.label ?? f.tag : f.referrer ?? (srcVal === "qr" ? "QR code" : "Direct"))}` });
   if (f.country) active.push({ key: "country", label: `Country: ${countryName(f.country)}` });
   if (f.device) active.push({ key: "device", label: `Device: ${deviceWord(f.device)}` });
   if (f.city) active.push({ key: "city", label: `City: ${f.city}` });

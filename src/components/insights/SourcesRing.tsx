@@ -5,7 +5,7 @@ import { BrandTile } from "@/components/BrandIcon";
 import { DIRECT, type BarRow } from "@/lib/insights";
 import { cx, fmtNumber } from "@/lib/utils";
 
-const RING = ["#FF5A36", "#181D27", "#FFA48C", "#717680", "#E9EAEB"];
+const RING = ["#FF5A36", "#FFB36B", "#717680", "#FFA48C", "#E9EAEB"];
 
 /** Where visits came from, as a ring with its legend. Hover or tap a slice or a line: it lights up and the middle shows its number. */
 export function SourcesRing({ rows, visits }: { rows: BarRow[]; visits: number }) {
