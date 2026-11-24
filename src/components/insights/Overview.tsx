@@ -35,10 +35,10 @@ export function Overview({ views, taps, people, rate: exactRate, change, days, b
   const [on, setOn] = useState<Key>(initial);
   const rate = exactRate !== undefined ? exactRate : views ? Math.min(100, Math.round((taps / views) * 100)) : null;
   const metrics: { key: Key; label: string; value: string; delta: number | null; unit: string; note: string }[] = [
-    { key: "views", label: "Page views", value: fmtNumber(views), delta: change?.views ?? null, unit: "%", note: "Times your page was opened" },
-    { key: "taps", label: "Card taps", value: fmtNumber(taps), delta: change?.taps ?? null, unit: "%", note: "Taps on your cards (one visit can have several)" },
-    { key: "rate", label: "Tap rate", value: rate === null ? "—" : `${rate}%`, delta: change?.rate ?? null, unit: " pts", note: "Of 100 visitors, how many tapped a card" },
-    { key: "people", label: "People", value: fmtNumber(people), delta: null, unit: "", note: "Each person counted once a day" },
+    { key: "views", label: "Page views", value: fmtNumber(views), delta: change?.views ?? null, unit: "%", note: "Every time your page is opened. Not counted: your own visits while logged in" },
+    { key: "taps", label: "Card taps", value: fmtNumber(taps), delta: change?.taps ?? null, unit: "%", note: "Every tap on a card. One person can tap several" },
+    { key: "rate", label: "Tap rate", value: rate === null ? "—" : `${rate}%`, delta: change?.rate ?? null, unit: " pts", note: "Share of people who tapped at least one card" },
+    { key: "people", label: "People", value: fmtNumber(people), delta: null, unit: "", note: "Different people, counted once a day (an estimate)" },
   ];
   const series = days.map((d) => on === "views" ? d.visits : on === "taps" ? d.taps : on === "people" ? (d.people ?? 0) : d.visits ? Math.round((d.taps / d.visits) * 100) : 0);
   const cur = metrics.find((m) => m.key === on)!;

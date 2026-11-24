@@ -90,10 +90,10 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, c
         </div>
 
         <div className="grid items-start gap-4 lg:grid-cols-2">
-          <Panel title="Where they are" aside="by country">
+          <Panel title="Countries" aside="where your visitors are">
             <ShareRows rows={d.countries} lead={(r) => <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-app text-[15px] leading-none">{flagOf(r.code) || "🌍"}</span>} empty="Nobody yet." />
           </Panel>
-          <Panel title="What they use">
+          <Panel title="Devices" aside="what they use">
             <ShareRows rows={d.devices} empty="Nothing yet." lead={(r) => {
               const Icon = r.label === "Computer" ? Monitor : r.label === "Tablet" ? Tablet : Smartphone;
               return <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-app text-ink"><Icon size={14} /></span>;
@@ -113,7 +113,7 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, c
             <CountPanel title="System" rows={d.extra.systems} />
           </div>
           {d.extra.tapSources && d.extra.tapSources.length > 0 && (
-            <CountPanel title="Where card taps come from" aside="app or site" rows={d.extra.tapSources} />
+            <CountPanel title="Where card taps come from" aside="app, site or link name" rows={d.extra.tapSources} />
           )}
           {d.smart && <SmartPanel results={d.smart} />}
           <AllTime aside="since your page went live" items={[
@@ -169,7 +169,7 @@ function TopCards({ d, base, q }: { d: InsightsData; base: string; q: string }) 
 /** Where visits came from: a ring you can hover (see SourcesRing). */
 function Sources({ rows, visits }: { rows: BarRow[]; visits: number }) {
   return (
-    <Panel title="Where they came from" aside="app or site">
+    <Panel title="Where they came from" aside="app, site or link name">
       {rows.length === 0 ? <p className="py-2 text-[13px] text-muted">Nothing yet.</p> : <SourcesRing rows={rows} visits={visits} />}
     </Panel>
   );

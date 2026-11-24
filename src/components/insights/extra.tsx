@@ -36,7 +36,7 @@ export function BestTime({ extra, what }: { extra: StatsExtra; what: string }) {
   const has = extra.hours.some((n) => n > 0);
   const tick = (h: number) => (h % 6 === 0 ? (h === 0 ? "12a" : h < 12 ? `${h}a` : h === 12 ? "12p" : `${h - 12}p`) : "");
   return (
-    <Panel title="Best time" aside="hour of the day, your time">
+    <Panel title="Best time" aside="by hour, in your time zone">
       {!has ? <p className="py-6 text-[13px] text-muted">Nothing yet.</p> : (
         <>
           <Columns height={140} gap={3} radius={3} active={best?.index}
