@@ -65,7 +65,8 @@ on conflict (subject, kind) do update set n = excluded.n;
 insert into public.click_counters (owner, month, n)
 select l.owner, date_trunc('month', now())::date, count(*)
 from public.clicks c join public.links l on l.id = c.link_id
-where c.ts >= date_trunc('month', now()) group by l.owner
+where c.ts >= date_trunc('month', now()) and l.owner is not null  -- links made on the free shortener have no owner
+group by l.owner
 on conflict (owner, month) do update set n = excluded.n;
 
 -- this calendar month's tracked clicks for an owner: one lookup

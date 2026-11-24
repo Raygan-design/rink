@@ -272,3 +272,29 @@ describe("password guesses and the failure log (0015)", () => {
     expect(r.owner).toBe("00000000-0000-0000-0000-0000000000aa");
   });
 });
+
+
+describe("links with no owner (made on the free shortener)", () => {
+  it("do not stop the migration, and are still counted", async () => {
+    const d = new PGlite();
+    await d.exec(`
+      create role anon; create role authenticated; create role service_role;
+      create schema auth; create function auth.uid() returns uuid language sql as $$ select null::uuid $$;
+      create table links(id uuid primary key default gen_random_uuid(), owner uuid, slug text);
+      create table pages(id uuid primary key default gen_random_uuid(), owner uuid);
+      create table blocks(id uuid primary key default gen_random_uuid(), page_id uuid references pages(id), link_id uuid references links(id), position int default 0);
+      create table clicks(id bigint generated always as identity primary key, link_id uuid not null references links(id) on delete cascade, ts timestamptz not null default now(), country text, city text, device text, browser text, os text, referrer text, bio_tag text, visitor_hash text);
+      create table page_views(id bigint generated always as identity primary key, page_id uuid not null references pages(id) on delete cascade, ts timestamptz not null default now(), country text, city text, device text, browser text, os text, referrer text, bio_tag text, visitor_hash text);
+      insert into links(owner, slug) values (null, 'free1');
+      insert into clicks(link_id, visitor_hash) select id, 'v' from links;
+      insert into clicks(link_id, visitor_hash) select id, 'w' from links;
+    `);
+    for (const f of ["0012_analytics.sql", "0013_analytics_tuning.sql", "0014_analytics_ranges.sql", "0015_analytics_hardening.sql"]) await d.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
+    await d.exec(readFileSync("supabase/migrations/0015_analytics_hardening.sql", "utf8")); // and again
+    const id = ((await d.query("select id from links")).rows[0] as { id: string }).id;
+    expect(((await d.query("select select_count from (select count(*)::int select_count from click_counters) x")).rows[0] as { select_count: number }).select_count).toBe(0);
+    expect(((await d.query("select record_click($1,'GH','A','mobile','Chrome','Android',null,null,'new1','link',null,null) r", [id])).rows[0] as { r: boolean }).r).toBe(true);
+    expect(((await d.query("select n::int n from analytics_totals where subject = $1 and kind = 'link_clicks'", [id])).rows[0] as { n: number }).n).toBe(3);
+    await d.close();
+  });
+});
