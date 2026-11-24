@@ -1,8 +1,8 @@
 "use client";
 
-import { useId, useState } from "react";
-import { ChartTip, useScrub } from "@/components/ChartTip";
-import type { DayCount } from "@/lib/insights";
+import { useEffect, useId, useRef, useState } from "react";
+import { ChartCard, rich_tip_h, RICH_TIP_W, useScrub, type TipRow } from "@/components/ChartTip";
+import { dayRate, type DayCount } from "@/lib/insights";
 import { cx, fmtNumber } from "@/lib/utils";
 
 type Key = "views" | "taps" | "rate" | "people";
@@ -19,7 +19,9 @@ const TONE: Record<Key, { c: string; soft: string }> = {
  * Insights · Overview (Figma D4): four numbers you can tap, each with how it
  * moved against the period before, and one big chart for whichever is chosen.
  */
-export function Overview({ views, taps, people, rate: exactRate, change, days, before, initial = "views", gran = "day" }: {
+export function Overview({ views, taps, people, tappers, rate: exactRate, change, days, before, initial = "views", gran = "day" }: {
+  /** people who tapped a card in the period, when the database reports it */
+  tappers?: number;
   /** the size of each bar: a day, a week or a month */
   gran?: "day" | "week" | "month";
   /** the exact tap rate, when the database has worked it out */
@@ -40,7 +42,7 @@ export function Overview({ views, taps, people, rate: exactRate, change, days, b
     { key: "rate", label: "Tap rate", value: rate === null ? "—" : `${rate}%`, delta: change?.rate ?? null, unit: " pts", note: "Out of everyone who visited, the share who tapped a card.", tile: "Share who tapped" },
     { key: "people", label: "People", value: fmtNumber(people), delta: null, unit: "", note: "How many different people opened your page. Someone who visits on two days counts twice.", tile: "Different people" },
   ];
-  const series = days.map((d) => on === "views" ? d.visits : on === "taps" ? d.taps : on === "people" ? (d.people ?? 0) : d.visits ? Math.round((d.taps / d.visits) * 100) : 0);
+  const series = days.map((d) => on === "views" ? d.visits : on === "taps" ? d.taps : on === "people" ? (d.people ?? 0) : dayRate(d));
   const cur = metrics.find((m) => m.key === on)!;
 
   return (
@@ -65,7 +67,7 @@ export function Overview({ views, taps, people, rate: exactRate, change, days, b
       </div>
       <section className="flex min-w-0 flex-col gap-2 rounded-[20px] border border-line bg-surface p-4">
         <p className="text-xs font-semibold leading-[15px] text-[#535862]">{cur.label}</p>
-        <AreaChart values={series} labels={days.map((d) => d.label)} titles={days.map((d) => d.title ?? d.label)} gran={gran} name={cur.label} unit={on === "rate" ? "%" : ""} color={TONE[on].c} />
+        <AreaChart days={days} on={on} avg={on === "rate" ? rate : null} prefer="left" values={series} labels={days.map((d) => d.label)} titles={days.map((d) => d.title ?? d.label)} gran={gran} name={cur.label} unit={on === "rate" ? "%" : ""} color={TONE[on].c} />
       </section>
     </div>
     <section className="hidden min-w-0 rounded-[20px] border border-line bg-surface md:block">
@@ -94,19 +96,45 @@ export function Overview({ views, taps, people, rate: exactRate, change, days, b
         ))}
       </div>
       <div className="px-5 pb-5 pt-4">
-        <AreaChart values={series} labels={days.map((d) => d.label)} titles={days.map((d) => d.title ?? d.label)} gran={gran} name={cur.label} unit={on === "rate" ? "%" : ""} color={TONE[on].c} />
-        <p className="mt-2 text-xs text-muted">{cur.label}{cur.delta !== null ? `, ${cur.delta >= 0 ? "up" : "down"} ${Math.abs(cur.delta)}${cur.unit.trim() === "pts" ? " points" : "%"} on ${before}` : ""}.</p>
+        <AreaChart days={days} on={on} avg={on === "rate" ? rate : null} prefer="right" values={series} labels={days.map((d) => d.label)} titles={days.map((d) => d.title ?? d.label)} gran={gran} name={cur.label} unit={on === "rate" ? "%" : ""} color={TONE[on].c} />
+        <p className="mt-2 text-xs text-muted">{cur.label}{cur.delta !== null ? `, ${cur.delta >= 0 ? "up" : "down"} ${Math.abs(cur.delta)}${cur.unit.trim() === "pts" ? " points" : "%"} on ${before}` : ""}.
+          {on === "rate" && rate !== null ? ` Your average ${rate}%${tappers !== undefined && people > 0 ? ` · ${fmtNumber(tappers)} of ${fmtNumber(people)} people tapped a card` : ""}.` : ""}</p>
       </div>
     </section>
     </>
   );
 }
 
-/** A soft area under a line, the latest day marked, light grid lines and day labels. Hover or drag across it for each day's number. */
-function AreaChart({ values, labels, titles, gran = "day", name, unit, color }: { color: string; values: number[]; labels: string[]; titles?: string[]; gran?: "day" | "week" | "month"; name: string; unit: string }) {
+const ROW_DOTS: { key: string; label: string; color: string; ring?: boolean }[] = [
+  { key: "views", label: "Page views", color: "#FF5A36" },
+  { key: "people", label: "People", color: "#FF8E70" },
+  { key: "taps", label: "Card taps", color: "#D97F14" },
+  { key: "tappers", label: "People who tapped", color: "#D97F14", ring: true },
+  { key: "rate", label: "Tap rate", color: "#1F9D6B" },
+];
+
+/** Where the hover card goes: above the point with 10px clear, else below with 14px, else beside it; always inside the box. */
+function placeTip(px: number, py: number, w: number, h: number, cardH: number) {
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, Math.max(lo, hi)));
+  const left = clamp(px - RICH_TIP_W / 2, 0, w - RICH_TIP_W);
+  if (py - 10 - cardH >= 0) return { left, top: py - 10 - cardH };
+  if (py + 14 + cardH <= h) return { left, top: py + 14 };
+  const right = w - px >= px;
+  return { left: clamp(right ? px + 14 : px - 14 - RICH_TIP_W, 0, w - RICH_TIP_W), top: clamp(py - cardH / 2, 0, h - cardH) };
+}
+
+/** A soft area under a line, the latest day marked, light grid lines and day labels. Hover or drag across it for each day's numbers. */
+function AreaChart({ values, labels, titles, gran = "day", name, unit, color, days, on, avg, prefer }: {
+  color: string; values: number[]; labels: string[]; titles?: string[]; gran?: "day" | "week" | "month"; name: string; unit: string;
+  days: DayCount[]; on: Key;
+  /** the period's own tap rate, drawn as a dashed line (Tap rate only) */
+  avg?: number | null;
+  /** which end the "Your average" label likes best */
+  prefer: "left" | "right";
+}) {
   const gid = `ov-fill-${useId().replace(/:/g, "")}`;
   const W = 640, H = 200, pad = 6;
-  const top = Math.max(1, ...values);
+  const top = Math.max(1, ...values, avg ?? 0);
   const nice = Math.ceil(top / 4) * 4 || 4;
   const n = Math.max(1, values.length - 1);
   const x = (i: number) => (i / n) * W;
@@ -117,11 +145,57 @@ function AreaChart({ values, labels, titles, gran = "day", name, unit, color }: 
   const last = values.length - 1;
   const { index: hot, ref, bind } = useScrub(values.length, `${name} per ${gran}`);
   const lastX = (x(last) / W) * 100;
+  // the box in px, so the card and the label can be placed exactly and kept inside
+  const wrap = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState({ w: 0, h: 0, all: 0 });
+  useEffect(() => {
+    const a = ref.current, b = wrap.current;
+    if (!a || !b) return;
+    const read = () => setBox({ w: a.clientWidth, h: a.clientHeight, all: b.clientHeight });
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(a); ro.observe(b);
+    return () => ro.disconnect();
+  }, [ref]);
+  const px = (i: number) => (x(i) / W) * box.w;
+  const py = (v: number) => (y(v) / H) * box.h;
+
+  // "Your average": a dashed line, and its label on the side of the line away from the data (the other end if it would touch)
+  let avgLabel: { left?: number; right?: number; top: number; text: string } | null = null;
+  const showAvg = avg !== null && avg !== undefined && box.w > 0 && values.length > 1;
+  if (showAvg) {
+    const text = `Your average ${avg}%`, tw = text.length * 6.4, ly = py(avg);
+    const dataAt = (xp: number) => { const f = Math.max(0, Math.min(n, (xp / box.w) * n)); const i = Math.floor(f), j = Math.min(n, i + 1); return py(values[i] + (values[j] - values[i]) * (f - i)); };
+    // one place for the label: which end, and above or below the line
+    const tryAt = (end: "left" | "right", below: boolean) => {
+      const x0 = end === "left" ? 4 : box.w - tw, x1 = x0 + tw;
+      const sample = Array.from({ length: 9 }, (_, k) => dataAt(x0 + ((x1 - x0) * k) / 8));
+      const top = below ? ly + 4 : ly - 19;
+      const inside = top >= 0 && top + 15 <= box.h;
+      const clear = sample.every((v) => v < top - 2 || v > top + 15 + 2);
+      const mean = sample.reduce((s, v) => s + v, 0) / sample.length;
+      return { end, top, inside, clear, away: below === mean < ly };
+    };
+    const order: ("left" | "right")[] = prefer === "right" ? ["right", "left"] : ["left", "right"];
+    // the side away from the data first, then the other side; the preferred end first, then the other end
+    const tries = order.flatMap((end) => [tryAt(end, true), tryAt(end, false)].sort((a, b) => Number(b.away) - Number(a.away)));
+    const pick = tries.find((t) => t.inside && t.clear) ?? tries.find((t) => t.inside) ?? tries[0];
+    avgLabel = { top: pick.top, text, ...(pick.end === "left" ? { left: 4 } : { right: 0 }) };
+  }
+
+  const rowValue = (d: DayCount, k: string) => k === "views" ? fmtNumber(d.visits) : k === "taps" ? fmtNumber(d.taps) : k === "people" ? (d.people === undefined ? "—" : fmtNumber(d.people)) : k === "tappers" ? (d.tappers === undefined ? "—" : fmtNumber(d.tappers)) : `${dayRate(d)}%`;
+  const rows = (d: DayCount): TipRow[] => {
+    const all = ROW_DOTS.map((r) => ({ label: r.label, value: rowValue(d, r.key), color: r.color, ring: r.ring, first: false, key: r.key }));
+    const chosen = all.find((r) => r.key === on)!;
+    return [{ ...chosen, first: true }, ...all.filter((r) => r.key !== on)];
+  };
+  const card = hot !== null && box.w > 0 ? placeTip(px(hot), py(values[hot]), box.w, box.all || box.h, rich_tip_h(5)) : null;
+
   return (
-    <div>
+    <div ref={wrap} className="relative">
       <div ref={ref} {...bind} className="relative cursor-crosshair select-none rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-[136px] w-full md:h-[220px]" role="img"
-          aria-label={`${name} per ${gran}: ${values.map((v, i) => `${titles?.[i] ?? labels[i]} ${fmtNumber(v)}${unit}`).join(", ")}`}>
+          aria-label={`${name} per ${gran}: ${values.map((v, i) => `${titles?.[i] ?? labels[i]} ${fmtNumber(v)}${unit}`).join(", ")}${showAvg ? `. Your average ${avg}%` : ""}`}>
           <defs>
             <linearGradient id={gid} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0" stopColor={color} stopOpacity="0.22" />
@@ -131,7 +205,9 @@ function AreaChart({ values, labels, titles, gran = "day", name, unit, color }: 
           {[0, 1, 2, 3, 4].map((k) => <line key={k} x1="0" x2={W} y1={y((nice / 4) * k)} y2={y((nice / 4) * k)} stroke="#F2F4F7" strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
           <path d={area} fill={`url(#${gid})`} />
           <path d={line} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          {showAvg && <line x1="0" x2={W} y1={y(avg!)} y2={y(avg!)} stroke="#1F9D6B" strokeOpacity="0.7" strokeWidth="1" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />}
         </svg>
+        {avgLabel && <span aria-hidden className="pointer-events-none absolute whitespace-nowrap text-xs leading-[15px] text-[#535862]" style={{ top: avgLabel.top, left: avgLabel.left, right: avgLabel.right }}>{avgLabel.text}</span>}
         {last >= 0 && hot !== last && (
           <span className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-surface shadow"
             style={{ background: color, left: `${lastX}%`, top: `${(y(values[last]) / H) * 100}%` }} />
@@ -141,13 +217,11 @@ function AreaChart({ values, labels, titles, gran = "day", name, unit, color }: 
             <i aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-ink/20" style={{ left: `${(x(hot) / W) * 100}%` }} />
             <span aria-hidden className="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-surface shadow"
               style={{ background: color, left: `${(x(hot) / W) * 100}%`, top: `${(y(values[hot]) / H) * 100}%` }} />
-            <ChartTip x={(x(hot) / W) * 100} yPct={(y(values[hot]) / H) * 100}>
-              <span className="font-normal text-white/70">{titles?.[hot] ?? labels[hot]}</span> · {fmtNumber(values[hot])}{unit} {name.toLowerCase()}
-            </ChartTip>
           </>
         )}
         <span className="pointer-events-none absolute right-0 top-0 rounded-md bg-surface/90 px-1.5 text-xs font-medium text-muted">{fmtNumber(nice)}{unit}</span>
       </div>
+      {hot !== null && card && days[hot] && <ChartCard left={card.left} top={card.top} title={titles?.[hot] ?? labels[hot]} rows={rows(days[hot])} />}
       <div className="mt-2 flex justify-between text-xs text-muted">
         {labels.map((l, i) => (i % step === 0 || i === last ? <span key={i} className={cx(i === last && "font-semibold text-ink")}>{l}</span> : null))}
       </div>

@@ -23,7 +23,16 @@ export interface BarRow {
   n?: number;
 }
 
-export interface DayCount { label: string; visits: number; taps: number; people?: number; /** the longer words for a tooltip ("Week of 10 Nov") */ title?: string }
+export interface DayCount { label: string; visits: number; taps: number; people?: number; /** different people who tapped a card that day (the range functions from migration 0017) */ tappers?: number; /** the longer words for a tooltip ("Week of 10 Nov") */ title?: string }
+
+/**
+ * One day's tap rate, in %: the people who tapped a card out of the people who visited that day (the same
+ * definition as the headline). Without per-day tappers (before migration 0017) it falls back to taps per visit.
+ */
+export function dayRate(d: Pick<DayCount, "visits" | "taps" | "people" | "tappers">): number {
+  if (d.tappers !== undefined && d.people) return Math.min(100, Math.round((d.tappers / d.people) * 100));
+  return d.visits ? Math.min(100, Math.round((d.taps / d.visits) * 100)) : 0;
+}
 
 /** The period a screen shows, in words, and how its bars are drawn. */
 export interface PeriodInfo {
@@ -159,6 +168,8 @@ export interface InsightsData {
   people: number;
   /** people who tapped a card, out of people who visited, in % (null when nobody visited) */
   rate?: number | null;
+  /** the different people who tapped a card in the period, each counted once a day (exact; missing before migration 0013) */
+  tappers?: number;
   /** against the period before: % for views and taps, points for the tap rate; null when there's nothing to compare */
   change?: { views: number | null; taps: number | null; rate: number | null };
   days: DayCount[];

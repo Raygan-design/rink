@@ -17,6 +17,35 @@ export function ChartTip({ x, y = 0, yPct, children }: { x: number; y?: number; 
   );
 }
 
+/** One line of the rich tip: a dot, the name and the day's number. `ring` draws the dot as an outline. */
+export type TipRow = { label: string; value: string; color: string; ring?: boolean; first?: boolean };
+
+/** The tip's size: 188 wide, 10/12 padding, a 15px title, five 17px rows 4px apart. Used by the placement maths too. */
+export const RICH_TIP_W = 188;
+export const rich_tip_h = (rows: number) => 10 + 15 + 6 + rows * 17 + (rows - 1) * 4 + 10;
+
+/**
+ * The taller dark card for the Overview chart: the day's title, then every number for that day, the chosen one first.
+ * `left` and `top` are px inside the chart's box (the caller keeps it inside).
+ */
+export function ChartCard({ left, top, title, rows }: { left: number; top: number; title: string; rows: TipRow[] }) {
+  return (
+    <div role="status" className="pointer-events-none absolute z-20 flex flex-col gap-1.5 rounded-[10px] bg-ink px-3 py-2.5 shadow-[0_8px_20px_rgba(24,29,39,0.28)]"
+      style={{ left, top, width: RICH_TIP_W }}>
+      <span className="text-xs font-normal leading-[15px] text-white/70">{title}</span>
+      <div className="flex flex-col gap-1">
+        {rows.map((r) => (
+          <div key={r.label} className="flex items-center gap-1.5 text-xs leading-[17px]">
+            <i aria-hidden className="block h-2 w-2 shrink-0 rounded-full" style={r.ring ? { border: `1.5px solid ${r.color}` } : { background: r.color }} />
+            <span className={r.first ? "min-w-0 flex-1 truncate font-semibold text-white" : "min-w-0 flex-1 truncate font-normal text-white/85"}>{r.label}</span>
+            <span className="font-semibold text-white">{r.value}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Hover on a computer, drag or tap on a phone, for a chart with `count` evenly spaced points. Put `ref` on the box
  * that covers the chart and spread `bind` on it; `index` is the point being looked at (null when none). On a phone the

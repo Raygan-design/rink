@@ -21,9 +21,9 @@ export default async function DemoInsights({ searchParams }: { searchParams: Pro
       range: 7, maxDays: 7,
       headline: "This week 1,284 people opened your page and 312 tapped a card.",
       summary: "Up 18% on last week. Most came from Instagram, most are in Ghana, and your new video is the most tapped.",
-      views: 1284, taps: 312, people: 903,
+      views: 1284, taps: 312, people: 903, tappers: 217, rate: 24,
       change: { views: 18, taps: 9, rate: 2 },
-      days: ["Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Mon"].map((label, i) => ({ label, visits: visits[i], taps: Math.round(visits[i] / 4), people: Math.round(visits[i] * 0.7) })),
+      days: ["Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Mon"].map((label, i) => ({ label, visits: visits[i], taps: Math.round(visits[i] / 4), people: Math.round(visits[i] * 0.7), tappers: [8, 12, 11, 17, 16, 21, 23][i] })),
       top: [
         { id: "l1", title: "Watch the new video", tile: "youtube", taps: 128 },
         { id: "l2", title: "Listen on Spotify", tile: "spotify", taps: 96 },

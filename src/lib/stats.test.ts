@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 // the logos are React; the numbers do not need them
 vi.mock("@/components/BrandIcon", () => ({ BRAND: { youtube: {}, instagram: {}, tiktok: {} } }));
 
+import { dayRate } from "@/lib/insights";
 import { bestHour, bestWeekday, countRows, groupSources, withDefaultPlaces, hourWord, mapLinkStats, mapPageStats, pctChange, pctOf, summaryLine, tzFromCookie, type Places, type RawLinkStats, type RawPageStats } from "@/lib/stats";
 
 const places: Places = new Map([["ig", { label: "Instagram bio", platform: "instagram" }], ["tt", { label: "TikTok bio", platform: "tiktok" }]]);
@@ -170,6 +171,16 @@ describe("the bio page", () => {
     expect(withPeople.rate).toBe(30); // 45 of 150 people
     expect(withPeople.change!.rate).toBe(0); // 30 of 100 people before, 45 of 150 now: the same 30%
   });
+  it("passes on the people who tapped, per day and for the period", () => {
+    const withDays = mapPageStats({ ...raw, tappers: 45, series: [{ d: "2026-11-21", views: 100, taps: 30, people: 80, tappers: 20 }, { d: "2026-11-22", views: 60, taps: 20, people: 50, tappers: 10 }] },
+      { places, cards: new Map(), maxDays: 90, canExport: false, exportHref: "/x" });
+    expect(withDays.tappers).toBe(45);
+    expect(withDays.days.map((x) => x.tappers)).toEqual([20, 10]);
+    // before migration 0017 / 0013 nothing is passed on
+    const old = mapPageStats({ ...raw, series: [{ d: "2026-11-21", views: 100, taps: 30, people: 80 }] }, { places, cards: new Map(), maxDays: 90, canExport: false, exportHref: "/x" });
+    expect(old.days[0].tappers).toBeUndefined();
+    expect(old.tappers).toBeUndefined();
+  });
   it("works out the changes", () => {
     expect(d.change).toEqual({ views: 100, taps: 25, rate: -15 });
     expect(d.summary).toContain("Up 100% on the 30 days before.");
@@ -262,5 +273,19 @@ describe("Smart results and ideas on the bio page (0015)", () => {
   it("no ideas for a filtered slice of the page", () => {
     const f = mapPageStats(raw, { places, cards: new Map(), maxDays: 7, canExport: false, exportHref: "/x", filters: { country: "GH" }, ideas: { base: "/dashboard", hasSmartRules: false, cards: [] } });
     expect(f.ideas).toBeUndefined();
+  });
+});
+
+describe("one day's tap rate", () => {
+  it("is people who tapped out of people who visited that day", () => {
+    expect(dayRate({ visits: 100, taps: 90, people: 80, tappers: 20 })).toBe(25);
+  });
+  it("falls back to taps per visit without per-day tappers", () => {
+    expect(dayRate({ visits: 100, taps: 30, people: 80 })).toBe(30);
+    expect(dayRate({ visits: 100, taps: 30 })).toBe(30);
+  });
+  it("is 0 for an empty day, and never goes over 100", () => {
+    expect(dayRate({ visits: 0, taps: 0, people: 0, tappers: 0 })).toBe(0);
+    expect(dayRate({ visits: 5, taps: 9 })).toBe(100);
   });
 });

@@ -23,6 +23,7 @@ beforeAll(async () => {
   `);
   for (const f of ["0012_analytics.sql", "0013_analytics_tuning.sql", "0014_analytics_ranges.sql", "0015_analytics_hardening.sql"]) await db.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
   await db.exec(readFileSync("supabase/migrations/0015_analytics_hardening.sql", "utf8")); // twice: safe to re-run
+  for (let i = 0; i < 2; i++) await db.exec(readFileSync("supabase/migrations/0017_analytics_daily_tappers.sql", "utf8")); // and this one twice too
   LINK = ((await db.query("insert into links(owner, slug) values ('00000000-0000-0000-0000-0000000000aa','a') returning id")).rows[0] as { id: string }).id;
   PAGE = ((await db.query("insert into pages(owner) values ('00000000-0000-0000-0000-0000000000aa') returning id")).rows[0] as { id: string }).id;
   await db.query("insert into blocks(page_id, link_id) values ($1,$2)", [PAGE, LINK]);
@@ -219,6 +220,23 @@ describe("Smart page results (0015)", () => {
     expect(r1).toMatchObject({ views: 2, taps: 1, tappers: 1 });
     expect(s.smart.find((x: { rule: string }) => x.rule === "")!.views).toBeGreaterThan(0);
     await db.exec("delete from page_views where visitor_hash in ('s1','s2','s3'); delete from clicks where visitor_hash = 's1'");
+  });
+});
+
+describe("people who tapped, per day (0017)", () => {
+  it("counts each person once per day, and adds up to the period total", async () => {
+    const P2 = ((await db.query("insert into pages(owner) values ('00000000-0000-0000-0000-0000000000bb') returning id")).rows[0] as { id: string }).id;
+    await db.query("insert into page_views(page_id, ts, visitor_hash) values ($1,$2,'a'),($1,$2,'b'),($1,$3,'a')", [P2, at(3), at(4)]);
+    // person a taps twice on day 3 and once on day 4; person b never taps
+    await db.query("insert into clicks(link_id, page_id, ts, visitor_hash) values ($1,$2,$3,'a'),($1,$2,$4,'a'),($1,$2,$5,'a')", [LINK, P2, at(3, 10), at(3, 13), at(4)]);
+    const s = ((await db.query("select page_stats_range($1, $2::date, $3::date, 'UTC', '{}'::jsonb) r", [P2, day(6), day(0)])).rows[0] as { r: any }).r; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const byDay = (n: number) => s.series.find((x: { d: string }) => x.d === day(n));
+    expect(byDay(3)).toMatchObject({ views: 2, people: 2, taps: 2, tappers: 1 });
+    expect(byDay(4)).toMatchObject({ views: 1, people: 1, taps: 1, tappers: 1 });
+    expect(byDay(2)).toMatchObject({ people: 0, taps: 0, tappers: 0 });
+    // the daily numbers add up to the period's own people and tappers (a person on two days counts on each)
+    expect(s.series.reduce((t: number, x: { tappers: number }) => t + x.tappers, 0)).toBe(Number(s.tappers));
+    expect(s.series.reduce((t: number, x: { people: number }) => t + x.people, 0)).toBe(Number(s.people));
   });
 });
 

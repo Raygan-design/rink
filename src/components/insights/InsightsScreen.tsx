@@ -79,7 +79,7 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, c
           </section>
         )}
 
-        <Overview initial={show} gran={d.period?.gran} rate={d.rate} views={d.views} taps={d.taps} people={d.people} change={d.change} days={d.days} before={words.before} />
+        <Overview initial={show} gran={d.period?.gran} rate={d.rate} views={d.views} taps={d.taps} people={d.people} tappers={d.tappers} change={d.change} days={d.days} before={words.before} />
 
         <Words open={d.views < 100} />
 

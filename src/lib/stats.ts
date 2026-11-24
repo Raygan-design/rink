@@ -41,8 +41,8 @@ export interface RawPageStats extends RawCommon {
   /** people who tapped a card, and the earlier period's (migration 0013; missing before it) */
   tappers?: number; previous_tappers?: number; previous_people?: number;
   unfiltered_views?: number;
-  days?: { d: string; views: number; taps: number; people: number }[];
-  series?: { d: string; views: number; taps: number; people: number }[];
+  days?: { d: string; views: number; taps: number; people: number; tappers?: number }[];
+  series?: { d: string; views: number; taps: number; people: number; /** from migration 0017 */ tappers?: number }[];
   top_cards: { link_id: string; n: number }[];
   tap_sources: RawSource[];
   /** how each Smart rule did; rule "" means none was shown (migration 0015) */
@@ -320,8 +320,8 @@ export function mapPageStats(raw: RawPageStats, ctx: {
     range: period.days ?? raw.range ?? 0, maxDays: ctx.maxDays,
     headline: has ? `${words.now} ${fmtNumber(views)} ${views === 1 ? "person" : "people"} opened your page and ${fmtNumber(taps)} tapped a card.` : null,
     summary: has ? parts.join(" ") || null : null,
-    views, taps, people: Number(raw.people), rate, change,
-    days: (raw.series ?? raw.days ?? []).map((x, i, a) => ({ label: bucketLabel(x.d, period.gran, a.length, i === a.length - 1 && period.endsToday, period.days ?? a.length), title: bucketTitle(x.d, period.gran), visits: Number(x.views), taps: Number(x.taps), people: Number(x.people) })),
+    views, taps, people: Number(raw.people), ...(exact ? { tappers: Number(raw.tappers) } : {}), rate, change,
+    days: (raw.series ?? raw.days ?? []).map((x, i, a) => ({ label: bucketLabel(x.d, period.gran, a.length, i === a.length - 1 && period.endsToday, period.days ?? a.length), title: bucketTitle(x.d, period.gran), visits: Number(x.views), taps: Number(x.taps), people: Number(x.people), ...(x.tappers !== undefined ? { tappers: Number(x.tappers) } : {}) })),
     top, sources, countries: countries.map((c) => ({ label: c.label, pct: c.pct, n: c.n, code: c.code })), devices: devices.map((d) => ({ label: d.label, pct: d.pct, n: d.n })),
     extra,
     period,
