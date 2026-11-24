@@ -75,11 +75,11 @@ export function DateRange({ controls: c, label }: { controls: Controls; /** the 
     <div className="flex flex-wrap items-center gap-2">
       {/* four short chips fit a phone's width; the menu opens over the page, so nothing here scrolls or clips it */}
       <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
-        {c.quick.map((it) => <Quick key={it.key} it={it} upgrade={c.upgrade} />)}
+        <span className="hidden md:contents">{c.quick.map((it) => <Quick key={it.key} it={it} upgrade={c.upgrade} />)}</span>
         <div ref={ref} className="relative shrink-0">
           <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((v) => !v)}
-            className={cx(chip, inMore ? "border-ink bg-ink text-white" : "border-line bg-surface hover:bg-app")}>
-            {inMore ? (label ?? "More") : "More"} <ChevronDown size={14} aria-hidden className={cx("transition", open && "rotate-180")} />
+            className={cx(chip, "border-line bg-surface hover:bg-app", inMore && "md:border-ink md:bg-ink md:text-white md:hover:bg-ink")}>
+            <span className="md:hidden">{label ?? "Choose a period"}</span><span className="hidden md:inline">{inMore ? (label ?? "More") : "More"}</span> <ChevronDown size={14} aria-hidden className={cx("transition", open && "rotate-180")} />
           </button>
           {open && (phone ? (
             <BottomSheet title={custom ? "Custom range" : "Choose a period"} half={custom ? 440 : 560} onClose={close}>
@@ -87,7 +87,7 @@ export function DateRange({ controls: c, label }: { controls: Controls; /** the 
               {!custom ? (
                 <>
                   <ul>
-                    {c.more.map((it) => (
+                    {[...c.quick, ...c.more].map((it) => (
                       <li key={it.key}>
                         {it.lock ? (
                           <Link href={c.upgrade} title={`${it.label} is on the ${it.lock} plan and above`} className="flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted hover:bg-app">

@@ -10,6 +10,7 @@ import type { Controls } from "@/lib/range";
 import { StatCard, type StatChange } from "@/components/StatCard";
 import { CopyBtn } from "@/components/dashboard/CopyBtn";
 import { Columns } from "@/components/Columns";
+import { TabbedPanels } from "@/components/insights/TabbedPanels";
 import { BestDay, BestTime, CountPanel, CsvButton } from "@/components/insights/extra";
 import { LinkDataButtons, RenameButton } from "@/components/links/LinkDataActions";
 import type { LinkData, LinkDataRow } from "@/lib/insights";
@@ -143,15 +144,15 @@ export function LinkDataScreen({ d, base = "/dashboard", error, demo, controls, 
               </div>
             </section>
             {d.extra && <>
-              <div className="grid items-start gap-4 lg:grid-cols-2">
-                <BestDay extra={d.extra} what="click" />
-                <BestTime extra={d.extra} what="click" />
-              </div>
-              <div className="grid items-start gap-4 lg:grid-cols-3">
-                <CountPanel title="Browser" rows={d.extra.browsers} />
-                <CountPanel title="System" rows={d.extra.systems} />
-                <CountPanel title="Link or QR code" aside="how they opened it" rows={d.extra.via} accent={(i) => (i === 1 ? "#FFB36B" : undefined)} />
-              </div>
+              <TabbedPanels label="Best day or best time" cols={2} tabs={[
+                { key: "day", label: "Best day", node: <BestDay extra={d.extra} what="click" /> },
+                { key: "time", label: "Best time", node: <BestTime extra={d.extra} what="click" /> },
+              ]} />
+              <TabbedPanels label="Browser, system or how they opened it" cols={3} tabs={[
+                { key: "browser", label: "Browser", node: <CountPanel title="Browser" rows={d.extra.browsers} /> },
+                { key: "system", label: "System", node: <CountPanel title="System" rows={d.extra.systems} /> },
+                { key: "via", label: "Link or QR", node: <CountPanel title="Link or QR code" aside="how they opened it" rows={d.extra.via} accent={(i) => (i === 1 ? "#FFB36B" : undefined)} /> },
+              ]} />
             </>}
           </>
         )}

@@ -87,13 +87,13 @@ export function QrPanel({ scans, views }: { scans: number; views: number }) {
 
 /** Download the numbers as a spreadsheet. On a plan without it the button is shown with the plan that has it. */
 export function CsvButton({ extra, className }: { extra: StatsExtra; className?: string }) {
-  const base = "inline-flex h-9 items-center gap-2 rounded-xl border border-line bg-surface px-3.5 text-[13px] font-semibold";
+  const base = "inline-flex h-9 w-9 items-center justify-center gap-2 rounded-xl border border-line bg-surface text-[13px] font-semibold md:w-auto md:px-3.5";
   if (extra.canExport) {
-    return <a href={extra.exportHref} download data-no-progress className={cx(base, "hover:bg-app active:scale-[0.97]", className)}><Download size={15} /> Download CSV</a>;
+    return <a href={extra.exportHref} download data-no-progress aria-label="Download CSV" className={cx(base, "hover:bg-app active:scale-[0.97]", className)}><Download size={15} aria-hidden /> <span className="hidden md:inline">Download CSV</span></a>;
   }
   return (
-    <span title="Downloads are on the Starter plan and above" aria-disabled className={cx(base, "cursor-not-allowed text-muted", className)}>
-      <Lock size={14} /> Download CSV <span className="rounded-full bg-subtle px-2 py-[2px] text-[11px] font-semibold text-muted">Starter</span>
+    <span title="Downloads are on the Starter plan and above" aria-label="Download CSV, on the Starter plan and above" aria-disabled className={cx(base, "cursor-not-allowed text-muted", className)}>
+      <Lock size={14} aria-hidden /> <span className="hidden md:inline">Download CSV</span> <span className="hidden rounded-full bg-subtle px-2 py-[2px] text-[11px] font-semibold text-muted md:inline">Starter</span>
     </span>
   );
 }

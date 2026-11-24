@@ -39,9 +39,9 @@ export function IdeasPanel({ ideas }: { ideas: Idea[] }) {
         <h2 className="flex items-center gap-1.5 text-[15px] font-semibold"><Lightbulb size={16} className="text-accent" aria-hidden /> Ideas for you</h2>
         <button type="button" onClick={() => update(["all"])} className="text-[13px] font-medium text-muted hover:text-ink">Hide ideas</button>
       </div>
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="swipe-row -mx-5 snap-x snap-mandatory scroll-px-5 gap-3 px-5 md:mx-0 md:grid md:snap-none md:grid-cols-3 md:px-0">
         {shown.map((i) => (
-          <div key={i.id} className="relative flex flex-col gap-1.5 rounded-[20px] border border-line bg-surface p-5">
+          <div key={i.id} className="relative flex w-[280px] snap-start flex-col gap-1.5 rounded-[20px] border border-line bg-surface p-4 md:w-auto md:p-5">
             <button type="button" aria-label={`Close this idea: ${i.title}`} onClick={() => update([...hidden, i.id])} className="absolute right-3 top-3 grid h-7 w-7 place-items-center rounded-full text-muted hover:bg-app hover:text-ink">
               <X size={14} aria-hidden />
             </button>

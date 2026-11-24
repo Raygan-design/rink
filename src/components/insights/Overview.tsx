@@ -43,33 +43,34 @@ export function Overview({ views, taps, people, rate: exactRate, change, days, b
   const series = days.map((d) => on === "views" ? d.visits : on === "taps" ? d.taps : on === "people" ? (d.people ?? 0) : d.visits ? Math.round((d.taps / d.visits) * 100) : 0);
   const cur = metrics.find((m) => m.key === on)!;
 
-  const deltaPill = (m: typeof cur) => m.delta !== null && (
-    <span className={cx("rounded-full px-[7px] py-0.5 text-xs font-semibold", m.delta >= 0 ? "bg-ok-soft text-ok-ink" : "bg-[#FEF3F2] text-danger")}>
-      {m.delta >= 0 ? "↑" : "↓"} {Math.abs(m.delta)}{m.unit}
-    </span>
-  );
   const changeLine = `${cur.delta !== null ? `${cur.delta >= 0 ? "Up" : "Down"} ${Math.abs(cur.delta)}${cur.unit.trim() === "pts" ? " points" : "%"} on ${before}` : cur.note}`;
 
   return (
     <>
-    {/* phone: chips that swipe sideways, then one chart card for the chosen one */}
-    <div className="md:hidden">
-      <div role="tablist" aria-label="What to show" className="swipe-row -mx-5 gap-2 px-5">
+    {/* phone: four number tiles (tap one for its chart), then a chart card with only the chart */}
+    <div className="flex flex-col gap-3 md:hidden">
+      <div role="tablist" aria-label="What to show" className="grid grid-cols-2 gap-2.5">
         {metrics.map((m) => (
           <button key={m.key} type="button" role="tab" aria-selected={on === m.key} onClick={() => setOn(m.key)}
-            className={cx("min-h-11 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold", on === m.key ? "bg-ink text-white" : "border border-line bg-surface")}>
-            {m.label}
+            className="flex min-h-[92px] min-w-0 flex-col items-start gap-0.5 rounded-2xl border bg-surface p-3.5 text-left transition active:scale-[0.98]"
+            style={{ borderColor: on === m.key ? TONE[m.key].c : "#E9EAEB", boxShadow: on === m.key ? `inset 0 0 0 1px ${TONE[m.key].c}` : undefined }}>
+            <span className="text-xs font-medium text-muted">{m.label}</span>
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="font-display text-2xl font-bold leading-8">{m.value}</span>
+              {m.delta !== null && (
+                <span className={cx("rounded-full px-[7px] py-0.5 text-xs font-semibold", m.delta >= 0 ? "bg-ok-soft text-ok-ink" : "bg-[#FEF3F2] text-danger")}>
+                  {m.delta >= 0 ? "↑" : "↓"} {Math.abs(m.delta)}{m.unit}
+                </span>
+              )}
+            </span>
           </button>
         ))}
       </div>
-      <section className="mt-3 min-w-0 rounded-[20px] border border-line bg-surface p-5">
-        <p className="text-xs font-medium text-muted">{cur.label}</p>
-        <p className="mt-1 flex flex-wrap items-center gap-2">
-          <span className="font-display text-[32px] font-bold leading-10">{cur.value}</span>
-          {deltaPill(cur)}
-        </p>
-        <p className="mt-0.5 text-xs text-muted">{changeLine}</p>
-        <div className="pt-4"><AreaChart values={series} labels={days.map((d) => d.label)} titles={days.map((d) => d.title ?? d.label)} gran={gran} name={cur.label} unit={on === "rate" ? "%" : ""} color={TONE[on].c} /></div>
+      <section className="min-w-0 rounded-[20px] border border-line bg-surface p-4">
+        <p className="text-[13px] font-semibold">{cur.label}</p>
+        <p className="mt-0.5 text-xs leading-[18px] text-muted">{cur.note}</p>
+        <div className="pt-3"><AreaChart values={series} labels={days.map((d) => d.label)} titles={days.map((d) => d.title ?? d.label)} gran={gran} name={cur.label} unit={on === "rate" ? "%" : ""} color={TONE[on].c} /></div>
+        {cur.delta !== null && <p className="mt-2 text-xs text-muted">{changeLine}.</p>}
       </section>
     </div>
     <section className="hidden min-w-0 rounded-[20px] border border-line bg-surface md:block">

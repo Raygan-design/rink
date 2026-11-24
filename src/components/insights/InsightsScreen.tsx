@@ -11,6 +11,7 @@ import { DashPage } from "@/components/dashboard/DashPage";
 import { Overview } from "@/components/insights/Overview";
 import { Words } from "@/components/insights/Words";
 import { SourcesRing } from "@/components/insights/SourcesRing";
+import { TabbedPanels } from "@/components/insights/TabbedPanels";
 import { BestDay, BestTime, CountPanel, CsvButton, IdeasPanel, QrPanel, SmartPanel } from "@/components/insights/extra";
 import { Panel } from "@/components/insights/parts";
 import { flagOf, periodWords, type BarRow, type InsightsData } from "@/lib/insights";
@@ -28,7 +29,7 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, c
   const filtered = (d.filtering?.active.length ?? 0) > 0;
   return (
     <DashPage demo={demo} title="Insights">
-      <div className="flex flex-col gap-4 md:gap-5">
+      <div className="flex flex-col gap-3 md:gap-5">
         {warning && <PageAlert param="warning" message={warning} />}
         {notice && <PageAlert tone="notice" param="notice" message={notice} />}
         {/* the week in one line, then the period */}
@@ -60,7 +61,7 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, c
               </div>
             </div>
             <p className="text-xs text-muted">
-              {d.period?.label}{d.period?.sub && d.period.key !== "custom" ? ` · ${d.period.sub}` : ""}
+              <span className="hidden md:inline">{d.period?.label}{d.period?.sub && d.period.key !== "custom" ? " · " : ""}</span>{d.period?.sub && d.period.key !== "custom" ? d.period.sub : ""}
               {d.period?.before ? ` · Compared with ${d.period.before}` : " · Nothing earlier to compare with"}
               {d.period && d.period.gran !== "day" ? ` · Drawn by the ${d.period.gran}` : ""}
             </p>
@@ -103,15 +104,15 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, c
 
         {/* newer: when they visit, more about who they are, and the totals since the start */}
         {d.extra && <>
-          <div className="grid items-start gap-4 lg:grid-cols-2">
-            <BestDay extra={d.extra} what="visit" />
-            <BestTime extra={d.extra} what="visit" />
-          </div>
-          <div className="grid items-start gap-4 lg:grid-cols-3">
-            <CountPanel title="Top cities" rows={d.extra.cities} />
-            <CountPanel title="Browser" rows={d.extra.browsers} />
-            <CountPanel title="System" rows={d.extra.systems} />
-          </div>
+          <TabbedPanels label="Best day or best time" cols={2} tabs={[
+            { key: "day", label: "Best day", node: <BestDay extra={d.extra} what="visit" /> },
+            { key: "time", label: "Best time", node: <BestTime extra={d.extra} what="visit" /> },
+          ]} />
+          <TabbedPanels label="Cities, browsers or systems" cols={3} tabs={[
+            { key: "cities", label: "Cities", node: <CountPanel title="Top cities" rows={d.extra.cities} /> },
+            { key: "browser", label: "Browser", node: <CountPanel title="Browser" rows={d.extra.browsers} /> },
+            { key: "system", label: "System", node: <CountPanel title="System" rows={d.extra.systems} /> },
+          ]} />
           {d.extra.tapSources && d.extra.tapSources.length > 0 && (
             <CountPanel title="Where card taps come from" aside="app, site or link name" rows={d.extra.tapSources} />
           )}
