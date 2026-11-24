@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Copy, Sparkles, X } from "lucide-react";
 import { CopyBtn } from "@/components/dashboard/CopyBtn";
+import { INSTAGRAM_GRADIENT } from "@/components/BrandIcon";
 import { cx } from "@/lib/utils";
 
 export interface SetupStep {
@@ -96,7 +97,7 @@ export function FirstTip({ igUrl }: { igUrl: string }) {
       <p className="text-[12.5px] leading-[18px] text-[#D5D7DA]">It takes 30 seconds, and most people get their first visit the same day.</p>
       <div className="flex flex-wrap gap-2">
         {([["Instagram", "#E1306C"], ["TikTok", "#25F4EE"], ["WhatsApp", "#25D366"]] as const).map(([n, c]) => (
-          <span key={n} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 py-[5px] pl-2 pr-2.5 text-xs font-semibold"><i className="block size-2 rounded-full" style={{ background: c }} />{n}</span>
+          <span key={n} className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 py-[5px] pl-2 pr-2.5 text-xs font-semibold"><i className="block size-2 rounded-full" style={{ background: n === "Instagram" ? INSTAGRAM_GRADIENT : c }} />{n}</span>
         ))}
       </div>
       <CopyBtn text={igUrl} label="Copy my Instagram link" className="hit mt-auto inline-flex h-11 items-center justify-center gap-[7px] rounded-[10px] bg-accent px-3.5 text-[13px] font-semibold text-white hover:brightness-95 md:h-[38px] [&_svg]:text-white" />

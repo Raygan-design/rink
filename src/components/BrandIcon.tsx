@@ -33,6 +33,9 @@ export const BRAND: Record<string, { path: string; hex: string }> = {
   reddit: { path: siReddit.path, hex: "#FF4500" },
 };
 
+/** Instagram's own look is a gradient from yellow through pink to blue-violet, not one flat pink. */
+export const INSTAGRAM_GRADIENT = "radial-gradient(circle at 30% 107%, #FDF497 0%, #FDF497 5%, #FD5949 45%, #D6249F 60%, #285AEB 90%)";
+
 const DARK_GLYPH = new Set(["snapchat"]); // Spotify is white on green, as in Figma
 
 /** Just the glyph, in whatever colour you give it. */
@@ -50,7 +53,7 @@ export function BrandGlyph({ k, size = 20, color = "currentColor" }: { k: string
 export function BrandTile({ k, size = 40, radius }: { k: string; size?: number; radius?: number }) {
   const b = BRAND[k];
   return (
-    <span className="grid shrink-0 place-items-center" style={{ width: size, height: size, borderRadius: radius ?? size * 0.3, background: b?.hex ?? "#6B6A63" }}>
+    <span className="grid shrink-0 place-items-center" style={{ width: size, height: size, borderRadius: radius ?? size * 0.3, background: k === "instagram" ? INSTAGRAM_GRADIENT : b?.hex ?? "#6B6A63" }}>
       <BrandGlyph k={k} size={size * 0.52} color={DARK_GLYPH.has(k) ? "#14130F" : "#FFFFFF"} />
     </span>
   );
@@ -92,7 +95,7 @@ export function PlaceTile({ k, size = 28, abbr, color }: { k: string; size?: num
  * Dark ones get a thin ring so they don't vanish on a dark page.
  */
 const REAL: Record<string, { bg: string; fg: string; logo?: boolean; ring?: boolean }> = {
-  instagram: { bg: "radial-gradient(circle at 30% 107%, #FDF497 0%, #FDF497 5%, #FD5949 45%, #D6249F 60%, #285AEB 90%)", fg: "#FFFFFF" },
+  instagram: { bg: INSTAGRAM_GRADIENT, fg: "#FFFFFF" },
   tiktok: { bg: "#000000", fg: "#FFFFFF", ring: true },
   youtube: { bg: "#FFFFFF", fg: "#FF0000", logo: true },
   whatsapp: { bg: "#25D366", fg: "#FFFFFF" },
