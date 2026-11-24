@@ -68,8 +68,12 @@ describe("best day and time", () => {
 
 describe("the one-line summary", () => {
   it("names platform, country and device when the numbers have them", () => {
-    const line = summaryLine({ sources: [{ label: "Instagram", n: 5, pct: 50 }], countries: [{ label: "Ghana", n: 5, pct: 50 }], devices: [{ label: "Phone", n: 5, pct: 50 }] });
+    const line = summaryLine({ sources: [{ label: "Instagram", n: 6, pct: 60 }], countries: [{ label: "Ghana", n: 6, pct: 60 }], devices: [{ label: "Phone", n: 6, pct: 60 }] });
     expect(line).toBe("Most came from Instagram, in Ghana, on phones.");
+  });
+  it("only says most when more than half match", () => {
+    expect(summaryLine({ sources: [{ label: "Instagram", n: 4, pct: 40 }], countries: [{ label: "Ghana", n: 7, pct: 70 }], devices: [{ label: "Phone", n: 3, pct: 30 }] })).toBe("Most came in Ghana.");
+    expect(summaryLine({ sources: [{ label: "Instagram", n: 4, pct: 40 }], countries: [], devices: [] })).toBe(null);
   });
   it("leaves out what it does not know", () => {
     expect(summaryLine({ sources: [], countries: [{ label: "Unknown", n: 1, pct: 100 }], devices: [] })).toBe(null);
@@ -114,7 +118,8 @@ describe("one short link", () => {
     expect(e.todayChange).toBe(20);
     expect(e.extra!.enough).toBe(true);
     expect(e.extra!.bestHour).toMatchObject({ label: "8 am" });
-    expect(e.extra!.line).toContain("Most clicks came");
+    // no source, country or device has more than half of these clicks, so there is nothing true to say about "most"
+    expect(e.extra!.line).toBe(null);
   });
   it("carries the totals", () => {
     expect(d.clicks).toBe(10);
@@ -134,7 +139,7 @@ describe("one short link", () => {
     const direct = mapLinkStats({ ...raw, sources: [{ tag: null, referrer: null, via: "link", n: 10 }] }, { places, ago: () => "2 min", canExport: false, exportHref: "/x" });
     expect(direct.topSource).toEqual({ label: "Direct", pct: 100 });
     expect(direct.how[0].label).toBe("Direct");
-    expect(direct.extra!.line).toContain("opened it directly");
+    expect(direct.extra!.line).toContain("from an unknown source");
   });
   it("splits link clicks from QR scans", () => {
     expect(d.extra!.via).toEqual([{ label: "Link", n: 7, pct: 70 }, { label: "QR code", n: 3, pct: 30 }]);

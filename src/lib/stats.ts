@@ -137,17 +137,18 @@ export function bestHour(counts: number[]) {
   return { label: hourWord(i), n: max, index: i };
 }
 
-/** "Most came from Instagram, in Ghana, on phones." Only says what the numbers back up. */
+/** "Most came from Instagram, in Ghana, on phones." Only says what the numbers back up: each part is only named when more than half of them match. */
 export function summaryLine(o: { sources: CountRow[]; countries: CountRow[]; devices: CountRow[]; verb?: string }) {
   const bits: string[] = [];
+  const half = (r?: CountRow) => !!r && r.pct >= 50;
   const src = o.sources[0];
-  if (src && src.label !== "Other") bits.push(src.label === DIRECT ? "opened it directly" : src.label === "QR code" ? "scanned the QR code" : `from ${src.label}`);
+  if (src && half(src) && src.label !== "Other") bits.push(src.label === DIRECT ? "from an unknown source" : src.label === "QR code" ? "by scanning the QR code" : `from ${src.label}`);
   const ctry = o.countries[0];
-  if (ctry && ctry.label !== "Unknown" && ctry.label !== "Other" && ctry.label !== "Elsewhere") bits.push(`in ${ctry.label}`);
+  if (ctry && half(ctry) && ctry.label !== "Unknown" && ctry.label !== "Other" && ctry.label !== "Elsewhere") bits.push(`in ${ctry.label}`);
   const dev = o.devices[0];
-  if (dev && dev.label !== "Unknown") bits.push(`on ${dev.label === "Phone" ? "phones" : dev.label === "Computer" ? "computers" : dev.label === "Tablet" ? "tablets" : dev.label}`);
+  if (dev && half(dev) && dev.label !== "Unknown") bits.push(`on ${dev.label === "Phone" ? "phones" : dev.label === "Computer" ? "computers" : dev.label === "Tablet" ? "tablets" : dev.label}`);
   if (!bits.length) return null;
-  const lead = bits[0].startsWith("from ") ? `${o.verb ?? "Most came"} ${bits[0]}` : `${o.verb ?? "Most came"} ${bits[0]}`;
+  const lead = `${o.verb ?? "Most came"} ${bits[0]}`;
   return `${lead}${bits.length > 1 ? ", " + bits.slice(1).join(", ") : ""}.`;
 }
 

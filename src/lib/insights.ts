@@ -95,7 +95,7 @@ export function periodWords(range: number) {
 }
 
 export const DIRECT = "Opened your link directly";
-export const DIRECT_NOTE = "Typed it, scanned your QR, or came from an app that hides where.";
+export const DIRECT_NOTE = "Typed or pasted it, opened a saved link, or came from an app that does not say where.";
 
 /** "Instagram" → "instagram", so the row gets the real logo. */
 export function tileFor(name: string) {

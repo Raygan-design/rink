@@ -313,13 +313,13 @@ export function LinksList({ links, base = "/dashboard", demo, freshId }: { links
       {shown.length === 0 && <p className="rounded-[20px] border border-line bg-surface px-5 py-10 text-center text-sm text-muted">No links match.</p>}
       {/* two separate cards, your own short links first: the ones you made, then the ones Rink made for the cards on your page */}
       {([
-        { key: "own", title: "Your short links", sub: "Made here, for flyers, stories and anywhere else.", rows: shown.filter((l) => !l.onPage) },
-        { key: "page", title: "From your page", sub: "Made for you, one for each card on your page. To change a card, open Page.", rows: shown.filter((l) => l.onPage) },
+        { key: "own", title: "Your short links", sub: "", rows: shown.filter((l) => !l.onPage) },
+        { key: "page", title: "From your page", sub: "One short link for each card on your page. To change a card, open Page.", rows: shown.filter((l) => l.onPage) },
       ] as const).filter((g) => g.rows.length > 0).map((g) => (
         <section key={g.key} aria-label={g.title} className="flex flex-col gap-2.5">
           <div className="flex flex-col gap-0.5 px-1 sm:flex-row sm:items-baseline sm:gap-2.5">
             <h2 className="text-[15px] font-semibold">{g.title} <span className="text-[13px] font-normal text-muted">{g.rows.length}</span></h2>
-            <p className="text-[13px] text-muted">{g.sub}</p>
+            {g.sub && <p className="text-[13px] text-muted">{g.sub}</p>}
           </div>
           <div className="overflow-hidden rounded-[20px] border border-line bg-surface">
             {g.rows.map((l) => (

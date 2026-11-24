@@ -10,7 +10,7 @@ import type { Controls } from "@/lib/range";
 import { StatCard, type StatChange } from "@/components/StatCard";
 import { CopyBtn } from "@/components/dashboard/CopyBtn";
 import { Columns } from "@/components/Columns";
-import { AllTime, BestDay, BestTime, CountPanel, CsvButton } from "@/components/insights/extra";
+import { BestDay, BestTime, CountPanel, CsvButton } from "@/components/insights/extra";
 import { LinkDataButtons, RenameButton } from "@/components/links/LinkDataActions";
 import type { LinkData, LinkDataRow } from "@/lib/insights";
 import { cx, fmtNumber } from "@/lib/utils";
@@ -152,12 +152,6 @@ export function LinkDataScreen({ d, base = "/dashboard", error, demo, controls, 
                 <CountPanel title="System" rows={d.extra.systems} />
                 <CountPanel title="Link or QR code" aside="how they opened it" rows={d.extra.via} accent={(i) => (i === 1 ? "#FFB36B" : undefined)} />
               </div>
-              <AllTime aside="since the link was made" items={[
-                ["Total clicks", fmtNumber(d.extra.lifetime.total)],
-                ["In this period", fmtNumber(d.clicks)],
-                ["QR scans (this period)", fmtNumber(d.extra.qr)],
-                ["People (once a day)", fmtNumber(d.extra.people)],
-              ]} />
             </>}
           </>
         )}

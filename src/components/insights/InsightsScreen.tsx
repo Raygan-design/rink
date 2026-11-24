@@ -11,10 +11,10 @@ import { DashPage } from "@/components/dashboard/DashPage";
 import { Overview } from "@/components/insights/Overview";
 import { Words } from "@/components/insights/Words";
 import { SourcesRing } from "@/components/insights/SourcesRing";
-import { AllTime, BestDay, BestTime, CountPanel, CsvButton, IdeasPanel, SmartPanel } from "@/components/insights/extra";
+import { BestDay, BestTime, CountPanel, CsvButton, IdeasPanel, QrPanel, SmartPanel } from "@/components/insights/extra";
 import { Panel } from "@/components/insights/parts";
 import { flagOf, periodWords, type BarRow, type InsightsData } from "@/lib/insights";
-import { cx, fmtNumber } from "@/lib/utils";
+import { fmtNumber } from "@/lib/utils";
 
 /**
  * Insights (Figma D4), read top to bottom:
@@ -116,12 +116,7 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, c
             <CountPanel title="Where card taps come from" aside="app, site or link name" rows={d.extra.tapSources} />
           )}
           {d.smart && <SmartPanel results={d.smart} />}
-          <AllTime aside="since your page went live" items={[
-            ["Page views", fmtNumber(d.extra.lifetime.views ?? 0)],
-            ["Card taps", fmtNumber(d.extra.lifetime.taps ?? 0)],
-            ["Tap rate", d.extra.lifetime.rate === null ? "—" : `${d.extra.lifetime.rate}%`],
-            ["QR scans (this period)", fmtNumber(d.extra.qr)],
-          ]} />
+          <QrPanel scans={d.extra.qr} views={d.views} />
         </>}
       </div>
     </DashPage>

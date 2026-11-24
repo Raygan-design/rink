@@ -245,3 +245,13 @@ Not done by choice: YouTube-style extras (compare against any period, breakdown/
 
 ## Chart colours (brand guide palette)
 Charts stay in the brand's own colours (like Linktree's one colour plus lighter shades): **orange** is the main colour for graphs, **apricot** (#FFB36B) and lighter orange for the second and third series (taps on Home, the Overview taps and people lines, ring slices), **kente green** only for good news (the tap rate). No black in charts. `TONE` in `Overview.tsx` picks per number. "Ideas for you" cards can be closed (× or Hide ideas), remembered in this browser (`Ideas.tsx`). Names: "Location" (where) and "Source" (app or site) are never mixed.
+
+## Invoices analytics audit (2026-11-24) — findings, not fixed yet
+Where the numbers come from: `/i/[slug]/page.tsx` adds 1 to `invoices.views` and sets `first_seen_at` on the first open; the owner sees "Opened by <client>" in `InvoiceDetail`. Money totals are in `invoice-summary.ts`.
+1. **Link previews count as the client opening it** (WhatsApp, iMessage, Slack, email scanners fetch the link when it is sent). No robot/preview/prefetch/HEAD filter like the one in `track.ts`, so "Opened by Kwame" can show before Kwame looked. Highest priority: it is the one analytics claim owners act on.
+2. **The counter is read-then-write** (`views: inv.views + 1`): two opens at once lose one. Should be a database function, like `record_view`.
+3. **No dedupe**: a refresh counts again. `views` is saved but never shown; only `first_seen_at` is. No "last opened", no number of times, no device or country.
+4. **The owner's own checks only skip when logged in** (same as links). `?print=1` (PDF) counts as an open.
+5. **"Today", "overdue" and "due in N days" use the server's date** (`todayISO`, UTC on Vercel), not the owner's time zone; off by hours for Nigeria, Kenya and others near midnight. Links already use the `rink_tz` cookie.
+6. Guess limit on `/i/<slug>` is still only a note (Vercel rule).
+7. Money totals are right in principle (one currency at a time, others listed apart); worth a test for the month edges in a non-UTC zone.

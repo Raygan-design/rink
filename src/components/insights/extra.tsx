@@ -70,17 +70,16 @@ export function CountPanel({ title, aside, rows, empty = "Nothing yet.", accent 
   );
 }
 
-/** Totals since the beginning, whatever period is chosen above. */
-export function AllTime({ title = "All time", aside, items }: { title?: string; aside: string; items: [string, string][] }) {
+/** How many people scanned the page's QR code in this period, and what share of all page views that is. Says what to do when nobody has. */
+export function QrPanel({ scans, views }: { scans: number; views: number }) {
+  const share = views > 0 ? Math.round((scans / views) * 100) : 0;
   return (
-    <Panel title={title} aside={aside}>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-4 md:grid-cols-4">
-        {items.map(([k, v]) => (
-          <div key={k} className="min-w-0">
-            <p className="text-xs text-muted">{k}</p>
-            <p className="mt-0.5 truncate font-display text-[22px] font-bold leading-tight">{v}</p>
-          </div>
-        ))}
+    <Panel title="QR code scans" aside="people who scanned your page's QR code">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <p className="font-display text-[28px] font-bold leading-tight">{fmtNumber(scans)}</p>
+        <p className="text-[13px] text-muted">
+          {scans > 0 ? `${share}% of your page views in this period.` : "No scans in this period. Download your QR code from Share and print it on a flyer, a menu or a poster. Scans are counted on their own."}
+        </p>
       </div>
     </Panel>
   );
