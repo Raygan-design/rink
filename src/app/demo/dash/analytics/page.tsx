@@ -42,6 +42,7 @@ export default async function DemoInsights({ searchParams }: { searchParams: Pro
         { id: "r1", label: "TikTok visitors · “Hey TikTok fam”", views: 310, people: 268, taps: 140, tappers: 118, rate: 44 },
         { id: "", label: "No rule (everyone else)", views: 974, people: 820, taps: 172, tappers: 150, rate: 18 },
       ],
+      ruleTip: { label: "Instagram", href: "/demo/dash/editor?mode=smart" },
       ideas: [
         { id: "direct", title: "48% of your visits are \"Direct\"", body: "We can't tell where they came from. Put your tagged link in each bio (rinkbio.com/you/ig for Instagram, /tt for TikTok), so each place is counted on its own and you see which one works." },
         { id: "cold", title: "A card nobody tapped", body: "“Old merch drop” had no taps in this period. Try moving it higher or changing the words.", cta: { label: "Edit page", href: "/demo/dash/editor" } },
@@ -50,7 +51,7 @@ export default async function DemoInsights({ searchParams }: { searchParams: Pro
       period: { key: sel.key, label: sel.label, sub: sel.from ? `${sel.from} – ${sel.to}` : "", now: "This week", before: sel.key === "all" ? null : "last week", gran: (sel.days ?? 0) > 93 ? "week" : "day", days: sel.days, endsToday: true },
       filtering: {
         active: [...(filters.country ? [{ key: "country" as const, label: "Country: Ghana" }] : []), ...(filters.device ? [{ key: "device" as const, label: "Device: Phone" }] : [])],
-        options: { sources: [{ value: "tag:ig", label: "Instagram bio", n: 600 }, { value: "tag:tt", label: "TikTok bio", n: 300 }, { value: "qr", label: "QR code", n: 62 }, { value: "direct", label: "Direct", n: 120 }], countries: [{ value: "GH", label: "Ghana", n: 780 }, { value: "NG", label: "Nigeria", n: 282 }], devices: [{ value: "mobile", label: "Phone", n: 1050 }, { value: "desktop", label: "Computer", n: 190 }], cities: [{ value: "Accra", label: "Accra, Ghana", n: 540 }, { value: "Lagos", label: "Lagos, Nigeria", n: 244 }], browsers: [{ value: "Safari", label: "Safari", n: 616 }, { value: "Chrome", label: "Chrome", n: 475 }], systems: [{ value: "iOS", label: "iOS", n: 706 }, { value: "Android", label: "Android", n: 488 }] },
+        options: { sources: [{ value: "tag:ig", label: "Instagram bio", n: 600 }, { value: "tag:tt", label: "TikTok bio", n: 300 }, { value: "qr", label: "QR code", n: 62 }, { value: "direct", label: "Direct or unknown", n: 120 }], countries: [{ value: "GH", label: "Ghana", n: 780 }, { value: "NG", label: "Nigeria", n: 282 }], devices: [{ value: "mobile", label: "Phone", n: 1050 }, { value: "desktop", label: "Computer", n: 190 }], cities: [{ value: "Accra", label: "Accra, Ghana", n: 540 }, { value: "Lagos", label: "Lagos, Nigeria", n: 244 }], browsers: [{ value: "Safari", label: "Safari", n: 616 }, { value: "Chrome", label: "Chrome", n: 475 }], systems: [{ value: "iOS", label: "iOS", n: 706 }, { value: "Android", label: "Android", n: 488 }] },
         shown: on ? 412 : 1284, of: 1284,
       },
       extra: {
@@ -61,7 +62,7 @@ export default async function DemoInsights({ searchParams }: { searchParams: Pro
         cities: [{ label: "Accra, Ghana", n: 540, pct: 42 }, { label: "Lagos, Nigeria", n: 244, pct: 19 }, { label: "Kumasi, Ghana", n: 141, pct: 11 }, { label: "London, UK", n: 103, pct: 8 }],
         browsers: [{ label: "Safari", n: 616, pct: 48 }, { label: "Chrome", n: 475, pct: 37 }, { label: "Instagram app", n: 128, pct: 10 }, { label: "Other", n: 65, pct: 5 }],
         systems: [{ label: "iOS", n: 706, pct: 55 }, { label: "Android", n: 488, pct: 38 }, { label: "Windows", n: 64, pct: 5 }, { label: "macOS", n: 26, pct: 2 }],
-        tapSources: [{ label: "Instagram", n: 170, pct: 54 }, { label: "TikTok", n: 80, pct: 26 }, { label: "QR code", n: 38, pct: 12 }, { label: "Direct", n: 24, pct: 8 }],
+        tapSources: [{ label: "Instagram", n: 170, pct: 54 }, { label: "TikTok", n: 80, pct: 26 }, { label: "QR code", n: 38, pct: 12 }, { label: "Direct or unknown", n: 24, pct: 8 }],
       },
     }} />
   );

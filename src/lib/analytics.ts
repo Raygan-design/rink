@@ -17,7 +17,7 @@ export const sinceIso = (days: number) => new Date(Date.now() - days * 86_400_00
 function top(rows: EventRow[], pick: (r: EventRow) => string | null, limit = 6): [string, number][] {
   const m = new Map<string, number>();
   for (const r of rows) {
-    const k = pick(r) ?? "Direct / unknown";
+    const k = pick(r) ?? "Direct or unknown";
     m.set(k, (m.get(k) ?? 0) + 1);
   }
   return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit);

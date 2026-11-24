@@ -13,14 +13,14 @@ export function Words({ open }: { open?: boolean }) {
   ];
   return (
     <details open={open} className="group rounded-[20px] border border-line bg-surface">
-      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-5 py-3 text-sm font-semibold marker:hidden [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-5 py-3 text-sm font-semibold leading-5 marker:hidden [&::-webkit-details-marker]:hidden">
         Visits and taps: what is the difference?
         <ChevronDown size={16} className="ml-auto text-muted transition group-open:rotate-180" aria-hidden />
       </summary>
       <dl className="grid gap-x-8 gap-y-4 border-t border-line px-5 py-4 md:grid-cols-2">
         {rows.map(([term, short, more]) => (
           <div key={term}>
-            <dt className="text-[13px] font-semibold">{term} <span className="font-normal text-muted">· {short}</span></dt>
+            <dt className="text-[13px] font-semibold leading-5">{term} <span className="font-normal text-muted">· {short}</span></dt>
             <dd className="mt-0.5 text-[13px] leading-5 text-muted">{more}</dd>
           </div>
         ))}

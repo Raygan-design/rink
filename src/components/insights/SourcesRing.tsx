@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { BrandTile } from "@/components/BrandIcon";
-import { DIRECT, type BarRow } from "@/lib/insights";
+import { DIRECT, DIRECT_SHORT, type BarRow } from "@/lib/insights";
 import { cx, fmtNumber } from "@/lib/utils";
 
 const RING = ["#FF5A36", "#D97F14", "#717680", "#FFA48C", "#E9EAEB"];
@@ -15,10 +15,10 @@ export function SourcesRing({ rows, visits }: { rows: BarRow[]; visits: number }
   const total = rows.reduce((s, x) => s + x.pct, 0) || 1;
   const pick = on !== null ? rows[on] : null;
   const count = (x: BarRow) => x.n ?? Math.round((x.pct / 100) * visits);
-  const name = (x: BarRow) => (x.label === DIRECT ? "Direct" : x.label);
+  const name = (x: BarRow) => (x.label === DIRECT ? DIRECT_SHORT : x.label);
   return (
-    <div className="flex items-center gap-5" onMouseLeave={() => setOn(null)}>
-      <svg width="128" height="128" viewBox="0 0 120 120" className="shrink-0" role="img"
+    <div className="flex items-center gap-[26px] py-[3px] md:py-2.5" onMouseLeave={() => setOn(null)}>
+      <svg viewBox="0 0 120 120" className="h-[124px] w-[124px] shrink-0 md:h-[150px] md:w-[150px]" role="img"
         aria-label={`Where visits came from: ${rows.map((x) => `${name(x)} ${x.pct}%`).join(", ")}`}>
         <circle cx="60" cy="60" r={r} fill="none" stroke="#F2F4F7" strokeWidth="16" />
         {rows.map((x, i) => {
@@ -39,20 +39,23 @@ export function SourcesRing({ rows, visits }: { rows: BarRow[]; visits: number }
           </>
         ) : (
           <>
-            <text x="60" y="58" textAnchor="middle" className="font-display" fontWeight="700" fontSize="18" fill="#181D27">{fmtNumber(visits)}</text>
-            <text x="60" y="73" textAnchor="middle" fontSize="10" fill="#535862">visits</text>
+            <text x="60" y="64" textAnchor="middle" className="font-display" fontWeight="700" fontSize="16" fill="#181D27">{fmtNumber(visits)}</text>
+            <text x="60" y="79" textAnchor="middle" fontSize="9.6" fill="#535862" className="hidden md:inline">visits</text>
           </>
         )}
       </svg>
-      <ul className="flex min-w-0 flex-1 flex-col gap-1">
+      <ul className="flex min-w-0 flex-1 flex-col gap-[7px] md:gap-[9px]">
         {rows.map((x, i) => (
           <li key={x.label}>
             <button type="button" onMouseEnter={() => setOn(i)} onFocus={() => setOn(i)} onBlur={() => setOn(null)} onClick={() => setOn(i)}
-              className={cx("-mx-1.5 flex w-[calc(100%+12px)] min-w-0 items-center gap-2 rounded-lg px-1.5 py-1 text-left transition", on === i ? "bg-app" : "", on !== null && on !== i && "opacity-50")}>
-              <i className="block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: RING[i % RING.length] }} />
+              className={cx("-mx-1.5 flex w-[calc(100%+12px)] min-w-0 items-center gap-2 rounded-lg px-1.5 text-left text-xs leading-[15px] transition md:text-[13px] md:leading-4", on === i ? "bg-app" : "", on !== null && on !== i && "opacity-50")}>
+              <i className="block h-2 w-2 shrink-0 rounded-full" style={{ background: RING[i % RING.length] }} />
               {x.tile && <BrandTile k={x.tile} size={18} radius={5} />}
-              <span className="min-w-0 flex-1 truncate text-[13px] font-medium" title={x.note}>{name(x)}</span>
-              <span className="text-[13px] font-semibold">{on === i ? `${fmtNumber(count(x))} · ${x.pct}%` : `${x.pct}%`}</span>
+              {/* a phone says "Instagram  52%" in one line; a computer puts the share a little further on, in bold */}
+              <span className="flex min-w-0 items-baseline gap-1.5 md:gap-[26px]">
+                <span className="min-w-0 truncate font-medium" title={x.note}>{name(x)}</span>
+                <span className="shrink-0 font-medium md:font-semibold">{on === i ? `${fmtNumber(count(x))} · ${x.pct}%` : `${x.pct}%`}</span>
+              </span>
             </button>
           </li>
         ))}

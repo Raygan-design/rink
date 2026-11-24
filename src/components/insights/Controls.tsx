@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, Filter as FilterIcon, Lock, X } from "lucide-react";
+import { Check, ChevronDown, Lock, X } from "lucide-react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { hrefWith, type Controls, type MenuItem } from "@/lib/range";
 import type { Filtering } from "@/lib/insights";
@@ -42,7 +42,7 @@ function useIsPhone() {
   return phone;
 }
 
-const chip = "inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[13px] font-semibold md:px-3.5";
+const chip = "inline-flex h-[34px] items-center gap-[5px] whitespace-nowrap rounded-full border px-3 text-[13px] font-semibold md:px-3.5";
 
 function Quick({ it, upgrade }: { it: MenuItem; upgrade: string }) {
   if (it.lock) {
@@ -237,7 +237,7 @@ export function FilterBar({ filtering: f, controls: c }: { filtering: Filtering;
     <div ref={ref} className="relative">
       <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((v) => !v)}
         className="inline-flex h-9 items-center gap-2 rounded-xl border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app active:scale-[0.97]">
-        <FilterIcon size={15} aria-hidden /> Filter {f.active.length > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] text-white">{f.active.length}</span>}
+        Filter {f.active.length > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] text-white">{f.active.length}</span>}
       </button>
       {open && (phone ? (
         <BottomSheet title="Filter" half={560} onClose={close}><div className="px-5 pb-6">{form}</div></BottomSheet>

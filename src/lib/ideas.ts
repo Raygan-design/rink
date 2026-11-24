@@ -23,16 +23,22 @@ export interface IdeaFacts {
 
 export const IDEAS_MIN_VIEWS = 30;
 
+/** The small "Make a rule" tip under the sources ring: only when one named source brings 30% or more of enough visits and no Smart rule exists yet (the same test as the idea of the same name). */
+export function ruleTipFor(f: IdeaFacts): { label: string; href: string } | null {
+  if (f.views < IDEAS_MIN_VIEWS || !f.topSource || f.topSource.pct < 30 || f.hasSmartRules) return null;
+  return { label: f.topSource.label, href: `${f.base}/editor?mode=smart` };
+}
+
 export function ideasFor(f: IdeaFacts): Idea[] {
   const out: Idea[] = [];
   if (f.views < IDEAS_MIN_VIEWS) return out;
   if (f.directPct >= 50) {
     out.push({
-      id: "direct", title: `${f.directPct}% of your visits are "Direct"`,
+      id: "direct", title: `${f.directPct}% of your visits are "Direct or unknown"`,
       body: "We can't tell where they came from. Put your tagged link in each bio (rinkbio.com/you/ig for Instagram, /tt for TikTok), so each place is counted on its own and you see which one works. For a short link, add ?ref=instagram to the end.",
     });
   }
-  if (f.topSource && f.topSource.pct >= 30 && !f.hasSmartRules) {
+  if (ruleTipFor(f) && f.topSource) {
     out.push({
       id: "source", title: `${f.topSource.label} sends the most people (${f.topSource.pct}%)`,
       body: `Greet them with a Smart rule, like a hello for ${f.topSource.label} visitors, and pin the card they would want first.`,

@@ -12,7 +12,7 @@ import { requirePage } from "@/lib/session";
 import { hostOf } from "@/lib/utils";
 import { pageUrl } from "@/lib/brand";
 
-export const metadata = { title: "Insights" };
+export const metadata = { title: "Link insights" };
 
 export default async function Analytics({ searchParams }: { searchParams: Promise<Params & { show?: string }> }) {
   const { supabase, user, page } = await requirePage();

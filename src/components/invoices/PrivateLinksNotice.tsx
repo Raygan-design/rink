@@ -24,7 +24,7 @@ export function PrivateLinksNotice({ count, demo }: { count: number; demo?: bool
   });
   return (
     <>
-      <section role="status" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-line bg-accent-soft px-4 py-3 md:px-5">
+      <section role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-line bg-accent-soft px-4 py-3 md:px-5">
         <ShieldAlert size={18} className="shrink-0 text-accent" />
         {done === null ? (
           <>

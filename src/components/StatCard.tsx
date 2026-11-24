@@ -32,14 +32,14 @@ export function StatCard({ label, value, full, change, note, noteTone = "muted",
       {href && <ChevronRight aria-hidden size={16} className="absolute right-3 top-3.5 text-[#98A2B3] transition group-hover:translate-x-0.5 group-hover:text-ink md:right-4 md:top-4" />}
       <p className="truncate pr-5 text-xs font-medium text-muted md:text-[13px]">{label}</p>
       <div className="flex min-w-0 flex-col gap-0.5">
-        <p className={cx("truncate whitespace-nowrap font-display font-bold leading-normal tracking-[-0.03em]", value.length > 12 ? "text-[20px] md:text-[22px]" : "text-[24px] md:text-[28px]", tone === "bad" && "text-danger", empty && "text-[#d0d5dd]")}>{value}</p>
+        <p className={cx("truncate whitespace-nowrap font-display font-bold leading-[1.286] tracking-[-0.03em]", value.length > 12 ? "text-[20px] md:text-[22px]" : "text-[24px] md:text-[28px]", tone === "bad" && "text-danger", empty && "text-[#d0d5dd]")}>{value}</p>
         {change ? (
-          <p className="flex min-w-0 items-center gap-1 text-[11.5px] leading-normal text-muted md:gap-[5px] md:text-[12.5px]">
+          <p className="flex min-w-0 items-center gap-1 text-[11.5px] leading-[1.28] text-muted md:gap-[5px] md:text-[12.5px]">
             <Icon aria-hidden strokeWidth={2.4} className={cx("size-3.5 shrink-0 md:size-4", colour)} />
             <span className={cx("shrink-0 text-xs font-semibold md:text-[13px]", colour)}>{change.text}</span>
             <span className="truncate">{change.after}</span>
           </p>
-        ) : note ? <p className={cx("line-clamp-2 text-[11.5px] leading-normal md:line-clamp-2 md:text-[12.5px]", noteTone === "bad" ? "text-danger" : "text-muted")}>{note}</p> : null}
+        ) : note ? <p className={cx("line-clamp-2 text-[11.5px] leading-[1.2] md:line-clamp-2 md:text-[12.5px]", noteTone === "bad" ? "text-danger" : "text-muted")}>{note}</p> : null}
       </div>
     </>
   );

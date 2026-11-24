@@ -30,7 +30,7 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice }
       title="Invoices"
       centre={<SectionTabs items={INVOICE_TABS("clients", base)} />}
       actions={<>
-        <Link href={`${base}/clients?add=1`} className="hit inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:brightness-95"><Plus size={16} /> Add a client</Link>
+        <Link href={`${base}/clients?add=1`} className="hit inline-flex items-center gap-[7px] rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95"><Plus size={16} /> Add a client</Link>
       </>}
     >
       {notice && <PageAlert tone="notice" param="notice" message={notice} className="mb-5" />}

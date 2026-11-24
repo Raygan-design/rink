@@ -5,7 +5,7 @@ import { cx } from "@/lib/utils";
 /** Segmented tabs that are real links, for screens that live inside one menu item. */
 export function SectionTabs({ items, className }: { items: { href: string; label: ReactNode; on?: boolean }[]; className?: string }) {
   return (
-    <div className={cx("inline-flex rounded-xl bg-subtle p-1", className)}>
+    <div className={cx("inline-flex gap-0.5 rounded-xl bg-subtle p-1", className)}>
       {items.map((x) => (
         <Link key={x.href} href={x.href}
           className={cx("flex items-center justify-center gap-1.5 rounded-[9px] px-4 py-3.5 text-[13px] md:py-2", x.on ? "bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>

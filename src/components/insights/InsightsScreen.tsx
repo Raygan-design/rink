@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Monitor, Smartphone, Tablet } from "lucide-react";
+import { Monitor, Smartphone, Tablet } from "lucide-react";
 import { BrandTile } from "@/components/BrandIcon";
 import { RangeTabs } from "@/components/RangeTabs";
 import { PageAlert } from "@/components/PageAlert";
@@ -15,7 +15,7 @@ import { TabbedPanels } from "@/components/insights/TabbedPanels";
 import { BestDay, BestTime, CountPanel, CsvButton, IdeasPanel, QrPanel, SmartPanel } from "@/components/insights/extra";
 import { Panel } from "@/components/insights/parts";
 import { flagOf, periodWords, type BarRow, type InsightsData } from "@/lib/insights";
-import { fmtNumber } from "@/lib/utils";
+import { cx, fmtNumber } from "@/lib/utils";
 
 /**
  * Insights (Figma D4), read top to bottom:
@@ -28,8 +28,8 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, c
   const words = d.period ? { now: d.period.now, before: d.period.before ?? "" } : periodWords(d.range);
   const filtered = (d.filtering?.active.length ?? 0) > 0;
   return (
-    <DashPage demo={demo} title="Insights">
-      <div className="flex flex-col gap-3 md:gap-5">
+    <DashPage demo={demo} title="Link insights" snug>
+      <div className="flex flex-col gap-3 md:gap-4">
         {warning && <PageAlert param="warning" message={warning} />}
         {notice && <PageAlert tone="notice" param="notice" message={notice} />}
         {/* the week in one line, then the period */}
@@ -53,7 +53,7 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, c
         {/* the period, the filters and the download, in one row (Figma "Date range and filters") */}
         {controls && (
           <div className="flex flex-col gap-2.5">
-            <div className="flex flex-wrap items-center gap-2.5 md:gap-3">
+            <div className="flex flex-wrap items-center gap-2 md:min-h-10">
               <DateRange controls={controls} label={d.period?.label} />
               <div className="flex items-center gap-2 md:ml-auto">
                 {d.filtering && <FilterBar filtering={d.filtering} controls={controls} />}
@@ -85,19 +85,20 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, c
 
         {d.ideas && <IdeasPanel ideas={d.ideas} />}
 
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_384px]">
           <TopCards d={d} base={base} q={q} />
-          <Sources rows={d.sources} visits={d.views} />
+          <Sources rows={d.sources} visits={d.views} tip={d.ruleTip} />
         </div>
 
-        <div className="grid items-start gap-4 lg:grid-cols-2">
-          <Panel title="Countries" aside="where your visitors are">
-            <ShareRows rows={d.countries} lead={(r) => <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-app text-[15px] leading-none">{flagOf(r.code) || "🌍"}</span>} empty="Nobody yet." />
+        <div className="grid gap-3 md:gap-4 lg:grid-cols-2">
+          <Panel big title="Countries" aside="where your visitors are">
+            <ShareRows rows={d.countries} nameW="md:w-[130px]" empty="Nobody yet."
+              lead={(r) => <span className="shrink-0 text-[15px] leading-4 md:text-lg md:leading-[18px]">{flagOf(r.code) || "🌍"}</span>} />
           </Panel>
-          <Panel title="Devices" aside="what they use">
-            <ShareRows rows={d.devices} empty="Nothing yet." lead={(r) => {
+          <Panel big title="Devices" aside="what they use">
+            <ShareRows rows={d.devices} nameW="md:w-[110px]" empty="Nothing yet." lead={(r) => {
               const Icon = r.label === "Computer" ? Monitor : r.label === "Tablet" ? Tablet : Smartphone;
-              return <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-app text-ink"><Icon size={14} /></span>;
+              return <span className="grid h-[18px] w-[15px] shrink-0 place-items-center text-ink md:h-8 md:w-8 md:rounded-[9px] md:bg-[#F9FAFB]"><Icon className="size-[15px] md:size-4" strokeWidth={1.6} /></span>;
             }} />
           </Panel>
         </div>
@@ -117,77 +118,82 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, c
             <CountPanel title="Where card taps come from" aside="app, site or link name" rows={d.extra.tapSources} />
           )}
           {d.smart && <SmartPanel results={d.smart} />}
-          <QrPanel scans={d.extra.qr} views={d.views} />
+          <QrPanel scans={d.extra.qr} views={d.views} label={d.period?.label} />
         </>}
       </div>
     </DashPage>
   );
 }
 
-/** The most tapped cards, each with its share of all taps. */
+/** The most tapped cards: the card, a bar for its share, and its taps with the share under it (Figma D4 "Top cards"). */
 function TopCards({ d, base, q }: { d: InsightsData; base: string; q: string }) {
   const all = Math.max(1, d.taps);
+  const most = Math.max(1, ...d.top.map((l) => l.taps));
   return (
-    <Panel title="Top cards" aside="most tapped first" gap={false}
-      right={<Link href={`${base}/links`} className="hit -my-2 py-2 text-xs font-semibold text-accent hover:underline">See all links</Link>}>
+    <Panel big title="Top cards" aside="most tapped first">
       {d.top.length === 0 ? (
         <p className="border-t border-line py-4 text-[13px] text-muted">No taps yet. When people tap your cards, the most tapped show here.</p>
       ) : (
-        <div className="mt-1">
-          <div className="hidden grid-cols-[minmax(0,1fr)_120px_56px_16px] items-center gap-3 border-b border-line pb-2 text-xs font-medium text-muted md:grid">
-            <span>Card</span><span>Share of taps</span><span className="text-right">Taps</span><span />
-          </div>
+        <>
           {d.top.map((l) => {
             const share = Math.round((l.taps / all) * 100);
             return (
               <Link key={l.id} href={`${base}/analytics/${l.id}${q}`}
-                className="row-tap group -mx-2 grid grid-cols-[minmax(0,1fr)_auto_16px] items-center gap-3 border-b border-line px-2 py-2.5 last:border-b-0 md:grid-cols-[minmax(0,1fr)_120px_56px_16px]">
-                <span className="flex min-w-0 items-center gap-2.5">
-                  {l.tile ? <BrandTile k={l.tile} size={28} radius={8} />
-                    : <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-accent-soft text-xs font-bold text-accent">{(l.title || "?").slice(0, 1).toUpperCase()}</span>}
-                  <span className="min-w-0 truncate text-[13px] font-semibold">{l.title}</span>
+                className="row-tap group flex h-[30px] items-center gap-2.5 md:h-14 md:gap-3 md:border-b md:border-subtle">
+                {l.tile ? (
+                  <>
+                    <span className="md:hidden"><BrandTile k={l.tile} size={30} radius={7} /></span>
+                    <span className="hidden md:block"><BrandTile k={l.tile} size={32} radius={7} /></span>
+                  </>
+                ) : <span className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[7px] bg-accent-soft text-xs font-bold text-accent md:h-8 md:w-8">{(l.title || "?").slice(0, 1).toUpperCase()}</span>}
+                <span className="flex min-w-0 max-w-[190px] flex-1 flex-col gap-[5px] md:max-w-[360px] md:gap-1.5">
+                  <span className="truncate text-[13px] font-semibold leading-4 md:text-sm md:leading-[17px]">{l.title}</span>
+                  <span className="block h-1.5 rounded-full bg-subtle"><i className="block h-full rounded-full bg-accent" style={{ width: `${Math.max(3, Math.round((l.taps / most) * 100))}%` }} /></span>
                 </span>
-                <span className="hidden items-center gap-2 md:flex">
-                  <span className="h-1.5 flex-1 rounded-full bg-subtle"><i className="block h-full rounded-full bg-accent" style={{ width: `${Math.max(3, share)}%` }} /></span>
-                  <span className="w-8 text-right text-xs text-muted">{share}%</span>
+                <span className="ml-auto flex flex-col items-end gap-px">
+                  <span className="font-display text-sm font-bold leading-[18px] md:text-[15px] md:leading-[19px]">{fmtNumber(l.taps)}</span>
+                  <span className="hidden text-xs font-medium leading-[15px] text-muted md:block">{share}%</span>
                 </span>
-                <span className="text-right font-display text-[15px] font-bold">{fmtNumber(l.taps)}</span>
-                <ChevronRight size={15} className="row-chev text-[#717680]" />
+                <span aria-hidden className="row-chev w-1.5 text-base leading-[19px] text-[#717680] md:w-[7px] md:text-lg md:leading-[22px]">›</span>
               </Link>
             );
           })}
-        </div>
+          <Link href={`${base}/links`} className="hit w-fit text-[13px] font-semibold leading-4 text-accent hover:underline">See all links</Link>
+        </>
       )}
     </Panel>
   );
 }
 
 /** Where visits came from: a ring you can hover (see SourcesRing). */
-function Sources({ rows, visits }: { rows: BarRow[]; visits: number }) {
+// with the tip, the header, ring and tip spread over the card's full height (Figma: 29px between each)
+function Sources({ rows, visits, tip }: { rows: BarRow[]; visits: number; tip?: { label: string; href: string } }) {
   return (
-    <Panel title="Where they came from" aside="app, site or link name">
+    <Panel big title="Where they came from" aside="app, site or link name" className={tip ? "justify-between" : undefined}>
       {rows.length === 0 ? <p className="py-2 text-[13px] text-muted">Nothing yet.</p> : <SourcesRing rows={rows} visits={visits} />}
+      {/* Figma "Tip": 14px in, 12px corners, a soft orange wash, the sentence, then the link */}
+      {tip && (
+        <div className="flex flex-col gap-1.5 rounded-xl bg-accent-soft p-3.5">
+          <p className="text-[13px] leading-4 text-ink">{tip.label} sends the most people. Greet them with a Smart rule.</p>
+          <Link href={tip.href} className="hit text-[13px] font-semibold leading-4 text-accent hover:underline">Make a rule →</Link>
+        </div>
+      )}
     </Panel>
   );
 }
 
-/** Rows with something in front (a flag, an icon), a share and a bar. */
-function ShareRows({ rows, lead, empty }: { rows: BarRow[]; lead: (r: BarRow) => React.ReactNode; empty: string }) {
+/** One line each: a flag or icon, the name, a bar that is as full as its share, and the share (Figma D4 "Countries" and "Devices"). */
+function ShareRows({ rows, lead, empty, nameW }: { rows: BarRow[]; lead: (r: BarRow) => React.ReactNode; empty: string; /** the fixed width of the name on a computer */ nameW: string }) {
   if (!rows.length) return <p className="py-2 text-[13px] text-muted">{empty}</p>;
-  const top = Math.max(1, ...rows.map((r) => r.pct));
   return (
-    <ul className="flex flex-col gap-3">
+    <ul className="flex flex-col gap-3 md:gap-3.5">
       {rows.map((r) => (
-        <li key={r.label} className="group flex items-center gap-2.5">
+        <li key={r.label} className="group flex items-center gap-2.5 md:gap-3">
           {lead(r)}
-          <span className="flex min-w-0 flex-1 flex-col gap-[5px]">
-            <span className="flex items-center gap-2">
-              <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{r.label}</span>
-              <span className="text-[13px] font-semibold">
-                {r.n !== undefined ? <><span className="group-hover:hidden">{r.pct}%</span><span className="hidden group-hover:inline">{fmtNumber(r.n)} · {r.pct}%</span></> : `${r.pct}%`}
-              </span>
-            </span>
-            <span className="block h-1.5 rounded-full bg-subtle"><i className="block h-full rounded-full bg-accent" style={{ width: `${r.pct ? Math.max(2, (r.pct / top) * 100) : 0}%` }} /></span>
+          <span className={cx("w-24 shrink-0 truncate text-[13px] font-medium md:text-sm", nameW)}>{r.label}</span>
+          <span className="block h-1.5 w-[124px] shrink-0 rounded-full bg-subtle md:w-[300px]"><i className="block h-full rounded-full bg-accent" style={{ width: `${r.pct ? Math.max(2, r.pct) : 0}%` }} /></span>
+          <span className="ml-auto text-xs font-semibold md:text-[13px]">
+            {r.n !== undefined ? <><span className="group-hover:hidden">{r.pct}%</span><span className="hidden group-hover:inline">{fmtNumber(r.n)} · {r.pct}%</span></> : `${r.pct}%`}
           </span>
         </li>
       ))}

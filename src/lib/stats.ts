@@ -1,6 +1,6 @@
-import { deviceWord, DIRECT, flagOf, tileFor, type BarRow, type DayCount, type Filtering, type FilterOpt, type InsightsData, type LinkData, type PeriodInfo, type SmartResult, type StatsExtra, type CountRow } from "@/lib/insights";
+import { deviceWord, DIRECT, DIRECT_SHORT, flagOf, tileFor, type BarRow, type DayCount, type Filtering, type FilterOpt, type InsightsData, type LinkData, type PeriodInfo, type SmartResult, type StatsExtra, type CountRow } from "@/lib/insights";
 import { PLATFORMS } from "@/lib/presets";
-import { ideasFor } from "@/lib/ideas";
+import { ideasFor, ruleTipFor } from "@/lib/ideas";
 import { words as periodWords, type Filters, type Selection } from "@/lib/range";
 import { countryName, fmtNumber } from "@/lib/utils";
 
@@ -112,8 +112,8 @@ export function countRows(list: { label: string; n: number }[], total: number, k
   return shown;
 }
 
-/** The long "Opened your link directly" is too wide for a card or a table cell: it is shown as "Direct". */
-export const shortSource = (label: string) => (label === DIRECT ? "Direct" : label);
+/** The long "Opened your link directly" is too wide for a card or a table cell: it is shown as "Direct or unknown". */
+export const shortSource = (label: string) => (label === DIRECT ? DIRECT_SHORT : label);
 
 export const placeName = (city: string | null, country: string | null) => {
   const c = country && country !== "Unknown" ? countryName(country) : "";
@@ -204,7 +204,7 @@ const spanLabelShort = (from: string, to: string) => {
   return f.getUTCMonth() === t.getUTCMonth() ? `${f.getUTCDate()} – ${d(t)}` : `${d(f)} – ${d(t)}`;
 };
 
-/** What can be filtered by, named for people: "Instagram bio", "QR code", "Direct", "Ghana", "Phone". */
+/** What can be filtered by, named for people: "Instagram bio", "QR code", "Direct or unknown", "Ghana", "Phone". */
 export function filteringOf(raw: RawCommon, filters: Filters | undefined, places: Places, shown: number, of: number): Filtering | undefined {
   if (!raw.options) return undefined;
   const src = new Map<string, FilterOpt>();
@@ -213,7 +213,7 @@ export function filteringOf(raw: RawCommon, filters: Filters | undefined, places
     if (s.via === "qr") { value = "qr"; label = "QR code"; }
     else if (s.tag) { value = `tag:${s.tag}`; label = places.get(s.tag)?.label ?? s.tag; }
     else if (s.referrer) { value = `ref:${s.referrer}`; label = s.referrer; }
-    else { value = "direct"; label = "Direct"; }
+    else { value = "direct"; label = DIRECT_SHORT; }
     const have = src.get(value);
     src.set(value, { value, label, n: (have?.n ?? 0) + Number(s.n) });
   }
@@ -226,7 +226,7 @@ export function filteringOf(raw: RawCommon, filters: Filters | undefined, places
   const f = filters ?? {};
   const active: Filtering["active"] = [];
   const srcVal = f.via === "qr" ? "qr" : f.direct ? "direct" : f.tag ? `tag:${f.tag}` : f.referrer ? `ref:${f.referrer}` : null;
-  if (srcVal) active.push({ key: "src", label: `Source: ${sources.find((o) => o.value === srcVal)?.label ?? (f.tag ? places.get(f.tag)?.label ?? f.tag : f.referrer ?? (srcVal === "qr" ? "QR code" : "Direct"))}` });
+  if (srcVal) active.push({ key: "src", label: `Source: ${sources.find((o) => o.value === srcVal)?.label ?? (f.tag ? places.get(f.tag)?.label ?? f.tag : f.referrer ?? (srcVal === "qr" ? "QR code" : DIRECT_SHORT))}` });
   if (f.country) active.push({ key: "country", label: `Country: ${countryName(f.country)}` });
   if (f.device) active.push({ key: "device", label: `Device: ${deviceWord(f.device)}` });
   if (f.city) active.push({ key: "city", label: `City: ${f.city}` });
@@ -307,6 +307,15 @@ export function mapPageStats(raw: RawPageStats, ctx: {
     qr: Number(raw.qr_views), via: [], people: Number(raw.people), line,
     tapSources,
   };
+  // ideas and the rule tip are for the whole page, not for a filtered slice of it
+  const ideaFacts = ctx.ideas && !hasFilterOn(ctx.filters) ? {
+      base: ctx.ideas.base, views, taps, rate,
+      directPct: sourceRows.find((r) => r.label === DIRECT)?.pct ?? 0,
+      topSource: (() => { const t = sourceRows.find((r) => r.label !== DIRECT && r.label !== "QR code" && r.label !== "Other"); return t ? { label: t.label, pct: t.pct } : null; })(),
+      bestHour: extra.bestHour?.label ?? null, qr: Number(raw.qr_views),
+      coldCards: ctx.ideas.cards.length > 0 && ctx.ideas.cards.length <= 8 ? ctx.ideas.cards.filter((c) => !raw.top_cards.some((t) => t.link_id === c.id)).map((c) => c.title) : [],
+      hasSmartRules: ctx.ideas.hasSmartRules,
+    } : null;
   return {
     range: period.days ?? raw.range ?? 0, maxDays: ctx.maxDays,
     headline: has ? `${words.now} ${fmtNumber(views)} ${views === 1 ? "person" : "people"} opened your page and ${fmtNumber(taps)} tapped a card.` : null,
@@ -319,14 +328,8 @@ export function mapPageStats(raw: RawPageStats, ctx: {
     filtering: filteringOf(raw, ctx.filters, ctx.places, views, Number(raw.unfiltered_views ?? views)),
     smart: smartResults(raw.smart, ctx.smartLabels),
     // ideas are for the whole page, not for a filtered slice of it
-    ideas: ctx.ideas && !hasFilterOn(ctx.filters) ? ideasFor({
-      base: ctx.ideas.base, views, taps, rate,
-      directPct: sourceRows.find((r) => r.label === DIRECT)?.pct ?? 0,
-      topSource: (() => { const t = sourceRows.find((r) => r.label !== DIRECT && r.label !== "QR code" && r.label !== "Other"); return t ? { label: t.label, pct: t.pct } : null; })(),
-      bestHour: extra.bestHour?.label ?? null, qr: Number(raw.qr_views),
-      coldCards: ctx.ideas.cards.length > 0 && ctx.ideas.cards.length <= 8 ? ctx.ideas.cards.filter((c) => !raw.top_cards.some((t) => t.link_id === c.id)).map((c) => c.title) : [],
-      hasSmartRules: ctx.ideas.hasSmartRules,
-    }) : undefined,
+    ideas: ideaFacts ? ideasFor(ideaFacts) : undefined,
+    ruleTip: (ideaFacts && ruleTipFor(ideaFacts)) || undefined,
   };
 }
 

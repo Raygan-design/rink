@@ -15,10 +15,10 @@ export function BestDay({ extra, what }: { extra: StatsExtra; what: string }) {
   const best = extra.bestDay;
   const has = extra.weekdays.some((n) => n > 0);
   return (
-    <Panel title="Best day" aside={`when people ${what}`}>
+    <Panel title="Best day" aside={`when people ${what}`} quiet>
       {!has ? <p className="py-6 text-[13px] text-muted">Nothing yet.</p> : (
         <>
-          <Columns height={140} gap={10} maxBar={34} active={best?.index}
+          <Columns height={130} heightPhone={120} gap={8} maxBar={26} radius={5} active={best?.index}
             items={extra.weekdays.map((n, i) => ({ label: DAYS[i], value: n, tip: `${FULL[i]} · ${unit(what, n)}` }))} />
           {/* a best day from a handful of visits is just chance, so we wait for enough */}
           <p className="text-[13px] text-[#535862]">{best ? `${best.label} is the best day: ${fmtNumber(best.n)}.` : `Your best day shows once there are about 20 ${what}s.`}</p>
@@ -36,10 +36,10 @@ export function BestTime({ extra, what }: { extra: StatsExtra; what: string }) {
   const has = extra.hours.some((n) => n > 0);
   const tick = (h: number) => (h % 6 === 0 ? (h === 0 ? "12a" : h < 12 ? `${h}a` : h === 12 ? "12p" : `${h - 12}p`) : "");
   return (
-    <Panel title="Best time" aside="by hour, in your time zone">
+    <Panel title="Best time" aside="by hour, in your time zone" quiet>
       {!has ? <p className="py-6 text-[13px] text-muted">Nothing yet.</p> : (
         <>
-          <Columns height={140} gap={3} radius={3} active={best?.index}
+          <Columns height={130} heightPhone={120} gap={3} radius={2} maxBar={8} active={best?.index}
             items={extra.hours.map((n, h) => ({ label: tick(h), value: n, tip: `${hourName(h)} · ${unit(what, n)}` }))} />
           <p className="text-[13px] text-[#535862]">{best ? `Most ${what}s come around ${best.label}.` : `Your best time shows once there are about 20 ${what}s.`}</p>
         </>
@@ -57,7 +57,7 @@ export function CountPanel({ title, aside, rows, empty = "Nothing yet.", accent 
         <div className="flex flex-col gap-3">
           {rows.map((r, i) => (
             <div key={r.label} className="flex flex-col gap-1.5">
-              <div className="flex items-baseline gap-2 text-[13px]">
+              <div className="flex items-baseline gap-2 text-[13px] leading-[18px]">
                 <span className="min-w-0 flex-1 truncate font-medium">{r.label}</span>
                 <span className="shrink-0 text-muted">{fmtNumber(r.n)} · {r.pct}%</span>
               </div>
@@ -71,13 +71,16 @@ export function CountPanel({ title, aside, rows, empty = "Nothing yet.", accent 
 }
 
 /** How many people scanned the page's QR code in this period, and what share of all page views that is. Says what to do when nobody has. */
-export function QrPanel({ scans, views }: { scans: number; views: number }) {
+export function QrPanel({ scans, views, label }: { scans: number; views: number; /** the period, small above the number ("This week") */ label?: string }) {
   const share = views > 0 ? Math.round((scans / views) * 100) : 0;
   return (
     <Panel title="QR code scans" aside="people who scanned your page's QR code">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <p className="font-display text-[28px] font-bold leading-tight">{fmtNumber(scans)}</p>
-        <p className="text-[13px] text-muted">
+      <div className="flex flex-col gap-3 md:min-h-[50px] md:flex-row md:justify-between md:gap-6">
+        <div className="flex flex-col gap-0.5">
+          {label && <p className="text-xs leading-[15px] text-muted">{label}</p>}
+          <p className="font-display text-[22px] font-bold leading-7">{fmtNumber(scans)}</p>
+        </div>
+        <p className="text-[13px] leading-4 text-muted md:max-w-[560px] md:text-right">
           {scans > 0 ? `${share}% of your page views in this period.` : "No scans in this period. Download your QR code from Share and print it on a flyer, a menu or a poster. Scans are counted on their own."}
         </p>
       </div>
@@ -87,13 +90,14 @@ export function QrPanel({ scans, views }: { scans: number; views: number }) {
 
 /** Download the numbers as a spreadsheet. On a plan without it the button is shown with the plan that has it. */
 export function CsvButton({ extra, className }: { extra: StatsExtra; className?: string }) {
-  const base = "inline-flex h-9 w-9 items-center justify-center gap-2 rounded-xl border border-line bg-surface text-[13px] font-semibold md:w-auto md:px-3.5";
+  const base = "inline-flex h-9 w-9 items-center justify-center gap-2 border border-line bg-surface text-[13px] font-semibold md:w-auto md:px-3.5";
+  // the locked one reads "lock, CSV, Starter" on a phone (a round-ended pill, 6px between) and "lock, Download CSV, Starter" on a computer
   if (extra.canExport) {
-    return <a href={extra.exportHref} download data-no-progress aria-label="Download CSV" className={cx(base, "hover:bg-app active:scale-[0.97]", className)}><Download size={15} aria-hidden /> <span className="hidden md:inline">Download CSV</span></a>;
+    return <a href={extra.exportHref} download data-no-progress aria-label="Download CSV" className={cx(base, "rounded-xl hover:bg-app active:scale-[0.97]", className)}><Download size={15} aria-hidden /> <span className="hidden md:inline">Download CSV</span></a>;
   }
   return (
-    <span title="Downloads are on the Starter plan and above" aria-label="Download CSV, on the Starter plan and above" aria-disabled className={cx(base, "w-auto cursor-not-allowed px-3 text-muted", className)}>
-      <Lock size={14} aria-hidden /> <span className="md:hidden">CSV</span><span className="hidden md:inline">Download CSV</span> <span className="rounded-full bg-subtle px-2 py-[2px] text-[11px] font-semibold text-muted">Starter</span>
+    <span title="Downloads are on the Starter plan and above" aria-label="Download CSV, on the Starter plan and above" aria-disabled className={cx(base, "w-auto cursor-not-allowed gap-1.5 rounded-[18px] pl-3 pr-2.5 text-muted md:gap-2 md:rounded-xl md:pl-3.5", className)}>
+      <Lock size={11} aria-hidden /> <span className="md:hidden">CSV</span><span className="hidden md:inline">Download CSV</span> <span className="rounded-full bg-subtle px-[7px] py-[2px] text-[11px] font-semibold leading-[13px] text-muted">Starter</span>
     </span>
   );
 }
@@ -106,21 +110,31 @@ export function SmartPanel({ results }: { results: SmartResult[] }) {
   const rest = results.find((r) => r.id === "");
   return (
     <Panel title="Smart page" aside="how each rule did">
-      <div className="mt-1 overflow-x-auto">
-        <div className="min-w-[420px]">
-          <div className="grid grid-cols-[minmax(0,1fr)_80px_80px_80px] gap-3 border-b border-line pb-2 text-xs font-medium text-muted"><span>Shown to</span><span className="text-right">People</span><span className="text-right">Tapped</span><span className="text-right">Tap rate</span></div>
-          {results.map((r) => (
-            <div key={r.id || "none"} className="grid grid-cols-[minmax(0,1fr)_80px_80px_80px] items-center gap-3 border-b border-line py-2.5 text-[13px] last:border-b-0">
+      {/* a computer: a table with a thin line above each row; a phone: each rule on two lines */}
+      <div className="hidden flex-col gap-3 md:flex">
+        <div className="grid grid-cols-[minmax(0,1fr)_80px_80px_80px] gap-3 text-xs font-medium leading-5 text-muted"><span>Shown to</span><span className="text-right">People</span><span className="text-right">Tapped</span><span className="text-right">Tap rate</span></div>
+        {results.map((r) => (
+          <div key={r.id || "none"} className="contents">
+            <i aria-hidden className="block h-px bg-line" />
+            <div className="grid h-8 grid-cols-[minmax(0,1fr)_80px_80px_80px] items-center gap-3 text-[13px]">
               <span className="min-w-0 truncate font-medium" title={r.label}>{r.label}</span>
               <span className="text-right">{fmtNumber(r.people)}</span>
               <span className="text-right">{fmtNumber(r.tappers)}</span>
               <span className="text-right font-semibold">{r.rate === null ? "—" : `${r.rate}%`}</span>
             </div>
-          ))}
-        </div>
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-col gap-3 md:hidden">
+        {results.map((r) => (
+          <div key={r.id || "none"} className="flex min-h-10 flex-col gap-0.5">
+            <span className="min-w-0 truncate text-[13px] font-medium" title={r.label}>{r.label}</span>
+            <span className="text-xs text-muted">{fmtNumber(r.people)} people · {fmtNumber(r.tappers)} tapped · {r.rate === null ? "—" : `${r.rate}%`} tap rate</span>
+          </div>
+        ))}
       </div>
       {best && rest && rest.rate !== null && best.rate !== null && best.people >= 10 && rest.people >= 10 && (
-        <p className="text-[13px] text-[#535862]">{best.rate > rest.rate ? `“${best.label}” does better than the page without a rule (${best.rate}% against ${rest.rate}%).` : best.rate < rest.rate ? `“${best.label}” does worse than the page without a rule (${best.rate}% against ${rest.rate}%). A different message might help.` : "Your rule and the page without it do the same."}</p>
+        <p className="text-[13px] leading-5 text-[#535862]">{best.rate > rest.rate ? `“${best.label}” does better than the page without a rule (${best.rate}% against ${rest.rate}%).` : best.rate < rest.rate ? `“${best.label}” does worse than the page without a rule (${best.rate}% against ${rest.rate}%). A different message might help.` : "Your rule and the page without it do the same."}</p>
       )}
       <p className="text-xs text-muted">A person counts once a day. Small groups are chance, so wait for 10 or more people before judging a rule.</p>
     </Panel>

@@ -19,7 +19,7 @@ export default async function DemoLinkData({ searchParams }: { searchParams: Pro
     topSource: { label: "Instagram bio", pct: 52 }, topDevice: { label: "Phone", pct: 84 },
     days: labels.map((label, i) => ({ label, visits: 0, taps: vals[i] })),
     where: [{ label: "Accra, Ghana", n: 38, pct: 60 }, { label: "Lagos, Nigeria", n: 14, pct: 22 }, { label: "London, UK", n: 6, pct: 10 }, { label: "Nairobi, Kenya", n: 3, pct: 5 }],
-    how: [{ label: "Instagram bio", n: 33, pct: 52 }, { label: "TikTok bio", n: 18, pct: 29 }, { label: "WhatsApp status", n: 8, pct: 13 }, { label: "Direct", n: 4, pct: 6 }],
+    how: [{ label: "Instagram bio", n: 33, pct: 52 }, { label: "TikTok bio", n: 18, pct: 29 }, { label: "WhatsApp status", n: 8, pct: 13 }, { label: "Direct or unknown", n: 4, pct: 6 }],
     devices: [{ label: "Phone", n: 53, pct: 84 }, { label: "Computer", n: 8, pct: 13 }, { label: "Tablet", n: 2, pct: 3 }],
     extra: {
       lifetime: { total: 1204, qr: 222, link: 982, rate: null }, qr: 22, people: 41, line: "Most clicks came from Instagram bio, in Ghana, on phones.",
@@ -33,7 +33,7 @@ export default async function DemoLinkData({ searchParams }: { searchParams: Pro
     recent: [
       { id: "1", when: "2 min ago", where: "Accra, Ghana", how: "Instagram bio", device: "Phone" },
       { id: "2", when: "9 min ago", where: "Lagos, Nigeria", how: "TikTok bio", device: "Phone" },
-      { id: "3", when: "40 min ago", where: "London, UK", how: "Direct", device: "Computer" },
+      { id: "3", when: "40 min ago", where: "London, UK", how: "Direct or unknown", device: "Computer" },
       { id: "4", when: "1 h ago", where: "Accra, Ghana", how: "WhatsApp status", device: "Phone" },
       { id: "5", when: "2 h ago", where: "Nairobi, Kenya", how: "Instagram bio", device: "Tablet" },
     ],

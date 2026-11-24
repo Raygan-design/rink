@@ -17,7 +17,7 @@ import { cx } from "@/lib/utils";
  * The screen below gets the same 28px margins (20px on a phone).
  */
 export function DashPage({
-  title, sub, actions, centre, phoneActions, actionsOnPhone = true, lead, max = "max-w-[1680px]", demo, children,
+  title, sub, actions, centre, phoneActions, actionsOnPhone = true, lead, max = "max-w-[1680px]", demo, snug, tight, children,
 }: {
   title: ReactNode;
   /** a line under the bar, only where the Figma screen has one */
@@ -33,6 +33,10 @@ export function DashPage({
   /** anything between the bar and the screen, e.g. a plan notice */
   lead?: ReactNode;
   max?: string;
+  /** phone margins of 16px and 14px from the top (Figma Insights), instead of 20px */
+  snug?: boolean;
+  /** the Invoices spacing (Figma): 22px from the bar on a computer; on a phone 16px sides, the tabs 14px down, 12px before the screen */
+  tight?: boolean;
   /** the sample-data dashboard: shows sample notifications and picture */
   demo?: boolean;
   children: ReactNode;
@@ -54,9 +58,9 @@ export function DashPage({
         <div className="flex shrink-0 items-center gap-2">{bell}{me}</div>
       </header>
       {(centre || actions) && actionsOnPhone && (
-        <div className="swipe-row items-center gap-2 px-5 pt-3 md:hidden">{centre}{phoneActions ?? actions}</div>
+        <div className={cx("swipe-row items-center gap-2 md:hidden", tight ? "px-4 pt-3.5" : "px-5 pt-3")}>{centre}{phoneActions ?? actions}</div>
       )}
-      <div className="px-5 pb-12 pt-5 md:px-7 md:pt-7">
+      <div className={cx("pb-12 md:px-7", tight ? "px-4 pt-3 md:pt-[22px]" : cx("md:pt-7", snug ? "px-4 pt-3.5" : "px-5 pt-5"))}>
         <div className={cx("mx-auto", max)}>
           {sub && <p className="-mt-1 mb-5 hidden text-sm text-muted md:block">{sub}</p>}
           {lead}

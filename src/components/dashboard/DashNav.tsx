@@ -17,10 +17,11 @@ import { cx } from "@/lib/utils";
 const NAV = [
   { href: "/dashboard", label: "Home", icon: Home, also: [] as string[], exact: true },
   { href: "/dashboard/editor", label: "Page", icon: Smartphone, also: ["/dashboard/smart"] },
-  // the phone bar has no room for the long name, so it says "Shortener"
-  { href: "/dashboard/links", label: "Link shortener", short: "Shortener", icon: Link2, also: ["/dashboard/bio-links"] },
+  // numbers for your page and short links; invoices keep their own numbers on their Analytics tab
+  // (the phone bar has no room for the long names, so it says "Insights" and "Shortener")
+  { href: "/dashboard/analytics", label: "Link insights", short: "Insights", icon: BarChart3, also: [] as string[] },
   { href: "/dashboard/invoices", label: "Invoices", icon: ReceiptText, also: [] as string[] },
-  { href: "/dashboard/analytics", label: "Insights", icon: BarChart3, also: [] as string[] },
+  { href: "/dashboard/links", label: "Link shortener", short: "Shortener", icon: Link2, also: ["/dashboard/bio-links"] },
   { href: "/dashboard/settings", label: "Settings", icon: Settings, also: [] as string[] },
 ];
 
@@ -34,7 +35,7 @@ function useActive(demo: boolean) {
   return (n: (typeof NAV)[number]) => {
     const href = demo ? toDemo(n.href) : n.href;
     const also = demo ? n.also.map(toDemo) : n.also;
-    // one short link's own page (/analytics/<id>) belongs to the Link shortener, not to Insights
+    // one short link's own page (/analytics/<id>) belongs to the Link shortener, not to Link insights
     const ownPage = /\/analytics\/[^/]+$/.test(path);
     if (n.href === "/dashboard/analytics") return !ownPage && hit(href);
     if (n.href === "/dashboard/links" && ownPage) return true;

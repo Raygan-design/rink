@@ -135,10 +135,10 @@ describe("one short link", () => {
     expect(d.topDevice).toEqual({ label: "Phone", pct: 90 });
     expect(d.recent[0]).toMatchObject({ when: "2 min ago", where: "Accra, Ghana", how: "Instagram bio", device: "Phone" });
   });
-  it("shows a direct open as the short word Direct", () => {
+  it("shows a direct open as the short words Direct or unknown", () => {
     const direct = mapLinkStats({ ...raw, sources: [{ tag: null, referrer: null, via: "link", n: 10 }] }, { places, ago: () => "2 min", canExport: false, exportHref: "/x" });
-    expect(direct.topSource).toEqual({ label: "Direct", pct: 100 });
-    expect(direct.how[0].label).toBe("Direct");
+    expect(direct.topSource).toEqual({ label: "Direct or unknown", pct: 100 });
+    expect(direct.how[0].label).toBe("Direct or unknown");
     expect(direct.extra!.line).toContain("from an unknown source");
   });
   it("splits link clicks from QR scans", () => {
@@ -229,7 +229,7 @@ describe("any period", () => {
   });
   it("names what you can filter by, and the filters that are on", () => {
     const d = mapLinkStats(base, { ...ctx, sel: resolve("all", "2026-11-23")!, filters: { country: "GH", tag: "ig" } });
-    expect(d.filtering!.options.sources.map((o) => [o.value, o.label])).toEqual([["tag:ig", "Instagram bio"], ["qr", "QR code"], ["direct", "Direct"]]);
+    expect(d.filtering!.options.sources.map((o) => [o.value, o.label])).toEqual([["tag:ig", "Instagram bio"], ["qr", "QR code"], ["direct", "Direct or unknown"]]);
     expect(d.filtering!.options.countries[0]).toMatchObject({ value: "GH", label: "Ghana" });
     expect(d.filtering!.options.devices[0]).toMatchObject({ value: "mobile", label: "Phone" });
     expect(d.filtering!.active.map((a) => a.label)).toEqual(["Source: Instagram bio", "Country: Ghana"]);

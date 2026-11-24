@@ -10,8 +10,8 @@ import { cx } from "@/lib/utils";
  */
 export interface Column { label: string; value: number; /** the words in the label, e.g. "Mon 18 Nov · 14 clicks" */ tip: string }
 
-export function Columns({ items, height = 120, active, gap = 8, maxBar, radius = 6, labelEvery = 1, tint = "#FFC7B8", hoverTint = "#FF8E70", className }: {
-  items: Column[]; height?: number;
+export function Columns({ items, height: wide = 120, heightPhone, active, gap = 8, maxBar, radius = 6, labelEvery = 1, tint = "#FFC7B8", hoverTint = "#FF8E70", className }: {
+  items: Column[]; height?: number; /** a shorter chart on a phone (under 768px wide) */ heightPhone?: number;
   /** the bar shown in full orange (today, the best day) */
   active?: number | null;
   gap?: number; maxBar?: number; radius?: number;
@@ -19,6 +19,16 @@ export function Columns({ items, height = 120, active, gap = 8, maxBar, radius =
   labelEvery?: number; tint?: string; hoverTint?: string; className?: string;
 }) {
   const [on, setOn] = useState<number | null>(null);
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    if (heightPhone === undefined) return;
+    const q = window.matchMedia("(max-width: 767px)");
+    const set = () => setPhone(q.matches);
+    set();
+    q.addEventListener("change", set);
+    return () => q.removeEventListener("change", set);
+  }, [heightPhone]);
+  const height = phone && heightPhone !== undefined ? heightPhone : wide;
   const box = useRef<HTMLDivElement>(null);
   const max = Math.max(1, ...items.map((i) => i.value));
   const bar = height - 28;

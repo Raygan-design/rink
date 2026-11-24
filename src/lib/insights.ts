@@ -95,6 +95,8 @@ export function periodWords(range: number) {
 }
 
 export const DIRECT = "Opened your link directly";
+/** The short name shown on cards, rings and filters (YouTube says the same: "Direct or unknown"). */
+export const DIRECT_SHORT = "Direct or unknown";
 export const DIRECT_NOTE = "Typed or pasted it, opened a saved link, or came from an app that does not say where.";
 
 /** "Instagram" → "instagram", so the row gets the real logo. */
@@ -171,6 +173,8 @@ export interface InsightsData {
   smart?: SmartResult[];
   /** things worth doing, from the numbers (see ideas.ts) */
   ideas?: Idea[];
+  /** the "Make a rule" tip under the sources ring (the biggest named source), when it makes sense */
+  ruleTip?: { label: string; href: string };
 }
 
 /** Everything on Insights (D4), from this period's events and the period before. */
@@ -284,7 +288,7 @@ export function buildLinkData({ clicks, range, prevClicks, places, ago }: {
     const c = r.country && r.country !== "Unknown" ? countryName(r.country) : "";
     return [r.city && r.city !== "Unknown" ? r.city : "", c].filter(Boolean).join(", ") || "Unknown place";
   };
-  const howOf = (r: EventRow) => (r.bio_tag && places.get(r.bio_tag)?.label) || r.referrer || "Direct";
+  const howOf = (r: EventRow) => (r.bio_tag && places.get(r.bio_tag)?.label) || r.referrer || DIRECT_SHORT;
   const rows = (list: [string, number][]): LinkDataRow[] => list.map(([label, n]) => ({ label, n, pct: pctOf(n, total) }));
   const where = rows(shares(count(clicks, placeOf), total, 4));
   const how = rows(shares(count(clicks, howOf), total, 4));

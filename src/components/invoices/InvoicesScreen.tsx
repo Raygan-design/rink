@@ -18,13 +18,15 @@ import { ClientDot } from "@/components/invoices/ClientDot";
 
 const card = "rounded-[20px] border border-line bg-surface";
 
-export const INVOICE_TABS = (on: "invoices" | "clients", base = "/dashboard/invoices") => [
+/** The three tabs of Invoices: the numbers, the list, and the people you bill. */
+export const INVOICE_TABS = (on: "analytics" | "invoices" | "clients", base = "/dashboard/invoices") => [
+  { href: `${base}/analytics`, label: "Analytics", on: on === "analytics" },
   { href: base, label: "Invoices", on: on === "invoices" },
   { href: `${base}/clients`, label: "Clients", on: on === "clients" },
 ];
 
 export function NewInvoiceButton({ demo, clientId, label = "New invoice", className }: { demo?: boolean; clientId?: string; label?: string; className?: string }) {
-  const cls = cx("hit inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:brightness-95", className);
+  const cls = cx("hit inline-flex items-center justify-center gap-[7px] rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95", className);
   if (demo) return <Link href="/demo/dash/invoices/inv13/edit" className={cls}><Plus size={16} /> {label}</Link>;
   return (
     <form action={createInvoice} className={className?.includes("w-full") ? "w-full" : undefined}>
@@ -34,8 +36,9 @@ export function NewInvoiceButton({ demo, clientId, label = "New invoice", classN
   );
 }
 
-/** Invoices: what you made, what is still owed, and every invoice. */
-export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, notice, askPay = true, period, hasAny, legacyLinks = 0 }: {
+/** Invoices has two screens here: the list of every invoice (view "list"), and the Analytics tab with what you made and what is still owed (view "analytics"). */
+export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], error, demo, notice, askPay = true, period, hasAny, legacyLinks = 0 }: {
+  /** which tab this is */ view?: "list" | "analytics";
   summary: Summary; rows: InvoiceListRow[]; saysPaid?: SaysPaid[]; error?: string; demo?: boolean; notice?: string;
   /** no mobile money number yet: the tip offers to add it */ askPay?: boolean;
   /** the chosen period's numbers (Figma F2: the period bar) */
@@ -47,11 +50,14 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
 }) {
   const m = (n: number) => money(summary.currency, n);
   const base = demo ? "/demo/dash/invoices" : "/dashboard/invoices";
+  // the period menu lives on whichever tab you are on, and keeps you there
+  const here = view === "analytics" ? `${base}/analytics` : base;
   const shell = (inner: React.ReactNode, max = "max-w-[1680px]") => (
     <DashPage demo={demo}
       max={max}
+      tight
       title="Invoices"
-      centre={<SectionTabs items={INVOICE_TABS("invoices", base)} />}
+      centre={<SectionTabs items={INVOICE_TABS(view === "analytics" ? "analytics" : "invoices", base)} />}
       // on a phone the New invoice button floats above the tab bar instead
       actions={<div className="max-md:hidden"><NewInvoiceButton demo={demo} /></div>}
     >
@@ -118,72 +124,93 @@ export function InvoicesScreen({ summary, rows, saysPaid = [], error, demo, noti
     );
   }
 
+  const periodBar = period && <PeriodBar base={here} current={period.period.key} label={period.period.label}
+    line={view === "analytics" ? `${m(period.moneyIn)} in` : `${rows.length === 1 ? "1 invoice" : `${rows.length} invoices`} · ${m(period.moneyIn)} in`} months={period.months_with_invoices} />;
+
+  if (view === "analytics") {
+    return shell(
+      <div className="flex flex-col gap-3 md:gap-4">
+        {error && <PageAlert message={error} />}
+        {periodBar}
+
+        <div className="grid grid-cols-2 gap-2.5 md:gap-3.5 xl:grid-cols-4">
+          {tiles.map((t) => (
+            <StatCard key={t.label} label={t.label} value={t.value} full={t.full} change={t.change} note={t.note} noteTone={t.bad ? "bad" : "muted"} tone={t.bad ? "bad" : undefined} />
+          ))}
+        </div>
+        {summary.others.length > 0 && <p className="-mt-2 text-xs text-muted">Totals are in {summary.currency === "GHS" ? "cedis" : summary.currency === "NGN" ? "naira" : "US dollars"}. Also paid in other money: {summary.others.join(", ")}.</p>}
+
+        <MoneyCharts summary={summary} period={period} />
+
+        {/* the list of who owes you takes the width of the chart; the tip sits beside it at its own height */}
+        <div className="grid gap-3 md:grid-cols-2 md:items-start md:gap-4 xl:grid-cols-[minmax(0,1fr)_328px]">
+          <OwingPanel summary={summary} base={base} />
+          <GetPaidFaster askPay={askPay} demo={demo} base={base} />
+        </div>
+      </div>,
+    );
+  }
+
   return shell(
-    <>
-      {error && <PageAlert message={error} className="mb-5" />}
+    <div className="flex flex-col gap-3 md:gap-4">
+      {error && <PageAlert message={error} />}
+      {periodBar}
       <PrivateLinksNotice count={legacyLinks} demo={demo} />
       <SaysPaidNotice rows={saysPaid} demo={demo} />
-      {period && <PeriodBar base={base} current={period.period.key} label={period.period.label}
-        line={`${rows.length === 1 ? "1 invoice" : `${rows.length} invoices`} · ${m(period.moneyIn)} in`} months={period.months_with_invoices} />}
+      <InvoicesTable fab={<NewInvoiceButton demo={demo} />} rows={rows} currency={summary.currency} base={base} demo={demo} allTime={summary.allTime}
+        emptyTitle={period ? `No invoices in ${period.period.key === "all" ? "Rink yet" : /^\d{4}-\d{2}$/.test(period.period.key) || period.period.key.endsWith("month") ? period.period.label.split(" ")[0] : period.period.label.toLowerCase()}` : undefined}
+        emptyActions={<>
+          <NewInvoiceButton demo={demo} className="h-9 rounded-xl px-3.5 text-[13px]" />
+          {period?.period.key !== "all" && <Link href={`${base}?period=all`} scroll={false} className="inline-flex h-9 items-center rounded-xl border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app">See all time</Link>}
+        </>}
+        back={period && period.period.key !== "this-month" ? `${base}?period=${period.period.key}` : base} />
+    </div>,
+  );
+}
 
-      <div className="mb-4 grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
-        {tiles.map((t) => (
-          <StatCard key={t.label} label={t.label} value={t.value} full={t.full} change={t.change} note={t.note} noteTone={t.bad ? "bad" : "muted"} tone={t.bad ? "bad" : undefined} />
-        ))}
-      </div>
-      {summary.others.length > 0 && <p className="-mt-2 mb-4 text-xs text-muted">Totals are in {summary.currency === "GHS" ? "cedis" : summary.currency === "NGN" ? "naira" : "US dollars"}. Also paid in other money: {summary.others.join(", ")}.</p>}
-
-      <MoneyCharts summary={summary} period={period} />
-
-      {/* the list comes first; the side panels sit beside it only when there's room for both */}
-      <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_328px]">
-        <InvoicesTable fab={<NewInvoiceButton demo={demo} />} rows={rows} currency={summary.currency} base={base} demo={demo} allTime={summary.allTime}
-          emptyTitle={period ? `No invoices in ${period.period.key === "all" ? "Rink yet" : /^\d{4}-\d{2}$/.test(period.period.key) || period.period.key.endsWith("month") ? period.period.label.split(" ")[0] : period.period.label.toLowerCase()}` : undefined}
-          emptyActions={<>
-            <NewInvoiceButton demo={demo} className="h-9 rounded-xl px-3.5 text-[13px]" />
-            {period?.period.key !== "all" && <Link href={`${base}?period=all`} scroll={false} className="inline-flex h-9 items-center rounded-xl border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app">See all time</Link>}
-          </>}
-          back={period && period.period.key !== "this-month" ? `${base}?period=${period.period.key}` : base} />
-
-        <div className="grid gap-4 md:grid-cols-2 2xl:block 2xl:space-y-4">
-
-          <section className={cx(card, "p-[18px]")}>
-            <div className="flex items-center"><h2 className="text-[15px] font-semibold">Who still owes you</h2><span className="ml-auto font-display text-[13px] font-bold">{m(summary.waiting)}</span></div>
-            {summary.owing.length === 0 ? (
-              <p className="mt-2 text-xs text-muted">Nobody. Everything you sent is paid.</p>
-            ) : (
-              <ul className="mt-3 space-y-3">
-                {summary.owing.map((o) => (
-                  <li key={o.id}>
-                    <Link href={`${base}/${o.id}`} className="flex min-h-11 items-center gap-2.5 md:min-h-0">
-                      <ClientDot name={o.name} size={30} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-semibold">{o.name}</span>
-                        <span className={cx("block text-xs", o.late ? "text-danger" : "text-muted")}>{o.when}</span>
-                      </span>
-                      <span className="text-[13px] font-semibold">{m(o.amount)}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {summary.owing.some((o) => !o.draft) && (
-              <Link href={`${base}/${summary.owing.find((o) => !o.draft)!.id}`} className="hit mt-3 flex items-center justify-center gap-[7px] rounded-[11px] bg-app px-3 py-2.5 text-xs font-semibold hover:bg-subtle">
-                <Bell size={14} /> Send a friendly reminder
+/** Who still owes you, with a reminder button. */
+function OwingPanel({ summary, base }: { summary: Summary; base: string }) {
+  const m = (n: number) => money(summary.currency, n);
+  return (
+    <section className={cx(card, "p-[18px]")}>
+      <div className="flex items-center"><h2 className="text-[15px] font-semibold">Who still owes you</h2><span className="ml-auto font-display text-[13px] font-bold">{m(summary.waiting)}</span></div>
+      {summary.owing.length === 0 ? (
+        <p className="mt-2 text-xs text-muted">Nobody. Everything you sent is paid.</p>
+      ) : (
+        <ul className="mt-3 space-y-3">
+          {summary.owing.map((o) => (
+            <li key={o.id}>
+              <Link href={`${base}/${o.id}`} className="flex min-h-11 items-center gap-2.5 md:min-h-8">
+                <ClientDot name={o.name} size={30} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-semibold">{o.name}</span>
+                  <span className={cx("block text-xs", o.late ? "text-danger" : "text-muted")}>{o.when}</span>
+                </span>
+                <span className="text-[13px] font-semibold">{m(o.amount)}</span>
               </Link>
-            )}
-          </section>
+            </li>
+          ))}
+        </ul>
+      )}
+      {summary.owing.some((o) => !o.draft) && (
+        <Link href={`${base}/${summary.owing.find((o) => !o.draft)!.id}`} className="hit mt-3 flex items-center justify-center gap-[7px] rounded-[11px] bg-app px-3 py-2.5 text-xs font-semibold hover:bg-subtle">
+          <Bell size={14} /> Send a friendly reminder
+        </Link>
+      )}
+    </section>
+  );
+}
 
-          <section className="rounded-[20px] bg-ink p-[18px] text-white md:col-span-1">
-            <p className="text-xs font-semibold text-accent">Get paid faster</p>
-            <p className="mt-2.5 font-display text-sm font-bold leading-5">Put your mobile money number on every invoice. People pay on the spot when they don’t have to ask for it.</p>
-            {askPay && (demo
-              ? <Link href={`${base}/inv13/edit?step=3`} className="hit mt-2.5 inline-flex rounded-[10px] bg-accent px-3 py-2 text-xs font-semibold text-white hover:brightness-95">Add it once</Link>
-              : <form action={createInvoice} className="mt-2.5"><input type="hidden" name="step" value="3" /><button className="hit inline-flex rounded-[10px] bg-accent px-3 py-2 text-xs font-semibold text-white hover:brightness-95">Add it once</button></form>)}
-          </section>
-        </div>
-      </div>
-    </>,
+/** The tip about putting a mobile money number on every invoice. */
+function GetPaidFaster({ askPay, demo, base }: { askPay: boolean; demo?: boolean; base: string }) {
+  return (
+    <section className="rounded-[20px] bg-ink p-[18px] text-white">
+      <p className="text-xs font-semibold text-accent">Get paid faster</p>
+      <p className="mt-2.5 max-w-[256px] font-display text-sm font-bold leading-5">Put your mobile money number on every invoice. People pay on the spot when they don’t have to ask for it.</p>
+      {askPay && (demo
+        ? <Link href={`${base}/inv13/edit?step=3`} className="hit mt-2.5 inline-flex rounded-[10px] bg-accent px-3 py-2 text-xs font-semibold text-white hover:brightness-95">Add it once</Link>
+        : <form action={createInvoice} className="mt-2.5"><input type="hidden" name="step" value="3" /><button className="hit inline-flex rounded-[10px] bg-accent px-3 py-2 text-xs font-semibold text-white hover:brightness-95">Add it once</button></form>)}
+    </section>
   );
 }
 
@@ -209,10 +236,10 @@ function MoneyCharts({ summary, period }: { summary: Summary; period?: PeriodSum
   }) : null;
   const paidPct = total ? Math.round((paidNow / total) * 100) : 0;
   return (
-    <div className="mb-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_328px]">
+    <div className="grid gap-3 md:gap-4 xl:grid-cols-[minmax(0,1fr)_328px]">
       <MoneyChart months={months} currency={summary.currency} />
       <section className={cx(card, "flex min-w-0 flex-col gap-3 p-[18px]")}>
-        <h2 className="text-[15px] font-semibold">Where your money stands</h2>
+        <h2 className="text-sm font-semibold">Where your money stands</h2>
         <div className="flex items-center gap-4">
           <svg width="120" height="120" viewBox="0 0 120 120" className="shrink-0" aria-hidden>
             <circle cx="60" cy="60" r={r} fill="none" stroke="#F2F4F7" strokeWidth="16" />
@@ -224,7 +251,7 @@ function MoneyCharts({ summary, period }: { summary: Summary; period?: PeriodSum
             {parts.map(([k, v, c]) => (
               <li key={k} className="flex items-center gap-2">
                 <i className="block h-2 w-2 shrink-0 rounded-full" style={{ background: c }} />
-                <span><span className="block text-xs font-medium text-muted">{k}</span><span className="block font-display text-sm font-bold">{m(v)}</span></span>
+                <span><span className="block text-xs font-medium text-muted">{k}</span><span className="mt-px block font-display text-sm font-bold leading-[18px]">{m(v)}</span></span>
               </li>
             ))}
           </ul>

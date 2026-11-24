@@ -34,43 +34,38 @@ export function Overview({ views, taps, people, rate: exactRate, change, days, b
 }) {
   const [on, setOn] = useState<Key>(initial);
   const rate = exactRate !== undefined ? exactRate : views ? Math.min(100, Math.round((taps / views) * 100)) : null;
-  const metrics: { key: Key; label: string; value: string; delta: number | null; unit: string; note: string }[] = [
-    { key: "views", label: "Page views", value: fmtNumber(views), delta: change?.views ?? null, unit: "%", note: "How many times your page was opened." },
-    { key: "taps", label: "Card taps", value: fmtNumber(taps), delta: change?.taps ?? null, unit: "%", note: "How many times people tapped a card on your page." },
-    { key: "rate", label: "Tap rate", value: rate === null ? "—" : `${rate}%`, delta: change?.rate ?? null, unit: " pts", note: "Out of everyone who visited, the share who tapped a card." },
-    { key: "people", label: "People", value: fmtNumber(people), delta: null, unit: "", note: "How many different people opened your page. Someone who visits on two days counts twice." },
+  const metrics: { key: Key; label: string; value: string; delta: number | null; unit: string; note: string; /** the short line under a number tile on a phone */ tile: string }[] = [
+    { key: "views", label: "Page views", value: fmtNumber(views), delta: change?.views ?? null, unit: "%", note: "How many times your page was opened.", tile: "Times opened" },
+    { key: "taps", label: "Card taps", value: fmtNumber(taps), delta: change?.taps ?? null, unit: "%", note: "How many times people tapped a card on your page.", tile: "Taps on cards" },
+    { key: "rate", label: "Tap rate", value: rate === null ? "—" : `${rate}%`, delta: change?.rate ?? null, unit: " pts", note: "Out of everyone who visited, the share who tapped a card.", tile: "Share who tapped" },
+    { key: "people", label: "People", value: fmtNumber(people), delta: null, unit: "", note: "How many different people opened your page. Someone who visits on two days counts twice.", tile: "Different people" },
   ];
   const series = days.map((d) => on === "views" ? d.visits : on === "taps" ? d.taps : on === "people" ? (d.people ?? 0) : d.visits ? Math.round((d.taps / d.visits) * 100) : 0);
   const cur = metrics.find((m) => m.key === on)!;
 
-  const changeLine = `${cur.delta !== null ? `${cur.delta >= 0 ? "Up" : "Down"} ${Math.abs(cur.delta)}${cur.unit.trim() === "pts" ? " points" : "%"} on ${before}` : cur.note}`;
-
   return (
     <>
     {/* phone: four number tiles (tap one for its chart), then a chart card with only the chart */}
-    <div className="flex flex-col gap-3 md:hidden">
-      <div role="tablist" aria-label="What to show" className="grid grid-cols-2 gap-2.5">
+    <div className="flex flex-col gap-2 md:hidden">
+      <div role="tablist" aria-label="What to show" className="grid grid-cols-2 gap-2">
         {metrics.map((m) => (
           <button key={m.key} type="button" role="tab" aria-selected={on === m.key} onClick={() => setOn(m.key)}
-            className="flex min-h-[92px] min-w-0 flex-col items-start gap-0.5 rounded-2xl border bg-surface p-3.5 text-left transition active:scale-[0.98]"
+            className="flex min-w-0 flex-col items-start gap-[3px] rounded-2xl border bg-surface px-3.5 py-3 text-left transition active:scale-[0.98]"
             style={{ borderColor: on === m.key ? TONE[m.key].c : "#E9EAEB", boxShadow: on === m.key ? `inset 0 0 0 1px ${TONE[m.key].c}` : undefined }}>
-            <span className="text-xs font-medium text-muted">{m.label}</span>
-            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="font-display text-2xl font-bold leading-8">{m.value}</span>
-              {m.delta !== null && (
-                <span className={cx("rounded-full px-[7px] py-0.5 text-xs font-semibold", m.delta >= 0 ? "bg-ok-soft text-ok-ink" : "bg-[#FEF3F2] text-danger")}>
-                  {m.delta >= 0 ? "↑" : "↓"} {Math.abs(m.delta)}{m.unit}
-                </span>
-              )}
-            </span>
+            <span className="text-xs font-medium leading-[15px] text-muted">{m.label}</span>
+            <span className="font-display text-2xl font-bold leading-[31px]">{m.value}</span>
+            {m.delta !== null && (
+              <span className={cx("text-xs font-semibold leading-[15px]", m.delta >= 0 ? "text-ok-ink" : "text-danger")}>
+                {m.delta >= 0 ? "↑ +" : "↓ "}{Math.abs(m.delta)}{m.unit}
+              </span>
+            )}
+            <span className="text-[11px] font-semibold leading-[13px] text-muted">{m.tile}</span>
           </button>
         ))}
       </div>
-      <section className="min-w-0 rounded-[20px] border border-line bg-surface p-4">
-        <p className="text-[13px] font-semibold">{cur.label}</p>
-        <p className="mt-0.5 text-xs leading-[18px] text-muted">{cur.note}</p>
-        <div className="pt-3"><AreaChart values={series} labels={days.map((d) => d.label)} titles={days.map((d) => d.title ?? d.label)} gran={gran} name={cur.label} unit={on === "rate" ? "%" : ""} color={TONE[on].c} /></div>
-        {cur.delta !== null && <p className="mt-2 text-xs text-muted">{changeLine}.</p>}
+      <section className="flex min-w-0 flex-col gap-2 rounded-[20px] border border-line bg-surface p-4">
+        <p className="text-xs font-semibold leading-[15px] text-[#535862]">{cur.label}</p>
+        <AreaChart values={series} labels={days.map((d) => d.label)} titles={days.map((d) => d.title ?? d.label)} gran={gran} name={cur.label} unit={on === "rate" ? "%" : ""} color={TONE[on].c} />
       </section>
     </div>
     <section className="hidden min-w-0 rounded-[20px] border border-line bg-surface md:block">
@@ -125,7 +120,7 @@ function AreaChart({ values, labels, titles, gran = "day", name, unit, color }: 
   return (
     <div>
       <div ref={ref} {...bind} className="relative cursor-crosshair select-none rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
-        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-[180px] w-full md:h-[220px]" role="img"
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-[136px] w-full md:h-[220px]" role="img"
           aria-label={`${name} per ${gran}: ${values.map((v, i) => `${titles?.[i] ?? labels[i]} ${fmtNumber(v)}${unit}`).join(", ")}`}>
           <defs>
             <linearGradient id={gid} x1="0" x2="0" y1="0" y2="1">

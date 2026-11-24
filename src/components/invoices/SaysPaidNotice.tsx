@@ -14,7 +14,7 @@ export interface SaysPaid { id: string; number: string; client: string; amount: 
 export function SaysPaidNotice({ rows, demo, back }: { rows: SaysPaid[]; demo?: boolean; back?: string }) {
   if (rows.length === 0) return null;
   return (
-    <section role="status" className="mb-4 overflow-hidden rounded-2xl border border-ok bg-ok-soft">
+    <section role="status" className="overflow-hidden rounded-2xl border border-ok bg-ok-soft">
       <p className="flex items-center gap-2 px-4 pt-3.5 text-[13px] font-semibold text-ok-ink md:px-5">
         <BellRing size={15} />
         {rows.length === 1 ? "Someone says they have paid you" : `${rows.length} people say they have paid you`}

@@ -88,7 +88,7 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, e
     // the list is one card (Figma F2): a header with the title, search and Select,
     // the filter tabs in one line, then the rows
     <section className="flex min-w-0 flex-col rounded-[20px] border border-line bg-surface">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 px-4 py-3.5 md:px-5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 px-4 py-3.5 md:gap-x-2.5 md:px-[18px] md:pb-3 md:pt-4">
         {selecting && picked.size > 0 ? (
           // choosing several: the header turns into what you can do with them (computer)
           <div className="hidden min-w-0 flex-1 items-center gap-1.5 md:flex">
@@ -105,18 +105,18 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, e
         <label className="relative order-last w-full sm:order-none sm:w-[240px]">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or number" aria-label="Search invoices"
-            className="h-11 w-full rounded-xl border border-line bg-surface pl-9 pr-3 text-[13px] placeholder:text-muted focus:border-ink md:h-9" />
+            className="h-11 w-full rounded-xl border border-line bg-surface pl-9 pr-3 text-[13px] placeholder:text-muted focus:border-ink md:h-[34px] md:rounded-full" />
         </label>
         <button type="button" onClick={() => (selecting ? stopSelecting() : setSelecting(true))} aria-pressed={selecting}
-            className={cx("hit inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-semibold", selecting ? "border-ink bg-ink text-white" : "border-line bg-surface hover:bg-app")}>
+            className={cx("hit inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[13px] font-semibold md:h-[34px] md:gap-[7px] md:rounded-full md:pl-3 md:pr-3.5", selecting ? "border-ink bg-ink text-white" : "border-line bg-surface hover:bg-app")}>
             {selecting ? <><X size={14} /> Done</> : <><CheckSquare size={14} /> Select</>}
           </button>
       </div>
       {/* the filters: one line, swipe on a phone */}
-      <div className="swipe-row gap-1.5 border-t border-line px-4 py-2.5 md:px-5">
+      <div className="swipe-row gap-1.5 border-t border-line px-4 py-2.5 md:gap-2 md:border-t-0 md:px-[18px] md:pb-3.5 md:pt-0">
         {FILTERS.filter(([f]) => f !== "cancelled" || count(f) > 0).map(([f, label]) => (
           <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f}
-            className={cx("hit inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px]", filter === f ? "bg-ink text-white" : "text-muted hover:bg-app hover:text-ink")}>
+            className={cx("hit inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] md:h-[34px] md:px-3.5", filter === f ? "bg-ink text-white" : "text-muted hover:bg-app hover:text-ink")}>
             <span className="font-semibold">{label}</span><span className={filter === f ? "text-white/70" : "text-muted"}>{count(f)}</span>
           </button>
         ))}
@@ -142,7 +142,7 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, e
         ))}
         <ul>
           {shown.map((r, i) => (
-            <li key={r.id} className={cx("group relative has-[[aria-expanded=true]]:z-30 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-3.5 row-tap lg:min-h-16 lg:px-[18px] lg:py-[15px]", COLS, "border-t border-line")}>
+            <li key={r.id} className={cx("group relative has-[[aria-expanded=true]]:z-30 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-3.5 row-tap lg:min-h-16 lg:px-[18px] lg:py-3.5", COLS, "border-t border-line")}>
               {selecting
                 ? <button type="button" onClick={() => toggle(r.id)} aria-pressed={picked.has(r.id)} aria-label={`Select ${r.number}`} className="absolute inset-0" />
                 : <Link href={r.href} aria-label={`Open ${r.number}`} className="absolute inset-0" />}

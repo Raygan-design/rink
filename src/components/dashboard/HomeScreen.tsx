@@ -93,8 +93,8 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
   const tileLink = (label: string) => ({
     "Page views": { href: `${base}/analytics?show=views`, more: "Page views: how many times your page was opened. See them by day, where from and who" },
     "Card taps": { href: `${base}/analytics?show=taps`, more: "Card taps: taps on the cards on your page. One visit can have several. See which cards and where from" },
-    "Money in this month": { href: inv, more: "See every invoice and payment" },
-    "Waiting to be paid": { href: inv, more: "See which invoices are waiting or late" },
+    "Money in this month": { href: `${inv}/analytics`, more: "See your invoice numbers" },
+    "Waiting to be paid": { href: `${inv}/analytics`, more: "See who still owes you" },
   } as Record<string, { href: string; more: string } | undefined>)[label];
   const first = d.first;
   return (
