@@ -13,8 +13,8 @@ import { cx } from "@/lib/utils";
 type Feat = [string, boolean?];
 const PLANS: { name: string; yearly: number; monthly: number; lead?: string; hot?: boolean; features: Feat[]; cta: string }[] = [
   { name: "Free", yearly: 0, monthly: 0, cta: "Start free", features: [["Unlimited links and tiles"], ["List, Bento and Featured layouts"], ["Themes, fonts and card pictures"], ["YouTube and Spotify players"], ["Short links, 1,000 tracked clicks a month"], ["3 bio links, 1 Smart page rule"], ["7-day analytics, QR code"], ["Invoices"], ["“Made with Rink” footer"]] },
-  { name: "Starter", yearly: 35, monthly: 45, lead: "Everything in Free, plus:", cta: "Coming soon", features: [["10,000 tracked clicks a month"], ["10 bio links, 3 Smart rules"], ["30-day analytics"], ["Password and expiry on short links"], ["Schedule tiles", true]] },
-  { name: "Pro", yearly: 70, monthly: 85, lead: "Everything in Starter, plus:", hot: true, cta: "Coming soon", features: [["Remove the footer", true], ["Your own domain", true], ["100,000 tracked clicks"], ["Unlimited bio links and Smart rules"], ["12-month analytics + CSV", true], ["Email sign-up block", true]] },
+  { name: "Starter", yearly: 35, monthly: 45, lead: "Everything in Free, plus:", cta: "Coming soon", features: [["10,000 tracked clicks a month"], ["10 bio links, 3 Smart rules"], ["30-day analytics + CSV download"], ["Password and expiry on short links"], ["Schedule tiles", true]] },
+  { name: "Pro", yearly: 70, monthly: 85, lead: "Everything in Starter, plus:", hot: true, cta: "Coming soon", features: [["Remove the footer", true], ["Your own domain", true], ["100,000 tracked clicks"], ["Unlimited bio links and Smart rules"], ["12-month analytics"], ["Email sign-up block", true]] },
   { name: "Studio", yearly: 175, monthly: 200, lead: "Everything in Pro, plus:", cta: "Coming soon", features: [["5 pages for clients", true], ["Team seats", true], ["Unlimited tracked clicks"], ["All-time analytics"], ["Priority support on WhatsApp"]] },
 ];
 const cedi = (n: number) => `GH₵${Math.round(n).toLocaleString("en-US")}`;

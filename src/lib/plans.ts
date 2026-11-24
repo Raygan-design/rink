@@ -28,7 +28,7 @@ export const PLANS: Plan[] = [
   {
     key: "starter", name: "Starter", yearly: 35, monthly: 45, lead: "Everything in Free, plus",
     features: [
-      { t: "10,000 tracked clicks a month" }, { t: "10 bio links · 3 Smart page rules" }, { t: "30-day analytics" },
+      { t: "10,000 tracked clicks a month" }, { t: "10 bio links · 3 Smart page rules" }, { t: "30-day analytics + CSV download" },
       { t: "Password and expiry on short links" }, { t: "Schedule tiles", soon: true },
     ],
   },
@@ -36,7 +36,7 @@ export const PLANS: Plan[] = [
     key: "pro", name: "Pro", yearly: 70, monthly: 85, hot: true, lead: "Everything in Starter, plus",
     features: [
       { t: "Remove the footer", soon: true }, { t: "Your own domain", soon: true }, { t: "100,000 tracked clicks a month" },
-      { t: "Unlimited bio links and Smart rules" }, { t: "12-month analytics + CSV", soon: true },
+      { t: "Unlimited bio links and Smart rules" }, { t: "12-month analytics" },
       { t: "Email sign-up block", soon: true }, { t: "Upload your own fonts", soon: true },
     ],
   },
