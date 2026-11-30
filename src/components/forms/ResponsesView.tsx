@@ -60,6 +60,12 @@ export function ResponsesView(p: ResponsesProps) {
   return p.view === "summary" ? <SummaryView {...p} /> : <InboxView {...p} />;
 }
 
+/** One strip above both views, so the Answers / Summary switch never moves when you change tabs. */
+const tabBand = (here: string, view: "inbox" | "summary", hideOnPhone?: boolean) => (
+  <div className={cx("border-b border-line bg-surface px-4 py-3 md:px-7", hideOnPhone ? "hidden md:block" : "block")}>
+    <div className="max-w-[360px]">{subTabs(here, view, true)}</div>
+  </div>
+);
 const subTabs = (here: string, view: "inbox" | "summary", full?: boolean) => (
   <div role="tablist" className={cx("flex gap-0.5 rounded-xl bg-subtle p-1", full ? "w-full" : "w-fit")}>
     {([["inbox", "Answers"], ["summary", "Summary"]] as const).map(([k, label]) => (
@@ -122,7 +128,6 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
 
   const head = (
     <div className={cx("flex flex-col bg-surface md:w-[500px] md:shrink-0 md:border-r md:border-line", mobileOpen ? "hidden md:flex" : "flex")}>
-      <div className="px-4 pb-0 pt-3.5 md:px-[18px]">{subTabs(here, view, true)}</div>
       {picking && picked.size > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5 px-4 pb-3 pt-4 md:px-[18px]">
           <span className="mr-auto text-[15px] font-semibold">{picked.size} picked</span>
@@ -207,7 +212,9 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
   );
 
   return (
-    <div className="flex min-h-[calc(100dvh-112px)] flex-col md:min-h-[calc(100dvh-64px)] md:flex-row">
+    <div className="flex min-h-[calc(100dvh-112px)] flex-col md:min-h-[calc(100dvh-64px)]">
+     {tabBand(here, view, mobileOpen)}
+     <div className="flex flex-1 flex-col md:flex-row">
       {err && <p role="alert" className="m-4 rounded-xl bg-[#FEF3F2] p-3 text-sm font-medium text-danger md:hidden">{err}</p>}
       {head}
       {pane}
@@ -225,6 +232,7 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
           </div>
         </div>
       )}
+     </div>
     </div>
   );
 }
@@ -342,8 +350,8 @@ function SummaryView({ form, rows, days, view, base, csv, demo, tz = "UTC" }: Re
 
   return (
     <div className="bg-subtle">
+      {tabBand(here, view)}
       <div className="mx-auto flex max-w-[1240px] flex-col gap-4 px-4 pb-10 pt-3.5 md:px-7 md:pt-[22px]">
-        <div>{subTabs(here, view)}</div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
           <div className="min-w-0 flex-1"><h2 className="font-display text-xl font-bold leading-[26px]">Summary</h2><p className="text-[13px] leading-4 text-muted">{plural(total, "answer")} · last 30 days</p></div>
           <span className="hidden items-center gap-2 md:flex">
