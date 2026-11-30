@@ -40,15 +40,15 @@ export function vibeTheme(key: string): Theme {
 export interface UseCase { key: string; label: string; desc: string; layout: Layout; ideas: string[] }
 
 export const USE_CASES: UseCase[] = [
-  { key: "musician", label: "Musician", desc: "Release countdown, streaming, tips", layout: "bento", ideas: ["Spotify", "YouTube", "Apple Music"] },
-  { key: "creator", label: "Podcaster / YouTuber", desc: "Latest episode, subscribe, sponsors", layout: "bento", ideas: ["YouTube", "Spotify", "Newsletter"] },
-  { key: "visual", label: "Photographer / Designer", desc: "Gallery, booking, price list", layout: "bento", ideas: ["Portfolio", "Instagram", "Book a shoot"] },
-  { key: "coach", label: "Coach / Consultant", desc: "Book a call, testimonials", layout: "featured", ideas: ["Book a call", "Free guide", "LinkedIn"] },
-  { key: "business", label: "Small business", desc: "Catalog, WhatsApp orders, hours", layout: "bento", ideas: ["Shop", "WhatsApp", "Instagram"] },
-  { key: "event", label: "Event / Promoter", desc: "RSVP, tickets, countdown", layout: "featured", ideas: ["Tickets", "RSVP", "Line-up"] },
+  { key: "musician", label: "Musician", desc: "Release countdown, streaming, tips", layout: "list", ideas: ["Spotify", "YouTube", "Apple Music"] },
+  { key: "creator", label: "Podcaster / YouTuber", desc: "Latest episode, subscribe, sponsors", layout: "list", ideas: ["YouTube", "Spotify", "Newsletter"] },
+  { key: "visual", label: "Photographer / Designer", desc: "Gallery, booking, price list", layout: "list", ideas: ["Portfolio", "Instagram", "Book a shoot"] },
+  { key: "coach", label: "Coach / Consultant", desc: "Book a call, testimonials", layout: "list", ideas: ["Book a call", "Free guide", "LinkedIn"] },
+  { key: "business", label: "Small business", desc: "Catalog, WhatsApp orders, hours", layout: "list", ideas: ["Shop", "WhatsApp", "Instagram"] },
+  { key: "event", label: "Event / Promoter", desc: "RSVP, tickets, countdown", layout: "list", ideas: ["Tickets", "RSVP", "Line-up"] },
   { key: "community", label: "Church / Community", desc: "Livestream, giving, events", layout: "list", ideas: ["Watch live", "Give", "Events"] },
   { key: "student", label: "Student / Job seeker", desc: "CV, portfolio, contact", layout: "list", ideas: ["CV", "Portfolio", "LinkedIn"] },
-  { key: "other", label: "Something else", desc: "Start blank and build", layout: "bento", ideas: ["Website", "Instagram", "Contact"] },
+  { key: "other", label: "Something else", desc: "Start blank and build", layout: "list", ideas: ["Website", "Instagram", "Contact"] },
 ];
 
 export interface Platform { key: string; label: string; tag: string; color: string; abbr: string }

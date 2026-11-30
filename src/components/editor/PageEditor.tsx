@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import Link from "next/link";
 import {
   AlignLeft, ArrowDown, ArrowUp, Camera, Check, ChevronLeft, ChevronRight, Clock, Copy, ExternalLink, Eye, EyeOff, GripVertical, Heart, Hourglass, Move,
-  ChevronDown, Image as ImageIcon, Link2, Loader2, Lock, MapPin, MessageCircle, Music, Play, Plus, Redo2, RefreshCw, Share2, Trash2, Type, Undo2, X,
+  ChevronDown, ClipboardList, Image as ImageIcon, Link2, Loader2, Lock, MapPin, MessageCircle, Music, Play, Plus, Redo2, RefreshCw, Share2, Trash2, Type, Undo2, X,
 } from "lucide-react";
 import {
   addBlock, addLink, deleteBlock, duplicateBlock, loadSitePreview, reorderBlocks, restoreBlock, saveDesign, saveProfile, saveSocials, updateBlock, uploadAvatar, uploadBlockImage,
@@ -43,6 +43,7 @@ interface PageState {
   socials: Social[];
 }
 
+export interface FormChoice { id: string; title: string; slug: string; status: "open" | "closed" }
 type Status = "idle" | "saving" | "saved" | "error";
 type Mode = "content" | "design" | "smart";
 type Track = <T extends { ok: boolean }>(p: Promise<T>) => Promise<T>;
@@ -50,7 +51,7 @@ interface Toast { id: number; text: string; action?: { label: string; run: () =>
 
 const KIND_ICON: Record<BlockKind, React.ComponentType<{ size?: number }>> = {
   link: Link2, heading: Type, note: AlignLeft, now: Clock, countdown: Hourglass, whatsapp: MessageCircle,
-  tip: Heart, map: MapPin, video: Play, music: Music, photo: ImageIcon,
+  tip: Heart, map: MapPin, video: Play, music: Music, photo: ImageIcon, form: ClipboardList,
 };
 
 /** The crop shape that matches a card: tall cards tall, wide cards wide. */
@@ -68,12 +69,11 @@ const favicon = (url: string) => `https://www.google.com/s2/favicons?domain=${ho
 
 const titleOf = (b: BlockRow) => b.data.title || b.link?.title || b.data.text || BLOCK_KIND_LABEL[b.kind];
 
-/** What a card is, in a few words: "Wide · Picture card". */
-function metaOf(b: BlockRow, layout: Layout) {
+/** What a card is, in a few words: "Picture card". */
+function metaOf(b: BlockRow) {
   if (!b.visible) return "Hidden";
-  const size = layout === "bento" ? ({ s: "Small", w: "Wide", t: "Tall", l: "Large", full: "Wide" } as const)[b.size] : null;
   const look = (LOOKS[b.kind] ?? []).find((l) => l.value === b.data.look)?.label;
-  return [size, look ?? BLOCK_KIND_LABEL[b.kind]].filter(Boolean).join(" · ");
+  return look ?? BLOCK_KIND_LABEL[b.kind];
 }
 
 function CardIcon({ b, size = 28 }: { b: BlockRow; size?: number }) {
@@ -89,8 +89,12 @@ function CardIcon({ b, size = 28 }: { b: BlockRow; size?: number }) {
 }
 
 export function PageEditor({
-  initialPage, initialBlocks, welcome, initialMode = "content", initialRules = [], suggestion = null, ruleCap = null, barEnd, backHref = "/dashboard/page", initialAdd,
+  initialPage, initialBlocks, welcome, initialMode = "content", initialRules = [], suggestion = null, ruleCap = null, barEnd, backHref = "/dashboard/page", initialAdd, forms = [], initialAddForm,
 }: {
+  /** the owner's forms, for the Form card */
+  forms?: FormChoice[];
+  /** a form to add as a card as soon as the editor opens (from the form's Share tab) */
+  initialAddForm?: string;
   /** phones: where the ‹ in the top bar goes (the Page tab) */
   backHref?: string;
   /** a link to add as soon as the editor opens (pasted on the Page or Home screen) */
@@ -194,7 +198,7 @@ export function PageEditor({
     pageRef.current = next;
     setPage(next);
     if (kind === "profile") later("profile", () => track(saveProfile({ display_name: pageRef.current.display_name, bio: pageRef.current.bio })), 700);
-    else later("design", () => track(saveDesign({ layout: pageRef.current.layout, theme: pageRef.current.theme })), 350);
+    else later("design", () => track(saveDesign({ theme: pageRef.current.theme })), 350);
   };
   const setSocials = (socials: Social[]) => {
     const before = pageRef.current.socials;
@@ -518,6 +522,13 @@ export function PageEditor({
   // a link pasted on the Page or Home screen: add it and open its settings
   const addedFromUrl = useRef(false);
   useEffect(() => {
+    if (initialAddForm && !addedFromUrl.current) {
+      addedFromUrl.current = true;
+      try { window.history.replaceState(null, "", window.location.pathname); } catch { /* ignore */ }
+      const f = forms.find((x) => x.id === initialAddForm);
+      if (f) pickerApi.addBlock("form", { form_id: f.id, title: f.title }).then((err) => { if (err) say(err); });
+      return;
+    }
     if (!initialAdd || addedFromUrl.current) return;
     addedFromUrl.current = true;
     try { window.history.replaceState(null, "", window.location.pathname); } catch { /* ignore */ }
@@ -641,9 +652,9 @@ export function PageEditor({
 
   const cardInspector = sel && (
     <CardInspector
-      key={sel.id} block={sel} layout={page.layout} index={selIndex} count={blocks.length}
+      key={sel.id} block={sel} index={selIndex} count={blocks.length}
       onBack={() => setSelected(null)} onPatch={(p) => patchBlock(sel.id, p)} onDelete={() => removeBlock(sel.id)}
-      onDuplicate={() => duplicate(sel.id)} track={track} finding={finding === sel.id} onFind={() => findPreview(sel.id, true)}
+      forms={forms} onDuplicate={() => duplicate(sel.id)} track={track} finding={finding === sel.id} onFind={() => findPreview(sel.id, true)}
       onSmart={() => { setSelected(null); setMode("smart"); setTool("smart"); setSnap("half"); }}
       onMakeIcon={(() => {
         const dest = sel.kind === "link" ? sel.link?.destination ?? "" : "";
@@ -683,12 +694,14 @@ export function PageEditor({
 
   const smartPanel = <SmartPanel rules={rules} onRules={changeRules} blocks={blocks} suggestion={suggestion} cap={ruleCap} theme={page.theme} />;
   const smartView = mode === "smart" ? previewFor(rules, visitor, blocks) : null;
+  // Form cards show the form they open (it can change in the card's settings, so it is looked up here each time)
+  const attach = (list: BlockRow[]) => list.map((b) => (b.kind === "form" ? { ...b, form: forms.find((f) => f.id === b.data.form_id) ?? null } : b));
 
-  const designPanel = <DesignPanel page={page} onLayout={(l) => patchPage({ layout: l }, "design")} onTheme={patchTheme} track={track} />;
+  const designPanel = <DesignPanel page={page} onTheme={patchTheme} track={track} />;
 
   const sheetHalf: Record<ToolKey, number> = { theme: 360, header: 460, background: 400, font: 380, buttons: 440, colours: 420, smart: 460 };
   const toolDef = TOOLS.find((t) => t.key === tool);
-  const toolPanel = (only: string[]) => <DesignPanel page={page} onLayout={(l) => patchPage({ layout: l }, "design")} onTheme={patchTheme} track={track} only={only} />;
+  const toolPanel = (only: string[]) => <DesignPanel page={page} onTheme={patchTheme} track={track} only={only} />;
   const toolBody: Record<Exclude<ToolKey, "smart">, string[]> = {
     theme: ["Themes"], header: ["Header", "Profile picture", "Alignment", "Icons under your name"], background: ["Background"],
     font: ["Font"], buttons: ["Cards", "Corners"], colours: ["Fine-tune colours"],
@@ -696,7 +709,7 @@ export function PageEditor({
   return (
     // phones: the editor fills the screen (no tab bar): the page above, a bar or panel below. Computer: as before.
     <div className="fixed inset-0 z-40 flex flex-col bg-surface md:relative md:inset-auto md:z-auto md:h-dvh">
-      <AddPicker open={picking} onClose={closePicker} api={pickerApi} />
+      <AddPicker open={picking} onClose={closePicker} api={pickerApi} forms={forms} />
 
       {/* top bar */}
       <header className="z-30 flex shrink-0 items-center gap-1 border-b border-line bg-surface py-1.5 pl-1.5 pr-3 md:gap-2 md:px-6 md:py-3 lg:h-16 lg:gap-3 lg:py-0">
@@ -762,8 +775,8 @@ export function PageEditor({
               {/* the page is laid out at real phone width (390) and shrunk to fit the 340 frame, as in Figma B1 */}
               <div ref={pageRoot} className="edit-canvas block h-[847px] w-[390px] overflow-y-auto overscroll-contain rounded-[43px] [scrollbar-width:none] [zoom:0.8308] [&::-webkit-scrollbar]:hidden" onClick={(e) => e.stopPropagation()}>
                 {smartView
-                  ? <PublicPage page={page} blocks={smartView.blocks} greeting={smartView.greeting} greetingStyle={smartView.greetingStyle} preview />
-                  : <PublicPage page={page} blocks={blocks} preview edit={edit} />}
+                  ? <PublicPage page={page} blocks={attach(smartView.blocks)} greeting={smartView.greeting} greetingStyle={smartView.greetingStyle} preview />
+                  : <PublicPage page={page} blocks={attach(blocks)} preview edit={edit} />}
               </div>
             </div>
            </div>
@@ -1000,7 +1013,7 @@ function PagePanel({
                   <CardIcon b={b} />
                   <span className="min-w-0 flex-1">
                     <span className={cx("block truncate text-[13px] font-semibold", !b.visible && "text-muted")}>{titleOf(b)}</span>
-                    <span className={cx("block truncate text-xs", b.visible ? "text-muted" : "font-semibold text-[#FF5A36]")}>{metaOf(b, page.layout)}</span>
+                    <span className={cx("block truncate text-xs", b.visible ? "text-muted" : "font-semibold text-[#FF5A36]")}>{metaOf(b)}</span>
                   </span>
                 </button>
                 <button type="button" aria-label={b.visible ? "Hide card" : "Show card"} onClick={() => onToggle(b.id, !b.visible)} className="rounded-lg p-1.5 text-muted hover:bg-app hover:text-ink">
@@ -1031,9 +1044,10 @@ const HINT: Partial<Record<BlockKind, string>> = {
 
 /** A card is selected: its settings in three tabs. */
 function CardInspector({
-  block: b, layout, index, count, onBack, onPatch, onDelete, onDuplicate, track, finding, onFind, onSmart, onMakeIcon,
+  block: b, index, count, onBack, onPatch, onDelete, onDuplicate, track, finding, onFind, onSmart, onMakeIcon, forms,
 }: {
-  block: BlockRow; layout: Layout; index: number; count: number; onBack: () => void; onPatch: (p: BlockPatch) => void; onDelete: () => void; onDuplicate: () => void;
+  forms: FormChoice[];
+  block: BlockRow; index: number; count: number; onBack: () => void; onPatch: (p: BlockPatch) => void; onDelete: () => void; onDuplicate: () => void;
   track: Track; finding: boolean; onFind: () => Promise<"found" | "none" | "error">; onSmart: () => void;
   /** a link to Instagram, TikTok and so on: move it under the name as an icon */
   onMakeIcon?: { platform: string; run: () => void };
@@ -1075,6 +1089,16 @@ function CardInspector({
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold">Link</span>
                 <input value={b.link?.destination ?? ""} onChange={(e) => onPatch({ url: e.target.value })} placeholder="https://…" inputMode="url" className={inputCls} />
+              </label>
+            )}
+            {b.kind === "form" && (
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-semibold">Which form</span>
+                <select value={b.data.form_id ?? ""} onChange={(e) => { const f = forms.find((x) => x.id === e.target.value); onPatch({ data: { form_id: e.target.value, ...(f && !b.data.title ? { title: f.title } : {}) } }); }} className={inputCls}>
+                  {!b.data.form_id && <option value="">Choose a form</option>}
+                  {forms.map((f) => <option key={f.id} value={f.id}>{f.title}{f.status === "closed" ? " (closed)" : ""}</option>)}
+                </select>
+                <Link href={b.data.form_id ? `/dashboard/forms/${b.data.form_id}` : "/dashboard/forms/new"} className="mt-1.5 inline-block text-xs font-semibold text-accent hover:underline">{b.data.form_id ? "Edit this form" : "Make a new form"}</Link>
               </label>
             )}
             {restFields.map((f) => (
@@ -1122,7 +1146,7 @@ function CardInspector({
             <p className="text-xs text-muted">Changes save on their own. Deleting can be undone.</p>
           </>
         )}
-        {tab === "style" && hasStyle && <StylePanel block={b} layout={layout} onPatch={onPatch} track={track} finding={finding} onFind={onFind} />}
+        {tab === "style" && hasStyle && <StylePanel block={b} onPatch={onPatch} track={track} finding={finding} onFind={onFind} />}
         {tab === "visibility" && (
           <>
             <div className="flex items-center gap-3 rounded-2xl border border-line p-4">
@@ -1198,7 +1222,7 @@ function Swatches({ label, value, options, onPick }: { label: string; value?: st
   );
 }
 
-function StylePanel({ block: b, layout, onPatch, track, finding = false, onFind }: { block: BlockRow; layout: Layout; onPatch: (p: BlockPatch) => void; track: <T extends { ok: boolean }>(p: Promise<T>) => Promise<T>; finding?: boolean; onFind?: () => Promise<"found" | "none" | "error"> }) {
+function StylePanel({ block: b, onPatch, track, finding = false, onFind }: { block: BlockRow; onPatch: (p: BlockPatch) => void; track: <T extends { ok: boolean }>(p: Promise<T>) => Promise<T>; finding?: boolean; onFind?: () => Promise<"found" | "none" | "error"> }) {
   const [uploading, setUploading] = useState(false);
   const [findNote, setFindNote] = useState("");
   const [cropDialog, crop] = useCrop();
@@ -1222,10 +1246,10 @@ function StylePanel({ block: b, layout, onPatch, track, finding = false, onFind 
   // not only cards added with "Add video".
   const canEmbed = ["video", "music", "link"].includes(b.kind) && !!embedFor(target);
   const looks = (LOOKS[b.kind] ?? []).filter((l) => l.value !== "player" || canEmbed);
-  // Unset follows the layout: slim rows in a list, big tiles in bento.
+  // Unset is the slim row.
   const auto = (b.kind === "video" || b.kind === "music") && canEmbed ? "player"
     : b.kind === "photo" ? "wide" : b.kind === "note" ? "quote"
-    : layout === "bento" ? "card" : "classic";
+    : "classic";
   const current = b.data.look || auto;
   const bg = b.data.bg, fg = b.data.fg;
   if (b.kind === "heading") return <HeadingStyle b={b} onPatch={onPatch} />;
@@ -1540,12 +1564,11 @@ const SubLabel = ({ children }: { children: ReactNode }) => <p className="mb-2 m
 const OnlySections = createContext<string[] | null>(null);
 
 function DesignPanel({
-  page, onLayout, onTheme, track, only,
-}: { page: PageState; onLayout: (l: Layout) => void; onTheme: (t: Partial<Theme>) => void; track: Track; only?: string[] }) {
+  page, onTheme, track, only,
+}: { page: PageState; onTheme: (t: Partial<Theme>) => void; track: Track; only?: string[] }) {
   const t = page.theme;
   const [busyBg, setBusyBg] = useState(false);
   const [cropDialog, crop] = useCrop();
-  void onLayout;
   const mode = t.bgMode ?? "solid";
   const nameAlign = t.headerAlign ?? ((t.header ?? "row") === "stacked" ? "centre" : "left");
   const iconAlign = t.iconAlign ?? (nameAlign === "centre" ? "centre" : "left");

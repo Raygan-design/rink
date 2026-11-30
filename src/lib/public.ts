@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { withForms } from "@/lib/form-data";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import type { BlockRow, PageRow } from "@/lib/types";
 
@@ -12,5 +13,5 @@ export const loadPublicPage = cache(async (username: string) => {
   const { data: blocks } = await admin
     .from("blocks").select("*, link:links(slug,destination,title)")
     .eq("page_id", page.id).eq("visible", true).order("position");
-  return { page: page as PageRow, blocks: (blocks ?? []) as unknown as BlockRow[] };
+  return { page: page as PageRow, blocks: await withForms(admin, (blocks ?? []) as unknown as BlockRow[]) };
 });

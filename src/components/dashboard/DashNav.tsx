@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Check, ChevronUp, Copy, Home, Link2, LogOut, MessageSquare, ReceiptText, Settings, Smartphone } from "lucide-react";
+import { BarChart3, Check, ChevronUp, ClipboardList, Copy, Grid2x2, Home, Link2, LogOut, MessageSquare, ReceiptText, Settings, Smartphone } from "lucide-react";
 import { FeedbackDialog } from "@/components/FeedbackDialog";
 import { LogOutDialog } from "@/components/LogOutDialog";
 import { Logo } from "@/components/Logo";
@@ -11,7 +11,7 @@ import { ShareModal } from "@/components/editor/extras";
 import { cx } from "@/lib/utils";
 
 /**
- * The six places, as in the Figma sidebar. Smart page lives inside Page; bio
+ * The places, as in the Figma sidebar (Forms sits after Invoices). Smart page lives inside Page; bio
  * links inside Links; clients inside Invoices.
  */
 const NAV = [
@@ -21,6 +21,7 @@ const NAV = [
   // (the phone bar has no room for the long names, so it says "Insights" and "Shortener")
   { href: "/dashboard/analytics", label: "Link insights", short: "Insights", icon: BarChart3, also: [] as string[] },
   { href: "/dashboard/invoices", label: "Invoices", icon: ReceiptText, also: [] as string[] },
+  { href: "/dashboard/forms", label: "Forms", icon: ClipboardList, also: [] as string[] },
   { href: "/dashboard/links", label: "Link shortener", short: "Shortener", icon: Link2, also: ["/dashboard/bio-links"] },
   { href: "/dashboard/settings", label: "Settings", icon: Settings, also: [] as string[] },
 ];
@@ -29,17 +30,18 @@ const NAV = [
 const DEMO_BASE = "/demo/dash";
 const toDemo = (href: string) => href.replace(/^\/dashboard/, DEMO_BASE);
 
+const hit = (path: string, href: string) => path === href || path.startsWith(href + "/");
+
 function useActive(demo: boolean) {
   const path = usePathname();
-  const hit = (href: string) => path === href || path.startsWith(href + "/");
   return (n: (typeof NAV)[number]) => {
     const href = demo ? toDemo(n.href) : n.href;
     const also = demo ? n.also.map(toDemo) : n.also;
     // one short link's own page (/analytics/<id>) belongs to the Link shortener, not to Link insights
     const ownPage = /\/analytics\/[^/]+$/.test(path);
-    if (n.href === "/dashboard/analytics") return !ownPage && hit(href);
+    if (n.href === "/dashboard/analytics") return !ownPage && hit(path, href);
     if (n.href === "/dashboard/links" && ownPage) return true;
-    return n.exact ? path === href : hit(href) || also.some(hit);
+    return n.exact ? path === href : hit(path, href) || also.some((a) => hit(path, a));
   };
 }
 
@@ -77,7 +79,7 @@ export function Sidebar({ pageUrl, display, user, counts = {}, demo = false }: {
               className={cx("flex h-9 items-center gap-2.5 rounded-[10px] px-2.5 text-sm", on ? "bg-subtle font-semibold text-ink" : "font-medium text-muted hover:bg-app hover:text-ink")}>
               <n.icon size={18} strokeWidth={on ? 2.1 : 1.8} /> {n.label}
               {count > 0 && (
-                <span aria-label={`${count} needing a look`} className="ml-auto grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ok px-1.5 text-xs font-bold text-white">{count}</span>
+                <span aria-label={`${count} needing a look`} className={cx("ml-auto grid h-[18px] min-w-[18px] place-items-center rounded-full px-1.5 text-xs font-bold text-white", n.href === "/dashboard/forms" ? "bg-accent" : "bg-ok")}>{count}</span>
               )}
             </Link>
           );
@@ -155,9 +157,16 @@ export function TabBar({ counts = {}, demo = false }: { counts?: NavCounts; demo
   // the tab you tap lights up straight away, before its screen has loaded
   const [tapped, setTapped] = useState<{ href: string; from: string } | null>(null);
   const tappedHref = tapped && tapped.from === path ? tapped.href : null;
-  // on a phone the Page tab opens the Page screen (your page, share, quick add); Edit page goes on from there
-  const tabs = NAV.filter((n) => n.href !== "/dashboard/settings")
-    .map((n) => (n.href === "/dashboard/editor" ? { ...n, href: "/dashboard/page", also: [...n.also, "/dashboard/editor"] } : n));
+  // On a phone: Home, Page, Invoices, Forms and More. Link insights, Link shortener and Settings live under More.
+  // The Page tab opens the Page screen (your page, share, quick add); Edit page goes on from there.
+  const byHref = (h: string) => NAV.find((n) => n.href === h)!;
+  const tabs = [
+    byHref("/dashboard"),
+    { ...byHref("/dashboard/editor"), href: "/dashboard/page", also: ["/dashboard/smart", "/dashboard/editor"] },
+    byHref("/dashboard/invoices"),
+    byHref("/dashboard/forms"),
+    { href: "/dashboard/more", label: "More", icon: Grid2x2, also: ["/dashboard/analytics", "/dashboard/links", "/dashboard/bio-links", "/dashboard/settings"], exact: false as boolean | undefined },
+  ];
   // tell bars that sit on top of this one (the page editor's) how tall it is
   const bar = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -172,19 +181,25 @@ export function TabBar({ counts = {}, demo = false }: { counts?: NavCounts; demo
   // the invoice editor fills the screen on a phone and has its own bar at the bottom
   // the page editor fills the screen too, with its own bar and panels
   if (/\/invoices\/[^/]+\/edit$/.test(path) || /\/editor$/.test(path)) return null;
+  // the form builder has its own tabs at the top, and the room it needs at the bottom is the bar's
+  const isOn = (n: (typeof tabs)[number]) => {
+    const href = demo ? toDemo(n.href) : n.href;
+    if (n.href === "/dashboard/more") return hit(path, href) || n.also.some((a) => hit(path, demo ? toDemo(a) : a));
+    return active(n as (typeof NAV)[number]);
+  };
   return (
     <nav ref={bar} aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface px-2 pb-[max(env(safe-area-inset-bottom),24px)] pt-2 md:hidden">
       {tabs.map((n) => {
         const href = demo ? toDemo(n.href) : n.href;
-        const on = tappedHref ? tappedHref === href : active(n);
+        const on = tappedHref ? tappedHref === href : isOn(n);
         return (
           <Link key={n.href} href={href} aria-current={on ? "page" : undefined} onClick={() => setTapped({ href, from: path })}
             className={cx("flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-xs", on ? "font-semibold text-ink" : "font-medium text-muted")}>
             <span className="relative">
               <n.icon size={24} strokeWidth={on ? 2.1 : 1.8} />
-              {(counts[n.href] ?? 0) > 0 && <i aria-hidden className="absolute -right-1.5 -top-0.5 block h-2.5 w-2.5 rounded-full border-2 border-surface bg-ok" />}
+              {(counts[n.href] ?? 0) > 0 && <i aria-hidden className={cx("absolute -right-1.5 -top-0.5 block h-2.5 w-2.5 rounded-full border-2 border-surface", n.href === "/dashboard/forms" ? "bg-accent" : "bg-ok")} />}
             </span>
-            {"short" in n ? n.short : n.label}
+            {"short" in n && n.short ? n.short : n.label}
           </Link>
         );
       })}

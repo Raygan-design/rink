@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { MeButton } from "@/components/dashboard/MeButton";
 import { Notifications } from "@/components/dashboard/Notifications";
 import { PageEditor } from "@/components/editor/PageEditor";
+import { formChoices, withForms } from "@/lib/form-data";
 import { requirePage } from "@/lib/session";
 import { loadEvents } from "@/lib/queries";
 import { getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
@@ -10,8 +11,8 @@ import type { BlockRow } from "@/lib/types";
 
 export const metadata = { title: "Page" };
 
-export default async function PageEditorRoute({ searchParams }: { searchParams: Promise<{ welcome?: string; mode?: string; add?: string }> }) {
-  const { welcome, mode, add } = await searchParams;
+export default async function PageEditorRoute({ searchParams }: { searchParams: Promise<{ welcome?: string; mode?: string; add?: string; addform?: string }> }) {
+  const { welcome, mode, add, addform } = await searchParams;
   const { supabase, page, user } = await requirePage();
   const { data } = await supabase
     .from("blocks")
@@ -24,12 +25,13 @@ export default async function PageEditorRoute({ searchParams }: { searchParams: 
   const perLink = new Map<string, number>();
   for (const r of week ?? []) perLink.set(r.link_id as string, (perLink.get(r.link_id as string) ?? 0) + 1);
 
-  const blocks = ((data ?? []) as unknown as (BlockRow & { link: { slug: string; destination: string; title: string; clicks?: { count: number }[] } | null })[]).map((b) => ({
+  const forms = await formChoices(supabase);
+  const blocks = await withForms(supabase, ((data ?? []) as unknown as (BlockRow & { link: { slug: string; destination: string; title: string; clicks?: { count: number }[] } | null })[]).map((b) => ({
     ...b,
     link: b.link ? { slug: b.link.slug, destination: b.link.destination, title: b.link.title } : null,
     clicks: b.link?.clicks?.[0]?.count ?? 0,
     week: b.link_id ? perLink.get(b.link_id) ?? 0 : 0,
-  })) as BlockRow[];
+  })) as BlockRow[]);
 
   // Smart tab: plan limit and a "most visitors come from…" idea.
   const [plan, { views }] = await Promise.all([getPlan(supabase, user.id), loadEvents(supabase, 30)]);
@@ -46,6 +48,8 @@ export default async function PageEditorRoute({ searchParams }: { searchParams: 
       ruleCap={PLAN_LIMITS[plan].smartRules}
       welcome={Boolean(welcome)}
       initialAdd={add && add.length < 2000 ? add : undefined}
+      forms={forms}
+      initialAddForm={addform && forms.some((f) => f.id === addform) ? addform : undefined}
       initialMode={mode === "design" || mode === "smart" ? mode : "content"}
       initialBlocks={blocks}
       initialPage={{

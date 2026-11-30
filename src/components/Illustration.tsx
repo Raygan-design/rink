@@ -5,7 +5,7 @@ import { cx } from "@/lib/utils";
  * Resize them proportionally: pass a width or height class, never both.
  */
 const SIZE = {
-  invoice: [240, 176], links: [240, 176], "live-clicks": [160, 120], clients: [160, 120], insights: [160, 120],
+  invoice: [240, 176], form: [240, 176], links: [240, 176], "live-clicks": [160, 120], clients: [160, 120], insights: [160, 120],
 } as const;
 
 export function Illustration({ name, className }: { name: keyof typeof SIZE; className?: string }) {

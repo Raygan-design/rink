@@ -6,7 +6,7 @@ import { BRAND, RESERVED_USERNAMES } from "@/lib/brand";
 import { insertShortLink } from "@/lib/links";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import type { Layout, Social, Theme } from "@/lib/types";
+import type { Social, Theme } from "@/lib/types";
 import { isHttpUrl, isLinkUrl, normaliseUrl } from "@/lib/utils";
 
 const USERNAME = /^[a-z0-9_.-]{3,30}$/;
@@ -25,7 +25,8 @@ export interface OnboardingInput {
   display_name: string;
   bio: string;
   use_case: string;
-  layout: Layout;
+  /** not a choice any more: every new page is a List (an older client may still send "bento" or "featured") */
+  layout?: string;
   theme: Theme;
   links: { title: string; url: string }[];
   /** profiles shown as small icons under the name instead of cards */
@@ -41,7 +42,6 @@ export async function completeOnboarding(input: OnboardingInput): Promise<{ erro
   const username = input.username.trim().toLowerCase();
   const check = await checkUsername(username);
   if (!check.ok) return { error: check.reason ?? "Pick a different link name." };
-  if (!["list", "bento", "featured"].includes(input.layout)) return { error: "Pick a layout." };
 
   const { data: page, error } = await supabase
     .from("pages")
@@ -50,7 +50,7 @@ export async function completeOnboarding(input: OnboardingInput): Promise<{ erro
       username,
       display_name: input.display_name.trim().slice(0, 60) || username,
       bio: input.bio.trim().slice(0, 160),
-      layout: input.layout,
+      layout: "list",
       use_case: input.use_case || null,
       theme: input.theme,
       socials: (input.socials ?? []).filter((x) => isLinkUrl(x.url)).slice(0, 10),

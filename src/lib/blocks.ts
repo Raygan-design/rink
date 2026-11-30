@@ -49,9 +49,14 @@ export const FIELDS: Record<BlockKind, FieldDef[]> = {
     { key: "title", label: "Caption", placeholder: "Studio, Surulere" },
     { key: "image", label: "Photo", type: "image" },
   ],
+  // which form it opens is chosen in the editor (data.form_id); the card's words are here
+  form: [
+    { key: "title", label: "Card text", placeholder: "Book me" },
+    { key: "subtitle", label: "Short line", placeholder: "Takes a minute" },
+  ],
 };
 
-export const ADDABLE: BlockKind[] = ["note", "heading", "now", "countdown", "whatsapp", "tip", "map", "video", "music", "photo"];
+export const ADDABLE: BlockKind[] = ["note", "heading", "now", "countdown", "whatsapp", "tip", "map", "video", "music", "photo", "form"];
 
 /**
  * How wide a new card starts. "s" and "t" read as half a row, the rest as a
@@ -59,7 +64,7 @@ export const ADDABLE: BlockKind[] = ["note", "heading", "now", "countdown", "wha
  */
 export const DEFAULT_SIZE: Record<BlockKind, "s" | "w" | "t" | "l" | "full"> = {
   link: "w", heading: "full", note: "w", now: "s", countdown: "w",
-  whatsapp: "s", tip: "w", map: "w", video: "w", music: "w", photo: "t",
+  whatsapp: "s", tip: "w", map: "w", video: "w", music: "w", photo: "t", form: "w",
 };
 
 export const DEFAULT_DATA: Partial<Record<BlockKind, Record<string, string>>> = {
@@ -73,6 +78,7 @@ export const DEFAULT_DATA: Partial<Record<BlockKind, Record<string, string>>> = 
   video: { title: "Watch" },
   music: { title: "Listen" },
   photo: { title: "" },
+  form: { title: "", subtitle: "" },
 };
 
 const KNOWN: [RegExp, string][] = [
@@ -101,6 +107,7 @@ export interface LookDef { value: string; label: string; hint: string }
 export const LOOKS: Partial<Record<BlockKind, LookDef[]>> = {
   link: [{ value: "player", label: "Video player", hint: "Plays right on your page" }, { value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Big picture, title below" }, { value: "bold", label: "Colour block", hint: "Solid colour, big text" }],
   whatsapp: [{ value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Big picture, title below" }, { value: "bold", label: "Colour block", hint: "Solid colour, big text" }],
+  form: [{ value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Big card, title below" }, { value: "bold", label: "Colour block", hint: "Solid colour, big text" }],
   tip: [{ value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Big picture, title below" }, { value: "bold", label: "Colour block", hint: "Solid colour, big text" }],
   map: [{ value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Big picture, title below" }, { value: "bold", label: "Colour block", hint: "Solid colour, big text" }],
   video: [{ value: "player", label: "Video player", hint: "Plays right on your page" }, { value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Thumbnail, title below" }],

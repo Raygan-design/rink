@@ -75,7 +75,7 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
   const [peek, setPeek] = useState(false);
   const [bio, setBio] = useState("");
   const [vibe, setVibe] = useState("soft"); // one of FIRST_LOOKS
-  const [layout] = useState<Layout>("list"); // more layouts are coming
+  const [layout] = useState<Layout>("list"); // there is one layout
   const [picked, setPicked] = useState<string[]>(["instagram"]);
   const [handles, setHandles] = useState<Record<string, string>>({});
   const [asIcons, setAsIcons] = useState(false);
@@ -127,7 +127,7 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
     // blank cards until there is something to show (Figma E1)
     const src = cards.length ? cards : [{ title: "\u00a0", url: "" }, { title: "\u00a0", url: "" }, { title: "\u00a0", url: "" }];
     return src.map((c, i) => ({
-      id: `d${i}`, page_id: "draft", kind: "link" as const, size: layout === "bento" ? (i % 3 === 0 ? "w" : "s") : "w",
+      id: `d${i}`, page_id: "draft", kind: "link" as const, size: "w",
       position: i, data: { title: c.title }, link_id: null, visible: true, starts_at: null, ends_at: null,
       link: c.url ? { slug: "", destination: c.url, title: c.title } : null,
     }));
@@ -329,7 +329,6 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
               className={cx("inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-[15px] font-semibold text-white disabled:opacity-60 sm:flex-none sm:py-3", last ? "bg-accent" : "bg-ink")}>
               {last ? (pending ? <><Loader2 size={16} className="animate-spin" /> Publishing…</> : <><Sparkles size={16} /> Finish and go live</>) : <><ChevronRight size={16} /> Continue</>}
             </button>
-            {last && <span className="hidden text-[13px] text-muted sm:inline">Layout: List · more layouts coming soon</span>}
             {step === 1 && <button type="button" onClick={() => setStep(2)} className="min-h-11 px-1 text-sm font-medium text-muted hover:text-ink">Skip for now</button>}
             <button type="button" onClick={() => setPeek(true)} className="-mb-1.5 inline-flex min-h-9 w-full items-center justify-center gap-1.5 text-[13px] font-semibold text-muted lg:hidden sm:mb-0 sm:w-auto">
               <Eye size={15} /> See my page so far

@@ -12,6 +12,7 @@ import { hostOf } from "@/lib/utils";
 import { loadPageStatsFor, loadPlaces, viewerTimeZone } from "@/lib/stats-load";
 import { resolve, todayIn } from "@/lib/range";
 import { DEFAULT_THEME, type BlockRow } from "@/lib/types";
+import { withForms } from "@/lib/form-data";
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { welcome } = await searchParams;
@@ -37,7 +38,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   ]);
   const summary = invoicing.notice ? null : summarize(invoicing.invoices, mainCurrency(invoicing.invoices, page.billing), today);
   const m = homeMoney(summary);
-  const blocks = (blockData ?? []) as unknown as BlockRow[];
+  const blocks = await withForms(supabase, (blockData ?? []) as unknown as BlockRow[]);
   const bios = (bioData ?? []) as { platform: string; label: string; tag: string }[];
   const url = pageUrl(page.username);
   const name = page.display_name || page.username;

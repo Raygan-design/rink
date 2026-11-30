@@ -1,13 +1,14 @@
 import type { Billing } from "@/lib/invoices";
 import type { SmartRule } from "@/lib/smart";
 
-export type Layout = "list" | "bento" | "featured";
+/** There is one layout, List. Older pages may still hold "bento" or "featured" in the database column (its check allows them); they all show as the list. */
+export type Layout = "list";
 export type BlockSize = "s" | "w" | "t" | "l" | "full";
 export type FontKey = "space-grotesk" | "inter" | "dm-sans" | "poppins" | "playfair" | "fraunces";
 
 export type BlockKind =
   | "link" | "heading" | "note" | "now" | "countdown"
-  | "whatsapp" | "tip" | "map" | "video" | "music" | "photo";
+  | "whatsapp" | "tip" | "map" | "video" | "music" | "photo" | "form";
 
 export type BgMode = "solid" | "gradient" | "image";
 /** How the name and picture sit at the top of a page. */
@@ -111,6 +112,8 @@ export interface BlockRow {
   starts_at: string | null;
   ends_at: string | null;
   link?: Pick<LinkRow, "slug" | "destination" | "title"> | null;
+  /** a Form card: the form it opens (looked up from data.form_id; null when that form is gone) */
+  form?: { slug: string; title: string } | null;
   /** total clicks on the block's short link (dashboard only) */
   clicks?: number;
   /** clicks in the last 7 days (dashboard only) */
@@ -132,7 +135,7 @@ export interface EventRow {
 export const BLOCK_KIND_LABEL: Record<BlockKind, string> = {
   link: "Link", heading: "Heading", note: "Note", now: "Now",
   countdown: "Countdown", whatsapp: "WhatsApp", tip: "Tip jar",
-  map: "Map", video: "Video", music: "Music", photo: "Photo",
+  map: "Map", video: "Video", music: "Music", photo: "Photo", form: "Form",
 };
 
 /**

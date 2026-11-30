@@ -3,7 +3,7 @@ import { shownStatus, todayISO, type InvoiceRow } from "@/lib/invoices";
 import { agoWords, fmtNumber, timeAgo } from "@/lib/utils";
 
 /** What kind of thing happened. Decides the little round icon (Figma D1b). */
-export type NoteTone = "paid" | "overdue" | "due" | "seen" | "milestone" | "usage" | "reported";
+export type NoteTone = "paid" | "overdue" | "due" | "seen" | "milestone" | "usage" | "reported" | "answer";
 
 /** One line in the notifications panel. Worked out from what is already in the database. */
 export interface Note {
@@ -78,6 +78,19 @@ export function invoiceNotes(invoices: InvoiceRow[], today = todayISO(), base = 
     }
   }
   return out;
+}
+
+/** A form with answers nobody has opened yet. */
+export interface FormUnread { id: string; title: string; unread: number; latest: string }
+
+/** One line per form that has new answers: "3 new answers on Waitlist". Taps open that form's answers. */
+export function formNotes(forms: FormUnread[], base = "/dashboard/forms"): Note[] {
+  return forms.filter((f) => f.unread > 0).map((f) => ({
+    id: `answers-${f.id}-${f.unread}`, tone: "answer" as const, at: f.latest,
+    title: f.unread === 1 ? `New answer on ${f.title}` : `${f.unread} new answers on ${f.title}`,
+    meta: agoWords(f.latest), href: `${base}/${f.id}/responses`,
+    action: { label: "Read", href: `${base}/${f.id}/responses`, primary: true },
+  }));
 }
 
 /** The view counts worth celebrating. */

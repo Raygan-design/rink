@@ -1,10 +1,10 @@
 import type { CSSProperties, ReactNode } from "react";
-import { ArrowUpRight, Clock, Globe, Heart, Image as ImageIcon, MapPin, MessageCircle, Music, Play } from "lucide-react";
+import { ArrowUpRight, ClipboardList, Clock, Globe, Heart, Image as ImageIcon, MapPin, MessageCircle, Music, Play } from "lucide-react";
 import { BRAND as SITE, pageUrl } from "@/lib/brand";
 import { PageTopBar } from "@/components/public/PageTopBar";
 import { FONTS } from "@/lib/font-stacks";
 import { cardFont, cardShadow, HEADING_SIZE, safeColour } from "@/lib/card-style";
-import { isHalfWidth, type BlockRow, type BlockSize, type PageRow } from "@/lib/types";
+import { isHalfWidth, type BlockRow, type PageRow } from "@/lib/types";
 import { hostOf, readableOn } from "@/lib/utils";
 import { BRAND, BrandGlyph, BrandTile, brandKeyForUrl, RealBrandIcon } from "@/components/BrandIcon";
 import { Countdown, type CountdownStyle } from "@/components/public/Countdown";
@@ -13,8 +13,6 @@ import { SmartMessage } from "@/components/public/SmartMessage";
 import type { MsgStyle } from "@/lib/smart";
 import { embedFor } from "@/lib/embeds";
 import { videoThumb } from "@/lib/thumbs";
-
-export type Variant = "bento" | "list" | "hero";
 
 interface Props {
   page: Pick<PageRow, "display_name" | "bio" | "avatar_url" | "layout" | "theme" | "username" | "socials"> & { id?: string };
@@ -70,19 +68,13 @@ function hrefFor(b: BlockRow, tag?: string, visit?: Props["visit"]): string | nu
     const text = b.data.message ? `?text=${encodeURIComponent(b.data.message)}` : "";
     return `https://wa.me/${b.data.phone.replace(/\D/g, "")}${text}`;
   }
+  // a Form card opens that form's own page, in the same tab
+  if (b.kind === "form") return b.form ? `/f/${b.form.slug}` : null;
   if (b.kind === "map" && b.data.address) {
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.data.address)}`;
   }
   return b.data.url || null;
 }
-
-export const SPAN: Record<BlockSize, string> = {
-  s: "col-span-1 row-span-1",
-  w: "col-span-2 row-span-1",
-  t: "col-span-1 row-span-2",
-  l: "col-span-2 row-span-2",
-  full: "col-span-2",
-};
 
 function remaining(iso?: string) {
   if (!iso) return null;
@@ -93,10 +85,8 @@ function remaining(iso?: string) {
   return `${String(d).padStart(2, "0")}d  ${String(h).padStart(2, "0")}h  ${String(m).padStart(2, "0")}m`;
 }
 
-export function Tile({ b, variant, page, tag, visit, preview, edit, stacked }: {
-  b: BlockRow; variant: Variant; page: Props["page"]; tag?: string; visit?: Props["visit"]; preview?: boolean; edit?: EditMode;
-  /** Featured stacks every card across the whole row, whatever its width setting */
-  stacked?: boolean;
+export function Tile({ b, page, tag, visit, preview, edit }: {
+  b: BlockRow; page: Props["page"]; tag?: string; visit?: Props["visit"]; preview?: boolean; edit?: EditMode;
 }) {
   const t = page.theme;
   const sel = edit?.selected === b.id;
@@ -123,8 +113,7 @@ export function Tile({ b, variant, page, tag, visit, preview, edit, stacked }: {
     const poster = videoThumb(b.link?.destination ?? b.data.url);
     return (
       <div className={[
-        variant === "bento" ? "col-span-2" : "",
-        variant === "list" ? (isHalfWidth(b.size) ? "col-span-1" : "col-span-2") : "",
+        isHalfWidth(b.size) ? "col-span-1" : "col-span-2",
         "relative min-w-0 max-w-full rounded-2xl", editCls,
       ].join(" ")} {...editProps}>
         {badge}{tools}
@@ -143,9 +132,8 @@ export function Tile({ b, variant, page, tag, visit, preview, edit, stacked }: {
   if (embed) {
     return (
       <div className={[
-        variant === "bento" ? "col-span-2" : "",
-        // a List page is a two-column grid too, so a player needs its span as well
-        variant === "list" ? (isHalfWidth(b.size) ? "col-span-1" : "col-span-2") : "",
+        // the page is a two-column grid, so a player needs its span too
+        isHalfWidth(b.size) ? "col-span-1" : "col-span-2",
         "relative min-w-0 max-w-full rounded-2xl", editCls,
       ].join(" ")} {...editProps}>
         {badge}{tools}
@@ -160,17 +148,16 @@ export function Tile({ b, variant, page, tag, visit, preview, edit, stacked }: {
     );
   }
   const href = hrefFor(b, tag, visit);
-  const title = b.data.title || b.link?.title || "";
+  const title = b.data.title || b.link?.title || (b.kind === "form" ? b.form?.title ?? "" : "");
   const sub = b.data.subtitle || (b.link ? hostOf(b.link.destination) : b.data.url ? hostOf(b.data.url) : "");
-  const hero = variant === "hero";
   const look = b.data.look;
-  // "classic" is the slim button row, "card" the big tile, "bold" the accent button. Unset follows the layout.
+  // "classic" is the slim button row, "card" the big tile, "bold" the accent button. Unset is the slim row.
   // A note, a tip jar, a "now" and a map say more than a title, so they never
   // shrink to the one-line row that links use.
   // A photo never shrinks to a slim row either: nothing could be seen.
   const rich = ["note", "now", "tip", "map", "photo"].includes(b.kind);
-  const compact = !rich && !hero && (look === "classic" || look === "bold" ? true : look === "card" ? false : variant === "list");
-  const half = variant === "list" && isHalfWidth(b.size);
+  const compact = !rich && look !== "card";
+  const half = isHalfWidth(b.size);
 
   let bg = t.button, fg = t.buttonText, body: ReactNode, extra: CSSProperties = {};
 
@@ -178,6 +165,10 @@ export function Tile({ b, variant, page, tag, visit, preview, edit, stacked }: {
     case "whatsapp":
       bg = "#25D366"; fg = "#14130F";
       body = <Stack icon={<MessageCircle size={22} />} title={title || "Chat on WhatsApp"} sub={sub || "Replies fast"} compact={compact} half={half} />;
+      break;
+    case "form":
+      bg = t.button; fg = t.buttonText;
+      body = <Stack icon={<ClipboardList size={22} />} title={title || "Fill in my form"} sub={sub || "Takes a minute"} compact={compact} half={half} />;
       break;
     case "tip":
       bg = `linear-gradient(150deg, color-mix(in srgb, ${t.accent} 16%, white), color-mix(in srgb, ${t.accent} 34%, white))`;
@@ -304,20 +295,16 @@ export function Tile({ b, variant, page, tag, visit, preview, edit, stacked }: {
     }
   }
   if (look === "bold" && b.kind !== "photo") { bg = t.accent; fg = readableOn(t.accent); }
-  const style: CSSProperties = { background: bg, color: fg, borderRadius: t.radius + (hero ? 8 : 0), ...extra };
+  const style: CSSProperties = { background: bg, color: fg, borderRadius: t.radius, ...extra };
   // Photo shapes (Figma "Photo card · Wide"): square and round are 1:1; wide is 16:9 across
   // the whole row and 4:3 in half a row (16:9 there would be a thin strip).
   // A shaped card never also gets a minimum height: the two together make the
   // browser widen the card to keep its shape, and it spills out of its column.
   if (b.kind === "photo") {
     const square = look === "square" || look === "round";
-    // in Bento the card's size sets its shape; only cells that are as tall as they are wide can be square
-    const canShape = variant !== "bento" || (square && (b.size === "s" || b.size === "l"));
-    if (canShape) {
-      style.aspectRatio = square ? "1 / 1" : variant === "list" && !stacked && isHalfWidth(b.size) ? "4 / 3" : "16 / 9";
-      style.minHeight = 0;
-      if (look === "round") style.borderRadius = 9999;
-    }
+    style.aspectRatio = square ? "1 / 1" : isHalfWidth(b.size) ? "4 / 3" : "16 / 9";
+    style.minHeight = 0;
+    if (look === "round") style.borderRadius = 9999;
   }
   const ownBg = safeColour(b.data.bg), ownFg = safeColour(b.data.fg);
   if (ownBg) { if (picture || b.kind === "photo") style.backgroundColor = ownBg; else style.background = ownBg; }
@@ -339,11 +326,9 @@ export function Tile({ b, variant, page, tag, visit, preview, edit, stacked }: {
     editCls,
     // min-w-0 and max-w-full: a card can never be wider than its column, whatever is inside it
     "relative block min-w-0 max-w-full overflow-hidden p-4",
-    variant === "bento" ? `${SPAN[b.size]} min-h-[148px]` : "",
-    variant === "list" ? (isHalfWidth(b.size) ? "col-span-1" : "col-span-2") : "",
+    isHalfWidth(b.size) ? "col-span-1" : "col-span-2",
     compact ? "flex flex-col justify-center py-4 text-center" : "",
-    !compact && !hero && variant === "list" ? "min-h-[132px]" : "",
-    hero ? "min-h-[220px]" : "",
+    !compact ? "min-h-[132px]" : "",
   ].join(" ");
 
   // Every card draws its own contents. Notes and "Now" keep their words in data.text,
@@ -352,7 +337,7 @@ export function Tile({ b, variant, page, tag, visit, preview, edit, stacked }: {
 
   if (edit) return <div className={cls} style={style} {...editProps}>{badge}{tools}{inner}</div>;
   if (!href || preview) return <div className={cls} style={style}>{inner}</div>;
-  return <a href={href} className={cls + " card-tap"} style={style} target="_blank" rel="noopener noreferrer">{inner}</a>;
+  return <a href={href} className={cls + " card-tap"} style={style} {...(b.kind === "form" ? {} : { target: "_blank", rel: "noopener noreferrer" })}>{inner}</a>;
 }
 
 /**
@@ -397,7 +382,7 @@ export function pageBackground(t: PageRow["theme"]) {
 export function PublicPage({ page, blocks, tag, visit, preview, greeting, greetingStyle, edit }: Props) {
   const t = page.theme;
   // the editor shows every card (hidden ones dimmed) in the order it holds them
-  const live = edit ? blocks : blocks.filter((b) => isLive(b)).sort((a, b) => a.position - b.position);
+  const live = edit ? blocks : blocks.filter((b) => isLive(b) && (preview || b.kind !== "form" || b.form)).sort((a, b) => a.position - b.position);
   const textOnBg = t.text || readableOn(t.bg);
   const initial = (page.display_name || page.username || "?").slice(0, 1).toUpperCase();
   // How the name shows at the top. Unset keeps the original: a row, round picture, left.
@@ -414,32 +399,14 @@ export function PublicPage({ page, blocks, tag, visit, preview, greeting, greeti
       {...(edit ? { "data-card": b.id, ...(edit.dragging === b.id ? { "data-dragging": "" } : {}) } : {})}>{b.data.title || b.data.text}</h2>
   );
 
-  let content: ReactNode;
-  if (page.layout === "bento") {
-    content = (
-      <div className="grid grid-cols-2 gap-2.5" style={{ gridAutoRows: "minmax(148px, auto)" }}>
-        {live.map((b) => b.kind === "heading" ? renderHeading(b) : <Tile key={b.id} b={b} variant="bento" page={page} tag={tag} visit={visit} preview={preview} edit={edit} />)}
-      </div>
-    );
-  } else if (page.layout === "featured") {
-    const first = live.find((b) => b.kind !== "heading");
-    content = (
-      <div className="flex flex-col gap-2.5">
-        {first && <Tile b={first} variant="hero" page={page} tag={tag} visit={visit} preview={preview} edit={edit} />}
-        {live.filter((b) => b !== first).map((b) => b.kind === "heading"
-          ? renderHeading(b)
-          : <Tile key={b.id} b={b} variant="list" stacked page={page} tag={tag} visit={visit} preview={preview} edit={edit} />)}
-      </div>
-    );
-  } else {
-    content = (
-      <div className="grid grid-cols-2 gap-2.5">
-        {live.map((b) => b.kind === "heading"
-          ? renderHeading(b)
-          : <Tile key={b.id} b={b} variant="list" page={page} tag={tag} visit={visit} preview={preview} edit={edit} />)}
-      </div>
-    );
-  }
+  // one layout: a two-column list where each card is full or half width (older pages saved as another layout show the same way)
+  const content: ReactNode = (
+    <div className="grid grid-cols-2 gap-2.5">
+      {live.map((b) => b.kind === "heading"
+        ? renderHeading(b)
+        : <Tile key={b.id} b={b} page={page} tag={tag} visit={visit} preview={preview} edit={edit} />)}
+    </div>
+  );
 
   const background = pageBackground(t);
   const socials = page.socials ?? [];

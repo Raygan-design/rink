@@ -1,0 +1,78 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { FORM_SELECT, missingForms, NOT_SWITCHED_ON, shapeForm, type FormRow, type ResponseRow } from "@/lib/forms";
+
+export interface FormListItem extends FormRow { answers: number; unread: number; last: string | null }
+
+/** Every form of the signed-in owner (newest first) with how many answers it has and how many are still unread. */
+export async function loadForms(supabase: SupabaseClient): Promise<{ forms: FormListItem[]; notice: string | null; error?: string }> {
+  const [f, r] = await Promise.all([
+    supabase.from("forms").select(FORM_SELECT).order("created_at", { ascending: false }),
+    supabase.from("form_responses").select("form_id,read_at,created_at").order("created_at", { ascending: false }).limit(20000),
+  ]);
+  const err = f.error?.message || r.error?.message;
+  if (err) return { forms: [], notice: missingForms(err) ? NOT_SWITCHED_ON : null, error: missingForms(err) ? undefined : err };
+  const stats = new Map<string, { answers: number; unread: number; last: string | null }>();
+  for (const x of r.data ?? []) {
+    const s = stats.get(x.form_id as string) ?? { answers: 0, unread: 0, last: null };
+    s.answers++;
+    if (!x.read_at) s.unread++;
+    if (!s.last) s.last = x.created_at as string;
+    stats.set(x.form_id as string, s);
+  }
+  return {
+    forms: (f.data ?? []).map((row) => ({ ...shapeForm(row as Record<string, unknown>), ...(stats.get(row.id as string) ?? { answers: 0, unread: 0, last: null }) })),
+    notice: null,
+  };
+}
+
+export async function loadForm(supabase: SupabaseClient, id: string): Promise<FormRow | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const { data } = await supabase.from("forms").select(FORM_SELECT).eq("id", id).maybeSingle();
+  return data ? shapeForm(data as Record<string, unknown>) : null;
+}
+
+export async function loadResponses(supabase: SupabaseClient, formId: string, limit = 2000): Promise<ResponseRow[]> {
+  const { data } = await supabase.from("form_responses").select("id,form_id,answers,read_at,created_at").eq("form_id", formId).order("created_at", { ascending: false }).limit(limit);
+  return (data ?? []) as ResponseRow[];
+}
+
+/** Unread answers across all forms, for the number beside Forms in the menu. 0 when Forms is not switched on yet. */
+export async function unreadAnswers(supabase: SupabaseClient, formId?: string): Promise<number> {
+  let q = supabase.from("form_responses").select("id", { count: "exact", head: true }).is("read_at", null);
+  if (formId) q = q.eq("form_id", formId);
+  const { count, error } = await q;
+  return error ? 0 : count ?? 0;
+}
+
+/** Each form with answers nobody has opened, and when the newest of them came in (for the bell). Empty when Forms is not switched on. */
+export async function formsWithUnread(supabase: SupabaseClient): Promise<{ id: string; title: string; unread: number; latest: string }[]> {
+  const { data, error } = await supabase.from("form_responses").select("form_id,created_at, form:forms(title)").is("read_at", null).order("created_at", { ascending: false }).limit(2000);
+  if (error || !data) return [];
+  const by = new Map<string, { id: string; title: string; unread: number; latest: string }>();
+  for (const r of data as unknown as { form_id: string; created_at: string; form: { title: string } | { title: string }[] | null }[]) {
+    const title = (Array.isArray(r.form) ? r.form[0]?.title : r.form?.title) ?? "your form";
+    const x = by.get(r.form_id) ?? { id: r.form_id, title, unread: 0, latest: r.created_at };
+    x.unread++;
+    by.set(r.form_id, x);
+  }
+  return [...by.values()];
+}
+
+/**
+ * Fills in `form` on each Form card (looked up from the card's data.form_id) so a page can show and open it.
+ * Quiet when Forms is not switched on yet: the cards just have no form, and a public page leaves them out.
+ */
+export async function withForms<B extends { kind: string; data: Record<string, string>; form?: { slug: string; title: string } | null }>(supabase: SupabaseClient, blocks: B[]): Promise<B[]> {
+  const ids = [...new Set(blocks.filter((b) => b.kind === "form" && b.data.form_id).map((b) => b.data.form_id))];
+  if (!ids.length) return blocks;
+  const { data, error } = await supabase.from("forms").select("id,slug,title").in("id", ids);
+  if (error) return blocks.map((b) => (b.kind === "form" ? { ...b, form: null } : b));
+  const by = new Map((data ?? []).map((f) => [f.id as string, { slug: f.slug as string, title: f.title as string }]));
+  return blocks.map((b) => (b.kind === "form" ? { ...b, form: by.get(b.data.form_id) ?? null } : b));
+}
+
+/** The owner's forms, short, for the card picker on the page editor. */
+export async function formChoices(supabase: SupabaseClient): Promise<{ id: string; title: string; slug: string; status: "open" | "closed" }[]> {
+  const { data, error } = await supabase.from("forms").select("id,title,slug,status").order("created_at", { ascending: false });
+  return error ? [] : ((data ?? []) as { id: string; title: string; slug: string; status: "open" | "closed" }[]);
+}

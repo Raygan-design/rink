@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlignLeft, ArrowLeft, Clock, Heart, Hourglass, Image as ImageIcon, Link2, Loader2, MapPin, MessageCircle, Music, Play, Plus, Search, Type, X,
+  AlignLeft, ArrowLeft, ClipboardList, Clock, Heart, Hourglass, Image as ImageIcon, Link2, Loader2, MapPin, MessageCircle, Music, Play, Plus, Search, Type, X,
 } from "lucide-react";
 import { BrandTile } from "@/components/BrandIcon";
 import { HandleInput } from "@/components/HandleInput";
@@ -12,7 +12,7 @@ import type { BlockKind } from "@/lib/types";
 
 const ICON: Partial<Record<BlockKind, React.ComponentType<{ size?: number }>>> = {
   link: Link2, heading: Type, note: AlignLeft, now: Clock, countdown: Hourglass, whatsapp: MessageCircle,
-  tip: Heart, map: MapPin, video: Play, music: Music, photo: ImageIcon,
+  tip: Heart, map: MapPin, video: Play, music: Music, photo: ImageIcon, form: ClipboardList,
 };
 
 interface Option {
@@ -22,6 +22,7 @@ interface Option {
   platform?: LinkPlatform; // type a handle
   kind?: BlockKind;        // a block
   needsLink?: boolean;     // video / music: ask for the link first
+  needsForm?: boolean;     // form: pick which one first
   tint?: string;           // card colour for blocks
   wide?: boolean;
 }
@@ -40,6 +41,7 @@ const QUICK = new Set(["instagram", "tiktok", "youtube", "whatsapp", "x", "spoti
 const BLOCKS: Option[] = [
   { id: "video", label: "Video", desc: "Plays right on your page", kind: "video", needsLink: true, tint: "#FFE0DC", wide: true },
   { id: "countdown", label: "Countdown", desc: "Build hype for a launch", kind: "countdown", tint: "#FFE3C7", wide: true },
+  { id: "form", label: "Form", desc: "Bookings, orders, sign-ups", kind: "form", needsForm: true, tint: "#E6EEFF", wide: true },
   { id: "music", label: "Music", desc: "Spotify, Apple, SoundCloud", kind: "music", needsLink: true, tint: "#D9F5E3" },
   { id: "whatsapp", label: "WhatsApp chat", desc: "Let people message you", kind: "whatsapp", tint: "#DDF7E8" },
   { id: "tip", label: "Tip jar", desc: "Get paid by link", kind: "tip", tint: "#FFE1EA" },
@@ -50,7 +52,7 @@ const BLOCKS: Option[] = [
   { id: "heading", label: "Heading", desc: "Split into sections", kind: "heading", tint: "#EFEBE0" },
 ];
 
-type Step = { type: "platform"; p: LinkPlatform } | { type: "embed"; kind: "video" | "music" };
+type Step = { type: "platform"; p: LinkPlatform } | { type: "embed"; kind: "video" | "music" } | { type: "form" };
 
 export interface PickerApi {
   addLink: (url: string, title: string) => Promise<string | null>; // error message or null
@@ -77,7 +79,7 @@ export async function addPasted(api: PickerApi, pasted: string): Promise<string 
   return api.addLink(buildUrl(p, v), titleFor(p, v));
 }
 
-export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; onClose: () => void; api: PickerApi; linksOnly?: boolean }) {
+export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open: boolean; onClose: () => void; api: PickerApi; linksOnly?: boolean; forms?: { id: string; title: string; slug: string; status: "open" | "closed" }[] }) {
   const [query, setQuery] = useState("");
   const [step, setStep] = useState<Step | null>(null);
   const [value, setValue] = useState("");
@@ -129,12 +131,13 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
   const choose = (o: Option) => {
     setError("");
     if (o.platform) { setStep({ type: "platform", p: o.platform }); setValue(""); return; }
+    if (o.needsForm) { setStep({ type: "form" }); return; }
     if (o.needsLink && (o.kind === "video" || o.kind === "music")) { setStep({ type: "embed", kind: o.kind }); setValue(""); return; }
     if (o.kind) run(() => api.addBlock(o.kind!));
   };
 
   const submitStep = () => {
-    if (!step || !value.trim() || busy) return;
+    if (!step || step.type === "form" || !value.trim() || busy) return;
     if (step.type === "platform") {
       const url = buildUrl(step.p, value);
       if (asIcon && api.addIcon && ICONABLE.has(step.p.key)) return run(() => api.addIcon!(step.p.key, url));
@@ -151,12 +154,30 @@ export function AddPicker({ open, onClose, api, linksOnly }: { open: boolean; on
         <div className="mb-4 flex items-center gap-2">
           {step && <button type="button" aria-label="Back" onClick={() => { setStep(null); setError(""); }} className="rounded-lg p-1.5 hover:bg-app"><ArrowLeft size={18} /></button>}
           <h2 className="flex-1 font-display text-xl font-bold">
-            {step ? (step.type === "platform" ? `Add ${step.p.label}` : step.kind === "video" ? "Add a video" : "Add music") : linksOnly ? "Add a link" : "Add to your page"}
+            {step ? (step.type === "platform" ? `Add ${step.p.label}` : step.type === "form" ? "Add a form" : step.kind === "video" ? "Add a video" : "Add music") : linksOnly ? "Add a link" : "Add to your page"}
           </h2>
           <button type="button" aria-label="Close" onClick={onClose} className="rounded-lg p-1.5 hover:bg-app"><X size={20} /></button>
         </div>
 
-        {step ? (
+        {step?.type === "form" ? (
+          <div className="space-y-2.5 pb-2">
+            <p className="text-sm text-muted">Pick the form this card opens. People fill it in on its own page.</p>
+            {forms.length === 0 && (
+              <a href="/dashboard/forms/new" className="flex min-h-14 items-center gap-3 rounded-2xl border-2 border-accent bg-accent-soft px-4 text-left text-[15px] font-semibold"><Plus size={18} /> Make your first form</a>
+            )}
+            <ul className="space-y-2">
+              {forms.map((f) => (
+                <li key={f.id}>
+                  <button type="button" disabled={busy} onClick={() => run(() => api.addBlock("form", { form_id: f.id, title: f.title }))} className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-line px-4 text-left hover:bg-app">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><ClipboardList size={17} /></span>
+                    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{f.title}</span><span className="block truncate text-xs text-muted">rinkbio.com/f/{f.slug}{f.status === "closed" ? " · closed" : ""}</span></span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {error && <p role="alert" className="text-xs font-medium text-danger">{error}</p>}
+          </div>
+        ) : step ? (
           <form onSubmit={(e) => { e.preventDefault(); submitStep(); }} className="space-y-3 pb-2">
             {/* a profile that can also be an icon (Figma B4b): the box, two pictures to pick from, then one wide button */}
             {step.type === "platform" && api.addIcon && ICONABLE.has(step.p.key) ? (

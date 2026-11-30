@@ -1,0 +1,86 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+import {
+  cleanQuestions, FILES_BUCKET, fileProblem, isEmpty, problemsFor, SLUG_OK,
+  type Answer, type FileAnswer,
+} from "@/lib/forms";
+import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
+
+export type SubmitResult =
+  | { ok: true }
+  | { ok: false; error?: string; errors?: Record<string, string>; closed?: boolean };
+
+/**
+ * A visitor sends a form. Nothing here trusts the browser: the form is read again, it must be open, every answer is
+ * checked against its question, and only answers to real questions are kept. A hidden "website" box catches simple
+ * bots. Fields: slug, answers (JSON), website (must be empty), and one file field per file question: "file:<question id>".
+ */
+export async function submitForm(formData: FormData): Promise<SubmitResult> {
+  const slug = String(formData.get("slug") ?? "");
+  if (!hasAdmin() || !SLUG_OK.test(slug)) return { ok: false, error: "This form isn’t available right now." };
+  // a bot filled the hidden box: say thanks and keep nothing
+  if (String(formData.get("website") ?? "")) return { ok: true };
+
+  const admin = createAdmin();
+  const { data: form } = await admin.from("forms").select("id,status,questions").eq("slug", slug).maybeSingle();
+  if (!form) return { ok: false, error: "This form isn’t available right now." };
+  if (form.status !== "open") return { ok: false, closed: true };
+
+  const questions = cleanQuestions(form.questions);
+  let raw: Record<string, unknown> = {};
+  try {
+    const parsed = JSON.parse(String(formData.get("answers") ?? "{}"));
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) raw = parsed as Record<string, unknown>;
+  } catch { return { ok: false, error: "Something went wrong. Please try again." }; }
+
+  const answers: Record<string, Answer> = {};
+  const toCheck: Record<string, unknown> = {};
+  const files: { id: string; file: File }[] = [];
+  for (const q of questions) {
+    if (q.type === "file") {
+      const f = formData.get(`file:${q.id}`);
+      if (f instanceof File && f.size > 0) { files.push({ id: q.id, file: f }); toCheck[q.id] = { name: f.name, path: "", size: f.size }; }
+      continue;
+    }
+    const v = raw[q.id];
+    if (typeof v === "string") toCheck[q.id] = v.trim();
+    else if (Array.isArray(v)) toCheck[q.id] = v.filter((x): x is string => typeof x === "string");
+  }
+
+  const errors = problemsFor(questions, toCheck);
+  for (const { id, file } of files) {
+    const p = fileProblem(file);
+    if (p) errors[id] = p;
+  }
+  if (Object.keys(errors).length) return { ok: false, errors };
+
+  for (const q of questions) {
+    const v = toCheck[q.id];
+    if (q.type !== "file" && !isEmpty(v)) answers[q.id] = v as Answer;
+  }
+
+  // save the files first; if the answers fail to save, take the files back out
+  const saved: string[] = [];
+  for (const { id, file } of files) {
+    const safe = file.name.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+/, "").slice(-80) || "file";
+    const path = `${form.id}/${randomUUID()}-${safe}`;
+    const { error } = await admin.storage.from(FILES_BUCKET).upload(path, file, { contentType: file.type || "application/octet-stream", upsert: false });
+    if (error) {
+      if (saved.length) await admin.storage.from(FILES_BUCKET).remove(saved);
+      return { ok: false, error: "We couldn’t save your file. Please try again." };
+    }
+    saved.push(path);
+    answers[id] = { name: file.name.slice(0, 120), path, size: file.size } satisfies FileAnswer;
+  }
+
+  if (!Object.keys(answers).length) return { ok: false, error: "Please answer at least one question." };
+
+  const { error } = await admin.from("form_responses").insert({ form_id: form.id, answers });
+  if (error) {
+    if (saved.length) await admin.storage.from(FILES_BUCKET).remove(saved);
+    if (error.message.includes("rate_limit")) return { ok: false, error: "Lots of answers are coming in at once. Please wait a moment and send again." };
+    return { ok: false, error: "We couldn’t send that. Please try again." };
+  }
+  return { ok: true };
+}

@@ -8,7 +8,7 @@ _Last updated: 2026-11-22._
 
 A link-in-bio product for creators and small businesses in Africa, at **rinkbio.com**. Four things in one:
 
-1. **A page that looks like you:** `rinkbio.com/username`, with List, Bento or Featured layouts, themes, fonts, cards, social icons, YouTube and Spotify players, countdowns.
+1. **A page that looks like you:** `rinkbio.com/username`, with one layout (List; Bento and Featured were removed on 2026-11-30, and older pages saved as those show as the list), themes, fonts, cards, social icons, YouTube and Spotify players, countdowns.
 2. **Short links that count:** `rinkbio.com/l/slug` logs country, device, source and time (no IP addresses stored). Password, end date and pause on paid plans. The landing page also makes **free short links with no account**.
 3. **Insights and Smart page:** plain-words analytics, "bio links" (a different link per place you share), and Smart rules (greet, pin or hide a card by source, country, returning visitor or date).
 4. **Invoices:** make an invoice in four steps, send the link (`rinkbio.com/i/slug`) on WhatsApp or email, tick it off when the money lands, and see what you have earned and who still owes you. Rink records payments; it never moves money.
@@ -134,7 +134,7 @@ src/lib/                              plan-limits, plans, currency, safe-url, si
 Local-only routes that work without Supabase (sample data with the numbers and words from the Figma frames, so the two can be compared side by side):
 - The dashboard, inside the real sidebar and top bar (`DashShell`): `/demo/dash` (Home, D1), `/demo/dash/links` (D2), `/demo/dash/bio-links` (D3), `/demo/dash/analytics` (D4), `/demo/dash/analytics/l1` (D5), `/demo/dash/settings` (D6, `?plans=1` opens the plans), `/demo/dash/editor` (B1, `?mode=design` or `?mode=smart`).
 - Invoicing: `/demo/dash/invoices` (`?empty=1` for F1), `/demo/dash/invoices/clients`, `/demo/dash/invoices/inv11` (one invoice, `?record=1` opens Mark as paid), `/demo/dash/invoices/inv13/edit` (`?step=1..4`), `/demo/i?id=inv11` (what the client sees).
-- `/demo/onboarding`, `/demo/list|bento|featured`.
+- `/demo/onboarding`, `/demo/list`.
 
 `/i/example` is a real, public sample invoice ("Look at an example" on the first Invoices screen).
 
@@ -252,3 +252,18 @@ Still open: (a) show "last opened" and device/country on the invoice (the `last_
 
 ## Insights stays for links; Invoices has its own tabs (2026-11-24, owner's decision)
 Sidebar order is Home, Page, **Link insights**, Invoices, Link shortener, Settings (phone tab bar says "Insights"). Link insights covers the page and short links only. **Invoices has three tabs: Invoices | Clients | Analytics.** Analytics (`/dashboard/invoices/analytics`, same `InvoicesScreen` with `view="analytics"`) holds the period bar, four number tiles, money charts, Who still owes you and the Get paid faster tip; the Invoices tab is now just the list (with notices and period bar). Each product keeps its own analytics in its own tab; a later all-in-one view may come. Forms will follow the same pattern. The combined "Insights · flow" Figma idea was dropped (archived).
+
+## Parked ideas for Link insights (2026-11-24, owner said hold)
+- **New vs returning visitors:** the daily visitor id changes every day on purpose, so returning can't be worked out from it. Plan if built: record whether the browser already had the `rink_seen` cookie when a view is saved (one yes/no column + `record_view` change, migration 0017+ numbering continues after 0017), then show a "New vs returning" panel. Approximate (cookies cleared, new phone = new), pages only (short links redirect straight away), history starts the day it ships.
+- **Short links overview** (all short links together: totals, ranked links, same breakdowns, period, filters, CSV): preferred home is a tab in Link shortener (Links | Analytics, like Invoices); needs a new database function that adds up clicks over all of an owner's links, a Figma design first, and a migration.
+- Smaller: world map for visitors, thumbnails on Top cards, "last opened" and device/country on an invoice (the `last_seen_at` column is saved but not shown).
+
+## Forms (built 2026-11-30, Figma section "G · Forms (V3)") — needs migration 0018
+**Owner: run `supabase/migrations/0018_forms.sql`** in the Supabase SQL editor (safe to run once; it adds `forms` and `form_responses`, lets a `form` card sit on the page, and creates the private `form-files` storage bucket). Until then Forms shows "Forms aren't switched on yet" and the rest of the app is unaffected (page and editor queries never touch the new tables unless a Form card exists).
+- **Menu**: Forms is after Invoices in the sidebar (orange number = answers nobody has opened). On a phone the bar is Home, Page, Invoices, Forms, More; **More** (`/dashboard/more`) holds Link insights, Link shortener and Settings.
+- **Screens**: `/dashboard/forms` (first time + list + row menu), `/new` (template then name), `/[id]` (tabs Questions, Look, Share; autosaves), `/[id]/responses` (Inbox | Summary, CSV, Google Sheets shown as "Soon"). Sample-data versions live at `/demo/dash/forms…` and `/demo/f` (local only).
+- **Public form**: `rinkbio.com/f/<name>` (`src/app/f/[slug]`), themed from the owner's page with overrides from the Look tab. `submitForm` (server action, service key) re-reads the form, checks it is open, validates every answer, saves files to the private bucket (3 MB each, photos, PDF, Word) and inserts the answer. A hidden "website" box catches bots; the database caps 30 answers a minute per form. `f`, `form`, `forms` are reserved usernames.
+- **Form card**: block kind `form` (`data.form_id`, `title`, `subtitle`); added from the Add picker or the form's Share tab (`/dashboard/editor?addform=<id>`). It opens `/f/<name>` in the same tab. The page and editor attach the form with `withForms` (src/lib/form-data.ts); a card whose form was deleted is left off the public page.
+- **Code**: question types, templates, validation, summaries in `src/lib/forms.ts` (shared by builder, public form and server); actions in `src/app/dashboard/forms/actions.ts`; components in `src/components/forms/`.
+- **Rules**: no plan limits on forms; only the CSV download follows `PLAN_LIMITS[plan].csvExport` (Starter and up), same as analytics. No email alerts: the bell and the number badge only. Answers are shown in full only inside the dashboard.
+- **Not built (open in Figma notes)**: one answer per person, a "closes on" date, Google Sheets, a phone version of the card's Style tab, a Forms card on Home.

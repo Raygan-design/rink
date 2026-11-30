@@ -40,7 +40,7 @@ export function demoBlocks(): BlockRow[] {
 /** The phone beside sign up and log in (Figma E0): a short page with a Smart greeting. */
 export function authSample(): { page: PageRow; blocks: BlockRow[]; greeting: string } {
   n = 0;
-  const page = demoPage("bento");
+  const page = demoPage("list");
   page.socials = [...(page.socials ?? []), { platform: "spotify", url: "https://open.spotify.com" }];
   const inThree = new Date(Date.now() + 2 * 86_400_000 + 13 * 3_600_000).toISOString();
   return {

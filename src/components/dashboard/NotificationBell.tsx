@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Bell, Check, Clock, Eye, Flag, TrendingUp, TriangleAlert, Zap } from "lucide-react";
+import { Bell, Check, Clock, ClipboardList, Eye, Flag, TrendingUp, TriangleAlert, Zap } from "lucide-react";
 import { markNotificationsRead } from "@/app/dashboard/notifications-actions";
 import type { Note, NoteTone } from "@/lib/notifications";
 import { cx } from "@/lib/utils";
@@ -18,6 +18,7 @@ const TONES: Record<NoteTone, { bg: string; Icon: typeof Bell }> = {
   milestone: { bg: "bg-subtle", Icon: TrendingUp },
   reported: { bg: "bg-subtle", Icon: Flag },
   seen: { bg: "bg-subtle", Icon: Eye },
+  answer: { bg: "bg-accent-soft", Icon: ClipboardList },
 };
 
 /** How many rows show before "See all notifications". */

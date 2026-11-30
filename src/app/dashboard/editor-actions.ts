@@ -10,7 +10,7 @@ import { findSitePreview } from "@/lib/site-preview";
 import { wantsSitePreview } from "@/lib/thumbs";
 import { requirePage } from "@/lib/session";
 import { LINK_PLATFORMS } from "@/lib/platforms";
-import type { BlockKind, BlockRow, BlockSize, Layout, Social, Theme } from "@/lib/types";
+import type { BlockKind, BlockRow, BlockSize, Social, Theme } from "@/lib/types";
 import { isHttpUrl, isLinkUrl, normaliseUrl } from "@/lib/utils";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -42,12 +42,12 @@ export async function saveProfile(input: { display_name: string; bio: string }):
   return { ok: true };
 }
 
-export async function saveDesign(input: { layout: Layout; theme: Theme }): Promise<Result> {
+/** Saves the look of the page. There is one layout (List), so it is always stored as "list" (the column and its old check stay in the database). */
+export async function saveDesign(input: { theme: Theme }): Promise<Result> {
   const { supabase, page } = await requirePage();
   const t = input.theme;
   const colours = [t.bg, t.text, t.accent, t.button, t.buttonText];
   if (!colours.every((c) => HEX.test(c))) return fail("That colour isn't valid.");
-  if (!["list", "bento", "featured"].includes(input.layout)) return fail("Pick a layout.");
   if (t.bg2 && !HEX.test(t.bg2)) return fail("That colour isn't valid.");
   if (t.bgImage && !isHttpUrl(t.bgImage)) return fail("That background photo isn't valid.");
   const theme: Theme = {
@@ -68,7 +68,7 @@ export async function saveDesign(input: { layout: Layout; theme: Theme }): Promi
     bgBlur: Math.min(20, Math.max(0, Math.round(Number(t.bgBlur) || 0))) || undefined,
     bgDim: Math.min(0.7, Math.max(0, Number(t.bgDim) || 0)) || undefined,
   };
-  const { error } = await supabase.from("pages").update({ layout: input.layout, theme }).eq("id", page.id);
+  const { error } = await supabase.from("pages").update({ layout: "list", theme }).eq("id", page.id);
   if (error) return fail(error.message);
   touch();
   return { ok: true };

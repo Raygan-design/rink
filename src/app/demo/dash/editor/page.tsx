@@ -4,11 +4,11 @@ import { NotificationBell } from "@/components/dashboard/NotificationBell";
 import { demoBlocks, demoPage } from "@/lib/demo";
 import { demoNotes } from "@/lib/demo-dash";
 
-/** Local only: the editor with sample cards, for checking layouts without signing in. Saving does nothing here. */
+/** Local only: the editor with sample cards, for checking the editor without signing in. Saving does nothing here. */
 export default async function DemoEditor({ searchParams }: { searchParams: Promise<{ mode?: string; add?: string }> }) {
   if (process.env.NODE_ENV === "production") notFound();
   const { mode, add } = await searchParams;
-  const p = demoPage("bento");
+  const p = demoPage("list");
   const blocks = demoBlocks();
   return (
     <>

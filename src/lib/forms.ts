@@ -1,0 +1,337 @@
+import type { FontKey } from "@/lib/types";
+
+/**
+ * Forms (migration 0018). Everything that is not a screen lives here so the builder, the public form,
+ * the server and the answers inbox all agree: the thirteen question types, the templates, how an answer is checked,
+ * and how answers are summed up for the charts.
+ */
+
+export type QType =
+  | "short" | "long" | "email" | "phone" | "number" | "choice" | "ticks" | "dropdown"
+  | "yesno" | "rating" | "date" | "time" | "file";
+
+export interface Question {
+  id: string;
+  type: QType;
+  label: string;
+  help: string;
+  required: boolean;
+  /** for multiple choice, tick boxes and dropdown */
+  options: string[];
+}
+
+/** The picture of one question type: plain words, no jargon. */
+export const QTYPES: { type: QType; label: string; hint: string }[] = [
+  { type: "short", label: "Short answer", hint: "A word or a line" },
+  { type: "long", label: "Long answer", hint: "A few sentences" },
+  { type: "email", label: "Email", hint: "Checks it looks like an email" },
+  { type: "phone", label: "Phone number", hint: "With the country code" },
+  { type: "number", label: "Number", hint: "Quantity, budget, age" },
+  { type: "choice", label: "Multiple choice", hint: "Pick one" },
+  { type: "ticks", label: "Tick boxes", hint: "Pick any" },
+  { type: "dropdown", label: "Dropdown", hint: "Pick one from a list" },
+  { type: "yesno", label: "Yes or no", hint: "Two buttons" },
+  { type: "rating", label: "Rating", hint: "1 to 5 stars" },
+  { type: "date", label: "Date", hint: "Pick a day" },
+  { type: "time", label: "Time", hint: "Pick a time" },
+  { type: "file", label: "File upload", hint: "A photo or a document" },
+];
+export const QTYPE_LABEL = Object.fromEntries(QTYPES.map((t) => [t.type, t.label])) as Record<QType, string>;
+export const hasOptions = (t: QType) => t === "choice" || t === "ticks" || t === "dropdown";
+
+export const MAX_QUESTIONS = 50;
+export const MAX_OPTIONS = 30;
+/** the biggest file one answer can hold (the server takes 4 MB per submit) */
+export const MAX_FILE_BYTES = 3 * 1024 * 1024;
+export const FILE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf", "text/plain",
+  "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
+export const FILE_ACCEPT = ".png,.jpg,.jpeg,.webp,.gif,.pdf,.txt,.doc,.docx";
+export const FILES_BUCKET = "form-files";
+
+// ───────────────────────── look
+/** Only what the owner changed from the page's own look. `follow` true means the page's theme is used. */
+export interface FormLook {
+  follow: boolean;
+  bg?: string;
+  text?: string;
+  accent?: string;
+  button?: string;
+  buttonText?: string;
+  font?: FontKey;
+  radius?: number;
+}
+export const DEFAULT_FORM_LOOK: FormLook = { follow: true };
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const FONTS: FontKey[] = ["space-grotesk", "inter", "dm-sans", "poppins", "playfair", "fraunces"];
+
+export function cleanLook(raw: unknown): FormLook {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const out: FormLook = { follow: r.follow !== false };
+  for (const k of ["bg", "text", "accent", "button", "buttonText"] as const) {
+    if (typeof r[k] === "string" && HEX.test(r[k] as string)) out[k] = r[k] as string;
+  }
+  if (typeof r.font === "string" && (FONTS as string[]).includes(r.font)) out.font = r.font as FontKey;
+  if (typeof r.radius === "number" && r.radius >= 0 && r.radius <= 28) out.radius = Math.round(r.radius);
+  return out;
+}
+
+// ───────────────────────── rows
+export interface FormRow {
+  id: string;
+  owner: string;
+  slug: string;
+  title: string;
+  description: string;
+  status: "open" | "closed";
+  questions: Question[];
+  look: FormLook;
+  button_label: string;
+  thank_you: string;
+  closed_message: string;
+  template: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type FileAnswer = { name: string; path: string; size: number };
+export type Answer = string | string[] | FileAnswer;
+
+export interface ResponseRow {
+  id: string;
+  form_id: string;
+  answers: Record<string, Answer>;
+  read_at: string | null;
+  created_at: string;
+}
+
+export const FORM_SELECT = "id,owner,slug,title,description,status,questions,look,button_label,thank_you,closed_message,template,created_at,updated_at";
+
+export const NOT_SWITCHED_ON =
+  "Forms aren’t switched on yet. Run supabase/migrations/0018_forms.sql in the Supabase SQL editor, then refresh this page.";
+
+export const missingForms = (message: string) =>
+  /form_responses|public\.forms|relation "forms"|forms.*(does not exist|schema cache)|storage\.buckets/i.test(message);
+
+export const formUrl = (siteUrl: string, slug: string) => `${siteUrl}/f/${slug}`;
+
+// ───────────────────────── cleaning what comes in
+export const newId = () => Math.random().toString(36).slice(2, 9);
+
+export function cleanQuestions(raw: unknown): Question[] {
+  if (!Array.isArray(raw)) return [];
+  const types = new Set(QTYPES.map((t) => t.type));
+  const seen = new Set<string>();
+  const out: Question[] = [];
+  for (const x of raw.slice(0, MAX_QUESTIONS)) {
+    if (!x || typeof x !== "object") continue;
+    const q = x as Record<string, unknown>;
+    const type = q.type as QType;
+    if (!types.has(type)) continue;
+    let id = typeof q.id === "string" && /^[a-z0-9]{3,12}$/.test(q.id) ? q.id : newId();
+    if (seen.has(id)) id = newId();
+    seen.add(id);
+    const options = hasOptions(type) && Array.isArray(q.options)
+      ? q.options.filter((o): o is string => typeof o === "string").map((o) => o.trim().slice(0, 80)).filter(Boolean).slice(0, MAX_OPTIONS)
+      : [];
+    out.push({
+      id, type,
+      label: typeof q.label === "string" ? q.label.slice(0, 160) : "",
+      help: typeof q.help === "string" ? q.help.slice(0, 200) : "",
+      required: q.required === true,
+      options,
+    });
+  }
+  return out;
+}
+
+export function shapeForm(r: Record<string, unknown>): FormRow {
+  return {
+    ...(r as unknown as FormRow),
+    questions: cleanQuestions(r.questions),
+    look: cleanLook(r.look),
+  };
+}
+
+/** "Ayo's cakes!" → "ayos-cakes". The link needs 3 to 40 letters, numbers and dashes. */
+export function slugify(input: string): string {
+  const s = input.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/g, "");
+  return s;
+}
+export const SLUG_OK = /^[a-z0-9-]{3,40}$/;
+const RESERVED = new Set(["new", "api", "demo", "example"]);
+export const slugProblem = (slug: string): string | null => {
+  if (!SLUG_OK.test(slug)) return "Use 3 to 40 letters, numbers or dashes.";
+  if (/^-|-$/.test(slug)) return "A link can’t start or end with a dash.";
+  if (RESERVED.has(slug)) return "That name is taken. Try another.";
+  return null;
+};
+
+// ───────────────────────── templates
+export interface Template { key: string; name: string; blurb: string; title: string; questions: Omit<Question, "id">[] }
+
+const q = (type: QType, label: string, extra: Partial<Question> = {}): Omit<Question, "id"> =>
+  ({ type, label, help: "", required: false, options: [], ...extra });
+
+export const TEMPLATES: Template[] = [
+  {
+    key: "contact", name: "Contact", blurb: "Name, email and a message.", title: "Contact me",
+    questions: [q("short", "Your name", { required: true }), q("email", "Your email", { required: true }), q("long", "How can I help?", { required: true })],
+  },
+  {
+    key: "waitlist", name: "Waitlist", blurb: "Collect names for something that is coming.", title: "Join the waitlist",
+    questions: [q("short", "Your name", { required: true }), q("email", "Your email", { required: true }), q("phone", "WhatsApp number"),
+      q("choice", "How did you hear about this?", { options: ["Instagram", "TikTok", "A friend", "Somewhere else"] })],
+  },
+  {
+    key: "order", name: "Order request", blurb: "Take orders before you have a shop.", title: "Order request",
+    questions: [q("short", "Your name", { required: true }), q("phone", "Phone number", { required: true }),
+      q("dropdown", "What would you like?", { required: true, options: ["Option one", "Option two", "Option three"] }),
+      q("number", "How many?", { required: true }), q("date", "When do you need it?"), q("long", "Anything else we should know?")],
+  },
+  {
+    key: "booking", name: "Booking request", blurb: "Let people ask for a day and time.", title: "Book me",
+    questions: [q("short", "Your name", { required: true }), q("phone", "Phone number", { required: true }),
+      q("choice", "What do you need?", { required: true, options: ["A call", "A session", "A quote"] }),
+      q("date", "Day you prefer", { required: true }), q("time", "Time you prefer"), q("long", "Tell me a little more")],
+  },
+  {
+    key: "feedback", name: "Feedback survey", blurb: "Ask people what they think.", title: "Tell us what you think",
+    questions: [q("rating", "How was it?", { required: true }), q("yesno", "Would you recommend it to a friend?"),
+      q("ticks", "What did you like?", { options: ["The price", "The quality", "The speed", "The people"] }), q("long", "Anything we can do better?")],
+  },
+  { key: "blank", name: "Blank", blurb: "Start from nothing.", title: "Untitled form", questions: [q("short", "Your name", { required: true })] },
+];
+export const templateByKey = (k: string) => TEMPLATES.find((t) => t.key === k) ?? TEMPLATES[TEMPLATES.length - 1];
+
+export function questionsFromTemplate(key: string): Question[] {
+  return templateByKey(key).questions.map((x) => ({ ...x, id: newId() }));
+}
+
+// ───────────────────────── checking an answer (on the phone, and again on the server)
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PHONE = /^\+?[0-9][0-9\s().-]{5,18}$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export const isEmpty = (a: unknown) =>
+  a === undefined || a === null || a === "" || (Array.isArray(a) && a.length === 0);
+
+/** Returns a plain-words problem, or null when the answer is fine. `file` answers are checked where the file is handled. */
+export function problemWith(q: Question, a: unknown): string | null {
+  if (isEmpty(a)) return q.required ? "Please answer this." : null;
+  switch (q.type) {
+    case "short": return typeof a === "string" && a.length > 200 ? "That is too long. Use 200 letters or fewer." : null;
+    case "long": return typeof a === "string" && a.length > 3000 ? "That is too long. Use 3,000 letters or fewer." : null;
+    case "email": return typeof a === "string" && EMAIL.test(a.trim()) && a.length <= 120 ? null : "Enter an email like name@example.com.";
+    case "phone": return typeof a === "string" && PHONE.test(a.trim()) ? null : "Enter a phone number, with the country code if you can.";
+    case "number": return typeof a === "string" && a.trim() !== "" && Number.isFinite(Number(a)) && Math.abs(Number(a)) < 1e12 ? null : "Enter a number.";
+    case "choice": case "dropdown": return typeof a === "string" && q.options.includes(a) ? null : "Pick one of the choices.";
+    case "ticks": return Array.isArray(a) && a.every((x) => typeof x === "string" && q.options.includes(x)) ? null : "Pick from the choices.";
+    case "yesno": return a === "Yes" || a === "No" ? null : "Pick yes or no.";
+    case "rating": return typeof a === "string" && /^[1-5]$/.test(a) ? null : "Pick a rating from 1 to 5.";
+    case "date": return typeof a === "string" && DAY.test(a) && !Number.isNaN(Date.parse(a)) ? null : "Pick a date.";
+    case "time": return typeof a === "string" && CLOCK.test(a) ? null : "Pick a time.";
+    case "file": return typeof a === "object" && a !== null && !Array.isArray(a) ? null : "Add a file.";
+  }
+}
+
+export function problemsFor(questions: Question[], answers: Record<string, unknown>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const x of questions) {
+    const p = problemWith(x, answers[x.id]);
+    if (p) out[x.id] = p;
+  }
+  return out;
+}
+
+export function fileProblem(file: { size: number; type: string; name: string }): string | null {
+  if (file.size > MAX_FILE_BYTES) return "That file is bigger than 3 MB. Choose a smaller one.";
+  if (file.size === 0) return "That file is empty.";
+  if (!FILE_TYPES.includes(file.type) && !/\.(png|jpe?g|webp|gif|pdf|txt|docx?)$/i.test(file.name)) return "Add a photo, a PDF or a Word document.";
+  return null;
+}
+
+// ───────────────────────── showing an answer
+export function answerText(a: Answer | undefined): string {
+  if (a === undefined || a === null) return "";
+  if (Array.isArray(a)) return a.join(", ");
+  if (typeof a === "object") return a.name;
+  return String(a);
+}
+
+export const prettyDay = (iso: string) => {
+  if (!DAY.test(iso)) return iso;
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+};
+export const prettyTime = (t: string) => {
+  const m = /^(\d{2}):(\d{2})$/.exec(t);
+  if (!m) return t;
+  const h = Number(m[1]);
+  return `${h % 12 || 12}:${m[2]} ${h < 12 ? "am" : "pm"}`;
+};
+
+/** How an answer reads on screen: dates and times in words, the rest as typed. */
+export function shownAnswer(q: Question, a: Answer | undefined): string {
+  const t = answerText(a);
+  if (!t) return "";
+  if (q.type === "date") return prettyDay(t);
+  if (q.type === "time") return prettyTime(t);
+  if (q.type === "rating") return `${t} out of 5`;
+  return t;
+}
+
+/** The line shown for a response in the inbox: its first answered question. */
+export function headline(questions: Question[], r: ResponseRow): { title: string; sub: string } {
+  const answered = questions.filter((x) => !isEmpty(r.answers[x.id]) && x.type !== "file");
+  const first = answered[0];
+  const second = answered[1];
+  return {
+    title: first ? shownAnswer(first, r.answers[first.id]) || "New answer" : "New answer",
+    sub: second ? shownAnswer(second, r.answers[second.id]) : "",
+  };
+}
+
+// ───────────────────────── the summary charts
+export type Summary =
+  | { id: string; label: string; type: QType; kind: "bars"; total: number; bars: { label: string; count: number }[] }
+  | { id: string; label: string; type: QType; kind: "rating"; total: number; average: number; bars: { label: string; count: number }[] }
+  | { id: string; label: string; type: QType; kind: "number"; total: number; average: number; min: number; max: number }
+  | { id: string; label: string; type: QType; kind: "text"; total: number; latest: string[] };
+
+export function summarise(questions: Question[], rows: ResponseRow[]): Summary[] {
+  const out: Summary[] = [];
+  for (const x of questions) {
+    const given = rows.map((r) => r.answers[x.id]).filter((a) => !isEmpty(a));
+    const base = { id: x.id, label: x.label || "Untitled question", type: x.type, total: given.length };
+    if (x.type === "yesno" || hasOptions(x.type)) {
+      const labels = x.type === "yesno" ? ["Yes", "No"] : x.options;
+      const tally = new Map(labels.map((l) => [l, 0]));
+      for (const a of given) for (const v of Array.isArray(a) ? a : [a]) if (typeof v === "string" && tally.has(v)) tally.set(v, (tally.get(v) ?? 0) + 1);
+      out.push({ ...base, kind: "bars", bars: labels.map((l) => ({ label: l, count: tally.get(l) ?? 0 })) });
+    } else if (x.type === "rating") {
+      const nums = given.map((a) => Number(a)).filter((n) => n >= 1 && n <= 5);
+      const bars = [5, 4, 3, 2, 1].map((n) => ({ label: `${n} ${n === 1 ? "star" : "stars"}`, count: nums.filter((v) => v === n).length }));
+      out.push({ ...base, kind: "rating", average: nums.length ? nums.reduce((s, n) => s + n, 0) / nums.length : 0, bars });
+    } else if (x.type === "number") {
+      const nums = given.map((a) => Number(a)).filter((n) => Number.isFinite(n));
+      out.push({ ...base, kind: "number", average: nums.length ? nums.reduce((s, n) => s + n, 0) / nums.length : 0, min: nums.length ? Math.min(...nums) : 0, max: nums.length ? Math.max(...nums) : 0 });
+    } else {
+      out.push({ ...base, kind: "text", latest: given.slice(0, 3).map((a) => shownAnswer(x, a as Answer)) });
+    }
+  }
+  return out;
+}
+
+/** Answers per day for the last `days` days (oldest first), in the viewer's day. */
+export function perDay(rows: ResponseRow[], days: number, today: string): { day: string; count: number }[] {
+  const list: { day: string; count: number }[] = [];
+  const t = new Date(`${today}T12:00:00Z`).getTime();
+  for (let i = days - 1; i >= 0; i--) list.push({ day: new Date(t - i * 86_400_000).toISOString().slice(0, 10), count: 0 });
+  const at = new Map(list.map((d, i) => [d.day, i]));
+  for (const r of rows) {
+    const i = at.get(r.created_at.slice(0, 10));
+    if (i !== undefined) list[i].count++;
+  }
+  return list;
+}

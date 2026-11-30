@@ -21,6 +21,8 @@ export const DONE: Record<string, (n: number) => string> = {
   "link-on": () => "Link switched on",
   "link-off": () => "Link switched off",
   "link-deleted": () => "Link deleted",
+  "form-deleted": () => "Form deleted",
+  "form-copied": () => "Copied as a new form",
   "place-added": () => "Place added",
   "place-removed": () => "Place removed",
 };

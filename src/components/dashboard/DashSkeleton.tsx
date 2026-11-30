@@ -7,7 +7,7 @@ import { cx } from "@/lib/utils";
  * same places as the real ones. The real screen replaces it when it's ready.
  * The sidebar and the tab bar stay as they are, with the tapped item already on.
  */
-export type SkeletonKind = "home" | "list" | "links" | "invoices" | "clients" | "detail" | "editor" | "settings" | "insights" | "linkdata";
+export type SkeletonKind = "home" | "list" | "links" | "invoices" | "clients" | "detail" | "editor" | "settings" | "insights" | "linkdata" | "forms";
 
 const bar = "rounded-md bg-[#F2F4F7]";
 const card = "rounded-[20px] border border-line bg-surface";
@@ -185,6 +185,7 @@ export function DashSkeleton({ title, kind = "list", tabs, action, back }: { tit
             <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"><Block h={292} /><Block h={292} className="hidden md:flex" /></div>
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3"><Block h={300} /><Block h={300} /><Block h={300} className="md:col-span-2 lg:col-span-1" /></div>
           </>}
+          {kind === "forms" && <Rows n={5} />}
           {kind === "list" && <>
             <Tiles />
             <Chips search />

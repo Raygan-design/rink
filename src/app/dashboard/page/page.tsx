@@ -5,6 +5,7 @@ import { homeData } from "@/lib/home-data";
 import { getPlan, PLAN_LIMITS, PLAN_NAME } from "@/lib/plan-limits";
 import { themeName } from "@/lib/presets";
 import { loadEvents } from "@/lib/queries";
+import { withForms } from "@/lib/form-data";
 import { requirePage } from "@/lib/session";
 import type { BlockRow } from "@/lib/types";
 
@@ -18,7 +19,7 @@ export default async function PageLandingRoute() {
     supabase.from("blocks").select("*, link:links(slug,destination,title)").eq("page_id", page.id).order("position"),
     getPlan(supabase, user.id),
   ]);
-  const blocks = (blockData ?? []) as unknown as BlockRow[];
+  const blocks = await withForms(supabase, (blockData ?? []) as unknown as BlockRow[]);
   const url = pageUrl(page.username);
   const d = homeData({
     allViews, allClicks, blocks, bios: [], url, cap: PLAN_LIMITS[plan].clicks, used: 0, planName: PLAN_NAME[plan],
