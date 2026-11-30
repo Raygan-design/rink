@@ -4,6 +4,7 @@ import { cache } from "react";
 import { FormFill } from "@/components/forms/FormFill";
 import { BRAND } from "@/lib/brand";
 import { FORM_SELECT, shapeForm, SLUG_OK } from "@/lib/forms";
+import { getPlan } from "@/lib/plan-limits";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { createClient, hasSupabase } from "@/lib/supabase/server";
 import type { Theme } from "@/lib/types";
@@ -20,7 +21,8 @@ const load = cache(async (slug: string) => {
   const { data: page } = await admin.from("pages").select("username,display_name,avatar_url,theme").eq("owner", form.owner).maybeSingle();
   if (!page) return null;
   const { count } = form.max_answers ? await admin.from("form_responses").select("id", { count: "exact", head: true }).eq("form_id", form.id) : { count: 0 };
-  return { form, page, answers: count ?? 0 };
+  const plan = await getPlan(admin, form.owner);
+  return { form, page, answers: count ?? 0, plan };
 });
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -44,7 +46,7 @@ export default async function PublicForm({ params, searchParams }: { params: Pro
   const [{ slug }, { preview }] = await Promise.all([params, searchParams]);
   const found = await load(slug);
   if (!found) notFound();
-  const { form, page, answers } = found;
+  const { form, page, answers, plan } = found;
   let owner = false;
   if (preview === "1" && hasSupabase()) {
     const { data } = await (await createClient()).auth.getUser();
@@ -58,7 +60,7 @@ export default async function PublicForm({ params, searchParams }: { params: Pro
       preview={owner}
       theme={page.theme as Theme}
       owner={{ name: page.display_name || page.username, username: page.username, avatar: page.avatar_url }}
-      form={{ title: form.title, description: form.description, questions: form.questions, status: taking || owner ? "open" : "closed", look: form.look, button_label: form.button_label, thank_you: form.thank_you, closed_message: form.closed_message }}
+      form={{ title: form.title, description: form.description, questions: form.questions, status: taking || owner ? "open" : "closed", look: plan === "free" ? { ...form.look, credit: true } : form.look, button_label: form.button_label, thank_you: form.thank_you, closed_message: form.closed_message }}
     />
   );
 }

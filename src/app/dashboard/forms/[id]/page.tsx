@@ -3,6 +3,7 @@ import { FormEditor } from "@/components/forms/FormEditor";
 import { FormPage } from "@/components/forms/FormTabs";
 import { BRAND } from "@/lib/brand";
 import { loadForm, unreadAnswers } from "@/lib/form-data";
+import { getPlan } from "@/lib/plan-limits";
 import { requirePage } from "@/lib/session";
 import type { Theme } from "@/lib/types";
 
@@ -10,11 +11,12 @@ export const metadata = { title: "Form" };
 
 export default async function FormBuilder({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const [{ id }, { tab }] = await Promise.all([params, searchParams]);
-  const { supabase, page } = await requirePage();
+  const { supabase, page, user } = await requirePage();
   const form = await loadForm(supabase, id);
   if (!form) notFound();
   const on = tab === "look" ? "look" : tab === "share" ? "share" : "questions";
-  const [unread, onPage] = await Promise.all([
+  const [plan, unread, onPage] = await Promise.all([
+    getPlan(supabase, user.id),
     unreadAnswers(supabase, form.id),
     supabase.from("blocks").select("id").eq("kind", "form").eq("data->>form_id", form.id).limit(1),
   ]);
@@ -27,6 +29,7 @@ export default async function FormBuilder({ params, searchParams }: { params: Pr
         owner={{ name: page.display_name || page.username, username: page.username, avatar: page.avatar_url }}
         siteUrl={BRAND.siteUrl}
         onPage={(onPage.data ?? []).length > 0}
+        canHideCredit={plan !== "free"}
       />
     </FormPage>
   );

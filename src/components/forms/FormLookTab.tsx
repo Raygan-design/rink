@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Upload } from "lucide-react";
+import { Lock, Upload } from "lucide-react";
 import { Cover, FormFill, resolveLook, type FillOwner } from "@/components/forms/FormFill";
 import { useFormDraft } from "@/components/forms/FormDraft";
 import { Switch } from "@/components/forms/ui";
@@ -61,7 +61,7 @@ async function shrink(file: File): Promise<string | null> {
 }
 
 /** The Look tab (Figma G7): the form as people see it, with the choices beside it. */
-export function FormLookTab({ theme, owner }: { theme: Theme; owner: FillOwner }) {
+export function FormLookTab({ theme, owner, canHideCredit = true, billing }: { theme: Theme; owner: FillOwner; canHideCredit?: boolean; billing?: string }) {
   const { form, draft, change, slug } = useFormDraft();
   const look = draft.look;
   const L = resolveLook(theme, look);
@@ -174,7 +174,15 @@ export function FormLookTab({ theme, owner }: { theme: Theme; owner: FillOwner }
           <button type="button" onClick={() => setThanks((v) => !v)} className="w-fit text-[13px] font-semibold text-accent">{thanks ? "Back to the form" : "See the thank-you screen"}</button>
         </Section>
         <Rule />
-        <Row title="Made with Rink" sub="Small note under your form." on={L.credit} onChange={(v) => set({ credit: v })} />
+        {canHideCredit
+          ? <Row title="Made with Rink" sub="Small note under your form." on={L.credit} onChange={(v) => set({ credit: v })} />
+          : (
+            <div className="flex items-center gap-3">
+              <span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-[17px]">Made with Rink</span>
+                <span className="mt-0.5 block text-[12.5px] leading-[15px] text-muted">Small note under your form. Hide it on the Starter plan and above.</span></span>
+              <a href={billing ?? "#"} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-subtle px-3 text-xs font-semibold text-muted hover:text-ink"><Lock size={12} aria-hidden /> Starter</a>
+            </div>
+          )}
         <span hidden>{form.id}</span>
       </aside>
     </div>

@@ -12,18 +12,23 @@ export function FloatingMenu({ anchorRef, open, onClose, width = 208, children }
   anchorRef: RefObject<HTMLElement | null>; open: boolean; onClose: () => void; width?: number; children: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; maxH: number } | null>(null);
 
   useLayoutEffect(() => {
     if (!open) { setPos(null); return; }
     const place = () => {
       const a = anchorRef.current?.getBoundingClientRect();
       if (!a) return;
-      const h = box.current?.offsetHeight ?? 0;
+      const h = box.current?.scrollHeight ?? 0;
       const left = Math.max(8, Math.min(window.innerWidth - width - 8, a.right - width));
       const below = a.bottom + 6;
-      const top = below + h > window.innerHeight - 8 && a.top - 6 - h > 8 ? a.top - 6 - h : below;
-      setPos({ top, left });
+      const roomBelow = window.innerHeight - 8 - below;
+      const roomAbove = a.top - 6 - 8;
+      // open where there is room; a long menu gets its own scrollbar instead of running off the screen
+      const up = h > roomBelow && roomAbove > roomBelow;
+      const maxH = Math.max(120, up ? roomAbove : roomBelow);
+      const top = up ? a.top - 6 - Math.min(h, maxH) : below;
+      setPos({ top, left, maxH });
     };
     place();
     window.addEventListener("resize", place);
@@ -38,7 +43,7 @@ export function FloatingMenu({ anchorRef, open, onClose, width = 208, children }
       onClose();
     };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    const scroll = () => onClose();
+    const scroll = (e: Event) => { if (box.current?.contains(e.target as Node)) return; onClose(); };
     document.addEventListener("mousedown", away);
     document.addEventListener("keydown", esc);
     window.addEventListener("scroll", scroll, true);
@@ -47,8 +52,8 @@ export function FloatingMenu({ anchorRef, open, onClose, width = 208, children }
 
   if (!open || typeof document === "undefined") return null;
   return createPortal(
-    <div ref={box} role="menu" style={{ position: "fixed", top: pos?.top ?? -9999, left: pos?.left ?? -9999, width, zIndex: 60, visibility: pos ? "visible" : "hidden" }}
-      className="rounded-[14px] border border-line bg-surface p-1.5 shadow-[0_12px_32px_rgba(20,19,15,0.16)]">
+    <div ref={box} role="menu" style={{ position: "fixed", top: pos?.top ?? -9999, left: pos?.left ?? -9999, width, zIndex: 60, visibility: pos ? "visible" : "hidden", maxHeight: pos?.maxH }}
+      className="overflow-y-auto overscroll-contain rounded-[14px] border border-line bg-surface p-1.5 shadow-[0_12px_32px_rgba(20,19,15,0.16)]">
       {children}
     </div>,
     document.body,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Copy, GripVertical, Plus, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, ClipboardList, Copy, GripVertical, Plus, Trash2, X } from "lucide-react";
 import { FloatingMenu } from "@/components/FloatingMenu";
 import { useFormDraft } from "@/components/forms/FormDraft";
 import { AutoText, Switch, TYPE_GROUPS, TYPE_ICON } from "@/components/forms/ui";
@@ -140,7 +140,7 @@ export function FormQuestions() {
     <div className="mx-auto flex w-full max-w-[720px] flex-col gap-3 px-4 pb-24 pt-3.5 md:gap-3.5 md:px-0 md:pb-10 md:pt-6">
       {/* the name and the line under it */}
       <section className="relative overflow-hidden rounded-2xl border border-line bg-surface px-5 pb-5 pt-[22px] md:px-7 md:pb-6 md:pt-[26px]">
-        <span className="absolute inset-x-0 top-0 h-2" style={{ background: accentBar }} />
+        <span aria-hidden className="mb-3 grid h-9 w-9 place-items-center rounded-[10px]" style={{ background: `${accentBar}1F`, color: accentBar }}><ClipboardList size={18} strokeWidth={1.9} /></span>
         <input value={draft.title} maxLength={80} onChange={(e) => change("title", e.target.value)} aria-label="Form name" placeholder="Name your form"
           className="block w-full bg-transparent font-display text-2xl font-bold leading-[31px] md:text-[28px] md:leading-9" />
         <AutoText value={draft.description} maxLength={400} onChange={(v) => change("description", v)} aria-label="A line under the name" placeholder="Tell people what this is for"
