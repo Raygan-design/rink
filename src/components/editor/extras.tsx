@@ -9,6 +9,7 @@ import { buildUrl, detectPlatform, platformByKey } from "@/lib/platforms";
 import { useCardDrag } from "@/components/editor/useCardDrag";
 import { PlatformSelect } from "@/components/PlatformPicker";
 import { HandleInput } from "@/components/HandleInput";
+import { MAX_SOCIALS } from "@/lib/socials";
 import type { Social } from "@/lib/types";
 import { cx } from "@/lib/utils";
 
@@ -105,7 +106,7 @@ export function SocialsEditor({ socials, onChange, bare, onMakeCard, editAsk }: 
       {(adding || (!bare && socials.length === 0)) && (
         <IconForm submitLabel="Add" onCancel={() => setAdding(false)}
           onSubmit={(s) => {
-            if (socials.length >= 10) { setError("You can show up to 10 icons."); return; }
+            if (socials.length >= MAX_SOCIALS) { setError(`You can show up to ${MAX_SOCIALS} icons.`); return; }
             onChange([...socials, s]); setAdding(false); setError("");
           }} />
       )}

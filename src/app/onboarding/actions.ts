@@ -7,7 +7,8 @@ import { insertShortLink } from "@/lib/links";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { Social, Theme } from "@/lib/types";
-import { isHttpUrl, isLinkUrl, normaliseUrl } from "@/lib/utils";
+import { cleanSocials, MAX_START_CARDS } from "@/lib/socials";
+import { isHttpUrl, normaliseUrl } from "@/lib/utils";
 
 const USERNAME = /^[a-z0-9_.-]{3,30}$/;
 
@@ -53,7 +54,7 @@ export async function completeOnboarding(input: OnboardingInput): Promise<{ erro
       layout: "list",
       use_case: input.use_case || null,
       theme: input.theme,
-      socials: (input.socials ?? []).filter((x) => isLinkUrl(x.url)).slice(0, 10),
+      socials: cleanSocials(input.socials ?? []),
     })
     .select()
     .single();
@@ -62,7 +63,7 @@ export async function completeOnboarding(input: OnboardingInput): Promise<{ erro
   }
 
   let position = 0;
-  for (const l of input.links.slice(0, 8)) {
+  for (const l of input.links.slice(0, MAX_START_CARDS)) {
     const destination = normaliseUrl(l.url);
     if (!isHttpUrl(destination)) continue;
     const title = l.title.trim().slice(0, 80) || guessTitle(destination) || destination;

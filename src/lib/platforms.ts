@@ -14,10 +14,10 @@ export interface LinkPlatform {
 export const LINK_PLATFORMS: LinkPlatform[] = [
   { key: "instagram", label: "Instagram", abbr: "IG", color: "#E1306C", prefix: "instagram.com/", placeholder: "yourhandle" },
   { key: "tiktok", label: "TikTok", abbr: "TT", color: "#14130F", prefix: "tiktok.com/@", placeholder: "yourhandle" },
-  { key: "youtube", label: "YouTube", abbr: "YT", color: "#FF0033", prefix: "youtube.com/@", placeholder: "yourchannel" },
+  { key: "youtube", label: "YouTube", abbr: "YT", color: "#FF0000", prefix: "youtube.com/@", placeholder: "yourchannel" },
   { key: "whatsapp", label: "WhatsApp", abbr: "WA", color: "#25D366", prefix: "wa.me/", placeholder: "2348012345678" },
   { key: "x", label: "X", abbr: "X", color: "#14130F", prefix: "x.com/", placeholder: "yourhandle" },
-  { key: "facebook", label: "Facebook", abbr: "f", color: "#1877F2", prefix: "facebook.com/", placeholder: "yourpage" },
+  { key: "facebook", label: "Facebook", abbr: "f", color: "#0866FF", prefix: "facebook.com/", placeholder: "yourpage" },
   { key: "linkedin", label: "LinkedIn", abbr: "in", color: "#0A66C2", prefix: "linkedin.com/in/", placeholder: "yourname" },
   { key: "website", label: "Website", abbr: "www", color: "#6B6A63", prefix: "", placeholder: "yourwebsite.com" },
   { key: "snapchat", label: "Snapchat", abbr: "SC", color: "#FFC400", prefix: "snapchat.com/add/", placeholder: "yourhandle" },
@@ -27,7 +27,7 @@ export const LINK_PLATFORMS: LinkPlatform[] = [
   { key: "spotify", label: "Spotify", abbr: "SP", color: "#1ED760", prefix: "open.spotify.com/", placeholder: "artist/0abc… (paste the link)" },
   { key: "apple-music", label: "Apple Music", abbr: "AM", color: "#FA243C", prefix: "music.apple.com/", placeholder: "paste the link" },
   { key: "soundcloud", label: "SoundCloud", abbr: "SC", color: "#FF5500", prefix: "soundcloud.com/", placeholder: "yourname" },
-  { key: "telegram", label: "Telegram", abbr: "TG", color: "#229ED9", prefix: "t.me/", placeholder: "yourname" },
+  { key: "telegram", label: "Telegram", abbr: "TG", color: "#26A5E4", prefix: "t.me/", placeholder: "yourname" },
   { key: "github", label: "GitHub", abbr: "GH", color: "#14130F", prefix: "github.com/", placeholder: "yourname" },
   { key: "substack", label: "Substack", abbr: "S", color: "#FF6719", prefix: "substack.com/@", placeholder: "yourname" },
   // an email link opens their email app with your address filled in

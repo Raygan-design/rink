@@ -9,7 +9,7 @@ import { assertDestination } from "@/lib/safe-url";
 import { findSitePreview } from "@/lib/site-preview";
 import { wantsSitePreview } from "@/lib/thumbs";
 import { requirePage } from "@/lib/session";
-import { LINK_PLATFORMS } from "@/lib/platforms";
+import { cleanSocials } from "@/lib/socials";
 import type { BlockKind, BlockRow, BlockSize, Social, Theme } from "@/lib/types";
 import { isHttpUrl, isLinkUrl, normaliseUrl } from "@/lib/utils";
 
@@ -76,11 +76,7 @@ export async function saveDesign(input: { theme: Theme }): Promise<Result> {
 
 export async function saveSocials(list: Social[]): Promise<Result> {
   const { supabase, page } = await requirePage();
-  const known = new Set(LINK_PLATFORMS.map((p) => p.key));
-  const clean = list
-    .filter((x) => known.has(x.platform) && isLinkUrl(x.url))
-    .slice(0, 10)
-    .map((x) => ({ platform: x.platform, url: x.url }));
+  const clean = cleanSocials(list);
   const { error } = await supabase.from("pages").update({ socials: clean }).eq("id", page.id);
   if (error) return fail(error.message);
   touch();

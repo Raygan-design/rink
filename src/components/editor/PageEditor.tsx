@@ -28,6 +28,7 @@ import { embedFor } from "@/lib/embeds";
 import { videoThumb, wantsSitePreview } from "@/lib/thumbs";
 import { shortUrl } from "@/lib/brand";
 import { LINK_PLATFORMS, platformByKey, titleFor } from "@/lib/platforms";
+import { MAX_SOCIALS } from "@/lib/socials";
 import { FONTS } from "@/lib/font-stacks";
 import { PAGE_COLOURS, VIBES } from "@/lib/presets";
 import { BLOCK_KIND_LABEL, isHalfWidth, type BlockKind, type BlockRow, type BlockSize, type FontKey, type Layout, type Social, type Theme } from "@/lib/types";
@@ -664,7 +665,7 @@ export function PageEditor({
           platform: k,
           run: () => {
             const socials = pageRef.current.socials;
-            if (socials.length >= 10) { say("You can show up to 10 icons under your name."); return; }
+            if (socials.length >= MAX_SOCIALS) { say(`You can show up to ${MAX_SOCIALS} icons under your name.`); return; }
             setSocials([...socials, { platform: k, url: dest }]);
             removeBlock(sel.id);
             say("Moved under your name", { label: "Undo", run: () => { undo(); undo(); } });

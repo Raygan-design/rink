@@ -57,11 +57,11 @@ export interface Platform { key: string; label: string; tag: string; color: stri
 export const PLATFORMS: Platform[] = [
   { key: "instagram", label: "Instagram bio", tag: "ig", color: "#E1306C", abbr: "IG" },
   { key: "tiktok", label: "TikTok bio", tag: "tt", color: "#14130F", abbr: "TT" },
-  { key: "youtube", label: "YouTube description", tag: "yt", color: "#FF0033", abbr: "YT" },
+  { key: "youtube", label: "YouTube description", tag: "yt", color: "#FF0000", abbr: "YT" },
   { key: "whatsapp", label: "WhatsApp status", tag: "wa", color: "#25D366", abbr: "WA" },
   { key: "x", label: "X bio", tag: "x", color: "#14130F", abbr: "X" },
   { key: "linkedin", label: "LinkedIn", tag: "in", color: "#0A66C2", abbr: "in" },
-  { key: "facebook", label: "Facebook", tag: "fb", color: "#1877F2", abbr: "f" },
+  { key: "facebook", label: "Facebook", tag: "fb", color: "#0866FF", abbr: "f" },
   { key: "email", label: "Email signature", tag: "mail", color: "#3B6EF5", abbr: "@" },
   { key: "qr", label: "QR / print", tag: "qr", color: "#7C4DFF", abbr: "QR" },
   { key: "other", label: "Other", tag: "other", color: "#B9B6A8", abbr: "+" },

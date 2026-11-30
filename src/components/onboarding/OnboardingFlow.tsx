@@ -10,7 +10,7 @@ import { Logo } from "@/components/Logo";
 import { CLAIM_KEY } from "@/components/landing/ClaimForm";
 import { PublicPage } from "@/components/public/PublicPage";
 import { BRAND } from "@/lib/brand";
-import { buildUrl, platformByKey, titleFor } from "@/lib/platforms";
+import { buildUrl, detectPlatform, platformByKey, titleFor } from "@/lib/platforms";
 import { FIRST_LOOKS } from "@/lib/presets";
 import type { BlockRow, Layout, PageRow, Social } from "@/lib/types";
 import { cx, hostOf } from "@/lib/utils";
@@ -59,7 +59,8 @@ function PagePreview({ children }: { children: React.ReactNode }) {
 }
 
 type Avail = { state: "idle" | "checking" | "ok" | "bad"; reason?: string };
-interface DraftLink { title: string; url: string }
+/** One link from step 2: an app and what was typed, and whether it shows as a card or a small icon under the name. */
+interface Item { id: number; platform: string; value: string; as: "card" | "icon"; title?: string }
 
 /** A few free alternatives when the name someone wants is taken. */
 function suggestions(name: string, wanted: string) {
@@ -76,10 +77,8 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
   const [bio, setBio] = useState("");
   const [vibe, setVibe] = useState("soft"); // one of FIRST_LOOKS
   const [layout] = useState<Layout>("list"); // there is one layout
-  const [picked, setPicked] = useState<string[]>(["instagram"]);
-  const [handles, setHandles] = useState<Record<string, string>>({});
-  const [asIcons, setAsIcons] = useState(false);
-  const [extra, setExtra] = useState<DraftLink[]>([]);
+  const nextId = useRef(1);
+  const [items, setItems] = useState<Item[]>([{ id: 0, platform: "instagram", value: "", as: "card" }]);
   const [avail, setAvail] = useState<Avail>({ state: "idle" });
   const [free, setFree] = useState<string[]>([]);
   const [error, setError] = useState("");
@@ -113,25 +112,31 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
   }, [username, name]);
 
   const theme = useMemo(() => (FIRST_LOOKS.find((l) => l.key === vibe) ?? FIRST_LOOKS[1]).theme, [vibe]);
-  const filled = picked.filter((k) => (handles[k] ?? "").trim());
-  const profileLinks = filled.map((k) => ({ title: titleFor(platformByKey(k), handles[k]), url: buildUrl(platformByKey(k), handles[k]), key: k }));
+  const filled = items.filter((it) => it.value.trim()).map((it) => {
+    const p = platformByKey(it.platform);
+    return { ...it, url: buildUrl(p, it.value), shownTitle: it.title || titleFor(p, it.value) };
+  });
+  const cards = filled.filter((it) => it.as === "card");
+  const icons = filled.filter((it) => it.as === "icon");
+  const iconsOf = (list: typeof icons): Social[] => list.map((it) => ({ platform: it.platform, url: it.url }));
+  const setItem = (id: number, patch: Partial<Item>) => setItems((l) => l.map((it) => (it.id === id ? { ...it, ...patch } : it)));
 
   const previewPage = useMemo<PageRow>(() => ({
     id: "draft", owner: "draft", username: username || "yourname", display_name: name || "Your name", bio, avatar_url: null,
     layout, use_case: null, theme, published: true, created_at: "",
-    socials: asIcons ? profileLinks.map((p) => ({ platform: p.key, url: p.url })) : [],
-  }), [username, name, bio, layout, theme, asIcons, profileLinks]);  
+    socials: iconsOf(icons),
+  }), [username, name, bio, layout, theme, icons]);  
 
   const previewBlocks = useMemo<BlockRow[]>(() => {
-    const cards = [...(asIcons ? [] : profileLinks), ...extra];
-    // blank cards until there is something to show (Figma E1)
-    const src = cards.length ? cards : [{ title: "\u00a0", url: "" }, { title: "\u00a0", url: "" }, { title: "\u00a0", url: "" }];
+    const shown = cards.map((c) => ({ title: c.shownTitle, url: c.url }));
+    // blank cards until there is something to show (Figma E1), unless icons already fill the page
+    const src = shown.length ? shown : icons.length ? [] : [{ title: "\u00a0", url: "" }, { title: "\u00a0", url: "" }, { title: "\u00a0", url: "" }];
     return src.map((c, i) => ({
       id: `d${i}`, page_id: "draft", kind: "link" as const, size: "w",
       position: i, data: { title: c.title }, link_id: null, visible: true, starts_at: null, ends_at: null,
       link: c.url ? { slug: "", destination: c.url, title: c.title } : null,
     }));
-  }, [asIcons, profileLinks, extra, layout]);  
+  }, [cards, icons, layout]);  
 
   function next() {
     setError("");
@@ -141,14 +146,18 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
     }
     if (step < STEPS.length - 1) return setStep(step + 1);
     start(async () => {
-      const socials: Social[] = asIcons ? profileLinks.map((p) => ({ platform: p.key, url: p.url })) : [];
-      const links = [...(asIcons ? [] : profileLinks.map(({ title, url }) => ({ title, url }))), ...extra];
+      const socials = iconsOf(icons);
+      const links = cards.map((c) => ({ title: c.shownTitle, url: c.url }));
       const r = await completeOnboarding({ username, display_name: name, bio, use_case: "other", layout, theme, links, socials });
       if (r?.error) setError(r.error);
     });
   }
 
-  const toggle = (k: string) => setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
+  // a tile adds that app; tapping it again takes the last one of that app off
+  const toggle = (k: string) => setItems((l) => {
+    const last = [...l].reverse().find((it) => it.platform === k);
+    return last ? l.filter((it) => it !== last) : [...l, { id: nextId.current++, platform: k, value: "", as: "card" }];
+  });
   const last = step === STEPS.length - 1;
 
   // phones, last step: your real page above, the looks in a panel below (Figma "Pick a look · live")
@@ -205,7 +214,7 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
   return (
     <main className={cx("grid min-h-dvh grid-cols-[minmax(0,1fr)]", phone === null && "max-md:invisible", step === 2 ? "lg:grid-cols-[minmax(0,1fr)_520px]" : "lg:grid-cols-[minmax(0,1fr)_560px]")}>
       <AddPicker open={picking} onClose={() => setPicking(false)} linksOnly
-        api={{ addLink: async (url, title) => { setExtra((l) => (l.length >= 6 ? l : [...l, { title, url }])); return null; }, addBlock: async () => "You can add that once your page is live." }} />
+        api={{ addLink: async (url, title) => { setItems((l) => [...l, { id: nextId.current++, platform: detectPlatform(url)?.key ?? "website", value: url, as: "card", title }]); return null; }, addBlock: async () => "You can add that once your page is live." }} />
       <div className="flex min-w-0 flex-col px-5 pb-44 pt-5 sm:px-12 sm:py-7 lg:px-24 lg:pt-9">
         <div className="flex items-center gap-4">
           <Logo />
@@ -255,7 +264,8 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
               <Heading title="Where can people find you?" sub="Tap the ones you use and type your username. We make the link." />
               <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
                 {PROFILES.map((k) => {
-                  const on = picked.includes(k);
+                  const n = items.filter((it) => it.platform === k).length;
+                  const on = n > 0;
                   return (
                     <button key={k} type="button" onClick={() => toggle(k)} aria-pressed={on} aria-label={platformByKey(k).label}
                       className={cx("relative grid place-items-center rounded-2xl border bg-surface py-3", on ? "border-2 border-ink" : "border-line hover:border-ink/30")}>
@@ -266,31 +276,30 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
                 })}
               </div>
               <div className="space-y-2.5">
-                {picked.map((k) => (
-                  <div key={k} className="flex items-center gap-2">
-                    <HandleInput className="flex-1" platform={platformByKey(k)} value={handles[k] ?? ""} left={<BrandTile k={k} size={24} />}
-                      onValue={(v) => setHandles((h) => ({ ...h, [k]: v }))} />
-                    <button type="button" aria-label={`Remove ${platformByKey(k).label}`} onClick={() => toggle(k)} className="rounded-lg p-2 text-muted hover:bg-subtle hover:text-ink"><X size={16} /></button>
-                  </div>
-                ))}
-                {extra.map((l, i) => (
-                  <div key={i} className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3">
-                    { }
-                    <img src={`https://www.google.com/s2/favicons?domain=${hostOf(l.url)}&sz=64`} alt="" width={24} height={24} className="h-6 w-6 rounded" />
-                    <span className="min-w-0 flex-1 truncate text-sm font-semibold">{l.title}</span>
-                    <button type="button" aria-label="Remove link" onClick={() => setExtra(extra.filter((_, j) => j !== i))} className="p-1 text-muted hover:text-ink"><X size={16} /></button>
-                  </div>
-                ))}
-                <button type="button" onClick={() => setPicking(true)} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-accent"><Plus size={15} /> Add any other link</button>
+                {items.map((it) => {
+                  const p = platformByKey(it.platform);
+                  return (
+                    <div key={it.id} className="rounded-xl border border-line bg-surface p-2.5">
+                      <div className="flex items-center gap-2">
+                        <HandleInput className="min-w-0 flex-1" platform={p} value={it.value} left={<BrandTile k={it.platform} size={24} />}
+                          onValue={(v) => setItem(it.id, { value: v })} />
+                        <button type="button" aria-label={`Remove ${p.label}`} onClick={() => setItems((l) => l.filter((x) => x.id !== it.id))} className="rounded-lg p-2 text-muted hover:bg-subtle hover:text-ink"><X size={16} /></button>
+                      </div>
+                      <div className="mt-2 flex flex-wrap items-center gap-2 pl-0.5">
+                        <span className="text-xs font-medium text-muted">Show as</span>
+                        <div role="tablist" aria-label={`${p.label}: card or icon`} className="flex gap-0.5 rounded-full bg-subtle p-0.5">
+                          {([["card", "Card"], ["icon", "Icon"]] as const).map(([k, l]) => (
+                            <button key={k} type="button" role="tab" aria-selected={it.as === k} onClick={() => setItem(it.id, { as: k })}
+                              className={cx("rounded-full px-3 py-1 text-xs font-semibold", it.as === k ? "bg-ink text-white" : "text-muted hover:text-ink")}>{l}</button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+                <button type="button" onClick={() => setPicking(true)} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-accent"><Plus size={15} /> Add another link</button>
+                <p className="text-xs text-muted">A second LinkedIn, a website, anything. Pick Card or Icon for each.</p>
               </div>
-              {filled.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-accent-soft p-3">
-                  <span className="text-[13px] font-semibold">Show them as</span>
-                  {([[false, "Cards"], [true, "Icons under my name"]] as const).map(([v, l]) => (
-                    <button key={l} type="button" onClick={() => setAsIcons(v)} className={cx("rounded-full px-3 py-1.5 text-xs font-semibold", asIcons === v ? "bg-ink text-white" : "bg-surface")}>{l}</button>
-                  ))}
-                </div>
-              )}
             </section>
           )}
 
