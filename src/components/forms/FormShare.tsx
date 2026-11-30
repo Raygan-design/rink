@@ -1,0 +1,164 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import QRCode from "qrcode";
+import { Calendar, Check, ChevronRight, Copy, Download, Link2, Lock, Mail, Plus, Send, Smartphone, Trash2 } from "lucide-react";
+import { saveForm } from "@/app/dashboard/forms/actions";
+import { DeleteFormDialog } from "@/components/forms/FormRowMenu";
+import { StatusPill } from "@/components/forms/FormsTable";
+import { useFormDraft } from "@/components/forms/FormDraft";
+import { AutoText, Switch } from "@/components/forms/ui";
+import { slugify } from "@/lib/forms";
+import { cx } from "@/lib/utils";
+
+const card = "flex flex-col gap-4 rounded-[20px] border border-line bg-surface px-[22px] pb-[22px] pt-5";
+const label = "text-[13px] font-semibold leading-4";
+const input = "h-[42px] w-full rounded-xl border border-[#D5D7DA] bg-surface px-3.5 text-sm placeholder:text-[#717680] focus:border-ink";
+
+function Head({ icon: Icon, title, sub, right }: { icon: React.ComponentType<{ size?: number; strokeWidth?: number }>; title: string; sub: string; right?: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-3">
+      <span className="mt-px grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-subtle"><Icon size={18} strokeWidth={1.8} /></span>
+      <div className="min-w-0 flex-1">
+        <h3 className="text-base font-semibold leading-[19px]">{title}</h3>
+        <p className="mt-0.5 text-[13px] leading-4 text-muted">{sub}</p>
+      </div>
+      {right}
+    </div>
+  );
+}
+
+/** The Share tab (Figma G8): the link and QR, taking answers, the card on your page, and delete. */
+export function FormShare({ siteUrl, ownerName, onPage }: { siteUrl: string; ownerName: string; onPage: boolean }) {
+  const { form, draft, change, slug, setSlug, demo } = useFormDraft();
+  const url = `${siteUrl}/f/${slug}`;
+  const shown = url.replace(/^https?:\/\//, "");
+  const [copied, setCopied] = useState(false);
+  const [edit, setEdit] = useState(false);
+  const [want, setWant] = useState(slug);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [del, setDel] = useState(false);
+  const [qr, setQr] = useState("");
+  const qrUrl = `${url}?s=qr`;
+  useEffect(() => {
+    let live = true;
+    QRCode.toDataURL(qrUrl, { margin: 1, width: 400, color: { dark: "#181D27", light: "#FFFFFF" } }).then((d) => { if (live) setQr(d); }).catch(() => {});
+    return () => { live = false; };
+  }, [qrUrl]);
+
+  const copy = async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1400); } catch { /* blocked */ } };
+  const open = draft.status === "open";
+  const pill = "hit inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-app px-3 text-[13px] font-medium hover:bg-subtle";
+  const text = encodeURIComponent(`${draft.title}: ${url}`);
+
+  return (
+    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-3.5 px-4 pb-10 pt-3.5 md:px-0 md:pt-6">
+      <section className={card}>
+        <Head icon={Link2} title="Your form link" sub="Anyone with this link can fill in your form. No account needed." />
+        <div className="flex flex-col gap-2.5 md:flex-row">
+          <div className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-app px-3.5">
+            {edit ? (
+              <>
+                <span className="select-none text-sm text-[#717680]">rinkbio.com/f/</span>
+                <input value={want} maxLength={40} autoFocus aria-label="Link name" onChange={(e) => { setWant(slugify(e.target.value)); setMsg(null); }} className="min-w-0 flex-1 bg-transparent text-sm font-semibold" />
+                <button type="button" disabled={busy || !want || want === slug} className="text-[13px] font-semibold text-accent disabled:opacity-50"
+                  onClick={async () => {
+                    if (demo) { setSlug(want); setEdit(false); return; }
+                    setBusy(true);
+                    const r = await saveForm(form.id, { slug: want });
+                    setBusy(false);
+                    if (r.ok) { setSlug(want); setEdit(false); setMsg({ ok: true, text: "Link changed. The old link stops working." }); } else setMsg({ ok: false, text: r.error });
+                  }}>{busy ? "Saving" : "Save"}</button>
+              </>
+            ) : (
+              <>
+                <span className="truncate text-sm text-[#717680]">rinkbio.com/f/<span className="font-semibold text-ink">{slug}</span></span>
+                <span className="flex-1" />
+                <button type="button" onClick={() => { setWant(slug); setEdit(true); }} className="text-[13px] font-semibold text-accent">Edit</button>
+              </>
+            )}
+          </div>
+          <button type="button" onClick={copy} className="hit inline-flex h-[42px] shrink-0 items-center justify-center gap-[7px] rounded-[11px] bg-accent px-[18px] text-sm font-semibold text-white hover:brightness-95 md:w-[124px] md:px-0">
+            {copied ? <Check size={18} /> : <Copy size={18} />} {copied ? "Copied" : "Copy link"}
+          </button>
+        </div>
+        {msg && <p role="status" className={cx("-mt-2 text-xs font-medium", msg.ok ? "text-ok-ink" : "text-danger")}>{msg.text}</p>}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-0.5 text-[13px] text-muted">Share on</span>
+          <a className={pill} href={`https://wa.me/?text=${text}`} target="_blank" rel="noopener noreferrer"><Send size={14} className="text-ok-ink" /> WhatsApp</a>
+          <a className={pill} href={`mailto:?subject=${encodeURIComponent(draft.title)}&body=${text}`}><Mail size={14} /> Email</a>
+          <button type="button" className={pill} onClick={copy}><Link2 size={14} className="text-accent" /> Instagram bio</button>
+        </div>
+        <div className="flex flex-col items-start gap-4 rounded-[14px] bg-app p-3.5 md:flex-row md:items-center">
+          <span className="grid h-[112px] w-[112px] shrink-0 place-items-center rounded-xl border border-line bg-surface p-2">
+            {qr ? <img src={qr} alt={`QR code for ${shown}`} className="h-full w-full" /> : null}
+          </span>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <p className="text-sm font-semibold leading-[17px]">QR code</p>
+            <p className="text-[12.5px] leading-[15px] text-muted">Print it or show it on a screen. Phones open the form right away.</p>
+            <a href={qr || undefined} download={`${slug}-qr.png`} aria-disabled={!qr} className="hit mt-1.5 inline-flex h-9 w-fit items-center gap-[7px] rounded-[11px] border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app"><Download size={16} /> Download</a>
+          </div>
+        </div>
+      </section>
+
+      <section className={card}>
+        <Head icon={Lock} title="Taking answers" sub="Close the form when you have enough, or reopen it any time."
+          right={<span className="flex shrink-0 items-center gap-3"><StatusPill status={draft.status} /><Switch on={open} onChange={(v) => change("status", v ? "open" : draft.status === "draft" ? "draft" : "closed")} label="Taking answers" /></span>} />
+        <label className="flex flex-col gap-2">
+          <span className={label}>If it is closed, people see</span>
+          <AutoText value={draft.closed_message} maxLength={300} onChange={(v) => change("closed_message", v)} className={cx(input, "min-h-12 h-auto resize-none py-3.5 leading-[17px]")} />
+        </label>
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className="flex flex-col gap-2">
+            <span className={label}>Stop after this many answers <span className="ml-1 text-xs font-normal text-[#717680]">optional</span></span>
+            <input type="number" min={1} inputMode="numeric" value={draft.max_answers ?? ""} placeholder="No limit" onChange={(e) => change("max_answers", e.target.value === "" ? null : Math.max(1, Math.round(Number(e.target.value))))} className={input} />
+          </label>
+          <label className="flex flex-col gap-2">
+            <span className={label}>Close on this date <span className="ml-1 text-xs font-normal text-[#717680]">optional</span></span>
+            <span className="relative block">
+              <Calendar size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input type="date" value={draft.close_on ?? ""} onChange={(e) => change("close_on", e.target.value || null)} className={cx(input, "pl-[39px]", !draft.close_on && "text-[#717680]")} />
+            </span>
+          </label>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold leading-[17px]">One answer for each person</span>
+            <span className="mt-0.5 block text-[12.5px] leading-[15px] text-muted">Stops the same phone sending again. Not foolproof.</span>
+          </span>
+          <Switch on={draft.one_per_person} onChange={(v) => change("one_per_person", v)} label="One answer for each person" />
+        </div>
+      </section>
+
+      <section className={card}>
+        <Head icon={Smartphone} title="On your page" sub="Add the form to your Rink page. People tap it to open the form." />
+        <div className="flex items-center gap-3 rounded-[14px] border border-line px-4 py-3.5">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><Smartphone size={18} strokeWidth={1.5} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[15px] font-semibold leading-[18px]">{draft.title}</span>
+            <span className="mt-px block truncate text-[12.5px] leading-[15px] text-muted">{draft.description || "Fill in this form"}</span>
+          </span>
+          <ChevronRight size={18} className="shrink-0" />
+        </div>
+        <div className="flex items-center gap-2.5">
+          <span className="min-w-0 flex-1 text-[13px] text-muted">{onPage ? "On your page" : "Not on your page yet"}</span>
+          {onPage
+            ? <Link href="/dashboard/editor" className="hit inline-flex h-[34px] items-center gap-[7px] rounded-[11px] border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app">Edit on my page</Link>
+            : <Link href={demo ? "/demo/dash/forms" : `/dashboard/editor?addform=${form.id}`} className="hit inline-flex h-[34px] items-center gap-[7px] rounded-[11px] bg-accent px-3.5 text-[13px] font-semibold text-white hover:brightness-95"><Plus size={16} /> Add to my page</Link>}
+        </div>
+      </section>
+
+      <section className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-[22px] py-4">
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold leading-[17px]">Delete this form</span>
+          <span className="mt-0.5 block text-[12.5px] leading-[15px] text-muted">Removes the form and every answer. Cannot be undone.</span>
+        </span>
+        <button type="button" onClick={() => setDel(true)} className="hit inline-flex h-[34px] shrink-0 items-center gap-[7px] rounded-[11px] bg-[#FEF3F2] px-3.5 text-[13px] font-semibold text-danger hover:brightness-95"><Trash2 size={16} /> Delete</button>
+      </section>
+      {del && <DeleteFormDialog id={form.id} title={draft.title} demo={demo} onClose={() => setDel(false)} />}
+      <span hidden>{ownerName}</span>
+    </div>
+  );
+}

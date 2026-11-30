@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   cleanLook, cleanQuestions, FILES_BUCKET, FORM_SELECT, missingForms, NOT_SWITCHED_ON, questionsFromTemplate, shapeForm, slugify, slugProblem, templateByKey,
-  type FileAnswer, type FormLook, type Question,
+  type FileAnswer, type FormLook, type FormStatus, type Question,
 } from "@/lib/forms";
 import { withDone } from "@/lib/done";
 import { requirePage } from "@/lib/session";
@@ -51,7 +51,10 @@ export interface FormPatch {
   title?: string;
   description?: string;
   slug?: string;
-  status?: "open" | "closed";
+  status?: FormStatus;
+  max_answers?: number | null;
+  close_on?: string | null;
+  one_per_person?: boolean;
   questions?: Question[];
   look?: FormLook;
   button_label?: string;
@@ -68,7 +71,10 @@ export async function saveForm(id: string, patch: FormPatch): Promise<Result<{ s
   if (patch.button_label !== undefined) row.button_label = patch.button_label.trim().slice(0, 30) || "Send";
   if (patch.thank_you !== undefined) row.thank_you = patch.thank_you.trim().slice(0, 300) || "Thank you. Your answers are in.";
   if (patch.closed_message !== undefined) row.closed_message = patch.closed_message.trim().slice(0, 300) || "This form is not taking answers right now.";
-  if (patch.status === "open" || patch.status === "closed") row.status = patch.status;
+  if (patch.status === "draft" || patch.status === "open" || patch.status === "closed") row.status = patch.status;
+  if (patch.max_answers !== undefined) row.max_answers = patch.max_answers === null ? null : Math.min(1_000_000, Math.max(1, Math.round(Number(patch.max_answers)) || 1));
+  if (patch.close_on !== undefined) row.close_on = patch.close_on && /^\d{4}-\d{2}-\d{2}$/.test(patch.close_on) ? patch.close_on : null;
+  if (patch.one_per_person !== undefined) row.one_per_person = patch.one_per_person === true;
   if (patch.questions !== undefined) row.questions = cleanQuestions(patch.questions);
   if (patch.look !== undefined) row.look = cleanLook(patch.look);
   if (patch.slug !== undefined) {
@@ -84,7 +90,7 @@ export async function saveForm(id: string, patch: FormPatch): Promise<Result<{ s
   return { ok: true, slug: row.slug as string | undefined };
 }
 
-export async function setFormStatus(id: string, status: "open" | "closed"): Promise<Result> {
+export async function setFormStatus(id: string, status: FormStatus): Promise<Result> {
   const r = await saveForm(id, { status });
   return r.ok ? { ok: true } : r;
 }
@@ -97,6 +103,7 @@ export async function duplicateForm(id: string) {
   const { data: copy, error } = await supabase.from("forms").insert({
     owner: user.id, slug: `${f.slug.slice(0, 34)}-${randomSlug(4)}`, title: `${f.title} copy`.slice(0, 80), description: f.description,
     questions: f.questions, look: f.look, button_label: f.button_label, thank_you: f.thank_you, closed_message: f.closed_message, template: f.template,
+    max_answers: f.max_answers, close_on: f.close_on, one_per_person: f.one_per_person, status: "draft",
   }).select("id").single();
   if (error || !copy) redirect(`/dashboard/forms?error=${encodeURIComponent(friendly(error?.message ?? "Couldn’t copy that form."))}`);
   touch();

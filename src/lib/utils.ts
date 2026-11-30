@@ -113,3 +113,10 @@ export function sinceWords(iso: string) {
   if (d < 365) { const m = Math.floor(d / 30); return m === 1 ? "1 month ago" : `${m} months ago`; }
   const y = Math.floor(d / 365); return y === 1 ? "1 year ago" : `${y} years ago`;
 }
+
+/** Mixes two #RRGGBB colours: t = 0 gives a, t = 1 gives b. */
+export function mixHex(a: string, b: string, t: number) {
+  const n = (h: string, i: number) => parseInt(h.replace("#", "").slice(i, i + 2), 16);
+  const c = (i: number) => Math.round(n(a, i) + (n(b, i) - n(a, i)) * t).toString(16).padStart(2, "0");
+  return `#${c(0)}${c(2)}${c(4)}`;
+}

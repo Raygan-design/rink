@@ -1,31 +1,32 @@
 import Link from "next/link";
-import { Eye, Plus } from "lucide-react";
+import { ArrowLeft, Eye, Plus, Search } from "lucide-react";
 import { DashPage } from "@/components/dashboard/DashPage";
-import { FormRowMenu } from "@/components/forms/FormRowMenu";
+import { FormsTable, type FormRowView } from "@/components/forms/FormsTable";
+import { templateIcon } from "@/components/forms/icons";
 import { Illustration } from "@/components/Illustration";
 import { PageAlert } from "@/components/PageAlert";
 import type { FormListItem } from "@/lib/form-data";
-import { BRAND } from "@/lib/brand";
-import { plural, shortAgo } from "@/lib/utils";
-import { cx } from "@/lib/utils";
-
-const card = "rounded-[20px] border border-line bg-surface";
+import { lastAnswerLabel, madeLabel } from "@/lib/form-labels";
+import { TEMPLATES, templateByKey } from "@/lib/forms";
+import { plural, cx } from "@/lib/utils";
 
 export function NewFormButton({ demo, label = "New form", className }: { demo?: boolean; label?: string; className?: string }) {
   return (
-    <Link href={demo ? "/demo/dash/forms" : "/dashboard/forms/new"}
+    <Link href={demo ? "/demo/dash/forms/new" : "/dashboard/forms/new"}
       className={cx("hit inline-flex items-center justify-center gap-[7px] rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95", className)}>
       <Plus size={16} /> {label}
     </Link>
   );
 }
 
-/** Forms (Figma G1 first time, G4 list). */
-export function FormsScreen({ forms, error, notice, demo }: { forms: FormListItem[]; error?: string; notice?: string; demo?: boolean }) {
-  const base = demo ? "/demo/dash/forms" : "/dashboard/forms";
+const Steps = [["Pick a start", "A ready-made form, or a blank one."], ["Add your questions", "Short answers, choices, ratings, files."], ["Share the link", "On WhatsApp, your page, or anywhere."]];
+
+/** Forms (Figma G1 first time, G4 list, G3 form not found). `tz` is the owner's time zone, for the dates. */
+export function FormsScreen({ forms, error, notice, demo, tz = "UTC" }: { forms: FormListItem[]; error?: string; notice?: string; demo?: boolean; tz?: string }) {
+  const newHref = demo ? "/demo/dash/forms/new" : "/dashboard/forms/new";
   if (notice) {
     return (
-      <DashPage demo={demo} title="Forms" tight>
+      <DashPage demo={demo} title="Forms" tight actions={<NewFormButton demo={demo} />}>
         <p role="status" className="rounded-2xl bg-[#FFF4D6] p-5 text-sm font-medium text-[#7A5A00]">{notice}</p>
       </DashPage>
     );
@@ -33,63 +34,78 @@ export function FormsScreen({ forms, error, notice, demo }: { forms: FormListIte
 
   if (forms.length === 0) {
     return (
-      <DashPage demo={demo} title="Forms" actions={<NewFormButton demo={demo} />}>
+      <DashPage demo={demo} title="Forms" tight actions={<NewFormButton demo={demo} />} actionsOnPhone={false}>
         {error && <PageAlert message={error} className="mb-5" />}
-        <div className="grid min-h-[calc(100dvh-56px-68px)] place-items-center md:-mb-12 md:-mt-7 md:min-h-[calc(100dvh-64px)]">
-          <section className={cx(card, "flex w-full max-w-[680px] flex-col items-center gap-[18px] px-6 py-10 text-center md:px-12 md:py-11")}>
-            <Illustration name="form" className="w-[190px] md:w-[210px]" />
-            <h2 className="font-display text-[28px] font-bold leading-9">Ask. Get answers.</h2>
-            <p className="max-w-[560px] text-sm leading-[22px] text-muted">Make a form for bookings, orders, a waitlist or feedback. Share the link or put it on your page. The answers land here.</p>
-            <ol className="grid w-full items-stretch gap-3 text-left sm:grid-cols-3">
-              {[["Pick a template", "Contact, waitlist, orders, bookings, feedback or blank."], ["Share it", "Send the link, or add it to your page as a card."], ["Read the answers", "They arrive in your inbox, with a summary."]].map(([t, d], i) => (
-                <li key={t} className="flex h-full flex-col gap-2 rounded-[14px] bg-app p-4">
-                  <span className="grid h-[22px] w-[22px] place-items-center rounded-full bg-ink font-display text-xs font-bold text-white">{i + 1}</span>
-                  <p className="text-sm font-semibold">{t}</p>
-                  <p className="text-xs leading-[17px] text-muted">{d}</p>
+        <div className="grid min-h-[calc(100dvh-56px-68px-82px)] place-items-center md:-mb-12 md:-mt-[22px] md:min-h-[calc(100dvh-64px)] md:pb-7">
+          <section className="flex w-full max-w-[358px] flex-col items-center gap-3 rounded-[20px] border border-line bg-surface px-5 py-[22px] text-center md:max-w-[680px] md:gap-4 md:px-12 md:py-8">
+            <Illustration name="form" className="w-[200px]" />
+            <h2 className="font-display text-[22px] font-bold leading-7 md:text-[28px] md:leading-9">Collect answers from your people</h2>
+            <p className="hidden max-w-[582px] text-sm leading-[17px] text-muted md:block">Make a form in a few minutes. Share the link or put it on your page, then read every answer in one place.</p>
+            {/* three steps: side by side on a computer, one line each on a phone */}
+            <ol className="flex w-full flex-col gap-2 text-left md:grid md:grid-cols-3 md:gap-3">
+              {Steps.map(([t, d], i) => (
+                <li key={t} className="flex items-center gap-3 rounded-[14px] bg-app px-3.5 py-2.5 md:h-[111px] md:flex-col md:items-start md:justify-start md:gap-2 md:p-4">
+                  <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-ink text-[9px] font-bold text-white">{i + 1}</span>
+                  <span className="flex flex-col gap-0.5 md:mt-1.5">
+                    <span className="text-sm font-semibold leading-[17px]">{t}</span>
+                    <span className="hidden text-xs leading-[15px] text-muted md:block">{d}</span>
+                  </span>
                 </li>
               ))}
             </ol>
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <NewFormButton demo={demo} label="Make your first form" className="h-10 rounded-[11px] px-[18px] text-[13px]" />
+            <div className="flex w-full flex-wrap items-center justify-center gap-2.5 md:mt-1 md:w-auto">
+              <Link href={newHref} className="hit inline-flex h-[42px] w-full items-center justify-center gap-[7px] rounded-[11px] bg-accent px-[18px] text-sm font-semibold text-white hover:brightness-95 md:w-auto"><Plus size={18} /> Create your first form</Link>
+              <Link href={demo ? "/demo/f" : "/demo/f"} target="_blank" className="hit hidden h-[44px] items-center justify-center gap-[7px] rounded-[11px] border border-line bg-surface px-[18px] text-sm font-semibold hover:bg-app md:inline-flex"><Eye size={18} /> See an example</Link>
             </div>
-            <p className="text-xs text-muted">The person filling it in does not need an account.</p>
+            <p className="text-xs leading-[15px] text-[#717680]">Or start from a ready-made form</p>
+            <div className="flex flex-wrap justify-center gap-2 md:-mx-6 md:flex-nowrap">
+              {TEMPLATES.filter((t) => t.key !== "blank").map((t) => {
+                const Icon = templateIcon(t.key);
+                return (
+                  <Link key={t.key} href={`${newHref}?template=${t.key}`} className="hit inline-flex h-[34px] items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app">
+                    <Icon size={14} strokeWidth={1.8} /> {t.key === "feedback" ? "Feedback" : t.name}
+                  </Link>
+                );
+              })}
+            </div>
+            <p className="hidden text-xs leading-[15px] text-muted md:block">People fill your form on their phone. They do not need an account.</p>
           </section>
         </div>
       </DashPage>
     );
   }
 
+  const rows: FormRowView[] = forms.map((f) => ({
+    id: f.id, slug: f.slug, title: f.title, status: f.status, template: f.template, templateName: templateByKey(f.template).name,
+    answers: f.answers, unread: f.unread, onPage: f.onPage, made: madeLabel(f.created_at, tz), last: lastAnswerLabel(f.last, tz),
+  }));
+  const unread = forms.reduce((s, f) => s + f.unread, 0);
   return (
-    <DashPage demo={demo} title="Forms" tight actions={<NewFormButton demo={demo} />} phoneActions={<NewFormButton demo={demo} className="w-full" />}>
+    <DashPage demo={demo} title="Forms" tight actions={<NewFormButton demo={demo} />} actionsOnPhone={false}>
       {error && <PageAlert message={error} className="mb-5" />}
-      <ul className={cx(card, "overflow-hidden")}>
-        {forms.map((f, i) => {
-          const url = `${BRAND.siteUrl}/f/${f.slug}`;
-          return (
-            <li key={f.id} className={cx("relative flex items-center gap-3 px-4 py-3.5 hover:bg-app md:px-5", i > 0 && "border-t border-line")}>
-              <Link href={`${base}/${f.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-0.5" aria-label={`Open ${f.title}`}>
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft font-display text-sm font-bold text-accent">{(f.title || "F").slice(0, 1).toUpperCase()}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2">
-                    <span className="truncate text-sm font-semibold">{f.title}</span>
-                    <span className={cx("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold", f.status === "open" ? "bg-ok-soft text-ok-ink" : "bg-subtle text-muted")}>{f.status === "open" ? "Open" : "Closed"}</span>
-                  </span>
-                  <span className="mt-0.5 block truncate text-xs text-muted">rinkbio.com/f/{f.slug}</span>
-                </span>
-              </Link>
-              <Link href={`${base}/${f.id}/responses`} className="hidden shrink-0 items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-right hover:bg-subtle sm:flex" aria-label={`${f.answers} answers`}>
-                <span>
-                  <span className="block text-sm font-semibold">{plural(f.answers, "answer")}</span>
-                  <span className="block text-xs text-muted">{f.last ? `last ${shortAgo(f.last)} ago` : "none yet"}</span>
-                </span>
-              </Link>
-              {f.unread > 0 && <span aria-label={`${f.unread} new`} className="grid h-[22px] min-w-[22px] shrink-0 place-items-center rounded-full bg-accent px-1.5 text-xs font-bold text-white">{f.unread}</span>}
-              <FormRowMenu id={f.id} title={f.title} url={url} status={f.status} demo={demo} />
-            </li>
-          );
-        })}
-      </ul>
-      <p className="mt-4 flex items-center gap-1.5 text-xs text-muted"><Eye size={14} /> Anyone with a form’s link can fill it in. Close a form to stop answers.</p>
+      <div className="mb-4 hidden md:block">
+        <h2 className="font-display text-xl font-bold leading-[26px]">Your forms</h2>
+        <p className="mt-0.5 text-[13px] leading-4 text-muted">{plural(forms.length, "form")}{unread > 0 ? ` · ${unread} new ${unread === 1 ? "answer" : "answers"} waiting` : ""}</p>
+      </div>
+      <FormsTable rows={rows} demo={demo}
+        fab={<NewFormButton demo={demo} className="h-[52px] w-full rounded-[14px] text-sm" />} />
+    </DashPage>
+  );
+}
+
+/** Figma G3: the form you asked for is not there. */
+export function FormNotFound({ demo }: { demo?: boolean }) {
+  const back = demo ? "/demo/dash/forms" : "/dashboard/forms";
+  return (
+    <DashPage demo={demo} title="Forms" tight actions={<NewFormButton demo={demo} />} actionsOnPhone={false}>
+      <div className="grid min-h-[calc(100dvh-56px-68px-82px)] place-items-center md:-mb-12 md:-mt-[22px] md:min-h-[calc(100dvh-64px)] md:pb-7">
+        <section className="flex w-full max-w-[520px] flex-col items-center gap-3 rounded-[20px] border border-line bg-surface px-6 py-10 text-center md:px-12">
+          <span className="grid h-16 w-16 place-items-center rounded-full bg-subtle text-ink"><Search size={26} strokeWidth={1.8} /></span>
+          <h2 className="mt-1 font-display text-[22px] font-bold leading-7">We could not find that form</h2>
+          <p className="max-w-[420px] text-sm leading-[17px] text-muted">It may have been deleted, or the link may be wrong. Your other forms are safe.</p>
+          <Link href={back} className="hit mt-1 inline-flex h-[42px] items-center justify-center gap-[7px] rounded-[11px] bg-accent px-[18px] text-sm font-semibold text-white hover:brightness-95"><ArrowLeft size={18} /> Back to your forms</Link>
+        </section>
+      </div>
     </DashPage>
   );
 }

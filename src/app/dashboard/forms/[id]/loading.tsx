@@ -1,5 +1,6 @@
-import { DashSkeleton } from "@/components/dashboard/DashSkeleton";
+import { FormLoading } from "@/components/forms/FormLoading";
 
+/** Shows straight away when a form is opened; the real screen replaces it. */
 export default function Loading() {
-  return <DashSkeleton title="Forms" kind="detail" tabs={4} />;
+  return <FormLoading />;
 }

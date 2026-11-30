@@ -59,6 +59,18 @@ export interface FormLook {
   buttonText?: string;
   font?: FontKey;
   radius?: number;
+  /** false hides the picture over the form (it follows the page when not set) */
+  cover?: boolean;
+  /** the look of the Send button */
+  buttonStyle?: "filled" | "outline" | "soft";
+  /** the corners of buttons and boxes */
+  shape?: "square" | "round" | "pill";
+  /** a picture over the form, as a small data address (the owner's own image, cut to 1200 wide) */
+  coverImage?: string;
+  /** false hides the small "Made with Rink" note */
+  credit?: boolean;
+  /** false hides the button after sending that goes back to the page */
+  thanksButton?: boolean;
 }
 export const DEFAULT_FORM_LOOK: FormLook = { follow: true };
 
@@ -73,23 +85,36 @@ export function cleanLook(raw: unknown): FormLook {
   }
   if (typeof r.font === "string" && (FONTS as string[]).includes(r.font)) out.font = r.font as FontKey;
   if (typeof r.radius === "number" && r.radius >= 0 && r.radius <= 28) out.radius = Math.round(r.radius);
+  if (typeof r.cover === "boolean") out.cover = r.cover;
+  if (r.buttonStyle === "filled" || r.buttonStyle === "outline" || r.buttonStyle === "soft") out.buttonStyle = r.buttonStyle;
+  if (r.shape === "square" || r.shape === "round" || r.shape === "pill") out.shape = r.shape;
+  if (typeof r.credit === "boolean") out.credit = r.credit;
+  if (typeof r.coverImage === "string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(r.coverImage) && r.coverImage.length < 400_000) out.coverImage = r.coverImage;
+  if (typeof r.thanksButton === "boolean") out.thanksButton = r.thanksButton;
   return out;
 }
 
 // ───────────────────────── rows
+export type FormStatus = "draft" | "open" | "closed";
+
 export interface FormRow {
   id: string;
   owner: string;
   slug: string;
   title: string;
   description: string;
-  status: "open" | "closed";
+  status: FormStatus;
   questions: Question[];
   look: FormLook;
   button_label: string;
   thank_you: string;
   closed_message: string;
   template: string;
+  /** stop taking answers after this many (null = no limit) */
+  max_answers: number | null;
+  /** stop taking answers on this day, "YYYY-MM-DD" (null = no end date) */
+  close_on: string | null;
+  one_per_person: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -105,7 +130,7 @@ export interface ResponseRow {
   created_at: string;
 }
 
-export const FORM_SELECT = "id,owner,slug,title,description,status,questions,look,button_label,thank_you,closed_message,template,created_at,updated_at";
+export const FORM_SELECT = "id,owner,slug,title,description,status,questions,look,button_label,thank_you,closed_message,template,max_answers,close_on,one_per_person,created_at,updated_at";
 
 export const NOT_SWITCHED_ON =
   "Forms aren’t switched on yet. Run supabase/migrations/0018_forms.sql in the Supabase SQL editor, then refresh this page.";
@@ -168,39 +193,39 @@ export const slugProblem = (slug: string): string | null => {
 };
 
 // ───────────────────────── templates
-export interface Template { key: string; name: string; blurb: string; title: string; questions: Omit<Question, "id">[] }
+export interface Template { key: string; name: string; blurb: string; /** "3 questions: name, email, message" on the name-it step */ includes: string; title: string; questions: Omit<Question, "id">[] }
 
 const q = (type: QType, label: string, extra: Partial<Question> = {}): Omit<Question, "id"> =>
   ({ type, label, help: "", required: false, options: [], ...extra });
 
 export const TEMPLATES: Template[] = [
   {
-    key: "contact", name: "Contact", blurb: "Name, email and a message.", title: "Contact me",
+    key: "contact", name: "Contact", blurb: "Name, email and a message. For enquiries.", includes: "name, email, message", title: "Contact me",
     questions: [q("short", "Your name", { required: true }), q("email", "Your email", { required: true }), q("long", "How can I help?", { required: true })],
   },
   {
-    key: "waitlist", name: "Waitlist", blurb: "Collect names for something that is coming.", title: "Join the waitlist",
+    key: "waitlist", name: "Waitlist", blurb: "Collect emails before you launch.", includes: "name, email, WhatsApp, where they heard", title: "Join the waitlist",
     questions: [q("short", "Your name", { required: true }), q("email", "Your email", { required: true }), q("phone", "WhatsApp number"),
       q("choice", "How did you hear about this?", { options: ["Instagram", "TikTok", "A friend", "Somewhere else"] })],
   },
   {
-    key: "order", name: "Order request", blurb: "Take orders before you have a shop.", title: "Order request",
+    key: "order", name: "Order request", blurb: "What they want, how many, where to.", includes: "name, phone, item, how many, date, notes", title: "Order request",
     questions: [q("short", "Your name", { required: true }), q("phone", "Phone number", { required: true }),
       q("dropdown", "What would you like?", { required: true, options: ["Option one", "Option two", "Option three"] }),
       q("number", "How many?", { required: true }), q("date", "When do you need it?"), q("long", "Anything else we should know?")],
   },
   {
-    key: "booking", name: "Booking request", blurb: "Let people ask for a day and time.", title: "Book me",
+    key: "booking", name: "Booking request", blurb: "Date, time and what they need.", includes: "name, phone, what they need, day, time, notes", title: "Book me",
     questions: [q("short", "Your name", { required: true }), q("phone", "Phone number", { required: true }),
       q("choice", "What do you need?", { required: true, options: ["A call", "A session", "A quote"] }),
       q("date", "Day you prefer", { required: true }), q("time", "Time you prefer"), q("long", "Tell me a little more")],
   },
   {
-    key: "feedback", name: "Feedback survey", blurb: "Ask people what they think.", title: "Tell us what you think",
+    key: "feedback", name: "Feedback survey", blurb: "Stars, choices and a few words.", includes: "stars, yes or no, choices, comments", title: "Tell us what you think",
     questions: [q("rating", "How was it?", { required: true }), q("yesno", "Would you recommend it to a friend?"),
       q("ticks", "What did you like?", { options: ["The price", "The quality", "The speed", "The people"] }), q("long", "Anything we can do better?")],
   },
-  { key: "blank", name: "Blank", blurb: "Start from nothing.", title: "Untitled form", questions: [q("short", "Your name", { required: true })] },
+  { key: "blank", name: "Blank", blurb: "Start from nothing.", includes: "your name", title: "Untitled form", questions: [q("short", "Your name", { required: true })] },
 ];
 export const templateByKey = (k: string) => TEMPLATES.find((t) => t.key === k) ?? TEMPLATES[TEMPLATES.length - 1];
 

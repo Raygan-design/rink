@@ -1,14 +1,20 @@
-import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
-import { DashPage } from "@/components/dashboard/DashPage";
+import { FormsScreen } from "@/components/forms/FormsScreen";
 import { NewForm } from "@/components/forms/NewForm";
+import { loadForms } from "@/lib/form-data";
+import { requirePage } from "@/lib/session";
+import { viewerTimeZone } from "@/lib/stats-load";
 
 export const metadata = { title: "New form" };
 
-export default function NewFormPage() {
+/** The New form window over the Forms list (Figma G5, G5b). */
+export default async function NewFormPage({ searchParams }: { searchParams: Promise<{ template?: string }> }) {
+  const { template } = await searchParams;
+  const { supabase } = await requirePage();
+  const [data, tz] = await Promise.all([loadForms(supabase), viewerTimeZone()]);
   return (
-    <DashPage title={<><Link href="/dashboard/forms" className="mr-3 flex items-center gap-1 font-sans text-[13px] font-medium text-muted hover:text-ink"><ChevronLeft size={16} /> Forms</Link>New form</>}>
-      <NewForm />
-    </DashPage>
+    <>
+      <FormsScreen forms={data.forms} notice={data.notice ?? undefined} tz={tz} />
+      <NewForm start={template} />
+    </>
   );
 }

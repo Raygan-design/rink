@@ -1,19 +1,18 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Check, FileText, Loader2, Paperclip, Star, X } from "lucide-react";
+import { AlertCircle, Calendar, Check, ChevronDown, Clock, ImageIcon, Loader2, Lock, Mail, Star, Upload, X } from "lucide-react";
 import { submitForm } from "@/app/f/[slug]/actions";
-import { LogoMark } from "@/components/LogoMark";
 import { FONTS } from "@/lib/font-stacks";
-import { fileProblem, FILE_ACCEPT, MAX_FILE_BYTES, problemsFor, type FormLook, type Question } from "@/lib/forms";
+import { fileProblem, FILE_ACCEPT, MAX_FILE_BYTES, problemsFor, type FormLook, type FormStatus, type Question } from "@/lib/forms";
 import type { Theme } from "@/lib/types";
-import { cx, readableOn } from "@/lib/utils";
+import { cx, mixHex, readableOn } from "@/lib/utils";
 
 export interface FillForm {
   title: string;
   description: string;
   questions: Question[];
-  status: "open" | "closed";
+  status: FormStatus;
   look: FormLook;
   button_label: string;
   thank_you: string;
@@ -31,21 +30,54 @@ export function resolveLook(theme: Theme, look: FormLook) {
   const button = own && look.button ? look.button : accent;
   const buttonText = own && look.buttonText ? look.buttonText : readableOn(button);
   const font = own && look.font ? look.font : theme.font;
-  const radius = own && look.radius !== undefined ? look.radius : theme.radius ?? 18;
-  return { bg, mode, text, accent, button, buttonText, font, radius, background: mode === "gradient" && theme.bg2 ? `linear-gradient(160deg, ${bg}, ${theme.bg2})` : mode === "image" && theme.bgImage ? `${bg} url(${theme.bgImage}) center / cover` : bg };
+  const shape = look.shape ?? "round";
+  const radius = shape === "square" ? 4 : shape === "pill" ? 999 : 11;
+  const field = shape === "square" ? 4 : shape === "pill" ? 16 : 12;
+  const style = look.buttonStyle ?? "filled";
+  return {
+    bg, mode, text, accent, button, buttonText, font, radius, field, style, shape,
+    cover: look.cover !== false, credit: look.credit !== false, thanksButton: look.thanksButton !== false,
+    background: mode === "gradient" && theme.bg2 ? `linear-gradient(160deg, ${bg}, ${theme.bg2})` : mode === "image" && theme.bgImage ? `${bg} url(${theme.bgImage}) center / cover` : bg,
+  };
 }
 
 type Values = Record<string, string | string[]>;
 
 const bytes = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+const CODES = ["+233", "+234", "+254", "+27", "+256", "+255", "+250", "+221", "+225", "+44", "+1"];
+const RED = "#D92D20";
+
+/** The soft picture over the form: the accent, fading into a warm tint, with two circles. */
+export function Cover({ accent, image, className }: { accent: string; image?: string; className?: string }) {
+  if (image) {
+    return <img src={image} alt="" aria-hidden className={cx("block w-full object-cover", className)} />;
+  }
+  return (
+    <div aria-hidden className={cx("relative overflow-hidden", className)} style={{ background: `linear-gradient(100deg, ${mixHex(accent, "#FFFFFF", 0.28)}, ${mixHex(accent, "#FFD29A", 0.72)})` }}>
+      <i className="absolute right-[7.5%] top-[18px] block h-[120px] w-[120px] rounded-full bg-white/30 @max-md:right-[2%]" />
+      <i className="absolute left-12 top-14 block h-[70px] w-[70px] rounded-full bg-white/30" />
+    </div>
+  );
+}
+
+const Owner = ({ owner, accent }: { owner: FillOwner; accent: string }) => (
+  <div className="flex items-center gap-2">
+    {owner.avatar
+        ? <img src={owner.avatar} alt="" className="h-[26px] w-[26px] shrink-0 rounded-full object-cover" />
+      : <span className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full text-[11px] font-bold" style={{ background: accent, color: readableOn(accent) }}>{(owner.name || "?").slice(0, 1).toUpperCase()}</span>}
+    <span className="truncate text-[13px] font-medium text-[#535862]">{owner.name}</span>
+  </div>
+);
 
 /**
  * The form a visitor fills in (Figma G9 to G9d): the form, errors in plain words, sending, thank you, and closed.
- * Also used as the live preview in the builder, where sending is switched off.
+ * Also used as the preview on the Look tab, where sending is switched off. It sizes itself to the room it is given
+ * (a phone, or the computer frame), not to the screen.
  */
-export function FormFill({ form, slug, theme, owner, preview = false }: { form: FillForm; slug: string; theme: Theme; owner: FillOwner; preview?: boolean }) {
+export function FormFill({ form, slug, theme, owner, preview = false, forceState }: { form: FillForm; slug: string; theme: Theme; owner: FillOwner; preview?: boolean; forceState?: "done" | "closed" }) {
   const L = resolveLook(theme, form.look);
   const [values, setValues] = useState<Values>({});
+  const [codes, setCodes] = useState<Record<string, string>>({});
   const [files, setFiles] = useState<Record<string, File | null>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
@@ -53,12 +85,12 @@ export function FormFill({ form, slug, theme, owner, preview = false }: { form: 
   const top = useRef<HTMLFormElement>(null);
 
   const set = (id: string, v: string | string[]) => { setValues((s) => ({ ...s, [id]: v })); setErrors((e) => { if (!e[id]) return e; const { [id]: _gone, ...rest } = e; return rest; }); };
+  const setPhone = (id: string, code: string, local: string) => { setCodes((c) => ({ ...c, [id]: code })); set(id, local.trim() ? `${code} ${local}` : ""); };
   const pickFile = (id: string, f: File | undefined) => {
     if (!f) return;
     const p = fileProblem(f);
-    if (p) { setErrors((e) => ({ ...e, [id]: p })); return; }
     setFiles((s) => ({ ...s, [id]: f }));
-    setErrors((e) => { const { [id]: _gone, ...rest } = e; return rest; });
+    setErrors((e) => { const { [id]: _gone, ...rest } = e; return p ? { ...rest, [id]: p } : rest; });
   };
 
   const send = async (e: React.FormEvent) => {
@@ -68,8 +100,10 @@ export function FormFill({ form, slug, theme, owner, preview = false }: { form: 
     const forCheck: Record<string, unknown> = { ...values };
     for (const q of form.questions) if (q.type === "file" && files[q.id]) forCheck[q.id] = { name: files[q.id]!.name, path: "", size: files[q.id]!.size };
     const found = problemsFor(form.questions, forCheck);
+    for (const q of form.questions) if (q.type === "file" && files[q.id]) { const p = fileProblem(files[q.id]!); if (p) found[q.id] = p; }
     if (Object.keys(found).length) {
       setErrors(found);
+      setFormError(`Please fix ${Object.keys(found).length === 1 ? "1 thing" : `${Object.keys(found).length} things`} before you send.`);
       const first = form.questions.find((q) => found[q.id]);
       if (first) top.current?.querySelector<HTMLElement>(`[data-q="${first.id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
       return;
@@ -85,179 +119,227 @@ export function FormFill({ form, slug, theme, owner, preview = false }: { form: 
     if (r.ok) { setState("done"); return; }
     if (r.closed) { setState("closed"); return; }
     setState("fill");
-    if (r.errors) setErrors(r.errors);
-    setFormError(r.error ?? (r.errors ? "Please fix the answers marked below." : ""));
+    if (r.errors) { setErrors(r.errors); setFormError(`Please fix ${Object.keys(r.errors).length === 1 ? "1 thing" : `${Object.keys(r.errors).length} things`} before you send.`); }
+    else setFormError(r.error ?? "");
   };
 
-  const closed = state === "closed" || form.status === "closed";
-  const inputCls = "w-full border border-[#D5D7DA] bg-white px-3.5 py-3 text-[15px] text-[#181D27] placeholder:text-[#717680] focus:border-[var(--fa)] focus:outline-none";
-  const fieldR = { borderRadius: Math.min(L.radius, 14) };
+  const shown = forceState ?? (state === "closed" ? "closed" : state === "done" ? "done" : form.status !== "open" && !preview ? "closed" : "fill");
+  const sending = state === "sending";
+  const fieldCls = "flex min-h-[46px] w-full items-center gap-2.5 border border-[#D5D7DA] bg-white px-3.5 text-[15px] text-[#181D27] placeholder:text-[#717680] focus-within:border-[var(--fa)] aria-[invalid=true]:border-[#D92D20]";
+  const fieldR = { borderRadius: L.field };
+  const dim = sending ? "bg-[#F9FAFB]" : "";
+
+  const btnStyle = L.style === "outline"
+    ? { background: "#fff", color: L.button, border: `1.5px solid ${L.button}` }
+    : L.style === "soft" ? { background: mixHex(L.button, "#FFFFFF", 0.86), color: L.button } : { background: L.button, color: L.buttonText };
+  const mainBtn = "inline-flex min-h-[41px] items-center justify-center gap-[7px] px-[18px] text-sm font-semibold";
+
+  const thanks = (() => {
+    const t = form.thank_you.trim() || "Thank you. Your answers are in.";
+    const m = /^(.+?[.!?])(\s+[\s\S]*)?$/.exec(t);
+    return { title: m ? m[1] : t, body: m?.[2]?.trim() ?? "" };
+  })();
+  const first = owner.name.split(" ")[0] || owner.name;
 
   const body = (() => {
-    if (closed) {
+    if (shown === "closed") {
       return (
-        <div role="status" className="flex flex-col items-center gap-3 py-8 text-center">
-          <span className="grid h-12 w-12 place-items-center rounded-full bg-[#F2F4F7] text-[#535862]"><X size={22} /></span>
-          <h2 className="font-display text-xl font-bold text-[#181D27]">This form is closed</h2>
-          <p className="max-w-xs text-sm leading-[22px] text-[#535862]">{form.closed_message}</p>
+        <div role="status" className="flex flex-col gap-3 px-5 pb-10 pt-2 @md:px-8">
+          <span className="grid h-14 w-14 place-items-center rounded-full bg-[#F2F4F7] text-[#535862]"><Lock size={26} strokeWidth={1.7} /></span>
+          <h2 className="font-[family-name:var(--fh)] text-[26px] font-bold leading-[33px] text-[#181D27] @md:text-[30px] @md:leading-[38px]">This form is closed</h2>
+          <p className="text-[15px] leading-[18px] text-[#535862]">{form.closed_message}</p>
+          {!preview && <a href={`/${owner.username}`} className={cx(mainBtn, "mt-1 w-fit border border-[#E9EAEB] bg-white text-[#181D27] hover:bg-[#F9FAFB]")} style={{ borderRadius: L.radius }}>Visit {first}’s page</a>}
         </div>
       );
     }
-    if (state === "done") {
+    if (shown === "done") {
       return (
-        <div role="status" className="flex flex-col items-center gap-3 py-8 text-center">
-          <span className="grid h-14 w-14 place-items-center rounded-full text-white" style={{ background: "#1F9D6B" }}><Check size={26} strokeWidth={2.4} /></span>
-          <h2 className="font-display text-xl font-bold text-[#181D27]">Sent</h2>
-          <p className="max-w-xs whitespace-pre-line text-sm leading-[22px] text-[#535862]">{form.thank_you}</p>
-          {!preview && (
-            <a href={`/${owner.username}`} className="mt-2 inline-flex min-h-11 items-center rounded-[11px] border border-[#E9EAEB] px-4 text-sm font-semibold text-[#181D27] hover:bg-[#F9FAFB]">Back to {owner.name}’s page</a>
-          )}
+        <div role="status" className="flex flex-col gap-3 px-5 pb-10 pt-2 @md:px-8">
+          <span className="grid h-14 w-14 place-items-center rounded-full bg-[#ECFDF3] text-[#067647]"><Check size={28} strokeWidth={2.2} /></span>
+          <h2 className="font-[family-name:var(--fh)] text-[26px] font-bold leading-[33px] text-[#181D27] @md:text-[30px] @md:leading-[38px]">{thanks.title}</h2>
+          {thanks.body && <p className="whitespace-pre-line text-[15px] leading-[18px] text-[#535862]">{thanks.body}</p>}
+          <div className="mt-1 flex flex-wrap gap-2.5">
+            {L.thanksButton && <a href={preview ? undefined : `/${owner.username}`} className={mainBtn} style={{ ...btnStyle, borderRadius: L.radius }}>Back to {first}’s page</a>}
+            <button type="button" onClick={() => { setValues({}); setFiles({}); setErrors({}); setState("fill"); }} disabled={preview}
+              className={cx(mainBtn, "border border-[#E9EAEB] bg-white text-[#181D27] hover:bg-[#F9FAFB]")} style={{ borderRadius: L.radius }}>Send another answer</button>
+          </div>
         </div>
       );
     }
     return (
-      <form ref={top} onSubmit={send} noValidate className="flex flex-col gap-5" style={{ ["--fa" as string]: L.accent }}>
-        <div>
-          <h2 className="font-display text-[22px] font-bold leading-7 text-[#181D27]">{form.title}</h2>
-          {form.description && <p className="mt-1.5 whitespace-pre-line text-sm leading-[22px] text-[#535862]">{form.description}</p>}
-        </div>
+      <form ref={top} onSubmit={send} noValidate style={{ ["--fa" as string]: L.accent }}>
         {/* a box only a bot would fill in */}
         <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
-        {form.questions.length === 0 && <p className="rounded-xl bg-[#F9FAFB] p-4 text-sm text-[#535862]">No questions yet. Add one in the builder.</p>}
-        {form.questions.map((q) => {
-          const err = errors[q.id];
-          const v = values[q.id];
-          const id = `q-${q.id}`;
-          return (
-            <div key={q.id} data-q={q.id} className="flex flex-col gap-1.5">
-              <label htmlFor={id} className="text-sm font-semibold text-[#181D27]">
-                {q.label || "Untitled question"}
-                {q.required ? <span aria-label="required" className="ml-1" style={{ color: "#D92D20" }}>*</span> : <span className="ml-1.5 text-xs font-medium text-[#717680]">Optional</span>}
-              </label>
-              {q.help && <p className="-mt-0.5 text-[13px] leading-[18px] text-[#717680]">{q.help}</p>}
-              {(() => {
-                const bad = err ? { borderColor: "#D92D20" } : undefined;
-                switch (q.type) {
-                  case "short": return <input id={id} value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className={inputCls} style={{ ...fieldR, ...bad }} maxLength={200} />;
-                  case "long": return <textarea id={id} value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} rows={4} className={cx(inputCls, "resize-none")} style={{ ...fieldR, ...bad }} maxLength={3000} />;
-                  case "email": return <input id={id} type="email" inputMode="email" autoComplete="email" placeholder="name@example.com" value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className={inputCls} style={{ ...fieldR, ...bad }} />;
-                  case "phone": return <input id={id} type="tel" inputMode="tel" autoComplete="tel" placeholder="+234 801 234 5678" value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className={inputCls} style={{ ...fieldR, ...bad }} />;
-                  case "number": return <input id={id} inputMode="decimal" value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className={inputCls} style={{ ...fieldR, ...bad }} />;
-                  case "date": return <input id={id} type="date" value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className={inputCls} style={{ ...fieldR, ...bad }} />;
-                  case "time": return <input id={id} type="time" value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className={inputCls} style={{ ...fieldR, ...bad }} />;
-                  case "dropdown":
-                    return (
-                      <select id={id} value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className={inputCls} style={{ ...fieldR, ...bad }}>
-                        <option value="">Choose one</option>
-                        {q.options.map((o) => <option key={o} value={o}>{o}</option>)}
-                      </select>
-                    );
-                  case "choice":
-                    return (
-                      <div role="radiogroup" aria-labelledby={id} className="flex flex-col gap-2">
-                        {q.options.map((o) => {
-                          const on = v === o;
-                          return (
-                            <button key={o} type="button" role="radio" aria-checked={on} onClick={() => set(q.id, o)}
-                              className="flex min-h-11 items-center gap-3 border bg-white px-3.5 text-left text-[15px] text-[#181D27]" style={{ ...fieldR, borderColor: on ? L.accent : "#D5D7DA" }}>
-                              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border-2" style={{ borderColor: on ? L.accent : "#D5D7DA" }}>{on && <i className="block h-2.5 w-2.5 rounded-full" style={{ background: L.accent }} />}</span>
-                              {o}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    );
-                  case "ticks":
-                    return (
-                      <div role="group" aria-labelledby={id} className="flex flex-col gap-2">
-                        {q.options.map((o) => {
-                          const list = Array.isArray(v) ? v : [];
-                          const on = list.includes(o);
-                          return (
-                            <button key={o} type="button" role="checkbox" aria-checked={on} onClick={() => set(q.id, on ? list.filter((x) => x !== o) : [...list, o])}
-                              className="flex min-h-11 items-center gap-3 border bg-white px-3.5 text-left text-[15px] text-[#181D27]" style={{ ...fieldR, borderColor: on ? L.accent : "#D5D7DA" }}>
-                              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-[6px] border-2" style={{ borderColor: on ? L.accent : "#D5D7DA", background: on ? L.accent : "transparent", color: readableOn(L.accent) }}>{on && <Check size={13} strokeWidth={3} />}</span>
-                              {o}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    );
-                  case "yesno":
-                    return (
-                      <div role="radiogroup" aria-labelledby={id} className="grid grid-cols-2 gap-2">
-                        {["Yes", "No"].map((o) => {
-                          const on = v === o;
-                          return (
-                            <button key={o} type="button" role="radio" aria-checked={on} onClick={() => set(q.id, o)}
-                              className="min-h-11 border text-[15px] font-semibold" style={{ ...fieldR, borderColor: on ? L.accent : "#D5D7DA", background: on ? L.accent : "#fff", color: on ? readableOn(L.accent) : "#181D27" }}>{o}</button>
-                          );
-                        })}
-                      </div>
-                    );
-                  case "rating":
-                    return (
-                      <div role="radiogroup" aria-labelledby={id} className="flex gap-1.5">
-                        {[1, 2, 3, 4, 5].map((n) => {
-                          const on = Number(v ?? 0) >= n;
-                          return (
-                            <button key={n} type="button" role="radio" aria-checked={Number(v) === n} aria-label={`${n} ${n === 1 ? "star" : "stars"}`} onClick={() => set(q.id, String(n))}
-                              className="grid h-11 w-11 place-items-center rounded-lg hover:bg-black/5">
-                              <Star size={28} strokeWidth={1.7} fill={on ? L.accent : "none"} color={on ? L.accent : "#A4A7AE"} />
-                            </button>
-                          );
-                        })}
-                      </div>
-                    );
-                  case "file": {
-                    const f = files[q.id];
-                    return f ? (
-                      <div className="flex min-h-12 items-center gap-3 border bg-[#F9FAFB] px-3.5" style={{ ...fieldR, borderColor: "#D5D7DA" }}>
-                        <FileText size={18} className="shrink-0 text-[#535862]" />
-                        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-[#181D27]">{f.name}</span><span className="block text-xs text-[#717680]">{bytes(f.size)}</span></span>
-                        <button type="button" aria-label="Remove the file" onClick={() => setFiles((s) => ({ ...s, [q.id]: null }))} className="grid h-9 w-9 place-items-center rounded-lg text-[#535862] hover:bg-white"><X size={16} /></button>
-                      </div>
-                    ) : (
-                      <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 border border-dashed bg-white px-3.5 text-sm font-semibold text-[#181D27] hover:bg-[#F9FAFB]" style={{ ...fieldR, borderColor: err ? "#D92D20" : "#D5D7DA" }}>
-                        <Paperclip size={16} /> Choose a file
-                        <input id={id} type="file" accept={FILE_ACCEPT} className="sr-only" onChange={(e) => { pickFile(q.id, e.target.files?.[0]); e.target.value = ""; }} />
-                      </label>
-                    );
+        <div className="flex flex-col gap-[26px] px-5 pb-5 pt-[26px] @md:px-8 @md:pb-8">
+          {formError && (
+            <p role="alert" className="-mb-1 flex items-center gap-2.5 rounded-xl bg-[#FEF3F2] px-3.5 py-3 text-sm font-semibold leading-[17px] text-[#D92D20]"><AlertCircle size={18} className="shrink-0" /> {formError}</p>
+          )}
+          {form.questions.length === 0 && <p className="rounded-xl bg-[#F9FAFB] p-4 text-sm text-[#535862]">No questions yet. Add one in the builder.</p>}
+          {form.questions.map((q) => {
+            const err = errors[q.id];
+            const v = values[q.id];
+            const id = `q-${q.id}`;
+            const bad = err ? { borderColor: RED } : undefined;
+            const inputProps = { id, "aria-invalid": err ? true : undefined, disabled: sending } as const;
+            return (
+              <div key={q.id} data-q={q.id} className="flex flex-col gap-2">
+                <label htmlFor={id} className="flex gap-1 text-[15px] font-semibold leading-[18px] text-[#181D27]">
+                  {q.label || "Untitled question"}{q.required && <span aria-label="required" style={{ color: RED }}>*</span>}
+                </label>
+                {q.help && <p className="-mt-1 text-[13px] leading-4 text-[#535862]">{q.help}</p>}
+                {(() => {
+                  switch (q.type) {
+                    case "short": return <span className={cx(fieldCls, dim)} style={{ ...fieldR, ...bad }}><input {...inputProps} value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} placeholder="Your answer" maxLength={200} className="h-11 min-w-0 flex-1 bg-transparent" /></span>;
+                    case "long": return <span className={cx(fieldCls, dim, "items-start py-[13px]")} style={{ ...fieldR, ...bad }}><textarea {...inputProps} value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} rows={3} placeholder="Your answer" maxLength={3000} className="min-h-[68px] min-w-0 flex-1 resize-none bg-transparent leading-[18px]" /></span>;
+                    case "email": return <span className={cx(fieldCls, dim)} style={{ ...fieldR, ...bad }}><Mail size={17} className="shrink-0 text-[#535862]" /><input {...inputProps} type="email" inputMode="email" autoComplete="email" placeholder="name@example.com" value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className="h-11 min-w-0 flex-1 bg-transparent" /></span>;
+                    case "phone": {
+                      const code = codes[q.id] ?? "+233";
+                      const local = typeof v === "string" ? v.replace(/^\+\d+\s?/, "") : "";
+                      return (
+                        <span className={cx(fieldCls, dim)} style={{ ...fieldR, ...bad }}>
+                          <span className="relative flex shrink-0 items-center gap-1.5 border-r border-[#E9EAEB] pr-2.5">
+                            <select aria-label="Country code" value={code} disabled={sending} onChange={(e) => setPhone(q.id, e.target.value, local)} className="appearance-none bg-transparent pr-4">
+                              {CODES.map((c) => <option key={c} value={c}>{c}</option>)}
+                            </select>
+                            <ChevronDown size={14} className="pointer-events-none absolute right-2.5 text-[#535862]" />
+                          </span>
+                          <input {...inputProps} type="tel" inputMode="tel" autoComplete="tel-national" placeholder="24 123 4567" value={local} onChange={(e) => setPhone(q.id, code, e.target.value)} className="h-11 min-w-0 flex-1 bg-transparent" />
+                        </span>
+                      );
+                    }
+                    case "number": return <span className={cx(fieldCls, dim)} style={{ ...fieldR, ...bad }}><input {...inputProps} inputMode="decimal" value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className="h-11 min-w-0 flex-1 bg-transparent" /></span>;
+                    case "date": return <span className={cx(fieldCls, dim, "relative")} style={{ ...fieldR, ...bad }}><Calendar size={17} className="shrink-0 text-[#535862]" /><input {...inputProps} type="date" value={(v as string) ?? ""} onClick={(e) => e.currentTarget.showPicker?.()} onChange={(e) => set(q.id, e.target.value)} className="h-11 min-w-0 flex-1 bg-transparent [&::-webkit-calendar-picker-indicator]:hidden" /></span>;
+                    case "time": return <span className={cx(fieldCls, dim, "relative")} style={{ ...fieldR, ...bad }}><Clock size={17} className="shrink-0 text-[#535862]" /><input {...inputProps} type="time" value={(v as string) ?? ""} onClick={(e) => e.currentTarget.showPicker?.()} onChange={(e) => set(q.id, e.target.value)} className="h-11 min-w-0 flex-1 bg-transparent [&::-webkit-calendar-picker-indicator]:hidden" /></span>;
+                    case "dropdown":
+                      return (
+                        <span className={cx(fieldCls, dim, "relative")} style={{ ...fieldR, ...bad }}>
+                          <select {...inputProps} value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className={cx("h-11 min-w-0 flex-1 appearance-none bg-transparent pr-6", !v && "text-[#717680]")}>
+                            <option value="">Choose one</option>
+                            {q.options.map((o) => <option key={o} value={o}>{o}</option>)}
+                          </select>
+                          <ChevronDown size={17} className="pointer-events-none absolute right-3.5 text-[#181D27]" />
+                        </span>
+                      );
+                    case "choice":
+                      return (
+                        <div role="radiogroup" aria-labelledby={id} className="flex flex-col gap-2.5">
+                          {q.options.map((o) => {
+                            const on = v === o;
+                            return (
+                              <button key={o} type="button" role="radio" aria-checked={on} disabled={sending} onClick={() => set(q.id, o)} className="flex min-h-5 items-center gap-3 text-left text-[15px] leading-5 text-[#181D27]">
+                                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border-[1.5px]" style={{ borderColor: on ? L.accent : err ? RED : "#D5D7DA" }}>{on && <i className="block h-2.5 w-2.5 rounded-full" style={{ background: L.accent }} />}</span>
+                                {o}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      );
+                    case "ticks":
+                      return (
+                        <>
+                          <p className="-mt-1 text-[13px] leading-4 text-[#535862]">Pick all that apply.</p>
+                          <div role="group" aria-labelledby={id} className="flex flex-col gap-2.5">
+                            {q.options.map((o) => {
+                              const list = Array.isArray(v) ? v : [];
+                              const on = list.includes(o);
+                              return (
+                                <button key={o} type="button" role="checkbox" aria-checked={on} disabled={sending} onClick={() => set(q.id, on ? list.filter((x) => x !== o) : [...list, o])} className="flex min-h-5 items-center gap-3 text-left text-[15px] leading-5 text-[#181D27]">
+                                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-[5px] border-[1.5px]" style={{ borderColor: on ? L.accent : err ? RED : "#D5D7DA", background: on ? L.accent : "transparent", color: readableOn(L.accent) }}>{on && <Check size={13} strokeWidth={3} />}</span>
+                                  {o}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </>
+                      );
+                    case "yesno":
+                      return (
+                        <div role="radiogroup" aria-labelledby={id} className="flex gap-2.5">
+                          {["Yes", "No"].map((o) => {
+                            const on = v === o;
+                            return (
+                              <button key={o} type="button" role="radio" aria-checked={on} disabled={sending} onClick={() => set(q.id, o)}
+                                className="h-11 w-24 border text-sm font-semibold" style={{ borderRadius: L.field, borderColor: on ? L.accent : err ? RED : "#D5D7DA", background: on ? L.accent : "#fff", color: on ? readableOn(L.accent) : "#181D27" }}>{o}</button>
+                            );
+                          })}
+                        </div>
+                      );
+                    case "rating":
+                      return (
+                        <div>
+                          <div role="radiogroup" aria-labelledby={id} className="flex gap-2">
+                            {[1, 2, 3, 4, 5].map((n) => {
+                              const on = Number(v ?? 0) >= n;
+                              return (
+                                <button key={n} type="button" role="radio" aria-checked={Number(v) === n} aria-label={`${n} ${n === 1 ? "star" : "stars"}`} disabled={sending} onClick={() => set(q.id, String(n))} className="grid h-8 w-6 place-items-center">
+                                  <Star size={26} strokeWidth={1.8} fill={on ? L.accent : "none"} color={on ? L.accent : "#D5D7DA"} />
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <div className="mt-2 flex justify-between text-xs text-[#717680]"><span>Poor</span><span>Great</span></div>
+                        </div>
+                      );
+                    case "file": {
+                      const f = files[q.id];
+                      const mb = Math.round(MAX_FILE_BYTES / 1024 / 1024);
+                      return (
+                        <div className="flex flex-col gap-2.5">
+                          <label className={cx("flex cursor-pointer flex-col items-center gap-1.5 border-[1.5px] border-dashed bg-[#F9FAFB] px-4 py-[18px] text-center hover:bg-[#F2F4F7]", sending && "pointer-events-none")} style={{ borderRadius: 14, borderColor: err ? RED : "#D5D7DA" }}>
+                            <Upload size={20} className="text-[#535862]" />
+                            <span className="text-[13px] font-medium text-[#181D27]">Choose a file or drop it here</span>
+                            <span className="text-xs text-[#717680]">Pictures or PDF, up to {mb} MB</span>
+                            <input id={id} type="file" accept={FILE_ACCEPT} className="sr-only" onChange={(e) => { pickFile(q.id, e.target.files?.[0]); e.target.value = ""; }} />
+                          </label>
+                          {f && (
+                            <div className="flex items-center gap-3 border bg-white px-3 py-2.5" style={{ borderRadius: 12, borderColor: err ? RED : "#E9EAEB" }}>
+                              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[#FFF1EC]" style={{ color: err ? RED : "#FF5A36" }}><ImageIcon size={17} /></span>
+                              <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium leading-4 text-[#181D27]">{f.name}</span><span className="block text-xs leading-[15px]" style={{ color: err ? RED : "#717680" }}>{bytes(f.size)}{err ? " · too big" : " · ready"}</span></span>
+                              <button type="button" aria-label="Remove the file" onClick={() => { setFiles((s) => ({ ...s, [q.id]: null })); setErrors((x) => { const { [q.id]: _g, ...rest } = x; return rest; }); }} className="grid h-8 w-8 place-items-center text-[#535862]"><X size={16} /></button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }
                   }
-                }
-              })()}
-              {q.type === "file" && !files[q.id] && <p className="text-xs text-[#717680]">A photo, PDF or Word file, up to {Math.round(MAX_FILE_BYTES / 1024 / 1024)} MB.</p>}
-              {err && <p role="alert" className="text-[13px] font-medium" style={{ color: "#D92D20" }}>{err}</p>}
-            </div>
-          );
-        })}
-        {formError && <p role="alert" className="rounded-xl bg-[#FEF3F2] p-3 text-sm font-medium text-[#B42318]">{formError}</p>}
-        <button type="submit" disabled={state === "sending" || preview || form.questions.length === 0}
-          className="inline-flex min-h-12 items-center justify-center gap-2 px-5 text-[15px] font-semibold disabled:opacity-60" style={{ background: L.button, color: L.buttonText, borderRadius: Math.min(L.radius, 14) }}>
-          {state === "sending" ? <><Loader2 size={17} className="animate-spin" /> Sending</> : form.button_label || "Send"}
-        </button>
-        {preview && <p className="-mt-2 text-center text-xs text-[#717680]">Preview. Nothing is sent from here.</p>}
+                })()}
+                {err && <p role="alert" className="flex items-center gap-1.5 text-xs leading-4" style={{ color: RED }}><AlertCircle size={13} className="shrink-0" /> {err}</p>}
+              </div>
+            );
+          })}
+        </div>
+        <div className="flex flex-col gap-2.5 px-5 pb-5 @md:px-8 @md:pb-8">
+          <button type="submit" disabled={sending || preview || form.questions.length === 0} className={cx(mainBtn, "w-full disabled:opacity-100")} style={sending ? { background: mixHex(L.button, "#FFFFFF", 0.7), color: "#fff", borderRadius: L.radius } : { ...btnStyle, borderRadius: L.radius }}>
+            {sending ? <><Loader2 size={16} className="animate-spin" /> Sending…</> : form.button_label || "Send"}
+          </button>
+          <p className="text-center text-xs leading-[15px] text-[#717680]">{sending ? "Please wait. Do not close this page." : preview ? "Preview. Nothing is sent from here." : `Your answers go to ${owner.name}. Never share passwords in a form.`}</p>
+        </div>
       </form>
     );
   })();
 
   return (
-    <div className={cx("flex flex-col items-center px-4 pb-10 pt-5", preview ? "min-h-full" : "min-h-dvh")} style={{ background: L.background, color: L.text, fontFamily: FONTS[L.font]?.stack }}>
-      <div className="w-full max-w-[520px]">
-        <div className="flex items-center pb-4">
-          <a href={`/${owner.username}`} className="flex min-h-11 min-w-0 items-center gap-2.5" aria-label={`${owner.name}’s page`}>
-            {owner.avatar
-              // eslint-disable-next-line @next/next/no-img-element
-              ? <img src={owner.avatar} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />
-              : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold" style={{ background: L.accent, color: readableOn(L.accent) }}>{(owner.name || "?").slice(0, 1).toUpperCase()}</span>}
-            <span className="truncate text-sm font-semibold">{owner.name}</span>
-          </a>
+    <div className={cx("@container flex flex-col items-center px-4 pb-10 @md:px-0", preview ? "min-h-full pt-7" : "min-h-dvh pt-[58px] md:pt-12")}
+      style={{ background: L.background, color: L.text, fontFamily: FONTS.inter.stack, ["--fh" as string]: FONTS[L.font]?.stack }}>
+      <div className={cx("w-full overflow-hidden rounded-[20px] border border-[#F0E6DA] bg-white text-[#181D27]", preview ? "max-w-[540px]" : "max-w-[640px]")}>
+        {L.cover && <Cover accent={L.accent} image={form.look.coverImage} className="h-32 @md:h-[168px]" />}
+        <div className="flex flex-col gap-2 px-5 pt-6 @md:px-8">
+          <Owner owner={owner} accent={L.accent} />
+          {shown === "fill" && (
+            <>
+              <h1 className="font-[family-name:var(--fh)] text-[26px] font-bold leading-[33px] @md:text-[30px] @md:leading-[38px]">{form.title}</h1>
+              {form.description && <p className="whitespace-pre-line text-[15px] leading-[18px] text-[#535862]">{form.description}</p>}
+              {form.questions.some((q) => q.required) && <p className="text-xs leading-[15px] text-[#717680]">* Required</p>}
+            </>
+          )}
         </div>
-        <div className="bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.05)] md:p-7" style={{ borderRadius: L.radius }}>{body}</div>
-        <p className="mt-8 flex items-center justify-center gap-1.5 text-center text-[11px] font-medium opacity-60">
-          <a href="/" className="inline-flex items-center gap-1.5"><LogoMark size={14} /> Made with Rink</a>
-        </p>
+        {shown === "fill" ? body : <div className="pt-3">{body}</div>}
       </div>
+      {L.credit && (
+        <a href="/" className="mt-4 flex items-center gap-2 py-2 text-[13px] font-medium text-[#717680]">
+          <i className="block h-[18px] w-[18px] rounded-[5px] bg-[#FF5A36]" /> Made with Rink
+        </a>
+      )}
     </div>
   );
 }

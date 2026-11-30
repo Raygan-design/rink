@@ -5,6 +5,7 @@ import { FormFill } from "@/components/forms/FormFill";
 import { BRAND } from "@/lib/brand";
 import { FORM_SELECT, shapeForm, SLUG_OK } from "@/lib/forms";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
+import { createClient, hasSupabase } from "@/lib/supabase/server";
 import type { Theme } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +19,8 @@ const load = cache(async (slug: string) => {
   const form = shapeForm(data as Record<string, unknown>);
   const { data: page } = await admin.from("pages").select("username,display_name,avatar_url,theme").eq("owner", form.owner).maybeSingle();
   if (!page) return null;
-  return { form, page };
+  const { count } = form.max_answers ? await admin.from("form_responses").select("id", { count: "exact", head: true }).eq("form_id", form.id) : { count: 0 };
+  return { form, page, answers: count ?? 0 };
 });
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -37,18 +39,26 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   };
 }
 
-/** The link someone opens to fill in a form. No account needed. */
-export default async function PublicForm({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+/** The link someone opens to fill in a form. No account needed. ?preview=1 lets its owner see it as if it were open. */
+export default async function PublicForm({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ preview?: string }> }) {
+  const [{ slug }, { preview }] = await Promise.all([params, searchParams]);
   const found = await load(slug);
   if (!found) notFound();
-  const { form, page } = found;
+  const { form, page, answers } = found;
+  let owner = false;
+  if (preview === "1" && hasSupabase()) {
+    const { data } = await (await createClient()).auth.getUser();
+    owner = data.user?.id === form.owner;
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const taking = form.status === "open" && !(form.close_on && today > form.close_on) && !(form.max_answers && answers >= form.max_answers);
   return (
     <FormFill
       slug={form.slug}
+      preview={owner}
       theme={page.theme as Theme}
       owner={{ name: page.display_name || page.username, username: page.username, avatar: page.avatar_url }}
-      form={{ title: form.title, description: form.description, questions: form.questions, status: form.status, look: form.look, button_label: form.button_label, thank_you: form.thank_you, closed_message: form.closed_message }}
+      form={{ title: form.title, description: form.description, questions: form.questions, status: taking || owner ? "open" : "closed", look: form.look, button_label: form.button_label, thank_you: form.thank_you, closed_message: form.closed_message }}
     />
   );
 }

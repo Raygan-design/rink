@@ -1,6 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
+import { cookies } from "next/headers";
 import {
   cleanQuestions, FILES_BUCKET, fileProblem, isEmpty, problemsFor, SLUG_OK,
   type Answer, type FileAnswer,
@@ -23,9 +24,18 @@ export async function submitForm(formData: FormData): Promise<SubmitResult> {
   if (String(formData.get("website") ?? "")) return { ok: true };
 
   const admin = createAdmin();
-  const { data: form } = await admin.from("forms").select("id,status,questions").eq("slug", slug).maybeSingle();
+  const { data: form } = await admin.from("forms").select("id,status,questions,max_answers,close_on,one_per_person").eq("slug", slug).maybeSingle();
   if (!form) return { ok: false, error: "This form isn’t available right now." };
   if (form.status !== "open") return { ok: false, closed: true };
+  // closes on a day, or after a number of answers
+  if (form.close_on && new Date().toISOString().slice(0, 10) > form.close_on) return { ok: false, closed: true };
+  if (form.max_answers) {
+    const { count } = await admin.from("form_responses").select("id", { count: "exact", head: true }).eq("form_id", form.id);
+    if ((count ?? 0) >= form.max_answers) return { ok: false, closed: true };
+  }
+  // one answer for each person: this phone or browser remembers it already sent
+  const sentKey = `rink_sent_${String(form.id).slice(0, 8)}`;
+  if (form.one_per_person && (await cookies()).get(sentKey)) return { ok: false, error: "You have already sent this form. Thank you." };
 
   const questions = cleanQuestions(form.questions);
   let raw: Record<string, unknown> = {};
@@ -82,5 +92,6 @@ export async function submitForm(formData: FormData): Promise<SubmitResult> {
     if (error.message.includes("rate_limit")) return { ok: false, error: "Lots of answers are coming in at once. Please wait a moment and send again." };
     return { ok: false, error: "We couldn’t send that. Please try again." };
   }
+  if (form.one_per_person) (await cookies()).set(sentKey, "1", { maxAge: 60 * 60 * 24 * 365, httpOnly: true, sameSite: "lax", path: "/" });
   return { ok: true };
 }

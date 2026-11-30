@@ -43,7 +43,7 @@ interface PageState {
   socials: Social[];
 }
 
-export interface FormChoice { id: string; title: string; slug: string; status: "open" | "closed" }
+export interface FormChoice { id: string; title: string; slug: string; status: "draft" | "open" | "closed" }
 type Status = "idle" | "saving" | "saved" | "error";
 type Mode = "content" | "design" | "smart";
 type Track = <T extends { ok: boolean }>(p: Promise<T>) => Promise<T>;

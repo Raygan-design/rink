@@ -79,7 +79,7 @@ export async function addPasted(api: PickerApi, pasted: string): Promise<string 
   return api.addLink(buildUrl(p, v), titleFor(p, v));
 }
 
-export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open: boolean; onClose: () => void; api: PickerApi; linksOnly?: boolean; forms?: { id: string; title: string; slug: string; status: "open" | "closed" }[] }) {
+export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open: boolean; onClose: () => void; api: PickerApi; linksOnly?: boolean; forms?: { id: string; title: string; slug: string; status: "draft" | "open" | "closed" }[] }) {
   const [query, setQuery] = useState("");
   const [step, setStep] = useState<Step | null>(null);
   const [value, setValue] = useState("");

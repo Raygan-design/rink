@@ -185,7 +185,18 @@ export function DashSkeleton({ title, kind = "list", tabs, action, back }: { tit
             <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"><Block h={292} /><Block h={292} className="hidden md:flex" /></div>
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3"><Block h={300} /><Block h={300} /><Block h={300} className="md:col-span-2 lg:col-span-1" /></div>
           </>}
-          {kind === "forms" && <Rows n={5} />}
+          {kind === "forms" && (
+            <div className={cx(card, "overflow-hidden")}>
+              <div className="flex items-center gap-3 px-[18px] pb-3 pt-4"><Bar w="70px" h={18} className="bg-[#E9EAEB]" /><span className="flex-1" /><span className="h-[34px] w-[240px] max-w-[55%] rounded-full bg-[#F2F4F7]" /></div>
+              {Array.from({ length: 6 }, (_, i) => (
+                <div key={i} className="flex h-[72px] items-center gap-3 border-t border-line px-[18px]">
+                  <span className="h-10 w-10 shrink-0 rounded-xl bg-[#F2F4F7]" />
+                  <span className="flex min-w-0 flex-1 flex-col gap-2"><Bar w="min(200px, 60%)" h={14} /><Bar w="min(120px, 40%)" h={10} /></span>
+                  <span className="hidden items-center gap-3 md:flex"><span className="h-[22px] w-[70px] rounded-full bg-[#F2F4F7]" /><Bar w="90px" h={12} /><Bar w="110px" h={12} /><span className="h-7 w-7 rounded-lg bg-[#F2F4F7]" /></span>
+                </div>
+              ))}
+            </div>
+          )}
           {kind === "list" && <>
             <Tiles />
             <Chips search />

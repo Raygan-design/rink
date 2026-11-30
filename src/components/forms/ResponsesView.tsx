@@ -2,144 +2,215 @@
 
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, Download, FileText, Inbox, Lock, Mail, MailOpen, Sheet, Trash2, X } from "lucide-react";
+import { ArrowLeft, Calendar, Check, ChevronDown, ChevronUp, Copy, Download, ImageIcon, Inbox, List, Lock, Mail, MailOpen, Search, Star, Trash2 } from "lucide-react";
 import { deleteResponses, markResponses } from "@/app/dashboard/forms/actions";
-import { headline, shownAnswer, type Answer, type FileAnswer, type FormRow, type ResponseRow, type Summary } from "@/lib/forms";
-import { agoWords, cx, plural, shortAgo } from "@/lib/utils";
+import { TYPE_ICON } from "@/components/forms/ui";
+import { lastAnswerLabel, sentLabel } from "@/lib/form-labels";
+import { isEmpty, QTYPE_LABEL, shownAnswer, type Answer, type FileAnswer, type FormRow, type Question, type ResponseRow } from "@/lib/forms";
+import { cx, plural } from "@/lib/utils";
 
-const card = "rounded-[20px] border border-line bg-surface";
-const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
+const card = "rounded-2xl border border-line bg-surface";
+const AVATARS = ["#8A5CF6", "#FF5A36", "#1F9D6B", "#2563EB", "#D92D20", "#D97F14"];
+const colourFor = (s: string) => AVATARS[[...s].reduce((n, c) => n + c.charCodeAt(0), 0) % AVATARS.length];
+const isFile = (a: Answer | undefined): a is FileAnswer => Boolean(a) && typeof a === "object" && !Array.isArray(a);
+const bytes = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
 export interface ResponsesProps {
   form: FormRow;
   rows: ResponseRow[];
-  summary: Summary[];
+  /** answers per day for the last 30 days, oldest first (the day is "YYYY-MM-DD") */
   days: { day: string; count: number }[];
   view: "inbox" | "summary";
   base: string;
   /** the plan includes the CSV download */
   csv: boolean;
+  /** the owner's time zone, for the dates */
+  tz?: string;
   demo?: boolean;
 }
 
-/** The answers (Figma G11 inbox, G11b picking several, G12 summary): an inbox with one answer open, or charts. */
-export function ResponsesView(p: ResponsesProps) {
-  const { form, view, base } = p;
-  const here = `${base}/${form.id}/responses`;
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="inline-flex gap-0.5 rounded-xl bg-subtle p-1">
-          {([["inbox", "Inbox"], ["summary", "Summary"]] as const).map(([k, label]) => (
-            <Link key={k} href={k === "inbox" ? here : `${here}?view=summary`} replace
-              className={cx("flex items-center rounded-[9px] px-4 py-2.5 text-[13px] md:py-2", view === k ? "bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>{label}</Link>
-          ))}
-        </div>
-        <span className="ml-auto flex flex-wrap items-center gap-2">
-          <button type="button" disabled title="Coming soon" className="inline-flex h-10 items-center gap-2 rounded-[11px] border border-line bg-surface px-3.5 text-[13px] font-semibold text-muted opacity-70"><Sheet size={15} /> Google Sheets <span className="rounded-full bg-subtle px-2 py-0.5 text-xs">Soon</span></button>
-          {p.rows.length > 0 && (p.csv
-            ? <a href={p.demo ? "#" : `${here}/export`} className="inline-flex h-10 items-center gap-2 rounded-[11px] border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app"><Download size={15} /> Download CSV</a>
-            : <Link href={p.demo ? "/demo/dash/settings?tab=billing" : "/dashboard/settings?tab=billing"} className="inline-flex h-10 items-center gap-2 rounded-[11px] border border-line bg-surface px-3.5 text-[13px] font-semibold text-muted hover:bg-app"><Lock size={14} /> Download CSV · Starter</Link>)}
-        </span>
-      </div>
-      {view === "summary" ? <SummaryView {...p} /> : <Inbox_ {...p} />}
-    </div>
-  );
+/** Who sent an answer: the first filled-in short answer (a name), or "Someone". */
+function who(form: FormRow, r: ResponseRow) {
+  const q = form.questions.find((x) => x.type === "short" && !isEmpty(r.answers[x.id])) ?? form.questions.find((x) => !isEmpty(r.answers[x.id]) && x.type !== "file");
+  return q ? shownAnswer(q, r.answers[q.id]) || "Someone" : "Someone";
+}
+/** The line under a name in the list: the first two things they chose or wrote (not their contact details). */
+function gist(form: FormRow, r: ResponseRow) {
+  const named = form.questions.find((x) => x.type === "short" && !isEmpty(r.answers[x.id]));
+  return form.questions
+    .filter((x) => x !== named && !isEmpty(r.answers[x.id]) && ["choice", "dropdown", "yesno", "date", "time", "number"].includes(x.type))
+    .slice(0, 2).map((x) => shownAnswer(x, r.answers[x.id]).replace(/^(\w{3}) \d{1,2} /, "$1 "))
+    .concat(!named ? [] : [])
+    .join(" · ");
 }
 
+const dateLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+/** A small button in the style of the whole app (Figma: white, thin line, 11px corners). */
+const line = "hit inline-flex h-9 items-center justify-center gap-[7px] rounded-[11px] border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app";
+
+export function CsvButton({ csv, href, demo, billing, className }: { csv: boolean; href: string; demo?: boolean; billing: string; className?: string }) {
+  return csv
+    ? <a href={demo ? "#" : href} className={cx(line, className)}><Download size={16} /> Download CSV</a>
+    : <Link href={billing} className={cx(line, className)}>Download CSV <Lock size={14} /></Link>;
+}
+
+/** The answers (Figma G11 inbox, G11b picking several, G11c none yet, G12 summary): an inbox with one answer open, or charts. */
+export function ResponsesView(p: ResponsesProps) {
+  return p.view === "summary" ? <SummaryView {...p} /> : <InboxView {...p} />;
+}
+
+const subTabs = (here: string, view: "inbox" | "summary", full?: boolean) => (
+  <div role="tablist" className={cx("flex gap-0.5 rounded-xl bg-subtle p-1", full ? "w-full" : "w-fit")}>
+    {([["inbox", "Answers"], ["summary", "Summary"]] as const).map(([k, label]) => (
+      <Link key={k} role="tab" aria-selected={view === k} href={k === "inbox" ? here : `${here}?view=summary`} replace
+        className={cx("flex h-8 items-center justify-center rounded-[9px] px-4 text-[13px]", full && "flex-1", view === k ? "bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>{label}</Link>
+    ))}
+  </div>
+);
+
 // ───────────────────────── inbox
-function Inbox_({ form, rows: initial, demo, base }: ResponsesProps) {
+function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: ResponsesProps) {
+  const here = `${base}/${form.id}/responses`;
   const [rows, setRows] = useState(initial);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [ask, setAsk] = useState(false);
   const [err, setErr] = useState("");
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<"all" | "new" | "done">("all");
+  const [shown, setShown] = useState(8);
+  const [copied, setCopied] = useState(false);
   const [, start] = useTransition();
-  const picking = picked.size > 0;
-  const q = form.questions;
+  const billing = demo ? "/demo/dash/settings?tab=billing" : "/dashboard/settings?tab=billing";
 
-  const open = useMemo(() => rows.find((r) => r.id === openId) ?? null, [rows, openId]);
-  const shownOnDesktop = open ?? rows[0] ?? null;
+  const isNew = (r: ResponseRow) => !r.read_at;
+  const count = { all: rows.length, new: rows.filter(isNew).length, done: rows.filter((r) => !isNew(r)).length };
+  const list = useMemo(() => rows.filter((r) => (filter === "all" || (filter === "new") === isNew(r)) &&
+    (!q.trim() || Object.values(r.answers).map((a) => (isFile(a) ? a.name : Array.isArray(a) ? a.join(" ") : String(a))).join(" ").toLowerCase().includes(q.trim().toLowerCase()))), [rows, filter, q]);
+  const open = rows.find((r) => r.id === openId) ?? list[0] ?? null;
+  const at = open ? list.findIndex((r) => r.id === open.id) : -1;
 
   const setRead = (ids: string[], read: boolean) => {
     setRows((rs) => rs.map((r) => (ids.includes(r.id) ? { ...r, read_at: read ? r.read_at ?? new Date().toISOString() : null } : r)));
     if (!demo) start(async () => { const r = await markResponses(ids, read); if (!r.ok) setErr(r.error); });
-  };
-  const show = (id: string) => {
-    setOpenId(id);
-    const r = rows.find((x) => x.id === id);
-    if (r && !r.read_at) setRead([id], true);
   };
   const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const remove = () => {
     const ids = [...picked];
     setRows((rs) => rs.filter((r) => !picked.has(r.id)));
     if (openId && picked.has(openId)) setOpenId(null);
-    setPicked(new Set());
-    setAsk(false);
+    setPicked(new Set()); setPicking(false); setAsk(false); setMobileOpen(false);
     if (!demo) start(async () => { const r = await deleteResponses(ids); if (!r.ok) setErr(r.error); });
   };
+  const go = (by: number) => { const n = list[at + by]; if (n) setOpenId(n.id); };
 
-  if (rows.length === 0) {
+  if (initial.length === 0) {
     return (
-      <section className={cx(card, "flex flex-col items-center gap-3 px-6 py-14 text-center")}>
-        <span className="grid h-14 w-14 place-items-center rounded-full bg-subtle text-muted"><Inbox size={26} /></span>
-        <h2 className="font-display text-xl font-bold">No answers yet</h2>
-        <p className="max-w-sm text-sm leading-[22px] text-muted">When someone sends your form, their answers show up here. Share the link or add it to your page to get started.</p>
-        <Link href={`${base}/${form.id}?tab=share`} className="mt-1 inline-flex h-10 items-center rounded-[11px] bg-accent px-[18px] text-[13px] font-semibold text-white hover:brightness-95">Share your form</Link>
-      </section>
+      <div className="grid min-h-[calc(100dvh-64px)] place-items-center bg-subtle px-4 py-10">
+        <section className="flex w-full max-w-[520px] flex-col items-center gap-3 rounded-[20px] border border-line bg-surface px-6 py-10 text-center md:px-12">
+          <span className="grid h-16 w-16 place-items-center rounded-full bg-accent-soft text-accent"><Inbox size={26} strokeWidth={1.8} /></span>
+          <h2 className="font-display text-[22px] font-bold leading-7">No answers yet</h2>
+          <p className="max-w-[400px] text-sm leading-[17px] text-muted">When someone sends your form, their answers show up here. Share the link or add the form to your page to get started.</p>
+          <Link href={`${base}/${form.id}?tab=share`} className="hit mt-1 inline-flex h-[42px] items-center gap-[7px] rounded-[11px] bg-accent px-[18px] text-sm font-semibold text-white hover:brightness-95">Share your form</Link>
+        </section>
+      </div>
     );
   }
 
-  return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
-      {err && <p role="alert" className="rounded-xl bg-[#FEF3F2] p-3 text-sm font-medium text-danger lg:col-span-2">{err}</p>}
-      <div className={cx("min-w-0", openId ? "hidden lg:block" : "block")}>
-        <div className={cx(card, "overflow-hidden")}>
-          {picking && (
-            <div className="sticky top-14 z-10 flex flex-wrap items-center gap-2 border-b border-line bg-ink px-4 py-2.5 text-white md:top-16">
-              <button type="button" onClick={() => setPicked(new Set())} aria-label="Stop picking" className="grid h-9 w-9 place-items-center rounded-lg hover:bg-white/10"><X size={16} /></button>
-              <span className="mr-auto text-sm font-semibold">{picked.size} picked</span>
-              <button type="button" onClick={() => { setRead([...picked], true); setPicked(new Set()); }} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold hover:bg-white/10"><MailOpen size={15} /> Read</button>
-              <button type="button" onClick={() => { setRead([...picked], false); setPicked(new Set()); }} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold hover:bg-white/10"><Mail size={15} /> Unread</button>
-              <button type="button" onClick={() => setAsk(true)} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold text-[#FDA29B] hover:bg-white/10"><Trash2 size={15} /> Delete</button>
-            </div>
-          )}
-          <ul>
-            {rows.map((r, i) => {
-              const h = headline(q, r);
-              const on = (open ?? shownOnDesktop)?.id === r.id;
-              const isPicked = picked.has(r.id);
-              return (
-                <li key={r.id} className={cx("flex items-stretch", i > 0 && "border-t border-line", on && "lg:bg-app", isPicked && "bg-accent-soft")}>
-                  <button type="button" role="checkbox" aria-checked={isPicked} aria-label={`Pick the answer from ${h.title}`} onClick={() => toggle(r.id)}
-                    className="grid w-12 shrink-0 place-items-center">
-                    <span className={cx("grid h-5 w-5 place-items-center rounded-md border-2", isPicked ? "border-accent bg-accent text-white" : "border-[#D5D7DA]")}>{isPicked && <Check size={13} strokeWidth={3} />}</span>
-                  </button>
-                  <button type="button" onClick={() => (picking ? toggle(r.id) : show(r.id))} className="flex min-w-0 flex-1 items-center gap-3 py-3.5 pr-4 text-left">
-                    {!r.read_at ? <i aria-label="New" className="block h-2.5 w-2.5 shrink-0 rounded-full bg-accent" /> : <i className="block h-2.5 w-2.5 shrink-0" />}
-                    <span className="min-w-0 flex-1">
-                      <span className={cx("block truncate text-sm", r.read_at ? "font-medium" : "font-bold")}>{h.title}</span>
-                      <span className="block truncate text-xs text-muted">{h.sub || "No other answers"}</span>
-                    </span>
-                    <span className="shrink-0 text-xs text-muted">{agoWords(r.created_at).replace(" ago", "")}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+  const head = (
+    <div className={cx("flex flex-col bg-surface md:w-[500px] md:shrink-0 md:border-r md:border-line", mobileOpen ? "hidden md:flex" : "flex")}>
+      <div className="px-4 pb-0 pt-3.5 md:px-[18px]">{subTabs(here, view, true)}</div>
+      {picking && picked.size > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5 px-4 pb-3 pt-4 md:px-[18px]">
+          <span className="mr-auto text-[15px] font-semibold">{picked.size} picked</span>
+          <button type="button" onClick={() => { setRead([...picked], true); setPicked(new Set()); setPicking(false); }} className={line}><Check size={15} /> Done</button>
+          <button type="button" onClick={() => { setRead([...picked], false); setPicked(new Set()); setPicking(false); }} className={line}><Mail size={15} /> New</button>
+          <button type="button" onClick={() => setAsk(true)} className="hit inline-flex h-9 items-center gap-1.5 rounded-[11px] bg-danger px-3 text-[13px] font-semibold text-white"><Trash2 size={15} /> Delete</button>
         </div>
-        <p className="mt-3 text-xs text-muted">{plural(rows.length, "answer")}{rows.length >= 2000 ? " (the newest 2,000 show here)" : ""}</p>
+      ) : (
+        <div className="flex items-center gap-2.5 px-4 pb-3 pt-[18px] md:px-[18px]">
+          <h2 className="text-[15px] font-semibold">Answers</h2>
+          <span className="rounded-full bg-subtle px-2 py-0.5 text-xs font-semibold">{rows.length}</span>
+          <span className="flex-1" />
+          <CsvButton csv={csv} href={`${here}/export`} demo={demo} billing={billing} />
+        </div>
+      )}
+      <div className="flex items-center gap-2 px-4 pb-3 md:px-[18px]">
+        <label className="relative block min-w-0 flex-1">
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search answers" aria-label="Search answers" className="h-[34px] w-full rounded-full border border-line bg-surface pl-9 pr-3.5 text-[13px] placeholder:text-muted focus:border-ink" />
+        </label>
+        <button type="button" aria-pressed={picking} onClick={() => { setPicking((v) => !v); setPicked(new Set()); }} className={cx(line, picking && "border-ink bg-ink text-white hover:bg-ink")}>{picking ? "Done" : "Select"}</button>
       </div>
-
-      <div className={cx("min-w-0", openId ? "block" : "hidden lg:block")}>
-        {(open ?? shownOnDesktop) && (
-          <Detail form={form} r={(open ?? shownOnDesktop)!} demo={demo} onBack={() => setOpenId(null)}
-            onUnread={() => { setRead([(open ?? shownOnDesktop)!.id], false); setOpenId(null); }}
-            onDelete={() => { setPicked(new Set([(open ?? shownOnDesktop)!.id])); setAsk(true); }} />
-        )}
+      <div className="swipe-row gap-2 px-4 pb-3.5 md:px-[18px]">
+        {([["all", "All"], ["new", "New"], ["done", "Done"]] as const).map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={filter === k} onClick={() => { setFilter(k); setShown(8); }}
+            className={cx("hit inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px]", filter === k ? "border-ink bg-ink text-white" : "border-line bg-surface hover:bg-app")}>
+            <span className="font-semibold">{label}</span><span className={filter === k ? "text-white" : "text-muted"}>{count[k]}</span>
+          </button>
+        ))}
       </div>
+      <ul className="border-t border-[#D5D7DA]">
+        {list.slice(0, shown).map((r, i) => {
+          const name = who(form, r);
+          const on = open?.id === r.id && !mobileOpen ? true : open?.id === r.id;
+          const isPicked = picked.has(r.id);
+          return (
+            <li key={r.id} className={cx(i > 0 && "border-t border-line", (on || isPicked) && "bg-accent-soft md:bg-accent-soft")}>
+              <button type="button" onClick={() => { if (picking) toggle(r.id); else { setOpenId(r.id); setMobileOpen(true); } }} aria-current={on ? "true" : undefined}
+                className="flex h-[68px] w-full items-center gap-3 px-4 text-left md:px-[18px]">
+                {picking
+                  ? <span className={cx("grid h-5 w-5 shrink-0 place-items-center rounded-md border-2", isPicked ? "border-accent bg-accent text-white" : "border-[#D5D7DA] bg-surface")}>{isPicked && <Check size={13} strokeWidth={3} />}</span>
+                  : <i aria-label={isNew(r) ? "New" : undefined} className={cx("block h-2 w-2 shrink-0 rounded-full", isNew(r) ? "bg-accent" : "bg-transparent")} />}
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[15px] font-bold text-white" style={{ background: colourFor(name) }}>{name.slice(0, 1).toUpperCase()}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold leading-[17px]">{name}</span>
+                  <span className="mt-0.5 block truncate text-[12.5px] leading-[15px] text-muted">{gist(form, r) || "No other answers"}</span>
+                </span>
+                <span className={cx("shrink-0 text-xs leading-[15px]", isNew(r) ? "font-medium" : "text-[#717680]")}>{lastAnswerLabel(r.created_at, tz)}</span>
+              </button>
+            </li>
+          );
+        })}
+        {list.length === 0 && <li className="border-t border-line px-5 py-10 text-center text-sm text-muted">No answers match.</li>}
+      </ul>
+      <p className="bg-app px-4 py-3 text-xs leading-[15px] text-muted md:px-[18px]">
+        Showing {Math.min(shown, list.length)} of {list.length}
+        {shown < list.length && <> · <button type="button" onClick={() => setShown((n) => n + 20)} className="font-medium text-ink underline-offset-2 hover:underline">Show more</button></>}
+        {rows.length >= 2000 ? " (the newest 2,000)" : ""}
+      </p>
+    </div>
+  );
 
+  const pane = open && (
+    <div className={cx("min-w-0 flex-1 flex-col gap-3.5 bg-subtle px-4 pb-24 pt-3.5 md:flex md:px-7 md:pb-7 md:pt-[22px]", mobileOpen ? "flex" : "hidden")}>
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={() => setMobileOpen(false)} aria-label="Back to the answers" className="grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-surface md:hidden"><ArrowLeft size={16} /></button>
+        <span className="text-[13px] font-medium text-muted">Answer {at + 1} of {list.length}</span>
+        <span className="flex-1" />
+        <button type="button" aria-label="Previous answer" disabled={at <= 0} onClick={() => go(-1)} className="grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-line bg-surface hover:bg-app disabled:opacity-40"><ChevronUp size={16} /></button>
+        <button type="button" aria-label="Next answer" disabled={at >= list.length - 1} onClick={() => go(1)} className="grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-line bg-surface hover:bg-app disabled:opacity-40"><ChevronDown size={16} /></button>
+        <button type="button" onClick={() => setRead([open.id], true)} className="hit hidden h-[34px] items-center gap-[7px] rounded-[11px] bg-ink px-3.5 text-[13px] font-semibold text-white hover:brightness-110 md:inline-flex"><Check size={16} /> Mark as done</button>
+        <button type="button" onClick={() => setRead([open.id], false)} className={cx(line, "hidden md:inline-flex")}><MailOpen size={16} /> Mark as unread</button>
+        <button type="button" aria-label="Delete this answer" onClick={() => { setPicked(new Set([open.id])); setAsk(true); }} className="grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-line bg-surface text-danger hover:bg-[#FEF3F2]"><Trash2 size={16} /></button>
+      </div>
+      <Detail form={form} r={open} demo={demo} tz={tz} copied={copied} onCopy={() => { setCopied(true); setTimeout(() => setCopied(false), 1400); }} />
+      {/* a phone: the two buttons that do not fit above sit in a bar at the bottom */}
+      <div className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t border-line bg-surface px-4 pb-[max(env(safe-area-inset-bottom),24px)] pt-3 md:hidden">
+        <button type="button" onClick={() => setRead([open.id], true)} className="hit inline-flex h-10 flex-1 items-center justify-center gap-[7px] rounded-[11px] bg-ink text-[13px] font-semibold text-white"><Check size={16} /> Mark as done</button>
+        <button type="button" onClick={() => setRead([open.id], false)} className="hit inline-flex h-10 flex-1 items-center justify-center gap-[7px] rounded-[11px] border border-line bg-surface text-[13px] font-semibold"><MailOpen size={16} /> Mark as unread</button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-[calc(100dvh-112px)] flex-col md:min-h-[calc(100dvh-64px)] md:flex-row">
+      {err && <p role="alert" className="m-4 rounded-xl bg-[#FEF3F2] p-3 text-sm font-medium text-danger md:hidden">{err}</p>}
+      {head}
+      {pane}
       {ask && (
         <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label="Delete answers">
           <button type="button" aria-label="Close" onClick={() => setAsk(false)} className="absolute inset-0 bg-ink/35" />
@@ -148,7 +219,7 @@ function Inbox_({ form, rows: initial, demo, base }: ResponsesProps) {
             <div><h2 className="font-display text-[22px] font-bold">Delete {picked.size === 1 ? "this answer" : `${picked.size} answers`}?</h2>
               <p className="mt-1.5 text-sm text-muted">They are removed for good, with any files people attached. It can’t be undone.</p></div>
             <div className="flex justify-end gap-2.5">
-              <button type="button" onClick={() => { setAsk(false); if (picked.size === 1) setPicked(new Set()); }} className="inline-flex h-11 items-center rounded-[11px] border border-line px-5 text-sm font-semibold hover:bg-app">Keep</button>
+              <button type="button" onClick={() => { setAsk(false); if (!picking) setPicked(new Set()); }} className="inline-flex h-11 items-center rounded-[11px] border border-line px-5 text-sm font-semibold hover:bg-app">Keep</button>
               <button type="button" onClick={remove} className="inline-flex h-11 items-center rounded-[11px] bg-danger px-5 text-sm font-semibold text-white hover:brightness-95">Delete</button>
             </div>
           </div>
@@ -158,107 +229,244 @@ function Inbox_({ form, rows: initial, demo, base }: ResponsesProps) {
   );
 }
 
-const isFile = (a: Answer | undefined): a is FileAnswer => Boolean(a) && typeof a === "object" && !Array.isArray(a);
-
-function Detail({ form, r, demo, onBack, onUnread, onDelete }: { form: FormRow; r: ResponseRow; demo?: boolean; onBack: () => void; onUnread: () => void; onDelete: () => void }) {
+function Detail({ form, r, demo, tz, copied, onCopy }: { form: FormRow; r: ResponseRow; demo?: boolean; tz: string; copied: boolean; onCopy: () => void }) {
   const base = demo ? "/demo/dash/forms" : "/dashboard/forms";
+  const name = who(form, r);
+  const email = form.questions.find((x) => x.type === "email" && !isEmpty(r.answers[x.id]));
+  const copy = async () => {
+    const text = form.questions.filter((x) => !isEmpty(r.answers[x.id])).map((x) => `${x.label}: ${isFile(r.answers[x.id]) ? (r.answers[x.id] as FileAnswer).name : shownAnswer(x, r.answers[x.id])}`).join("\n");
+    try { await navigator.clipboard.writeText(text); onCopy(); } catch { /* blocked */ }
+  };
+  const copyOne = async (t: string) => { try { await navigator.clipboard.writeText(t); } catch { /* blocked */ } };
   return (
-    <section className={cx(card, "overflow-hidden")}>
-      <div className="flex items-center gap-2 border-b border-line px-4 py-3">
-        <button type="button" onClick={onBack} aria-label="Back to the answers" className="grid h-11 w-11 place-items-center rounded-[10px] hover:bg-subtle lg:hidden"><ArrowLeft size={18} /></button>
-        <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">Answer from {when(r.created_at)}</p><p className="text-xs text-muted">{agoWords(r.created_at)}</p></div>
-        <button type="button" onClick={onUnread} aria-label="Mark as unread" title="Mark as unread" className="grid h-11 w-11 place-items-center rounded-[10px] text-muted hover:bg-subtle hover:text-ink md:h-9 md:w-9"><Mail size={17} /></button>
-        <button type="button" onClick={onDelete} aria-label="Delete this answer" title="Delete" className="grid h-11 w-11 place-items-center rounded-[10px] text-danger hover:bg-subtle md:h-9 md:w-9"><Trash2 size={17} /></button>
+    <section className="overflow-hidden rounded-2xl border border-line bg-surface">
+      <div className="flex items-center gap-3 border-b border-line px-6 pb-4 pt-5">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-lg font-bold text-white" style={{ background: colourFor(name) }}>{name.slice(0, 1).toUpperCase()}</span>
+        <div className="min-w-0">
+          <p className="flex items-center gap-2"><span className="truncate font-display text-lg font-bold leading-[22px]">{name}</span>{!r.read_at && <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent">New</span>}</p>
+          <p className="mt-0.5 text-[13px] leading-4 text-muted">Sent {sentLabel(r.created_at, tz)}</p>
+        </div>
       </div>
-      <dl className="flex flex-col divide-y divide-line">
-        {form.questions.map((q) => {
+      <dl className="px-6 py-1">
+        {form.questions.map((q, i) => {
           const a = r.answers[q.id];
+          const empty = isEmpty(a);
           return (
-            <div key={q.id} className="px-5 py-4">
-              <dt className="text-xs font-semibold text-muted">{q.label || "Untitled question"}</dt>
-              <dd className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-6">
-                {a === undefined || a === "" || (Array.isArray(a) && !a.length) ? <span className="text-muted">No answer</span>
-                  : isFile(a)
-                    ? <a href={demo ? "#" : `${base}/${form.id}/file?r=${r.id}&q=${q.id}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-[11px] border border-line px-3 text-sm font-semibold hover:bg-app"><FileText size={16} /> <span className="truncate">{a.name}</span></a>
-                    : q.type === "email" ? <a href={`mailto:${a}`} className="font-medium text-accent hover:underline">{String(a)}</a>
-                    : q.type === "phone" ? <a href={`tel:${String(a).replace(/[^\d+]/g, "")}`} className="font-medium text-accent hover:underline">{String(a)}</a>
-                    : shownAnswer(q, a)}
+            <div key={q.id} className={cx("flex flex-col gap-1 py-3", i > 0 && "border-t border-line")}>
+              <dt className="text-[13px] leading-4 text-muted">{q.label || "Untitled question"}</dt>
+              <dd className="whitespace-pre-wrap break-words text-base leading-[18px] text-ink">
+                {empty ? <span className="text-muted">No answer</span>
+                  : isFile(a) ? (
+                    <span className="mt-1 flex items-center gap-3 rounded-xl bg-app px-3 py-2.5">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent"><ImageIcon size={17} /></span>
+                      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium leading-4">{a.name}</span><span className="block text-xs leading-[15px] text-muted">{bytes(a.size)}</span></span>
+                      <a href={demo ? "#" : `${base}/${form.id}/file?r=${r.id}&q=${q.id}`} target="_blank" rel="noopener noreferrer" className={line}><Download size={16} /> Download</a>
+                    </span>
+                  ) : q.type === "email" ? (
+                    <span className="flex items-center gap-2"><a href={`mailto:${a}`} className="font-medium text-accent hover:underline">{String(a)}</a>
+                      <button type="button" aria-label="Copy the email" onClick={() => copyOne(String(a))} className="text-[#717680] hover:text-ink"><Copy size={14} /></button></span>
+                  ) : q.type === "phone" ? <a href={`tel:${String(a).replace(/[^\d+]/g, "")}`} className="font-medium text-accent hover:underline">{String(a)}</a>
+                  : q.type === "rating" ? (
+                    <span className="flex items-center gap-2">
+                      <span className="flex gap-0.5">{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={18} strokeWidth={1.8} fill={Number(a) >= n ? "#D97F14" : "none"} color={Number(a) >= n ? "#D97F14" : "#D5D7DA"} />)}</span>
+                      <span className="text-sm text-muted">{Number(a)} out of 5</span>
+                    </span>
+                  ) : shownAnswer(q, a)}
               </dd>
             </div>
           );
         })}
       </dl>
+      <div className="flex items-center gap-2 border-t border-line px-6 pb-[18px] pt-4">
+        {email && <a href={`mailto:${r.answers[email.id]}`} className="hit inline-flex h-[34px] items-center gap-[7px] rounded-[11px] bg-accent px-3.5 text-[13px] font-semibold text-white hover:brightness-95"><Mail size={16} /> Reply by email</a>}
+        <button type="button" onClick={copy} className={line}>{copied ? <Check size={16} /> : <Copy size={16} />} {copied ? "Copied" : "Copy answers"}</button>
+      </div>
     </section>
   );
 }
 
 // ───────────────────────── summary
-function SummaryView({ form, rows, summary, days }: ResponsesProps) {
-  const week = days.slice(-7).reduce((s, d) => s + d.count, 0);
+const BAR = ["#FF5A36", "#FF8E70", "#D97F14", "#FFC9B8"];
+
+function Donut({ parts, total }: { parts: { label: string; count: number }[]; total: number }) {
+  const R = 44, C = 2 * Math.PI * R;
+  let off = 0;
+  return (
+    <svg viewBox="0 0 112 112" className="h-[104px] w-[104px] shrink-0 -rotate-90" role="img" aria-label="Share of each answer">
+      <circle cx="56" cy="56" r={R} fill="none" stroke="#F2F4F7" strokeWidth="14" />
+      {parts.map((p, i) => {
+        const len = total ? (p.count / total) * C : 0;
+        const el = <circle key={p.label} cx="56" cy="56" r={R} fill="none" stroke={BAR[i % BAR.length]} strokeWidth="14" strokeDasharray={`${Math.max(0, len - 2)} ${C}`} strokeDashoffset={-off} />;
+        off += len;
+        return el;
+      })}
+    </svg>
+  );
+}
+
+function QCard({ q, title, sub, children, wide }: { q: Question; title: string; sub: string; children: React.ReactNode; wide?: boolean }) {
+  const Icon = TYPE_ICON[q.type];
+  return (
+    <section className={cx(card, "mb-4 flex break-inside-avoid flex-col gap-3 px-[18px] pb-[18px] pt-4", wide && "")}>
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1"><h3 className="text-[15px] font-semibold leading-[18px]">{title}</h3><p className="mt-0.5 text-[12.5px] leading-[15px] text-muted">{sub}</p></div>
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-subtle py-1 pl-2 pr-2.5 text-xs font-medium leading-[15px] text-muted"><Icon size={13} strokeWidth={1.8} />{QTYPE_LABEL[q.type]}</span>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function SummaryView({ form, rows, days, view, base, csv, demo, tz = "UTC" }: ResponsesProps) {
+  const here = `${base}/${form.id}/responses`;
+  const billing = demo ? "/demo/dash/settings?tab=billing" : "/dashboard/settings?tab=billing";
+  const [more, setMore] = useState<Record<string, boolean>>({});
+  const total = rows.length;
   const unread = rows.filter((r) => !r.read_at).length;
+  const lastN = days.reduce((s, d) => s + d.count, 0);
+  const prevN = Math.max(0, total - lastN);
   const max = Math.max(1, ...days.map((d) => d.count));
-  const tile = (label: string, value: string, note: string) => (
-    <div className="flex min-h-[112px] flex-col justify-between rounded-2xl border border-line bg-surface p-3.5 md:min-h-[128px] md:rounded-[20px] md:px-5 md:py-[18px]">
-      <p className="text-xs font-medium text-muted md:text-[13px]">{label}</p>
-      <div><p className="font-display text-[24px] font-bold leading-[1.286] tracking-[-0.03em] md:text-[28px]">{value}</p><p className="text-xs text-muted">{note}</p></div>
+  const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const byDay = weekdays.map((n, i) => ({ n, c: rows.filter((r) => new Date(r.created_at).getDay() === i).length }));
+  const busiest = byDay.reduce((a, b) => (b.c > a.c ? b : a), byDay[0]);
+  const rate = form.questions.find((x) => x.type === "rating");
+  const rated = rate ? rows.map((r) => Number(r.answers[rate.id])).filter((n) => n >= 1 && n <= 5) : [];
+  const avg = rated.length ? rated.reduce((s, n) => s + n, 0) / rated.length : 0;
+  const tile = (label: string, value: string, note: string, tone?: "ok") => (
+    <div className="flex h-[112px] flex-col justify-between rounded-2xl border border-line bg-surface px-[18px] py-4 md:h-[128px] md:rounded-[20px] md:px-5 md:py-[18px]">
+      <p className="text-[13px] text-muted">{label}</p>
+      <div><p className="font-display text-[28px] font-bold leading-9 tracking-[-0.03em]">{value}</p><p className={cx("mt-0.5 text-xs", tone === "ok" ? "font-medium text-ok-ink" : "text-muted")}>{note}</p></div>
     </div>
   );
-  if (rows.length === 0) return <p className={cx(card, "px-6 py-12 text-center text-sm text-muted")}>The summary fills in when the first answer arrives.</p>;
+  const nameOf = (r: ResponseRow) => who(form, r);
+
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
-        {tile("All answers", String(rows.length), "since you opened the form")}
-        {tile("This week", String(week), "in the last 7 days")}
-        {tile("Not read yet", String(unread), unread ? "in your inbox" : "all caught up")}
-        {tile("Last answer", `${shortAgo(rows[0].created_at)} ago`, when(rows[0].created_at))}
-      </div>
-      <section className={cx(card, "p-5")}>
-        <h3 className="mb-4 text-[15px] font-semibold">Answers in the last 14 days</h3>
-        <div className="flex h-[120px] items-end gap-1.5" role="img" aria-label={`${days.reduce((s, d) => s + d.count, 0)} answers in the last 14 days`}>
-          {days.map((d) => (
-            <div key={d.day} title={`${d.day}: ${d.count}`} className="flex h-full flex-1 flex-col justify-end">
-              <i className="block min-h-[3px] rounded-t-md" style={{ height: `${Math.max(3, (d.count / max) * 100)}%`, background: d.count ? "#FF5A36" : "#F2F4F7" }} />
-            </div>
-          ))}
+    <div className="bg-subtle">
+      <div className="mx-auto flex max-w-[1240px] flex-col gap-4 px-4 pb-10 pt-3.5 md:px-7 md:pt-[22px]">
+        <div>{subTabs(here, view)}</div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
+          <div className="min-w-0 flex-1"><h2 className="font-display text-xl font-bold leading-[26px]">Summary</h2><p className="text-[13px] leading-4 text-muted">{plural(total, "answer")} · last 30 days</p></div>
+          <span className="hidden items-center gap-2 md:flex">
+            <button type="button" aria-label="Period" className={cx(line, "h-[36px] pl-3")}><Calendar size={16} /> 30 days <ChevronDown size={16} /></button>
+            <button type="button" disabled title="Coming soon" className={cx(line, "h-[36px] opacity-100")}><List size={16} /> Google Sheets <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">Soon</span></button>
+            <CsvButton csv={csv} href={`${here}/export`} demo={demo} billing={billing} className="h-[36px]" />
+          </span>
         </div>
-        <div className="mt-2 flex justify-between text-xs text-muted"><span>{days[0].day.slice(5).replace("-", "/")}</span><span>Today</span></div>
-      </section>
-      <div className="grid gap-4 lg:grid-cols-2">
-        {summary.map((s) => (
-          <section key={s.id} className={cx(card, "flex flex-col gap-3 p-5")}>
-            <div><h3 className="text-[15px] font-semibold">{s.label}</h3><p className="text-xs text-muted">{plural(s.total, "answer")}</p></div>
-            {(s.kind === "bars" || s.kind === "rating") && (
-              <>
-                {s.kind === "rating" && <p className="font-display text-[28px] font-bold leading-none">{s.average ? s.average.toFixed(1) : "–"}<span className="ml-1 text-sm font-medium text-muted">out of 5</span></p>}
-                <ul className="flex flex-col gap-2.5">
-                  {s.bars.map((b) => {
-                    const pct = s.total ? Math.round((b.count / s.total) * 100) : 0;
-                    return (
-                      <li key={b.label}>
-                        <div className="flex items-baseline gap-2 text-[13px]"><span className="min-w-0 flex-1 truncate font-medium">{b.label}</span><span className="text-muted">{b.count}</span><span className="w-10 text-right font-semibold">{pct}%</span></div>
-                        <div className="mt-1 h-2 rounded-full bg-subtle"><i className="block h-2 rounded-full bg-accent" style={{ width: `${pct}%` }} /></div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </>
-            )}
-            {s.kind === "number" && (
-              <div className="grid grid-cols-3 gap-2 text-center">
-                {[["Average", s.average], ["Lowest", s.min], ["Highest", s.max]].map(([k, v]) => (
-                  <div key={k as string} className="rounded-xl bg-app px-2 py-3"><p className="font-display text-xl font-bold">{Number(v).toLocaleString("en-GB", { maximumFractionDigits: 1 })}</p><p className="text-xs text-muted">{k}</p></div>
+        {total === 0 ? <p className={cx(card, "px-6 py-12 text-center text-sm text-muted")}>The summary fills in when the first answer arrives.</p> : (
+          <>
+            <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
+              {tile("Answers", String(total), prevN ? `+${lastN} more than before` : `${lastN} in the last 30 days`, "ok")}
+              {tile("Waiting for you", String(unread), unread ? "new, not opened" : "all caught up")}
+              {rate ? tile("Average rating", avg ? avg.toFixed(1) : "–", `out of 5 stars · ${plural(rated.length, "rating")}`) : tile("Last answer", lastAnswerLabel(rows[0].created_at, tz), sentLabel(rows[0].created_at, tz).split(",")[0])}
+              {tile("Busiest day", busiest.c ? busiest.n : "–", `${plural(busiest.c, "answer")}`)}
+            </div>
+            <section className={cx(card, "rounded-[20px] px-[18px] pb-4 pt-[18px]")}>
+              <h3 className="text-[15px] font-semibold leading-[18px]">Answers over time</h3>
+              <p className="mt-0.5 text-[12.5px] leading-[15px] text-muted">Each bar is one day.{busiest.c ? ` ${busiest.n}s are busiest.` : ""}</p>
+              <div className="mt-4 flex h-[130px] items-end gap-1.5" role="img" aria-label={`${lastN} answers in the last 30 days`}>
+                {days.map((d, i) => (
+                  <div key={d.day} title={`${dateLabel(d.day)}: ${d.count}`} className="flex h-full flex-1 flex-col justify-end">
+                    <i className="block min-h-[3px] rounded-[3px]" style={{ height: `${Math.max(3, (d.count / max) * 100)}%`, background: i >= days.length - 7 ? "#FF5A36" : d.count ? "#FFB9A5" : "#F2F4F7" }} />
+                  </div>
                 ))}
               </div>
-            )}
-            {s.kind === "text" && (
-              s.latest.length
-                ? <ul className="flex flex-col gap-2">{s.latest.map((t, i) => <li key={i} className="line-clamp-2 rounded-xl bg-app px-3.5 py-2.5 text-[13px] leading-[18px]">{t}</li>)}</ul>
-                : <p className="text-sm text-muted">Nobody answered this one yet.</p>
-            )}
-          </section>
-        ))}
+              <div className="mt-2 flex justify-between text-xs text-[#717680]">{[0, 7, 14, 21, days.length - 1].map((i) => <span key={i}>{dateLabel(days[i].day)}</span>)}</div>
+            </section>
+            <div className="md:columns-2 md:gap-4">
+              {form.questions.map((q) => {
+                const given = rows.filter((r) => !isEmpty(r.answers[q.id]));
+                const n = given.length;
+                if (q.type === "choice" || q.type === "ticks" || q.type === "yesno" || q.type === "dropdown") {
+                  const labels = q.type === "yesno" ? ["Yes", "No"] : q.options;
+                  const bars = labels.map((l) => ({ label: l, count: given.filter((r) => { const a = r.answers[q.id]; return Array.isArray(a) ? a.includes(l) : a === l; }).length }));
+                  const ordered = q.type === "yesno" ? [...bars].sort((a, b) => b.count - a.count) : q.type === "dropdown" ? [...bars].sort((a, b) => b.count - a.count) : bars;
+                  const base100 = q.type === "ticks" ? Math.max(1, n) : Math.max(1, n);
+                  if (q.type === "dropdown") {
+                    return (
+                      <QCard key={q.id} q={q} title={q.label} sub={plural(n, "answer")}>
+                        <div className="flex items-center gap-6">
+                          <span className="relative grid shrink-0 place-items-center"><Donut parts={ordered} total={n} /><span className="absolute text-center"><span className="block font-display text-[22px] font-bold leading-6">{n}</span><span className="block text-xs text-muted">answers</span></span></span>
+                          <ul className="flex min-w-0 flex-1 flex-col gap-2.5">{ordered.map((b, i) => (
+                            <li key={b.label} className="flex items-center gap-2 text-[13px]"><i className="block h-2 w-2 shrink-0 rounded-full" style={{ background: BAR[i % BAR.length] }} /><span className="min-w-0 flex-1 truncate">{b.label}</span><span className="font-semibold">{b.count}</span><span className="w-9 text-right text-muted">{Math.round((b.count / base100) * 100)}%</span></li>
+                          ))}</ul>
+                        </div>
+                      </QCard>
+                    );
+                  }
+                  return (
+                    <QCard key={q.id} q={q} title={q.label} sub={q.type === "ticks" ? `Picked by ${plural(n, "person", "people")}. They could tick more than one.` : plural(n, "answer")}>
+                      <ul className="flex flex-col gap-3.5">
+                        {ordered.map((b, i) => {
+                          const pct = Math.round((b.count / base100) * 100);
+                          return (
+                            <li key={b.label}>
+                              <div className="flex items-baseline gap-2 text-[13px]"><span className="min-w-0 flex-1 truncate">{b.label}</span><span className="font-semibold">{b.count}</span><span className="w-9 text-right text-muted">{pct}%</span></div>
+                              <div className="mt-1.5 h-2 rounded-full bg-subtle"><i className="block h-2 rounded-full" style={{ width: `${pct}%`, background: BAR[Math.min(i, 2)] }} /></div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </QCard>
+                  );
+                }
+                if (q.type === "rating") {
+                  const nums = given.map((r) => Number(r.answers[q.id])).filter((x) => x >= 1 && x <= 5);
+                  const a = nums.length ? nums.reduce((s, x) => s + x, 0) / nums.length : 0;
+                  return (
+                    <QCard key={q.id} q={q} title={q.label} sub={plural(nums.length, "rating")}>
+                      <div className="flex items-end gap-3"><span className="font-display text-[40px] font-bold leading-[44px] tracking-[-0.03em]">{a ? a.toFixed(1) : "–"}</span>
+                        <span className="pb-1"><span className="flex gap-0.5">{[1, 2, 3, 4, 5].map((x) => <Star key={x} size={16} fill={a >= x - 0.25 ? "#D97F14" : "none"} color={a >= x - 0.25 ? "#D97F14" : "#D5D7DA"} />)}</span><span className="block text-xs text-muted">average out of 5</span></span></div>
+                      <ul className="flex flex-col gap-2.5">{[5, 4, 3, 2, 1].map((s) => {
+                        const c = nums.filter((x) => x === s).length;
+                        return <li key={s} className="flex items-center gap-3 text-xs"><span className="w-7 shrink-0">{s} ★</span><span className="h-2 flex-1 rounded-full bg-subtle"><i className="block h-2 rounded-full bg-[#D97F14]" style={{ width: `${nums.length ? (c / nums.length) * 100 : 0}%` }} /></span><span className="w-5 text-right font-semibold">{c}</span></li>;
+                      })}</ul>
+                    </QCard>
+                  );
+                }
+                if (q.type === "number") {
+                  const nums = given.map((r) => Number(r.answers[q.id])).filter((x) => Number.isFinite(x));
+                  const f = (v: number) => v.toLocaleString("en-GB", { maximumFractionDigits: 1 });
+                  return (
+                    <QCard key={q.id} q={q} title={q.label} sub={plural(nums.length, "answer")}>
+                      <div className="grid grid-cols-3 gap-2.5">{([["Average", nums.length ? nums.reduce((s, x) => s + x, 0) / nums.length : 0], ["Smallest", nums.length ? Math.min(...nums) : 0], ["Biggest", nums.length ? Math.max(...nums) : 0]] as [string, number][]).map(([k, v]) => (
+                        <div key={k} className="rounded-xl bg-app px-3 py-3"><p className="text-xs text-muted">{k}</p><p className="mt-1 font-display text-lg font-bold leading-[22px]">{f(v)}</p></div>
+                      ))}</div>
+                    </QCard>
+                  );
+                }
+                if (q.type === "file") {
+                  const files = given.map((r) => ({ r, f: r.answers[q.id] as FileAnswer })).filter((x) => isFile(x.f));
+                  const list = more[q.id] ? files : files.slice(0, 3);
+                  return (
+                    <QCard key={q.id} q={q} title={q.label} sub={plural(files.length, "file")}>
+                      <ul className="flex flex-col">{list.map(({ r, f }, i) => (
+                        <li key={r.id} className={cx("flex items-center gap-3 py-2.5", i > 0 && "border-t border-line")}>
+                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent"><ImageIcon size={17} /></span>
+                          <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium leading-4">{f.name}</span><span className="block text-xs leading-[15px] text-muted">{nameOf(r)} · {bytes(f.size)}</span></span>
+                          <a href={demo ? "#" : `${base}/${form.id}/file?r=${r.id}&q=${q.id}`} aria-label={`Download ${f.name}`} className="text-[#535862] hover:text-ink"><Download size={16} /></a>
+                        </li>
+                      ))}</ul>
+                      {files.length > 3 && !more[q.id] && <button type="button" onClick={() => setMore((m) => ({ ...m, [q.id]: true }))} className="w-fit text-[13px] font-semibold text-accent">Show all {files.length} files</button>}
+                    </QCard>
+                  );
+                }
+                const list = more[q.id] ? given : given.slice(0, 3);
+                return (
+                  <QCard key={q.id} q={q} title={q.label} sub={`${plural(n, "answer")} · newest first`}>
+                    <ul className="flex flex-col">{list.map((r, i) => (
+                      <li key={r.id} className={cx("py-3", i > 0 && "border-t border-line")}>
+                        <p className="line-clamp-2 text-[13px] leading-[18px]">“{shownAnswer(q, r.answers[q.id])}”</p>
+                        <p className="mt-1 text-xs text-[#717680]">{nameOf(r)} · {lastAnswerLabel(r.created_at, tz).replace(" ago", " ago")}</p>
+                      </li>
+                    ))}</ul>
+                    {n > 3 && !more[q.id] && <button type="button" onClick={() => setMore((m) => ({ ...m, [q.id]: true }))} className="w-fit text-[13px] font-semibold text-accent">Show all {n} answers</button>}
+                  </QCard>
+                );
+              })}
+            </div>
+          </>
+        )}
       </div>
-      <p className="text-xs text-muted">Only counts answers that were filled in. {plural(form.questions.length, "question")} on this form.</p>
     </div>
   );
 }

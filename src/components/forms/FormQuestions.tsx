@@ -1,0 +1,253 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Check, ChevronDown, Copy, GripVertical, Plus, Trash2, X } from "lucide-react";
+import { FloatingMenu } from "@/components/FloatingMenu";
+import { useFormDraft } from "@/components/forms/FormDraft";
+import { AutoText, Switch, TYPE_GROUPS, TYPE_ICON } from "@/components/forms/ui";
+import { hasOptions, MAX_OPTIONS, MAX_QUESTIONS, newId, QTYPE_LABEL, type QType, type Question } from "@/lib/forms";
+import { cx } from "@/lib/utils";
+
+const row = "flex h-10 items-center gap-3 px-1";
+
+/** What a question looks like to the person filling it in, drawn quietly (Figma "input preview"). */
+function Sample({ q }: { q: Question }) {
+  const box = "flex items-center gap-2 rounded-[10px] border border-line bg-app px-3.5 text-sm text-[#717680]";
+  const Icon = TYPE_ICON[q.type];
+  switch (q.type) {
+    case "long": return <div className={cx(box, "h-[92px] items-start pt-3")}>Add more details</div>;
+    case "email": return <div className={cx(box, "h-10")}>name@example.com<span className="flex-1" /><Icon size={16} className="text-ink" /></div>;
+    case "phone": return <div className={cx(box, "h-10")}>+233 24 123 4567<span className="flex-1" /><Icon size={16} className="text-ink" /></div>;
+    case "number": return <div className={cx(box, "h-10")}>0</div>;
+    case "dropdown": return <div className={cx(box, "h-10")}>Choose one<span className="flex-1" /><ChevronDown size={16} className="text-ink" /></div>;
+    case "date": return <div className={cx(box, "h-10")}>Pick a day<span className="flex-1" /><Icon size={16} className="text-ink" /></div>;
+    case "time": return <div className={cx(box, "h-10")}>Pick a time<span className="flex-1" /><Icon size={16} className="text-ink" /></div>;
+    case "file": return <div className={cx(box, "h-10 justify-center border-dashed text-muted")}><Icon size={16} /> Add a file</div>;
+    case "rating": return <div className="flex gap-2">{[0, 1, 2, 3, 4].map((i) => <Icon key={i} size={26} strokeWidth={1.8} className="text-[#D5D7DA]" />)}</div>;
+    case "yesno": return <div className="flex gap-2">{["Yes", "No"].map((t) => <span key={t} className="flex h-10 flex-1 items-center justify-center rounded-[10px] border border-line bg-app text-sm font-medium">{t}</span>)}</div>;
+    case "choice": case "ticks":
+      return <div className="flex flex-col">{q.options.slice(0, 4).map((o, i) => <span key={i} className={row}><i className={cx("block h-[18px] w-[18px] border-[1.5px] border-[#D5D7DA] bg-surface", q.type === "choice" ? "rounded-full" : "rounded-[5px]")} /><span className="text-[14.5px] text-ink">{o}</span></span>)}</div>;
+    default: return <div className={cx(box, "h-10")}>Short answer</div>;
+  }
+}
+
+/** Pick the kind of question (Figma G6a): a menu under the button on a computer, a sheet from the bottom on a phone. */
+function TypePicker({ value, onPick }: { value: QType; onPick: (t: QType) => void }) {
+  const [open, setOpen] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const btn = useRef<HTMLButtonElement>(null);
+  const Icon = TYPE_ICON[value];
+  const close = () => setOpen(false);
+  const list = (compact: boolean) => TYPE_GROUPS.map((g) => (
+    <div key={g.label} className={g.label === "TEXT" ? "" : "mt-1"}>
+      <p className="px-2.5 pb-1 pt-2.5 text-[11px] font-semibold leading-[13px] text-[#717680] first:pt-1">{g.label}</p>
+      {g.types.map((t) => {
+        const I = TYPE_ICON[t];
+        const on = t === value;
+        return (
+          <button key={t} type="button" role="menuitemradio" aria-checked={on} onClick={() => { onPick(t); close(); }}
+            className={cx("flex w-full items-center gap-3 rounded-[10px] px-2.5 py-[7px] text-left text-sm", compact && "py-2", on ? "bg-accent-soft font-semibold" : "font-medium hover:bg-app")}>
+            <span className={cx("grid h-7 w-7 shrink-0 place-items-center rounded-lg", on ? "bg-surface" : "bg-subtle")}><I size={15} strokeWidth={1.8} /></span>
+            <span className="flex-1">{QTYPE_LABEL[t]}</span>
+            {on && <Check size={15} />}
+          </button>
+        );
+      })}
+    </div>
+  ));
+  return (
+    <>
+      <button ref={btn} type="button" aria-haspopup="menu" aria-expanded={open}
+        onClick={() => { const phone = window.matchMedia("(max-width: 767px)").matches; setSheet(phone); setOpen((v) => !v); }}
+        className="flex h-12 w-full shrink-0 items-center gap-2.5 rounded-xl border border-[#D5D7DA] bg-surface px-3.5 text-left text-sm font-medium md:w-[230px]">
+        <Icon size={18} strokeWidth={1.8} /><span className="flex-1">{QTYPE_LABEL[value]}</span><ChevronDown size={16} />
+      </button>
+      {open && !sheet && <FloatingMenu anchorRef={btn} open onClose={close} width={286}>{list(false)}</FloatingMenu>}
+      {open && sheet && (
+        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Question type">
+          <button type="button" aria-label="Close" onClick={close} className="absolute inset-0 bg-ink/40" />
+          <div className="absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-surface px-4 pb-6 pt-2">
+            <div className="flex justify-center pb-2"><span className="h-1 w-10 rounded-full bg-[#D5D7DA]" /></div>
+            <p className="px-1.5 pb-1 text-base font-semibold">What do you want to ask?</p>
+            {list(true)}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The Questions tab (Figma G6): the form's name card, each question as a card, Add question, and what people see after they send. */
+export function FormQuestions() {
+  const { draft, change, form } = useFormDraft();
+  const [open, setOpen] = useState<string | null>(null);
+  const qs = draft.questions;
+  const list = useRef<HTMLDivElement>(null);
+  const set = (id: string, patch: Partial<Question>) => change("questions", qs.map((q) => (q.id === id ? { ...q, ...patch } : q)));
+  const add = () => {
+    if (qs.length >= MAX_QUESTIONS) return;
+    const q: Question = { id: newId(), type: "short", label: "", help: "", required: false, options: [] };
+    change("questions", [...qs, q]);
+    setOpen(q.id);
+  };
+  const retype = (id: string, type: QType) => {
+    const q = qs.find((x) => x.id === id);
+    if (!q) return;
+    set(id, { type, options: hasOptions(type) ? (q.options.length ? q.options : ["Option one", "Option two"]) : [] });
+  };
+  const remove = (id: string) => { change("questions", qs.filter((q) => q.id !== id)); if (open === id) setOpen(null); };
+  const copy = (id: string) => {
+    const i = qs.findIndex((q) => q.id === id);
+    if (i < 0 || qs.length >= MAX_QUESTIONS) return;
+    const c = { ...qs[i], id: newId() };
+    const next = [...qs];
+    next.splice(i + 1, 0, c);
+    change("questions", next);
+    setOpen(c.id);
+  };
+  const move = (from: number, to: number) => {
+    if (to < 0 || to >= qs.length || from === to) return;
+    const next = [...qs];
+    next.splice(to, 0, next.splice(from, 1)[0]);
+    change("questions", next);
+  };
+  // dragging by the grip (mouse, finger or the arrow keys)
+  const drag = useRef<{ id: string } | null>(null);
+  const startDrag = (e: React.PointerEvent, id: string) => {
+    e.preventDefault();
+    drag.current = { id };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const overDrag = (e: React.PointerEvent) => {
+    if (!drag.current || !list.current) return;
+    const cards = [...list.current.querySelectorAll<HTMLElement>("[data-q]")];
+    const at = cards.findIndex((c) => { const b = c.getBoundingClientRect(); return e.clientY >= b.top && e.clientY <= b.bottom; });
+    const from = qs.findIndex((q) => q.id === drag.current!.id);
+    if (at >= 0 && at !== from) move(from, at);
+  };
+  const stopDrag = () => { drag.current = null; };
+  useEffect(() => { if (open && !qs.some((q) => q.id === open)) setOpen(null); }, [open, qs]);
+
+  const accentBar = draft.look.accent ?? "#FF5A36";
+  const grip = (id: string, i: number) => (
+    <button type="button" aria-label="Drag to move this question" onPointerDown={(e) => startDrag(e, id)} onPointerMove={overDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => { if (e.key === "ArrowUp") { e.preventDefault(); move(i, i - 1); } if (e.key === "ArrowDown") { e.preventDefault(); move(i, i + 1); } }}
+      className="grid h-4 w-4 shrink-0 cursor-grab touch-none place-items-center text-[#D5D7DA] active:cursor-grabbing"><GripVertical size={16} /></button>
+  );
+
+  return (
+    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-3 px-4 pb-24 pt-3.5 md:gap-3.5 md:px-0 md:pb-10 md:pt-6">
+      {/* the name and the line under it */}
+      <section className="relative overflow-hidden rounded-2xl border border-line bg-surface px-5 pb-5 pt-[22px] md:px-7 md:pb-6 md:pt-[26px]">
+        <span className="absolute inset-x-0 top-0 h-2" style={{ background: accentBar }} />
+        <input value={draft.title} maxLength={80} onChange={(e) => change("title", e.target.value)} aria-label="Form name" placeholder="Name your form"
+          className="block w-full bg-transparent font-display text-2xl font-bold leading-[31px] md:text-[28px] md:leading-9" />
+        <AutoText value={draft.description} maxLength={400} onChange={(v) => change("description", v)} aria-label="A line under the name" placeholder="Tell people what this is for"
+          className="mt-2 block w-full resize-none bg-transparent text-sm leading-[17px] text-muted placeholder:text-[#717680]" />
+      </section>
+
+      <div ref={list} className="flex flex-col gap-3 md:gap-3.5">
+        {qs.map((q, i) => {
+          const on = open === q.id;
+          const Icon = TYPE_ICON[q.type];
+          if (!on) {
+            return (
+              <section key={q.id} data-q className="rounded-2xl border border-line bg-surface px-5 py-[18px]" onClick={() => setOpen(q.id)}>
+                <div className="flex items-center gap-2.5">
+                  {grip(q.id, i)}
+                  <button type="button" onClick={() => setOpen(q.id)} className="flex min-w-0 flex-1 items-center gap-1 text-left text-[15px] font-semibold leading-[18px]">
+                    <span className="truncate">{q.label || "Untitled question"}</span>{q.required && <span className="text-accent">*</span>}
+                  </button>
+                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-subtle py-1 pl-2 pr-2.5 text-xs font-medium leading-[15px] text-muted"><Icon size={13} strokeWidth={1.8} />{QTYPE_LABEL[q.type]}</span>
+                </div>
+                <div className="mt-3"><Sample q={q} /></div>
+              </section>
+            );
+          }
+          return (
+            <section key={q.id} data-q className="flex flex-col gap-3.5 rounded-2xl border-[1.5px] border-ink bg-surface px-5 pb-5 pt-[18px]">
+              <div className="flex items-center gap-2">
+                {grip(q.id, i)}
+                <span className="text-xs font-medium leading-[15px] text-[#717680]">Question {i + 1}</span>
+                <span className="flex-1" />
+                <span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold leading-[15px] text-accent">Selected</span>
+              </div>
+              <div className="flex flex-col gap-2.5 md:flex-row">
+                <input value={q.label} maxLength={160} autoFocus={!q.label} onChange={(e) => set(q.id, { label: e.target.value })} placeholder="Type your question" aria-label="Question"
+                  className="h-12 min-w-0 flex-1 rounded-xl border-[1.5px] border-accent bg-app px-4 text-base font-semibold" />
+                <TypePicker value={q.type} onPick={(t) => retype(q.id, t)} />
+              </div>
+              <input value={q.help} maxLength={200} onChange={(e) => set(q.id, { help: e.target.value })} placeholder="Add a short note under the question (optional)" aria-label="A short note under the question"
+                className="h-8 w-full border-b border-line bg-transparent px-0.5 text-[13px] placeholder:text-[#717680]" />
+              {hasOptions(q.type) ? (
+                <div className="flex flex-col gap-1">
+                  {q.options.map((o, oi) => (
+                    <div key={oi} className={row}>
+                      {q.type === "dropdown"
+                        ? <span className="w-[18px] shrink-0 text-center text-xs font-medium text-muted">{oi + 1}</span>
+                        : <i className={cx("block h-[18px] w-[18px] shrink-0 border-[1.5px] border-[#D5D7DA] bg-surface", q.type === "choice" ? "rounded-full" : "rounded-[5px]")} />}
+                      <input value={o} aria-label={`Choice ${oi + 1}`} onChange={(e) => set(q.id, { options: q.options.map((x, j) => (j === oi ? e.target.value.slice(0, 80) : x)) })} className="min-w-0 flex-1 bg-transparent text-[14.5px]" />
+                      <button type="button" aria-label={`Remove choice ${oi + 1}`} disabled={q.options.length <= 1} onClick={() => set(q.id, { options: q.options.filter((_, j) => j !== oi) })}
+                        className="grid h-8 w-8 shrink-0 place-items-center text-ink disabled:opacity-30"><X size={16} /></button>
+                    </div>
+                  ))}
+                  {q.options.length < MAX_OPTIONS && (
+                    <div className={row}>
+                      <i className="block h-[18px] w-[18px] shrink-0 rounded-full border-[1.5px] border-dashed border-[#D5D7DA]" />
+                      <button type="button" onClick={() => set(q.id, { options: [...q.options, `Option ${q.options.length + 1}`] })} className="text-sm text-[#717680]">Add option</button>
+                      {!q.options.includes("Other") && <><span className="text-[13px] text-[#717680]">or</span>
+                        <button type="button" onClick={() => set(q.id, { options: [...q.options, "Other"] })} className="text-sm font-semibold text-accent">add “Other”</button></>}
+                    </div>
+                  )}
+                </div>
+              ) : <Sample q={q} />}
+              <div className="h-px bg-line" />
+              <div className="flex items-center gap-2">
+                <button type="button" aria-label="Copy this question" title="Copy this question" onClick={() => copy(q.id)} className="grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-surface hover:bg-app"><Copy size={16} /></button>
+                <button type="button" aria-label="Delete this question" title="Delete this question" onClick={() => remove(q.id)} className="grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-surface text-danger hover:bg-[#FEF3F2]"><Trash2 size={16} /></button>
+                <span className="flex-1" />
+                <span className="text-[13.5px] font-medium">Required</span>
+                <Switch on={q.required} onChange={(v) => set(q.id, { required: v })} label="Required" />
+              </div>
+            </section>
+          );
+        })}
+      </div>
+
+      {qs.length === 0 && <p className="rounded-2xl border border-dashed border-line px-5 py-8 text-center text-sm text-muted">No questions yet. Add the first one below.</p>}
+
+      <button type="button" onClick={add} disabled={qs.length >= MAX_QUESTIONS}
+        className="hit hidden h-11 items-center justify-center gap-[7px] rounded-[11px] border border-line bg-surface text-sm font-semibold hover:bg-app disabled:opacity-50 md:flex"><Plus size={18} /> Add question</button>
+      {qs.length >= MAX_QUESTIONS && <p className="text-center text-xs text-muted">That is the most a form can hold ({MAX_QUESTIONS} questions).</p>}
+
+      {/* what people see after they send */}
+      <section className="flex flex-col gap-3 rounded-2xl border border-line bg-surface px-5 pb-5 pt-[18px]">
+        <div className="flex items-center gap-2.5">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ok-soft text-ok-ink"><Check size={16} /></span>
+          <span>
+            <span className="block text-[15px] font-semibold leading-[18px]">After they send</span>
+            <span className="mt-px block text-[12.5px] leading-[15px] text-muted">What people see once the form is sent</span>
+          </span>
+        </div>
+        <label className="flex flex-col gap-2">
+          <span className="text-[13px] font-semibold leading-4">Thank-you message</span>
+          <AutoText value={draft.thank_you} maxLength={300} onChange={(v) => change("thank_you", v)}
+            className="min-h-12 w-full resize-none rounded-xl border border-[#D5D7DA] bg-surface px-3.5 py-3.5 text-sm leading-[17px]" />
+        </label>
+        <div className="flex items-center gap-2.5">
+          <Switch on={draft.look.thanksButton !== false} onChange={(v) => change("look", { ...draft.look, thanksButton: v })} label="Show a button after sending" />
+          <span className="text-[13.5px] font-medium">Show a button after sending</span>
+          <span className="flex-1" />
+          <span className="text-[13px] text-muted">Back to my page</span>
+        </div>
+      </section>
+
+      {/* a phone: Add question stays at the bottom (Figma "Bottom bar") */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface px-4 pb-[max(env(safe-area-inset-bottom),30px)] pt-3 md:hidden">
+        <button type="button" onClick={add} disabled={qs.length >= MAX_QUESTIONS} className="hit flex h-[42px] w-full items-center justify-center gap-[7px] rounded-[11px] bg-accent text-sm font-semibold text-white disabled:opacity-50"><Plus size={18} /> Add question</button>
+      </div>
+      <span hidden>{form.id}</span>
+    </div>
+  );
+}

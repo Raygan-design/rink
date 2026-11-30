@@ -3,46 +3,75 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { Check, Copy, ExternalLink, Inbox, MoreHorizontal, Pencil, Power, Trash2, CopyPlus } from "lucide-react";
+import { Check, Copy, Eye, Lock, MoreHorizontal, Share, Trash2, Unlock } from "lucide-react";
 import { deleteForm, duplicateForm, setFormStatus } from "@/app/dashboard/forms/actions";
 import { FloatingMenu } from "@/components/FloatingMenu";
+import type { FormStatus } from "@/lib/forms";
 import { cx } from "@/lib/utils";
 
-const item = "flex min-h-11 w-full items-center gap-2.5 rounded-[10px] px-3 text-left text-sm font-medium hover:bg-app md:min-h-9";
+const item = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[9px] text-left text-[13px] font-medium hover:bg-app";
+const sheetItem = "flex min-h-[52px] w-full items-center gap-3.5 px-1.5 text-left text-[15px] font-medium";
 
-/** The "…" on a form row (Figma G4a): open it, copy its link, see answers, copy the form, close or reopen it, delete it. */
-export function FormRowMenu({ id, title, url, status, demo }: { id: string; title: string; url: string; status: "open" | "closed"; demo?: boolean }) {
+/** The "..." on a form row (Figma G4a, and the sheet on a phone): open it, copy its link, copy the form, close or reopen it, delete it. */
+export function FormRowMenu({ id, title, url, status, demo, className }: { id: string; title: string; url: string; status: FormStatus; demo?: boolean; className?: string }) {
   const [open, setOpen] = useState(false);
   const [ask, setAsk] = useState(false);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [phone, setPhone] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const base = demo ? "/demo/dash/forms" : "/dashboard/forms";
   const close = () => setOpen(false);
+  const copy = async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => { setCopied(false); close(); }, 900); } catch { close(); } };
+  const flip = async () => { setBusy(true); await setFormStatus(id, status === "open" ? "closed" : "open"); setBusy(false); close(); location.reload(); };
+  const closing = status === "open";
+  const toggle = (e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); setPhone(window.matchMedia("(max-width: 767px)").matches); setOpen((v) => !v); };
   return (
     <>
-      <button ref={btn} type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen((v) => !v); }} aria-haspopup="menu" aria-expanded={open} aria-label={`More for ${title}`}
-        className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] text-muted hover:bg-subtle hover:text-ink md:h-9 md:w-9"><MoreHorizontal size={18} /></button>
-      <FloatingMenu anchorRef={btn} open={open} onClose={close} width={216}>
-        <Link href={`${base}/${id}`} className={item} onClick={close}><Pencil size={16} className="text-muted" /> Edit questions</Link>
-        <Link href={`${base}/${id}/responses`} className={item} onClick={close}><Inbox size={16} className="text-muted" /> See answers</Link>
-        <a href={url} target="_blank" rel="noopener noreferrer" className={item} onClick={close}><ExternalLink size={16} className="text-muted" /> Open the form</a>
-        <button type="button" className={item} onClick={async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => { setCopied(false); close(); }, 900); } catch { close(); } }}>
-          {copied ? <Check size={16} className="text-ok-ink" /> : <Copy size={16} className="text-muted" />} {copied ? "Copied" : "Copy link"}
-        </button>
-        {!demo && (
-          <>
-            <form action={duplicateForm.bind(null, id)}><button className={item}><CopyPlus size={16} className="text-muted" /> Make a copy</button></form>
-            <button type="button" disabled={busy} className={item} onClick={async () => { setBusy(true); await setFormStatus(id, status === "open" ? "closed" : "open"); setBusy(false); close(); location.reload(); }}>
-              <Power size={16} className="text-muted" /> {status === "open" ? "Stop taking answers" : "Take answers again"}
-            </button>
-          </>
-        )}
-        <div className="mx-2 my-1 h-px bg-line" />
-        <button type="button" className={cx(item, "text-danger")} onClick={() => { close(); setAsk(true); }}><Trash2 size={16} /> Delete</button>
-      </FloatingMenu>
+      <button ref={btn} type="button" onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-label={`More for ${title}`}
+        className={cx("-my-0.5 -mr-[13px] grid h-11 w-11 shrink-0 place-items-center rounded-[10px] text-ink hover:bg-subtle md:m-0 md:h-7 md:w-7 md:text-muted md:hover:text-ink", className)}><MoreHorizontal size={17} /></button>
+      {open && phone && (
+        <PhoneSheet title={title} url={url} onClose={close}>
+          <Link href={`${base}/${id}`} className={sheetItem} onClick={close}><Eye size={20} /> Open</Link>
+          <button type="button" className={sheetItem} onClick={copy}>{copied ? <Check size={20} className="text-ok-ink" /> : <Share size={20} />} {copied ? "Copied" : "Share link"}</button>
+          {!demo && <form action={duplicateForm.bind(null, id)}><button className={sheetItem}><Copy size={20} /> Duplicate</button></form>}
+          {!demo && status !== "draft" && <button type="button" disabled={busy} className={sheetItem} onClick={flip}>{closing ? <Lock size={20} /> : <Unlock size={20} />} {closing ? "Close form" : "Reopen form"}</button>}
+          <button type="button" className={cx(sheetItem, "text-danger")} onClick={() => { close(); setAsk(true); }}><Trash2 size={20} /> Delete</button>
+        </PhoneSheet>
+      )}
+      {!phone && (
+        <FloatingMenu anchorRef={btn} open={open} onClose={close} width={196}>
+          <Link href={`${base}/${id}`} className={item} onClick={close}><Eye size={16} /> Open</Link>
+          <button type="button" className={item} onClick={copy}>{copied ? <Check size={16} className="text-ok-ink" /> : <Share size={16} />} {copied ? "Copied" : "Share link"}</button>
+          {!demo && <form action={duplicateForm.bind(null, id)}><button className={item}><Copy size={16} /> Duplicate</button></form>}
+          {!demo && status !== "draft" && <button type="button" disabled={busy} className={item} onClick={flip}>{closing ? <Lock size={16} /> : <Unlock size={16} />} {closing ? "Close form" : "Reopen form"}</button>}
+          <div className="mx-1.5 my-0.5 h-px bg-line" />
+          <button type="button" className={cx(item, "text-danger")} onClick={() => { close(); setAsk(true); }}><Trash2 size={16} /> Delete</button>
+        </FloatingMenu>
+      )}
       {ask && <DeleteFormDialog id={id} title={title} demo={demo} onClose={() => setAsk(false)} />}
     </>
+  );
+}
+
+/** The bottom sheet on a phone (Figma "Phone · Forms · row menu"): dim behind, a handle, the form's name and link, then the choices. */
+function PhoneSheet({ title, url, onClose, children }: { title: string; url: string; onClose: () => void; children: React.ReactNode }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!mounted) return null;
+  return createPortal(
+    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={title}>
+      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink/40" />
+      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-0.5 rounded-t-3xl bg-surface px-4 pb-6 pt-2">
+        <div className="flex justify-center pb-2"><span className="h-1 w-10 rounded-full bg-[#D5D7DA]" /></div>
+        <div className="px-1.5 pb-2.5 pt-1">
+          <p className="text-base font-semibold leading-[19px]">{title}</p>
+          <p className="mt-1.5 text-[13px] leading-4 text-muted">{url.replace(/^https?:\/\//, "")}</p>
+        </div>
+        {children}
+      </div>
+    </div>,
+    document.body,
   );
 }
 

@@ -74,13 +74,15 @@ export function Sidebar({ pageUrl, display, user, counts = {}, demo = false }: {
           const href = demo ? toDemo(n.href) : n.href;
           const on = tappedHref ? tappedHref === href : active(n);
           const count = counts[n.href] ?? 0;
+          // Figma: the Page item lights up grey, every other item soft orange
+          const page = n.href === "/dashboard/editor";
           return (
             <Link key={n.href} href={href} aria-current={on ? "page" : undefined} onClick={() => setTapped({ href, from: path })}
-              className={cx("flex h-9 items-center gap-2.5 rounded-[10px] px-2.5 text-sm", on ? "bg-subtle font-semibold text-ink" : "font-medium text-muted hover:bg-app hover:text-ink")}>
-              <n.icon size={18} strokeWidth={on ? 2.1 : 1.8} /> {n.label}
-              {count > 0 && (
-                <span aria-label={`${count} needing a look`} className={cx("ml-auto grid h-[18px] min-w-[18px] place-items-center rounded-full px-1.5 text-xs font-bold text-white", n.href === "/dashboard/forms" ? "bg-accent" : "bg-ok")}>{count}</span>
-              )}
+              className={cx("flex min-h-9 items-center gap-2.5 rounded-[10px] px-2.5 py-[9px] text-sm", on ? cx("font-semibold text-ink", page ? "bg-subtle" : "bg-accent-soft") : "font-medium text-muted hover:bg-app hover:text-ink")}>
+              <n.icon size={18} strokeWidth={1.8} className={on && !page ? "text-accent" : undefined} /> {n.label}
+              {count > 0 && (n.href === "/dashboard/forms"
+                ? <span aria-label={`${count} needing a look`} className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] font-semibold text-white">{count}</span>
+                : <span aria-label={`${count} needing a look`} className="ml-auto grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ok px-1.5 text-xs font-bold text-white">{count}</span>)}
             </Link>
           );
         })}
@@ -181,7 +183,8 @@ export function TabBar({ counts = {}, demo = false }: { counts?: NavCounts; demo
   // the invoice editor fills the screen on a phone and has its own bar at the bottom
   // the page editor fills the screen too, with its own bar and panels
   if (/\/invoices\/[^/]+\/edit$/.test(path) || /\/editor$/.test(path)) return null;
-  // the form builder has its own tabs at the top, and the room it needs at the bottom is the bar's
+  // one form's screens (questions, look, share, answers) have their own bar at the top and their own buttons at the bottom
+  if (/\/forms\/(?!new$)[^/]+(\/responses)?$/.test(path)) return null;
   const isOn = (n: (typeof tabs)[number]) => {
     const href = demo ? toDemo(n.href) : n.href;
     if (n.href === "/dashboard/more") return hit(path, href) || n.also.some((a) => hit(path, demo ? toDemo(a) : a));

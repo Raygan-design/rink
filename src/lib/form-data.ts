@@ -1,14 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { FORM_SELECT, missingForms, NOT_SWITCHED_ON, shapeForm, type FormRow, type ResponseRow } from "@/lib/forms";
+import { FORM_SELECT, type FormStatus, missingForms, NOT_SWITCHED_ON, shapeForm, type FormRow, type ResponseRow } from "@/lib/forms";
 
-export interface FormListItem extends FormRow { answers: number; unread: number; last: string | null }
+export interface FormListItem extends FormRow { answers: number; unread: number; last: string | null; onPage: boolean }
 
 /** Every form of the signed-in owner (newest first) with how many answers it has and how many are still unread. */
 export async function loadForms(supabase: SupabaseClient): Promise<{ forms: FormListItem[]; notice: string | null; error?: string }> {
-  const [f, r] = await Promise.all([
+  const [f, r, b] = await Promise.all([
     supabase.from("forms").select(FORM_SELECT).order("created_at", { ascending: false }),
     supabase.from("form_responses").select("form_id,read_at,created_at").order("created_at", { ascending: false }).limit(20000),
+    supabase.from("blocks").select("data").eq("kind", "form"),
   ]);
+  const onPage = new Set((b.data ?? []).map((x) => (x.data as Record<string, string> | null)?.form_id).filter(Boolean));
   const err = f.error?.message || r.error?.message;
   if (err) return { forms: [], notice: missingForms(err) ? NOT_SWITCHED_ON : null, error: missingForms(err) ? undefined : err };
   const stats = new Map<string, { answers: number; unread: number; last: string | null }>();
@@ -20,7 +22,7 @@ export async function loadForms(supabase: SupabaseClient): Promise<{ forms: Form
     stats.set(x.form_id as string, s);
   }
   return {
-    forms: (f.data ?? []).map((row) => ({ ...shapeForm(row as Record<string, unknown>), ...(stats.get(row.id as string) ?? { answers: 0, unread: 0, last: null }) })),
+    forms: (f.data ?? []).map((row) => ({ ...shapeForm(row as Record<string, unknown>), ...(stats.get(row.id as string) ?? { answers: 0, unread: 0, last: null }), onPage: onPage.has(row.id as string) })),
     notice: null,
   };
 }
@@ -72,7 +74,7 @@ export async function withForms<B extends { kind: string; data: Record<string, s
 }
 
 /** The owner's forms, short, for the card picker on the page editor. */
-export async function formChoices(supabase: SupabaseClient): Promise<{ id: string; title: string; slug: string; status: "open" | "closed" }[]> {
+export async function formChoices(supabase: SupabaseClient): Promise<{ id: string; title: string; slug: string; status: FormStatus }[]> {
   const { data, error } = await supabase.from("forms").select("id,title,slug,status").order("created_at", { ascending: false });
-  return error ? [] : ((data ?? []) as { id: string; title: string; slug: string; status: "open" | "closed" }[]);
+  return error ? [] : ((data ?? []) as { id: string; title: string; slug: string; status: FormStatus }[]);
 }

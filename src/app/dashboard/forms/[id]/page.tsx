@@ -14,16 +14,19 @@ export default async function FormBuilder({ params, searchParams }: { params: Pr
   const form = await loadForm(supabase, id);
   if (!form) notFound();
   const on = tab === "look" ? "look" : tab === "share" ? "share" : "questions";
-  const unread = await unreadAnswers(supabase, form.id);
+  const [unread, onPage] = await Promise.all([
+    unreadAnswers(supabase, form.id),
+    supabase.from("blocks").select("id").eq("kind", "form").eq("data->>form_id", form.id).limit(1),
+  ]);
   return (
-    <FormPage id={form.id} slug={form.slug} title={form.title} on={on} unread={unread} wide>
+    <FormPage form={form} on={on} unread={unread}>
       <FormEditor
         key={form.id}
-        form={form}
         tab={on}
         theme={page.theme as Theme}
         owner={{ name: page.display_name || page.username, username: page.username, avatar: page.avatar_url }}
         siteUrl={BRAND.siteUrl}
+        onPage={(onPage.data ?? []).length > 0}
       />
     </FormPage>
   );
