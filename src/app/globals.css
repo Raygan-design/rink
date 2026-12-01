@@ -31,6 +31,15 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
+  /* A rounded field with a smaller input inside it (an icon and a box, a date, a long answer) lights up as a whole:
+     the field's own border changes (its focus-within: class). The little input inside must not draw a second,
+     square box of its own on top, which looked offset. Fields that are just an input still get the ring. */
+  [class*="focus-within:"] :where(input, textarea, select):focus-visible,
+  [class*="focus-within:"] input:focus-visible,
+  [class*="focus-within:"] textarea:focus-visible,
+  [class*="focus-within:"] select:focus-visible {
+    outline: none;
+  }
 }
 
 /* ───────────────────────── phones: no zoom when you tap a box

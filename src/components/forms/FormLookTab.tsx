@@ -5,14 +5,69 @@ import { Lock, Upload } from "lucide-react";
 import { Cover, FormFill, resolveLook, type FillOwner } from "@/components/forms/FormFill";
 import { useFormDraft } from "@/components/forms/FormDraft";
 import { Switch } from "@/components/forms/ui";
+import { useCrop } from "@/components/PhotoCrop";
 import { FONTS } from "@/lib/font-stacks";
 import type { FormLook } from "@/lib/forms";
 import type { FontKey, Theme } from "@/lib/types";
 import { cx } from "@/lib/utils";
 
-const ACCENTS = ["#FF5A36", "#181D27", "#1F9D6B", "#2E90FA", "#7A5AF8", "#EE46BC", "#D97F14"];
-const BACKGROUNDS = ["#FBF4EC", "#FFFFFF", "#F2F4F7", "#181D27"];
+const ACCENTS = ["#FF5A36", "#181D27", "#1F9D6B", "#2E90FA", "#7A5AF8", "#EE46BC", "#D97F14", "#D92D20", "#0E9384", "#175CD3", "#C11574", "#667085"];
+const BACKGROUNDS = ["#FBF4EC", "#FFFFFF", "#F2F4F7", "#181D27", "#FFF1EC", "#ECFDF3", "#EFF8FF", "#F4F3FF", "#FDF2FA", "#FFFAEB", "#101828", "#000000"];
+const TEXTS = ["#181D27", "#FFFFFF", "#535862", "#101828"];
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const HEX6 = /^#[0-9a-fA-F]{6}$/;
+/** "#abc", "abc" and "AABBCC" all become "#AABBCC"; anything else is not a colour (null). */
+function toHex(raw: string): string | null {
+  let v = raw.trim().replace(/^#/, "");
+  if (/^[0-9a-fA-F]{3}$/.test(v)) v = v.split("").map((c) => c + c).join("");
+  return /^[0-9a-fA-F]{6}$/.test(v) ? `#${v.toUpperCase()}` : null;
+}
+
+/**
+ * Pick any colour: ready-made ones, a colour wheel ("Custom"), or type a code like #6C4AB6.
+ * `round` draws the choices as circles (accent), otherwise as rounded squares (backgrounds, text).
+ */
+function ColourPicker({ colours, value, onPick, round, label, auto }: {
+  colours: string[]; value: string; onPick: (c: string) => void; round?: boolean; label: string;
+  /** an extra first choice, e.g. "Auto" for the text colour */
+  auto?: { on: boolean; onPick: () => void };
+}) {
+  const [text, setText] = useState(value.toUpperCase());
+  useEffect(() => setText(value.toUpperCase()), [value]);
+  const custom = !auto?.on && !colours.some((c) => same(c, value));
+  const box = round ? "h-8 w-8 rounded-full" : "h-9 w-9 rounded-[10px]";
+  const inner = round ? "h-6 w-6 rounded-full" : "h-7 w-7 rounded-lg";
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap gap-2.5">
+        {auto && (
+          <button type="button" aria-label={`${label}: automatic`} aria-pressed={auto.on} onClick={auto.onPick}
+            className={cx("inline-flex h-9 items-center rounded-[10px] border-2 px-3 text-[13px] font-semibold", auto.on ? "border-ink" : "border-line text-muted hover:text-ink")}>Auto</button>
+        )}
+        {colours.map((c) => {
+          const on = !auto?.on && same(c, value);
+          return (
+            <button key={c} type="button" aria-label={`${label} ${c}`} aria-pressed={on} onClick={() => onPick(c)}
+              className={cx("grid place-items-center border-2", box, on ? "border-ink" : "border-transparent")}><i className={cx("block border border-line", inner)} style={{ background: c }} /></button>
+          );
+        })}
+        {/* the colour wheel: opens the browser's own colour chooser */}
+        <label title="Pick any colour" className={cx("relative grid cursor-pointer place-items-center border-2 focus-within:border-ink", box, custom ? "border-ink" : "border-transparent")}>
+          <i className={cx("block border border-line", inner)} style={{ background: custom ? value : "conic-gradient(from 0deg, #FF5A36, #F79009, #FDE047, #17B26A, #2E90FA, #7A5AF8, #EE46BC, #FF5A36)" }} />
+          <input type="color" aria-label={`${label}: custom colour`} value={HEX6.test(value) ? value : "#000000"} onChange={(e) => onPick(e.target.value.toUpperCase())} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+        </label>
+      </div>
+      <label className="flex items-center gap-2.5">
+        <i className="block h-9 w-9 shrink-0 rounded-[10px] border border-line" style={{ background: HEX6.test(value) ? value : "transparent" }} aria-hidden />
+        <input value={text} maxLength={7} spellCheck={false} autoComplete="off" aria-label={`${label} code`} placeholder="#6C4AB6"
+          onChange={(e) => { setText(e.target.value); const h = toHex(e.target.value); if (h) onPick(h); }}
+          onBlur={() => setText(value.toUpperCase())}
+          className="h-9 w-[120px] rounded-[10px] border border-[#D5D7DA] bg-surface px-3 font-mono text-[13px] uppercase focus:border-ink" />
+        <span className="text-xs text-muted">Type any colour code</span>
+      </label>
+    </div>
+  );
+}
 
 const Section = ({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) => (
   <section className="flex flex-col gap-3">
@@ -69,6 +124,7 @@ export function FormLookTab({ theme, owner, canHideCredit = true, billing }: { t
   const [thanks, setThanks] = useState(false);
   const [coverMsg, setCoverMsg] = useState("");
   const file = useRef<HTMLInputElement>(null);
+  const [cropDialog, crop] = useCrop();
   // on a phone the preview starts as a phone
   useEffect(() => { if (window.matchMedia("(max-width: 767px)").matches) setDevice("phone"); }, []);
   const set = (p: Partial<FormLook>) => change("look", { ...look, ...p });
@@ -98,6 +154,7 @@ export function FormLookTab({ theme, owner, canHideCredit = true, billing }: { t
         </div>
       </div>
 
+      {cropDialog}
       <aside className="flex w-full shrink-0 flex-col gap-[18px] border-t border-line bg-surface px-5 pb-6 pt-5 md:w-[420px] md:border-l md:border-t-0">
         <div>
           <h2 className="font-display text-lg font-bold leading-[23px]">Look</h2>
@@ -114,26 +171,13 @@ export function FormLookTab({ theme, owner, canHideCredit = true, billing }: { t
         </Section>
         <Rule />
         <Section title="Accent colour" sub="Buttons, ticks and stars.">
-          <div className="flex gap-2.5">
-            {ACCENTS.map((c) => {
-              const on = same(c, L.accent);
-              return (
-                <button key={c} type="button" aria-label={`Accent ${c}`} aria-pressed={on} onClick={() => own({ accent: c, button: c })}
-                  className={cx("grid h-8 w-8 place-items-center rounded-full border-2", on ? "border-ink" : "border-transparent")}><i className="block h-6 w-6 rounded-full border border-line" style={{ background: c }} /></button>
-              );
-            })}
-          </div>
+          <ColourPicker round label="Accent" colours={ACCENTS} value={L.accent} onPick={(c) => own({ accent: c, button: c })} />
         </Section>
         <Section title="Background">
-          <div className="flex gap-2.5">
-            {BACKGROUNDS.map((c) => {
-              const on = same(c, L.bg);
-              return (
-                <button key={c} type="button" aria-label={`Background ${c}`} aria-pressed={on} onClick={() => own({ bg: c, text: undefined })}
-                  className={cx("grid h-9 w-9 place-items-center rounded-[10px] border-2", on ? "border-ink" : "border-transparent")}><i className="block h-7 w-7 rounded-lg border border-line" style={{ background: c }} /></button>
-              );
-            })}
-          </div>
+          <ColourPicker label="Background" colours={BACKGROUNDS} value={L.bg} onPick={(c) => own({ bg: c, text: undefined })} />
+        </Section>
+        <Section title="Text colour" sub="Auto picks dark or light so it is always easy to read.">
+          <ColourPicker label="Text" colours={TEXTS} value={L.text} auto={{ on: look.follow || !look.text, onPick: () => own({ text: undefined }) }} onPick={(c) => own({ text: c })} />
         </Section>
         <Rule />
         <Section title="Cover picture" sub="Wide pictures work best, about 1200 × 400.">
@@ -142,7 +186,10 @@ export function FormLookTab({ theme, owner, canHideCredit = true, billing }: { t
             <button type="button" onClick={() => file.current?.click()} className="hit inline-flex h-9 items-center gap-[7px] rounded-[11px] border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app"><Upload size={16} /> Change</button>
             <button type="button" disabled={!L.cover} onClick={() => set({ cover: false, coverImage: undefined })} className="hit inline-flex h-[34px] items-center rounded-[11px] bg-subtle px-3.5 text-[13px] font-semibold hover:brightness-95 disabled:opacity-50">Remove</button>
             <input ref={file} type="file" accept="image/*" className="sr-only" onChange={async (e) => {
-              const f = e.target.files?.[0]; e.target.value = "";
+              const picked = e.target.files?.[0]; e.target.value = "";
+              if (!picked) return;
+              // choose which part of the wide picture is used (drag and zoom), as a 3 : 1 strip
+              const f = await crop(picked, { shape: "banner", title: "Choose the part for the cover", max: 1200 });
               if (!f) return;
               const url = await shrink(f);
               if (url) { set({ cover: true, coverImage: url }); setCoverMsg(""); } else setCoverMsg("That picture could not be used. Try a JPG or PNG.");

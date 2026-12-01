@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { AlertCircle, Calendar, Check, ChevronDown, Clock, ImageIcon, Loader2, Lock, Mail, Star, Upload, X } from "lucide-react";
 import { submitForm } from "@/app/f/[slug]/actions";
+import { LogoMark } from "@/components/LogoMark";
 import { FONTS } from "@/lib/font-stacks";
 import { fileProblem, FILE_ACCEPT, MAX_FILE_BYTES, problemsFor, type FormLook, type FormStatus, type Question } from "@/lib/forms";
 import type { Theme } from "@/lib/types";
@@ -336,8 +337,9 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
         {shown === "fill" ? body : <div className="pt-3">{body}</div>}
       </div>
       {L.credit && (
-        <a href="/" className="mt-4 flex items-center gap-2 py-2 text-[13px] font-medium text-[#717680]">
-          <i className="block h-[18px] w-[18px] rounded-[5px] bg-[#FF5A36]" /> Made with Rink
+        // a small pill with its own white background, so the real Rink mark and the words show on any colour or picture
+        <a href="/" className="mx-auto mt-4 flex w-fit items-center gap-2 rounded-full border border-black/10 bg-white py-1.5 pl-1.5 pr-3.5 text-[13px] font-semibold text-[#181D27] shadow-[0_1px_3px_rgba(16,24,40,0.12)] hover:bg-[#F9FAFB]">
+          <LogoMark size={22} tile /> Made with Rink
         </a>
       )}
     </div>

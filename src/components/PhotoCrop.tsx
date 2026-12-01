@@ -15,8 +15,9 @@ import { cx } from "@/lib/utils";
  *   ...render {cropDialog} somewhere in the component
  */
 
-export type CropShape = "circle" | "square" | "tall" | "wide";
-const RATIO: Record<CropShape, number> = { circle: 1, square: 1, tall: 4 / 5, wide: 16 / 9 };
+export type CropShape = "circle" | "square" | "tall" | "wide" | "banner";
+// "banner" is the 3 : 1 strip over a form (1200 × 400)
+const RATIO: Record<CropShape, number> = { circle: 1, square: 1, tall: 4 / 5, wide: 16 / 9, banner: 3 };
 const SHAPE_LABEL: Partial<Record<CropShape, string>> = { wide: "Wide", square: "Square", circle: "Round", tall: "Tall" };
 
 export interface CropOptions {
@@ -81,7 +82,7 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
 
   // the cut-out: as big as fits with a margin, in the shape's ratio
   const r = RATIO[shape];
-  const room = stage * 0.79;
+  const room = stage * (shape === "banner" ? 0.92 : 0.79);
   const cw = r >= 1 ? room : room * r, ch = r >= 1 ? room / r : room;
   const base = img ? Math.max(cw / img.naturalWidth, ch / img.naturalHeight) : 1;
   const dw = img ? img.naturalWidth * base * zoom : 0, dh = img ? img.naturalHeight * base * zoom : 0;
@@ -156,7 +157,7 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
             {/* the shade outside the cut-out, and its white edge */}
             <div className={cx("pointer-events-none absolute border-2 border-white", shape === "circle" ? "rounded-full" : "rounded-[14px]")}
               style={{ width: cw, height: ch, left: (stage - cw) / 2, top: (stage - ch) / 2, boxShadow: "0 0 0 9999px rgba(20,19,15,0.55)" }} />
-            <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-ink/85 px-2.5 py-1.5 text-xs font-semibold text-white">Drag to move<span className="hidden [@media(pointer:coarse)]:inline"> · pinch to zoom</span></span>
+            <span className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-ink/85 px-2.5 py-1.5 text-xs font-semibold text-white">{shape === "banner" ? "Drag to choose the part you want" : "Drag to move"}<span className="hidden [@media(pointer:coarse)]:inline"> · pinch to zoom</span></span>
           </div>
         </div>
         <label className="flex items-center gap-3 text-muted">
