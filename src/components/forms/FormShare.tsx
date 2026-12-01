@@ -29,7 +29,7 @@ function Head({ icon: Icon, title, sub, right }: { icon: React.ComponentType<{ s
   );
 }
 
-/** The Share tab (Figma G8): the link and QR, taking answers, the card on your page, and delete. */
+/** The Settings tab (Figma G8, was called Share): the link and QR, taking answers, the card on your page, and delete. */
 export function FormShare({ siteUrl, ownerName, onPage }: { siteUrl: string; ownerName: string; onPage: boolean }) {
   const { form, draft, change, slug, setSlug, demo } = useFormDraft();
   const url = `${siteUrl}/f/${slug}`;
@@ -128,7 +128,7 @@ export function FormShare({ siteUrl, ownerName, onPage }: { siteUrl: string; own
         <div className="flex items-center gap-3">
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold leading-[17px]">One answer for each person</span>
-            <span className="mt-0.5 block text-[12.5px] leading-[15px] text-muted">Stops the same phone sending again. Not foolproof.</span>
+            <span className="mt-0.5 block text-[12.5px] leading-[15px] text-muted">Stops the same phone sending again.</span>
           </span>
           <Switch on={draft.one_per_person} onChange={(v) => change("one_per_person", v)} label="One answer for each person" />
         </div>

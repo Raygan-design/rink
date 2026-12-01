@@ -11,7 +11,7 @@ export function FormLoading() {
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] md:border md:border-line"><ArrowLeft size={18} /></span>
           <span className="h-[22px] w-[110px] rounded-md bg-[#F2F4F7]" />
           <nav className="ml-1 hidden gap-0.5 rounded-xl bg-subtle p-1 md:flex">
-            {["Questions", "Responses", "Look", "Share"].map((t, i) => (
+            {["Questions", "Responses", "Look", "Settings"].map((t, i) => (
               <span key={t} className={i === 0 ? "flex h-8 items-center rounded-[9px] bg-surface px-4 text-[13px] font-semibold" : "flex h-8 items-center rounded-[9px] px-4 text-[13px] font-medium text-muted"}>{t}</span>
             ))}
           </nav>

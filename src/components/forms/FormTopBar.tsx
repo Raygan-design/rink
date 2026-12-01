@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, ChevronLeft, Eye, Pencil, Share } from "lucide-react";
 import { useFormDraft } from "@/components/forms/FormDraft";
 import type { FormTab } from "@/components/forms/FormTabs";
+import { ShareModal } from "@/components/editor/extras";
 import { StatusPill } from "@/components/forms/FormsTable";
 import { cx } from "@/lib/utils";
 
@@ -13,6 +14,7 @@ export function FormTopBar({ on, unread, demo, bell }: { on: FormTab; unread: nu
   const { form, draft, change, saving, error, slug } = useFormDraft();
   const base = demo ? "/demo/dash/forms" : "/dashboard/forms";
   const [edit, setEdit] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => { if (edit) input.current?.select(); }, [edit]);
 
@@ -20,7 +22,7 @@ export function FormTopBar({ on, unread, demo, bell }: { on: FormTab; unread: nu
     { href: `${base}/${form.id}`, label: "Questions", on: on === "questions" },
     { href: `${base}/${form.id}/responses`, label: <>Responses{unread > 0 && <span className="grid h-[15px] min-w-[15px] place-items-center rounded-full bg-accent px-[7px] text-[11px] font-semibold leading-[13px] text-white md:px-[7px]">{unread}</span>}</>, on: on === "responses" },
     { href: `${base}/${form.id}?tab=look`, label: "Look", on: on === "look" },
-    { href: `${base}/${form.id}?tab=share`, label: "Share", on: on === "share" },
+    { href: `${base}/${form.id}?tab=share`, label: "Settings", on: on === "share" },
   ];
   const tabBar = (
     <nav aria-label="This form" className="flex gap-0.5 rounded-xl bg-subtle p-1">
@@ -59,12 +61,14 @@ export function FormTopBar({ on, unread, demo, bell }: { on: FormTab; unread: nu
           className="hit grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-line bg-surface hover:bg-app md:inline-flex md:w-auto md:gap-[7px] md:rounded-[11px] md:px-3.5 md:text-[13px] md:font-semibold">
           <Eye size={16} /><span className="hidden md:inline">Preview</span>
         </a>
-        <Link href={`${base}/${form.id}?tab=share`} className="hit inline-flex h-[34px] shrink-0 items-center justify-center gap-[7px] rounded-[11px] bg-accent px-3.5 text-[13px] font-semibold text-white hover:brightness-95">
+        {/* Share opens the share window (copy the link, WhatsApp, QR code...); the Settings tab holds the form's options */}
+        <button type="button" onClick={() => setSharing(true)} className="hit inline-flex h-[34px] shrink-0 items-center justify-center gap-[7px] rounded-[11px] bg-accent px-3.5 text-[13px] font-semibold text-white hover:brightness-95">
           <Share size={16} /> Share
-        </Link>
+        </button>
         <span className="hidden md:block">{bell}</span>
       </div>
       <div className="px-4 pb-3 md:hidden">{tabBar}</div>
+      {sharing && <ShareModal url={`${window.location.origin}${demo ? "/demo/f" : `/f/${slug}`}`} name={draft.title} title="Share your form" onClose={() => setSharing(false)} />}
     </header>
   );
 }
