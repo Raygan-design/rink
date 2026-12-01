@@ -7,7 +7,7 @@ import { ArrowLeft, Check, ChevronRight, Plus, X } from "lucide-react";
 import { createForm } from "@/app/dashboard/forms/actions";
 import { templateIcon } from "@/components/forms/icons";
 import { SubmitButton } from "@/components/forms/SubmitButton";
-import { slugify, slugProblem, TEMPLATES, templateByKey } from "@/lib/forms";
+import { TEMPLATES, templateByKey } from "@/lib/forms";
 import { cx } from "@/lib/utils";
 
 const bar = "block h-[5px] rounded-sm bg-ink";
@@ -40,8 +40,6 @@ export function NewForm({ back = "/dashboard/forms", start, demo }: { back?: str
   const [key, setKey] = useState<string>(start && TEMPLATES.some((t) => t.key === start) ? start : "contact");
   const [step, setStep] = useState<1 | 2>(1);
   const [title, setTitle] = useState("");
-  const [slug, setSlug] = useState("");
-  const [slugTouched, setSlugTouched] = useState(false);
   const t = templateByKey(key);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") router.push(back); };
@@ -49,10 +47,9 @@ export function NewForm({ back = "/dashboard/forms", start, demo }: { back?: str
     return () => document.removeEventListener("keydown", esc);
   }, [router, back]);
 
-  const next = () => { setTitle(t.title); setSlug(slugify(t.title)); setSlugTouched(false); setStep(2); };
+  const next = () => { setTitle(t.title); setStep(2); };
   const Icon = templateIcon(key);
   const closeBtn = <Link href={back} aria-label="Close" className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-app hover:bg-subtle"><X size={16} /></Link>;
-  const free = !slugProblem(slug);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6" role="dialog" aria-modal="true" aria-label={step === 1 ? "Start a new form" : "Name your form"}>
@@ -116,18 +113,9 @@ export function NewForm({ back = "/dashboard/forms", start, demo }: { back?: str
             </div>
             <label className="block">
               <span className="mb-2 block text-[13px] font-semibold leading-4">Form name</span>
-              <input name="title" value={title} maxLength={80} autoFocus required onChange={(e) => { setTitle(e.target.value); if (!slugTouched) setSlug(slugify(e.target.value)); }}
+              <input name="title" value={title} maxLength={80} autoFocus required onChange={(e) => setTitle(e.target.value)}
                 className="h-[42px] w-full rounded-xl border-[1.5px] border-ink bg-surface px-3.5 text-sm" />
             </label>
-            <label className="block">
-              <span className="mb-2 block text-[13px] font-semibold leading-4">Web address</span>
-              <span className="flex h-[42px] items-center gap-2 rounded-xl border border-[#D5D7DA] bg-surface px-3.5 focus-within:border-ink">
-                <span className="select-none text-sm text-[#717680]">rinkbio.com/f/</span>
-                <input name="slug" value={slug} maxLength={40} onChange={(e) => { setSlug(slugify(e.target.value)); setSlugTouched(true); }} className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
-                {free && slug && <span className="text-[12.5px] font-semibold text-ok-ink">Free</span>}
-              </span>
-            </label>
-            <p className="hidden text-[12.5px] leading-[15px] text-muted md:block">Letters, numbers and dashes. You can change this later, but old links stop working.</p>
             <div className="flex flex-col-reverse gap-2.5 md:flex-row md:items-center md:justify-between">
               <button type="button" onClick={() => setStep(1)} className="hit hidden h-11 items-center justify-center gap-[7px] rounded-[11px] border border-line bg-surface px-[18px] text-sm font-semibold hover:bg-app md:inline-flex"><ArrowLeft size={18} /> Back</button>
               <SubmitButton className="hit inline-flex h-[42px] items-center justify-center gap-[7px] rounded-[11px] bg-accent px-[18px] text-sm font-semibold text-white hover:brightness-95 disabled:opacity-60" busy="Making it"><Check size={18} /> Create form</SubmitButton>

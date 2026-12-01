@@ -9,7 +9,7 @@ import {
 import { withDone } from "@/lib/done";
 import { requirePage } from "@/lib/session";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
-import { randomSlug } from "@/lib/utils";
+import { newFormSlug } from "@/lib/form-link";
 
 // A "use server" file may only export async functions. Constants live in src/lib/forms.ts.
 
@@ -25,26 +25,33 @@ function friendly(message: string) {
   return message;
 }
 
-/** Makes a form from a template and opens it. Fields: template, title, slug (optional). */
+/**
+ * Adds a form row with a link Rink makes. The name never decides the link, so it can never fail because of a
+ * name; on the very rare chance two forms get the same link, it just tries a new one.
+ */
+async function insertWithLink(supabase: Awaited<ReturnType<typeof requirePage>>["supabase"], row: Record<string, unknown>) {
+  let last: { message: string } | null = null;
+  for (let i = 0; i < 6; i++) {
+    const { data, error } = await supabase.from("forms").insert({ ...row, slug: newFormSlug() }).select("id").single();
+    if (data) return { id: data.id as string, error: null };
+    last = error;
+    if (!error?.message.includes("forms_slug_key")) break;
+  }
+  return { id: null, error: last };
+}
+
+/** Makes a form from a template and opens it. Fields: template, title. The link is made for them. */
 export async function createForm(formData: FormData) {
   const { supabase, user } = await requirePage();
   const t = templateByKey(String(formData.get("template") ?? "blank"));
   const title = (String(formData.get("title") ?? "").trim() || t.title).slice(0, 80);
-  const wanted = slugify(String(formData.get("slug") ?? "") || title);
-  let slug = wanted.length >= 3 ? wanted : `form-${randomSlug(5)}`;
-  // a name that is taken or reserved gets a short ending rather than an error
-  for (let i = 0; i < 4; i++) {
-    const { data: clash } = await supabase.from("forms").select("id").eq("slug", slug).maybeSingle();
-    if (!clash && !slugProblem(slug)) break;
-    slug = `${wanted.slice(0, 33) || "form"}-${randomSlug(4)}`;
-  }
-  const { data, error } = await supabase.from("forms").insert({
-    owner: user.id, slug, title, template: t.key, questions: questionsFromTemplate(t.key),
+  const made = await insertWithLink(supabase, {
+    owner: user.id, title, template: t.key, questions: questionsFromTemplate(t.key),
     description: "", look: { follow: true },
-  }).select("id").single();
-  if (error || !data) redirect(`/dashboard/forms?error=${encodeURIComponent(friendly(error?.message ?? "Couldn’t make that form."))}`);
+  });
+  if (!made.id) redirect(`/dashboard/forms?error=${encodeURIComponent(friendly(made.error?.message ?? "Couldn’t make that form."))}`);
   touch();
-  redirect(`/dashboard/forms/${data.id}`);
+  redirect(`/dashboard/forms/${made.id}`);
 }
 
 export interface FormPatch {
@@ -100,12 +107,12 @@ export async function duplicateForm(id: string) {
   const { data } = await supabase.from("forms").select(FORM_SELECT).eq("id", id).maybeSingle();
   if (!data) redirect("/dashboard/forms?error=" + encodeURIComponent("That form is gone."));
   const f = shapeForm(data as Record<string, unknown>);
-  const { data: copy, error } = await supabase.from("forms").insert({
-    owner: user.id, slug: `${f.slug.slice(0, 34)}-${randomSlug(4)}`, title: `${f.title} copy`.slice(0, 80), description: f.description,
+  const copy = await insertWithLink(supabase, {
+    owner: user.id, title: `${f.title} copy`.slice(0, 80), description: f.description,
     questions: f.questions, look: f.look, button_label: f.button_label, thank_you: f.thank_you, closed_message: f.closed_message, template: f.template,
     max_answers: f.max_answers, close_on: f.close_on, one_per_person: f.one_per_person, status: "draft",
-  }).select("id").single();
-  if (error || !copy) redirect(`/dashboard/forms?error=${encodeURIComponent(friendly(error?.message ?? "Couldn’t copy that form."))}`);
+  });
+  if (!copy.id) redirect(`/dashboard/forms?error=${encodeURIComponent(friendly(copy.error?.message ?? "Couldn’t copy that form."))}`);
   touch();
   redirect(withDone(`/dashboard/forms/${copy.id}`, "form-copied"));
 }

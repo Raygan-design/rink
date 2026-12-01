@@ -9,7 +9,7 @@ import { DeleteFormDialog } from "@/components/forms/FormRowMenu";
 import { StatusPill } from "@/components/forms/FormsTable";
 import { useFormDraft } from "@/components/forms/FormDraft";
 import { AutoText, Switch } from "@/components/forms/ui";
-import { slugify } from "@/lib/forms";
+import { slugify, slugProblem } from "@/lib/forms";
 import { cx } from "@/lib/utils";
 
 const card = "flex flex-col gap-4 rounded-[20px] border border-line bg-surface px-[22px] pb-[22px] pt-5";
@@ -58,12 +58,13 @@ export function FormShare({ siteUrl, ownerName, onPage }: { siteUrl: string; own
       <section className={card}>
         <Head icon={Link2} title="Your form link" sub="Anyone with this link can fill in your form. No account needed." />
         <div className="flex flex-col gap-2.5 md:flex-row">
-          <div className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-app px-3.5">
+          <div className={cx("flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border px-3.5", edit ? "border-[1.5px] border-ink bg-surface" : "border-line bg-app")}>
             {edit ? (
               <>
                 <span className="select-none text-sm text-[#717680]">rinkbio.com/f/</span>
                 <input value={want} maxLength={40} autoFocus aria-label="Link name" onChange={(e) => { setWant(slugify(e.target.value)); setMsg(null); }} className="min-w-0 flex-1 bg-transparent text-sm font-semibold" />
-                <button type="button" disabled={busy || !want || want === slug} className="text-[13px] font-semibold text-accent disabled:opacity-50"
+                <button type="button" onClick={() => { setEdit(false); setMsg(null); }} className="text-[13px] font-semibold text-muted hover:text-ink">Cancel</button>
+                <button type="button" disabled={busy || !want || want === slug || !!slugProblem(want)} className="text-[13px] font-semibold text-accent disabled:opacity-50"
                   onClick={async () => {
                     if (demo) { setSlug(want); setEdit(false); return; }
                     setBusy(true);
@@ -76,7 +77,7 @@ export function FormShare({ siteUrl, ownerName, onPage }: { siteUrl: string; own
               <>
                 <span className="truncate text-sm text-[#717680]">rinkbio.com/f/<span className="font-semibold text-ink">{slug}</span></span>
                 <span className="flex-1" />
-                <button type="button" onClick={() => { setWant(slug); setEdit(true); }} className="text-[13px] font-semibold text-accent">Edit</button>
+                <button type="button" onClick={() => { setWant(slug); setEdit(true); }} className="text-[13px] font-semibold text-accent">Shorten</button>
               </>
             )}
           </div>
@@ -84,6 +85,7 @@ export function FormShare({ siteUrl, ownerName, onPage }: { siteUrl: string; own
             {copied ? <Check size={18} /> : <Copy size={18} />} {copied ? "Copied" : "Copy link"}
           </button>
         </div>
+        {edit && <p className={cx("-mt-2 text-xs", want && slugProblem(want) ? "font-medium text-danger" : "text-muted")}>{want && slugProblem(want) ? slugProblem(want) : "Letters, numbers and dashes, 3 to 40. The old link stops working."}</p>}
         {msg && <p role="status" className={cx("-mt-2 text-xs font-medium", msg.ok ? "text-ok-ink" : "text-danger")}>{msg.text}</p>}
         <div className="flex flex-wrap items-center gap-2">
           <span className="mr-0.5 text-[13px] text-muted">Share on</span>
