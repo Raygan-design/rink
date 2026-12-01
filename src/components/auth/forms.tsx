@@ -175,7 +175,7 @@ export function CheckEmail({ email, onBack }: { email: string; onBack: () => voi
       <span className="grid h-14 w-14 place-items-center rounded-2xl bg-accent-soft text-accent"><MailCheck size={26} /></span>
       <div>
         <h1 className="font-display text-[30px] font-bold leading-9 sm:text-4xl sm:leading-[42px]">Check your email</h1>
-        <p className="mt-4 text-[15px] leading-[22px] text-muted">Enter the code we sent to <b className="font-semibold text-ink">{maskEmail(email)}</b>.</p>
+        <p className="mt-4 text-[15px] leading-[22px] text-muted">Use the link or enter the code sent to <b className="font-semibold text-ink">{maskEmail(email)}</b>.</p>
       </div>
       <form ref={form} action={check} onSubmit={() => { tried.current = code; }} className="space-y-4">
         <input type="hidden" name="email" value={email} />
@@ -189,7 +189,6 @@ export function CheckEmail({ email, onBack }: { email: string; onBack: () => voi
           <Mail size={18} /> {inbox.label}
         </a>
       )}
-      <p className="text-[13px] leading-4 text-muted">Or open the link in the email. The button there confirms too.</p>
       <Notice state={state} />
       <form action={action} className="flex flex-wrap items-center gap-1.5 text-sm leading-[17px]">
         <input type="hidden" name="email" value={email} />
