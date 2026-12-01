@@ -42,6 +42,18 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
   }
 }
 
+/* ───────────────────────── a text box highlights as ONE box
+   A text box, long answer or dropdown that has its own border lights up by its own border turning the brand colour
+   (1px thicker, drawn inside, so nothing moves). There is no second ring outside it. Not in a layer on purpose,
+   so it wins over each box's old focus:border-... class. A box in an error keeps its red border. Boxes that live
+   inside a field which lights up as a whole are handled above (they draw nothing). */
+:is(input, textarea, select):is([class~="border"], [class~="border-2"]):focus:not([aria-invalid="true"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]) {
+  outline: none;
+  /* a public form sets --fa to its owner's accent, so its boxes light up in that colour */
+  border-color: var(--fa, var(--color-accent));
+  box-shadow: inset 0 0 0 1px var(--fa, var(--color-accent));
+}
+
 /* ───────────────────────── phones: no zoom when you tap a box
    iPhones zoom the whole page in when you tap a box whose text is under 16px,
    and the screen then looks broken until you pinch out. On phones every box
