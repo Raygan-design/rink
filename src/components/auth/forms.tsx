@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { ArrowLeft, Eye, EyeOff, Link2, Mail, MailCheck } from "lucide-react";
-import { useEffect, useState } from "react";
-import { login, requestPhoneReset, requestReset, resendConfirmation, signInWithGoogle, signup, updatePassword, verifyLoginCode, verifyPhoneReset, type FormState } from "@/app/(auth)/actions";
+import { useEffect, useRef, useState } from "react";
+import { login, requestPhoneReset, requestReset, resendConfirmation, signInWithGoogle, signup, updatePassword, verifyLoginCode, verifyPhoneReset, verifySignupCode, type FormState } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui";
 import { GoogleIcon } from "@/components/GoogleIcon";
 import { maskEmail, maskPhone } from "@/lib/mask";
@@ -89,7 +89,7 @@ function ResendConfirmation({ email }: { email: string }) {
     <form action={action} className="space-y-3 rounded-xl border border-line bg-surface p-3.5">
       <input type="hidden" name="email" value={email} />
       <Notice state={state} />
-      <Button kind="ghost" className="w-full" disabled={pending}>{pending ? "Sending…" : `Send a new confirmation link to ${maskEmail(email)}`}</Button>
+      <Button kind="ghost" className="w-full" disabled={pending}>{pending ? "Sending…" : `Send a new confirmation email to ${maskEmail(email)}`}</Button>
     </form>
   );
 }
@@ -124,31 +124,81 @@ function inboxFor(email: string): { label: string; href: string } | null {
   return null;
 }
 
-function CheckEmail({ email, onBack }: { email: string; onBack: () => void }) {
-  const [state, action, pending] = useActionState(resendConfirmation, {});
-  const inbox = inboxFor(email);
+/** Supabase's email codes are 6 numbers (Authentication → Email OTP Length = 6, see supabase/email-templates/README.md). */
+const CODE_LENGTH = 6;
+
+/** Picks the numbers out of whatever was pasted: one run of 6 to 10 digits if there is one ("Your code is 482913"), else all the digits. */
+function pickCode(text: string) {
+  const run = text.match(/\b\d{6,10}\b/);
+  return (run ? run[0] : text.replace(/\D/g, "")).slice(0, 10);
+}
+
+/**
+ * One box for each number. It is really one input laid over the boxes, so typing moves along by itself, a whole code can be
+ * pasted, backspace works, and an iPhone offers the code from the email above the keyboard (one-time-code). A longer code
+ * (7 to 10 numbers, if Supabase were set to send one) gets more boxes.
+ */
+function CodeBoxes({ value, onChange, invalid }: { value: string; onChange: (v: string) => void; invalid?: boolean }) {
+  const [focus, setFocus] = useState(true);
+  const count = Math.max(CODE_LENGTH, value.length);
+  const here = Math.min(value.length, count - 1);
   return (
-    <div className="space-y-5">
+    <div className="relative">
+      <div className="flex gap-2" aria-hidden>
+        {Array.from({ length: count }, (_, i) => (
+          <span key={i} className={`grid h-14 min-w-0 flex-1 place-items-center rounded-xl border bg-surface font-display text-[28px] font-bold leading-9 ${invalid ? "border-danger" : focus && i === here ? "border-ink" : "border-line"}`}>{value[i] ?? ""}</span>
+        ))}
+      </div>
+      <input name="code" value={value} onChange={(e) => onChange(pickCode(e.target.value))} onPaste={(e) => { e.preventDefault(); onChange(pickCode(e.clipboardData.getData("text"))); }}
+        onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
+        type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" autoCapitalize="off" autoCorrect="off" spellCheck={false} autoFocus required
+        aria-label="Code from your email" aria-invalid={invalid ? true : undefined}
+        className="absolute inset-0 h-full w-full cursor-text bg-transparent text-base text-transparent caret-transparent opacity-0 outline-none" />
+    </div>
+  );
+}
+
+export function CheckEmail({ email, onBack }: { email: string; onBack: () => void }) {
+  const [state, action, pending] = useActionState(resendConfirmation, {});
+  const [checked, check, checking] = useActionState(verifySignupCode, {});
+  const [code, setCode] = useState("");
+  const form = useRef<HTMLFormElement>(null);
+  const tried = useRef(""); // the code that was last sent, so one code is never sent twice in a row
+  const inbox = inboxFor(email);
+  // the 6th number sends it by itself
+  useEffect(() => {
+    if (code.length === CODE_LENGTH && tried.current !== code && !checking) { tried.current = code; form.current?.requestSubmit(); }
+  }, [code, checking]);
+  const wrong = !!checked.error && code === tried.current;
+  return (
+    <div className="space-y-4">
       <span className="grid h-14 w-14 place-items-center rounded-2xl bg-accent-soft text-accent"><MailCheck size={26} /></span>
       <div>
-        <h1 className="font-display text-[30px] font-bold leading-[1.15] sm:text-4xl">Check your email</h1>
-        <p className="mt-2 text-[15px] text-muted">We sent a link to <b className="font-semibold text-ink">{maskEmail(email)}</b>. Tap it to finish making your page. It can take a minute.</p>
+        <h1 className="font-display text-[30px] font-bold leading-9 sm:text-4xl sm:leading-[42px]">Check your email</h1>
+        <p className="mt-4 text-[15px] leading-[22px] text-muted">Enter the code we sent to <b className="font-semibold text-ink">{maskEmail(email)}</b>.</p>
       </div>
+      <form ref={form} action={check} onSubmit={() => { tried.current = code; }} className="space-y-4">
+        <input type="hidden" name="email" value={email} />
+        <CodeBoxes value={code} onChange={setCode} invalid={wrong} />
+        {wrong && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{checked.error}</p>}
+        <Button kind="accent" className="w-full" disabled={checking || code.length < CODE_LENGTH}>{checking ? "Checking…" : "Confirm"}</Button>
+      </form>
       {inbox && (
         <a href={inbox.href} target="_blank" rel="noopener noreferrer"
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-ink px-5 py-3.5 text-[15px] font-semibold text-white hover:brightness-110">
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-line bg-surface px-5 text-[15px] font-semibold leading-[18px] text-ink hover:bg-subtle">
           <Mail size={18} /> {inbox.label}
         </a>
       )}
+      <p className="text-[13px] leading-4 text-muted">Or open the link in the email. The button there confirms too.</p>
       <Notice state={state} />
-      <form action={action} className="flex flex-wrap items-center gap-1.5 text-sm">
+      <form action={action} className="flex flex-wrap items-center gap-1.5 text-sm leading-[17px]">
         <input type="hidden" name="email" value={email} />
         <span className="text-muted">Did not get it?</span>
-        <button disabled={pending} className="font-semibold text-accent disabled:opacity-60">{pending ? "Sending…" : "Send it again"}</button>
+        <button disabled={pending} className="font-semibold text-accent disabled:opacity-60">{pending ? "Sending…" : "Send a new code"}</button>
       </form>
       <div className="h-px bg-line" />
-      <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-sm font-semibold"><ArrowLeft size={15} /> Wrong email? Go back</button>
-      <p className="text-xs text-muted">Tip: check your spam or promotions folder too.</p>
+      <button type="button" onClick={onBack} className="flex w-fit items-center gap-1.5 text-sm font-semibold leading-[17px]"><ArrowLeft size={15} /> Wrong email? Go back</button>
+      <p className="text-xs leading-[15px] text-muted">Tip: check your spam or promotions folder too.</p>
     </div>
   );
 }

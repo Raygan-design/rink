@@ -254,7 +254,7 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
               </label>
               <label className="block">
                 <span className="mb-1.5 block text-[13px] font-semibold">One line about you (optional)</span>
-                <input value={bio} onChange={(e) => setBio(e.target.value.slice(0, 160))} placeholder="Afrosoul singer in Lagos" className="w-full rounded-xl border border-line bg-surface px-3.5 py-3 text-[15px] focus:border-ink" />
+                <input value={bio} onChange={(e) => setBio(e.target.value.slice(0, 160))} placeholder="Singer, songwriter and storyteller" className="w-full rounded-xl border border-line bg-surface px-3.5 py-3 text-[15px] focus:border-ink" />
               </label>
             </section>
           )}

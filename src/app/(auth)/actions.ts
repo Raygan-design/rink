@@ -55,7 +55,24 @@ export async function resendConfirmation(_: FormState, formData: FormData): Prom
     options: { emailRedirectTo: linkTo("/onboarding") },
   });
   if (error) return { error: error.message };
-  return { message: "Sent. Check your inbox (and spam) for a new confirmation link." };
+  return { message: "Sent. Check your inbox (and spam) for a new code." };
+}
+
+/**
+ * Confirms a sign-up with the code from the email, for people who open the email on another device
+ * (the link only needs to be opened once, in any browser; the code works anywhere the sign-up screen is open).
+ * Supabase sends 6 to 10 numbers depending on its settings, so any length from 6 to 10 is accepted.
+ */
+export async function verifySignupCode(_: FormState, formData: FormData): Promise<FormState> {
+  if (!hasSupabase()) return NOT_CONFIGURED;
+  const email = String(formData.get("email") ?? "").trim();
+  const code = String(formData.get("code") ?? "").replace(/\D/g, "");
+  if (!email || code.length < 6) return { error: "Type the numbers from the email." };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({ email, token: code, type: "signup" });
+  if (error) return { error: /rate|too many|seconds/i.test(error.message) ? "Too many tries. Please wait a minute, then try again." : "That code isn't right, or it has run out." };
+  // the picked link name is on the account (user_metadata.claim), so the next step finds it, same as the link does
+  redirect("/onboarding");
 }
 
 export async function signup(_: FormState, formData: FormData): Promise<FormState> {

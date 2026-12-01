@@ -1,11 +1,15 @@
-<!-- Paste into Supabase → Authentication → Emails → Templates (see README.md here). -->
+<!-- Paste into Supabase → Authentication → Emails → Templates → "Confirm signup" (see README.md here).
+     The code comes first: the person types it on Rink's "Check your email" screen, on any device.
+     The button below it does the same thing, for anyone who opens the email on the phone they signed up on. -->
 <div style="background:#F6F5F1;padding:32px 16px;font-family:Inter,Helvetica,Arial,sans-serif;color:#14130F">
   <div style="max-width:480px;margin:0 auto;background:#FFFFFF;border-radius:20px;padding:32px 28px">
     <p style="margin:0 0 24px;font-size:22px;font-weight:800;letter-spacing:-0.5px;color:#FF5A36">rink</p>
-    <h1 style="margin:0 0 10px;font-size:22px;line-height:1.25;color:#14130F">Confirm your email</h1>
-    <p style="margin:0 0 24px;font-size:15px;line-height:1.55;color:#4A4943">Welcome to Rink. Tap the button to confirm <b>{{ .Email }}</b> and finish making your page.</p>
+    <h1 style="margin:0 0 10px;font-size:22px;line-height:1.25;color:#14130F">Your Rink code</h1>
+    <p style="margin:0 0 20px;font-size:15px;line-height:1.55;color:#4A4943">Welcome to Rink. Type this code on the "Check your email" screen to confirm <b>{{ .Email }}</b> and finish making your page.</p>
+    <p style="margin:0 0 24px;text-align:center;font-size:36px;font-weight:800;letter-spacing:10px;color:#14130F;background:#F6F5F1;border-radius:14px;padding:18px 0">{{ .Token }}</p>
+    <p style="margin:0 0 12px;font-size:14px;line-height:1.5;color:#4A4943">Or tap this button to confirm:</p>
     <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=signup&next=/onboarding" style="display:inline-block;background:#FF5A36;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:15px;padding:13px 22px;border-radius:12px">Confirm my email</a>
-    <p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#6B6A63">If you didn't sign up for Rink, you can ignore this email.</p>
+    <p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#6B6A63">The code and the button both work for a short time. Never share this code with anyone. If you didn't sign up for Rink, you can ignore this email.</p>
   </div>
   <p style="max-width:480px;margin:16px auto 0;text-align:center;font-size:12px;color:#A3A198">Rink · rinkbio.com</p>
 </div>

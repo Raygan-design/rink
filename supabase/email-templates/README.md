@@ -61,3 +61,21 @@ started earlier (an old link from before this update, a closed tab, another day)
 is never picked up again: the person taps Change and starts fresh, with their
 password. Settings no longer shows a "waiting" note for an old request.
 
+
+## Confirming sign-up: the code first, the link too
+
+The sign-up confirmation email leads with the 6-number code (`{{ .Token }}`) and
+has the "Confirm my email" button below it. Rink's "Check your email" screen is
+six boxes for the code (the sixth number sends it by itself), with a quieter
+line: "Or open the link in the email". The code works on any device that has the
+sign-up screen open; the button works from the phone or browser where the email
+is opened. Both do the same thing: confirm, then go on to setting up the page,
+with the picked link name kept on the account.
+
+To switch it on: paste the new `confirm-signup.html` into Supabase →
+Authentication → Emails → Templates → **Confirm signup**. Until you do, the email
+has only the button, and the boxes on the screen have nothing to type in.
+Keep **Email OTP Length at 6** (see above): the screen draws 6 boxes and sends the
+code when the 6th number is typed. A pasted code of 7 to 10 numbers still works
+(more boxes appear and Confirm sends it), but typing one by hand would be sent
+too early. Codes last as long as "Email OTP expiration" (default 1 hour).
