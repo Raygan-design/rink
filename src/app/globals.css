@@ -47,12 +47,33 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
    (1px thicker, drawn inside, so nothing moves). There is no second ring outside it. Not in a layer on purpose,
    so it wins over each box's old focus:border-... class. A box in an error keeps its red border. Boxes that live
    inside a field which lights up as a whole are handled above (they draw nothing). */
-:is(input, textarea, select):is([class~="border"], [class~="border-2"]):focus:not([aria-invalid="true"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]) {
+:is(input, textarea, select)[class*="border"]:not([class~="border-0"], [class~="border-none"], [class~="border-b"], [class~="border-t"], [class~="border-l"], [class~="border-r"], [class~="border-x"], [class~="border-y"], [class~="border-b-2"]):focus:not([aria-invalid="true"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]) {
   outline: none;
   /* a public form sets --fa to its owner's accent, so its boxes light up in that colour */
   border-color: var(--fa, var(--color-accent));
   box-shadow: inset 0 0 0 1px var(--fa, var(--color-accent));
 }
+/* a line-only field (just a bottom border): the line turns the brand colour and thickens, no box */
+:is(input, textarea)[class~="border-b"]:focus:not([aria-invalid="true"]) {
+  outline: none;
+  border-bottom-color: var(--fa, var(--color-accent));
+  box-shadow: 0 1px 0 0 var(--fa, var(--color-accent));
+}
+
+/* ───────────────────────── no blue box when the browser fills a field in
+   Chrome and Safari paint a light blue behind a field they filled in from saved logins. That blue is
+   the browser's, not ours. This keeps each field's own background (a very long transition delay stops the blue
+   from ever showing) and its own text colour. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-text-fill-color: currentColor;
+  caret-color: currentColor;
+  transition: background-color 600000s 0s, color 600000s 0s;
+}
+input:autofill, textarea:autofill, select:autofill { -webkit-text-fill-color: currentColor; }
 
 /* ───────────────────────── phones: no zoom when you tap a box
    iPhones zoom the whole page in when you tap a box whose text is under 16px,
