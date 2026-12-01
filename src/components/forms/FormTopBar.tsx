@@ -68,7 +68,7 @@ export function FormTopBar({ on, unread, demo, bell }: { on: FormTab; unread: nu
         <span className="hidden md:block">{bell}</span>
       </div>
       <div className="px-4 pb-3 md:hidden">{tabBar}</div>
-      {sharing && <ShareModal url={`${window.location.origin}${demo ? "/demo/f" : `/f/${slug}`}`} name={draft.title} title="Share your form" onClose={() => setSharing(false)} />}
+      {sharing && <ShareModal url={`${window.location.origin}${demo ? "/demo/f" : `/f/${slug}`}`} name={draft.title} title="Share your form" qr={false} onClose={() => setSharing(false)} />}
     </header>
   );
 }

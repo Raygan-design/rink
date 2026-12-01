@@ -158,15 +158,16 @@ function IconForm({ start, submitLabel, onSubmit, onCancel, extra }: {
 /**
  * Share your page (Figma E5): the QR beside the link, and ways to send it.
  */
-export function ShareModal({ url, name, onClose, title = "Share your page" }: { url: string; name: string; onClose: () => void; title?: string }) {
+export function ShareModal({ url, name, onClose, title = "Share your page", qr: withQr = true }: { url: string; name: string; onClose: () => void; title?: string; /** false: no QR code and no story picture (a form's QR code is made on its Settings tab, on Starter and above) */ qr?: boolean }) {
   const [qr, setQr] = useState("");
   // what the printed code holds: the same address plus s=qr, so a scan counts as a QR scan and not a link click
   const qrUrl = url + (url.includes("?") ? "&" : "?") + "s=qr";
   useEffect(() => {
+    if (!withQr) return;
     let live = true;
     QRCode.toDataURL(qrUrl, { margin: 1, width: 560, color: { dark: "#181D27", light: "#FFFFFF" } }).then((d) => { if (live) setQr(d); }).catch(() => {});
     return () => { live = false; };
-  }, [qrUrl]);
+  }, [qrUrl, withQr]);
   const file = (name || "page").toLowerCase().replace(/[^a-z0-9]+/g, "-");
   const shown = url.replace(/^https?:\/\//, "");
 
@@ -187,7 +188,7 @@ export function ShareModal({ url, name, onClose, title = "Share your page" }: { 
 
   const send: [string, string, string | (() => void)][] = [
     ["whatsapp", "WhatsApp", `https://wa.me/?text=${encodeURIComponent(url)}`],
-    ["instagram", "Story image", story],
+    ...(withQr ? [["instagram", "Story image", story] as [string, string, () => void]] : []),
     ["x", "X", `https://x.com/intent/post?url=${encodeURIComponent(url)}`],
     ["facebook", "Facebook", `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`],
     ["telegram", "Telegram", `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(name)}`],
@@ -206,22 +207,26 @@ export function ShareModal({ url, name, onClose, title = "Share your page" }: { 
           <button aria-label="Close" onClick={onClose} className="ml-auto rounded-lg p-1.5 text-muted hover:bg-subtle"><X size={20} /></button>
         </div>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <span className="grid h-[132px] w-[132px] shrink-0 place-items-center rounded-2xl border border-line bg-white p-3">
-            {qr
-               
-              ? <img src={qr} alt={`QR code for ${name}`} className="h-full w-full" />
-              : <Loader2 className="animate-spin text-muted" />}
-          </span>
+          {withQr && (
+            <span className="grid h-[132px] w-[132px] shrink-0 place-items-center rounded-2xl border border-line bg-white p-3">
+              {qr
+                 
+                ? <img src={qr} alt={`QR code for ${name}`} className="h-full w-full" />
+                : <Loader2 className="animate-spin text-muted" />}
+            </span>
+          )}
           <div className="min-w-0">
             <p className="truncate font-display text-[22px] font-bold">{shown}</p>
             <div className="mt-2.5 flex flex-wrap gap-2">
               <CopyButton text={url} label="Copy link" className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-white" />
-              <a href={qr || undefined} download={`${file}-qr.png`} aria-disabled={!qr}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3.5 py-2 text-[13px] font-semibold hover:bg-app aria-disabled:opacity-50">
-                <Download size={15} /> Download QR
-              </a>
+              {withQr && (
+                <a href={qr || undefined} download={`${file}-qr.png`} aria-disabled={!qr}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3.5 py-2 text-[13px] font-semibold hover:bg-app aria-disabled:opacity-50">
+                  <Download size={15} /> Download QR
+                </a>
+              )}
             </div>
-            <p className="mt-2.5 text-xs text-muted">Print the QR on flyers, menus and posters.</p>
+            {withQr && <p className="mt-2.5 text-xs text-muted">Print the QR on flyers, menus and posters.</p>}
           </div>
         </div>
         <div>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
-import { Calendar, Check, ChevronRight, Copy, Download, Link2, Lock, Mail, Plus, Send, Smartphone, Trash2 } from "lucide-react";
+import { Calendar, Check, ChevronRight, Copy, Download, Link2, Lock, Mail, Plus, QrCode, Send, Smartphone, Trash2 } from "lucide-react";
 import { saveForm } from "@/app/dashboard/forms/actions";
 import { DeleteFormDialog } from "@/components/forms/FormRowMenu";
 import { StatusPill } from "@/components/forms/FormsTable";
@@ -30,7 +30,7 @@ function Head({ icon: Icon, title, sub, right }: { icon: React.ComponentType<{ s
 }
 
 /** The Settings tab (Figma G8, was called Share): the link and QR, taking answers, the card on your page, and delete. */
-export function FormShare({ siteUrl, ownerName, onPage }: { siteUrl: string; ownerName: string; onPage: boolean }) {
+export function FormShare({ siteUrl, ownerName, onPage, canQr = true, billing = "/dashboard/settings?tab=billing" }: { siteUrl: string; ownerName: string; onPage: boolean; /** QR codes are on the Starter plan and above */ canQr?: boolean; billing?: string }) {
   const { form, draft, change, slug, setSlug, demo } = useFormDraft();
   const url = `${siteUrl}/f/${slug}`;
   const shown = url.replace(/^https?:\/\//, "");
@@ -40,13 +40,16 @@ export function FormShare({ siteUrl, ownerName, onPage }: { siteUrl: string; own
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [del, setDel] = useState(false);
+  // the QR code is only made when they ask for it (and only on Starter and above), never by default
   const [qr, setQr] = useState("");
-  const qrUrl = `${url}?s=qr`;
-  useEffect(() => {
-    let live = true;
-    QRCode.toDataURL(qrUrl, { margin: 1, width: 400, color: { dark: "#181D27", light: "#FFFFFF" } }).then((d) => { if (live) setQr(d); }).catch(() => {});
-    return () => { live = false; };
-  }, [qrUrl]);
+  const [making, setMaking] = useState(false);
+  const makeQr = async () => {
+    setMaking(true);
+    try { setQr(await QRCode.toDataURL(`${url}?s=qr`, { margin: 1, width: 400, color: { dark: "#181D27", light: "#FFFFFF" } })); } catch { /* the button stays, they can tap again */ }
+    setMaking(false);
+  };
+  // the link changed (a new ending): an old code would point at the old link, so it goes away
+  useEffect(() => { setQr(""); }, [url]);
 
   const copy = async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1400); } catch { /* blocked */ } };
   const open = draft.status === "open";
@@ -95,12 +98,18 @@ export function FormShare({ siteUrl, ownerName, onPage }: { siteUrl: string; own
         </div>
         <div className="flex flex-col items-start gap-4 rounded-[14px] bg-app p-3.5 md:flex-row md:items-center">
           <span className="grid h-[112px] w-[112px] shrink-0 place-items-center rounded-xl border border-line bg-surface p-2">
-            {qr ? <img src={qr} alt={`QR code for ${shown}`} className="h-full w-full" /> : null}
+            {qr
+              ? <img src={qr} alt={`QR code for ${shown}`} className="h-full w-full" />
+              : canQr ? <QrCode size={34} strokeWidth={1.4} className="text-muted/50" aria-hidden /> : <Lock size={26} strokeWidth={1.6} className="text-muted/60" aria-hidden />}
           </span>
           <div className="flex min-w-0 flex-col gap-1.5">
             <p className="text-sm font-semibold leading-[17px]">QR code</p>
-            <p className="text-[12.5px] leading-[15px] text-muted">Print it or show it on a screen. Phones open the form right away.</p>
-            <a href={qr || undefined} download={`${slug}-qr.png`} aria-disabled={!qr} className="hit mt-1.5 inline-flex h-9 w-fit items-center gap-[7px] rounded-[11px] border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app"><Download size={16} /> Download</a>
+            <p className="text-[12.5px] leading-[15px] text-muted">{canQr ? "Print it or show it on a screen. Phones open the form right away." : "Print it or show it on a screen so phones open the form right away. QR codes are on the Starter plan and above."}</p>
+            {!canQr
+              ? <a href={billing} className="hit mt-1.5 inline-flex h-9 w-fit items-center gap-[7px] rounded-[11px] bg-subtle px-3.5 text-[13px] font-semibold text-muted hover:text-ink"><Lock size={14} aria-hidden /> Starter</a>
+              : qr
+                ? <a href={qr} download={`${slug}-qr.png`} className="hit mt-1.5 inline-flex h-9 w-fit items-center gap-[7px] rounded-[11px] border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app"><Download size={16} /> Download</a>
+                : <button type="button" onClick={makeQr} disabled={making} className="hit mt-1.5 inline-flex h-9 w-fit items-center gap-[7px] rounded-[11px] border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app disabled:opacity-60"><QrCode size={16} /> {making ? "Making it…" : "Generate QR code"}</button>}
           </div>
         </div>
       </section>

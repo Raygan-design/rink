@@ -30,6 +30,7 @@ export default async function FormBuilder({ params, searchParams }: { params: Pr
         siteUrl={BRAND.siteUrl}
         onPage={(onPage.data ?? []).length > 0}
         canHideCredit={plan !== "free"}
+        canQr={plan !== "free"}
       />
     </FormPage>
   );
