@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { ArrowLeft, ChevronLeft, Eye, Pencil, Share } from "lucide-react";
 import { useFormDraft } from "@/components/forms/FormDraft";
 import type { FormTab } from "@/components/forms/FormTabs";
@@ -68,7 +69,8 @@ export function FormTopBar({ on, unread, demo, bell }: { on: FormTab; unread: nu
         <span className="hidden md:block">{bell}</span>
       </div>
       <div className="px-4 pb-3 md:hidden">{tabBar}</div>
-      {sharing && <ShareModal url={`${window.location.origin}${demo ? "/demo/f" : `/f/${slug}`}`} name={draft.title} title="Share your form" qr={false} onClose={() => setSharing(false)} />}
+      {/* drawn at the top of the page, so it sits over the phone's bottom bar too */}
+      {sharing && createPortal(<ShareModal url={`${window.location.origin}${demo ? "/demo/f" : `/f/${slug}`}`} name={draft.title} title="Share your form" qr={false} onClose={() => setSharing(false)} />, document.body)}
     </header>
   );
 }

@@ -58,11 +58,11 @@ export function FormsScreen({ forms, error, notice, demo, tz = "UTC" }: { forms:
               <Link href={demo ? "/demo/f" : "/demo/f"} target="_blank" className="hit hidden h-[44px] items-center justify-center gap-[7px] rounded-[11px] border border-line bg-surface px-[18px] text-sm font-semibold hover:bg-app md:inline-flex"><Eye size={18} /> See an example</Link>
             </div>
             <p className="text-xs leading-[15px] text-[#717680]">Or start from a ready-made form</p>
-            <div className="flex flex-wrap justify-center gap-2 md:-mx-6 md:flex-nowrap">
+            <div className="flex flex-wrap justify-center gap-2 md:-mx-6">
               {TEMPLATES.filter((t) => t.key !== "blank").map((t) => {
                 const Icon = templateIcon(t.key);
                 return (
-                  <Link key={t.key} href={`${newHref}?template=${t.key}`} className="hit inline-flex h-[34px] items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app">
+                  <Link key={t.key} href={`${newHref}?template=${t.key}`} className="hit inline-flex h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app">
                     <Icon size={14} strokeWidth={1.8} /> {t.key === "feedback" ? "Feedback" : t.name}
                   </Link>
                 );

@@ -61,7 +61,7 @@ export function FormShare({ siteUrl, ownerName, onPage, canQr = true, billing = 
       <section className={card}>
         <Head icon={Link2} title="Your form link" sub="Anyone with this link can fill in your form. No account needed." />
         <div className="flex flex-col gap-2.5 md:flex-row">
-          <div className={cx("flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border px-3.5", edit ? "border-[1.5px] border-ink bg-surface" : "border-line bg-app")}>
+          <div className={cx("flex h-11 min-w-0 items-center gap-2 rounded-xl border px-3.5 md:flex-1", edit ? "border-[1.5px] border-ink bg-surface" : "border-line bg-app")}>
             {edit ? (
               <>
                 <span className="select-none text-sm text-[#717680]">rinkbio.com/f/</span>
@@ -130,7 +130,7 @@ export function FormShare({ siteUrl, ownerName, onPage, canQr = true, billing = 
             <span className={label}>Close on this date <span className="ml-1 text-xs font-normal text-[#717680]">optional</span></span>
             <span className="relative block">
               <Calendar size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input type="date" value={draft.close_on ?? ""} onChange={(e) => change("close_on", e.target.value || null)} className={cx(input, "pl-[39px]", !draft.close_on && "text-[#717680]")} />
+              <input type="date" value={draft.close_on ?? ""} onClick={(e) => e.currentTarget.showPicker?.()} onChange={(e) => change("close_on", e.target.value || null)} className={cx(input, "pl-[39px] [&::-webkit-calendar-picker-indicator]:hidden", !draft.close_on && "text-[#717680]")} />
             </span>
           </label>
         </div>

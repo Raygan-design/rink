@@ -111,29 +111,51 @@ export function FormQuestions() {
     next.splice(to, 0, next.splice(from, 1)[0]);
     change("questions", next);
   };
-  // dragging by the grip (mouse, finger or the arrow keys)
-  const drag = useRef<{ id: string } | null>(null);
-  const startDrag = (e: React.PointerEvent, id: string) => {
-    e.preventDefault();
-    drag.current = { id };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-  };
-  const overDrag = (e: React.PointerEvent) => {
+  // dragging by the grip (mouse, finger or the arrow keys). Holding a question near the top or
+  // bottom of the screen scrolls the page, so on a phone it can go anywhere in a long form.
+  const drag = useRef<{ id: string; y: number; raf: number } | null>(null);
+  const reorder = (y: number) => {
     if (!drag.current || !list.current) return;
     const cards = [...list.current.querySelectorAll<HTMLElement>("[data-q]")];
-    const at = cards.findIndex((c) => { const b = c.getBoundingClientRect(); return e.clientY >= b.top && e.clientY <= b.bottom; });
+    const at = cards.findIndex((c) => { const b = c.getBoundingClientRect(); return y >= b.top && y <= b.bottom; });
     const from = qs.findIndex((q) => q.id === drag.current!.id);
     if (at >= 0 && at !== from) move(from, at);
   };
-  const stopDrag = () => { drag.current = null; };
+  const reorderRef = useRef(reorder);
+  reorderRef.current = reorder;
+  const startDrag = (e: React.PointerEvent, id: string) => {
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const tick = () => {
+      const d = drag.current;
+      if (!d) return;
+      const step = d.y < 150 ? -12 : d.y > window.innerHeight - 130 ? 12 : 0;
+      if (step) { window.scrollBy(0, step); reorderRef.current(d.y); }
+      d.raf = requestAnimationFrame(tick);
+    };
+    drag.current = { id, y: e.clientY, raf: requestAnimationFrame(tick) };
+  };
+  const overDrag = (e: React.PointerEvent) => {
+    if (!drag.current) return;
+    drag.current.y = e.clientY;
+    reorder(e.clientY);
+  };
+  const stopDrag = () => { if (drag.current) cancelAnimationFrame(drag.current.raf); drag.current = null; };
+  useEffect(() => () => { if (drag.current) cancelAnimationFrame(drag.current.raf); }, []);
   useEffect(() => { if (open && !qs.some((q) => q.id === open)) setOpen(null); }, [open, qs]);
+  // the question just opened comes fully into view (on a phone it can open below the fold or under the bottom bar)
+  useEffect(() => {
+    if (!open) return;
+    const el = list.current?.querySelector<HTMLElement>(`[data-q="${open}"]`);
+    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [open]);
 
   const accentBar = draft.look.accent ?? "#FF5A36";
   const grip = (id: string, i: number) => (
     <button type="button" aria-label="Drag to move this question" onPointerDown={(e) => startDrag(e, id)} onPointerMove={overDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => { if (e.key === "ArrowUp") { e.preventDefault(); move(i, i - 1); } if (e.key === "ArrowDown") { e.preventDefault(); move(i, i + 1); } }}
-      className="grid h-4 w-4 shrink-0 cursor-grab touch-none place-items-center text-[#D5D7DA] active:cursor-grabbing"><GripVertical size={16} /></button>
+      className="hit grid h-4 w-4 shrink-0 cursor-grab touch-none place-items-center text-[#D5D7DA] active:cursor-grabbing"><GripVertical size={16} /></button>
   );
 
   return (
@@ -153,11 +175,11 @@ export function FormQuestions() {
           const Icon = TYPE_ICON[q.type];
           if (!on) {
             return (
-              <section key={q.id} data-q className="rounded-2xl border border-line bg-surface px-5 py-[18px]" onClick={() => setOpen(q.id)}>
+              <section key={q.id} data-q={q.id} className="scroll-mb-[100px] scroll-mt-[124px] rounded-2xl md:scroll-mb-6 md:scroll-mt-24 border border-line bg-surface px-5 py-[18px]" onClick={() => setOpen(q.id)}>
                 <div className="flex items-center gap-2.5">
                   {grip(q.id, i)}
                   <button type="button" onClick={() => setOpen(q.id)} className="flex min-w-0 flex-1 items-center gap-1 text-left text-[15px] font-semibold leading-[18px]">
-                    <span className="truncate">{q.label || "Untitled question"}</span>{q.required && <span className="text-accent">*</span>}
+                    <span className="line-clamp-2 break-words">{q.label || "Untitled question"}{q.required && <span className="text-accent"> *</span>}</span>
                   </button>
                   <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-subtle py-1 pl-2 pr-2.5 text-xs font-medium leading-[15px] text-muted"><Icon size={13} strokeWidth={1.8} />{QTYPE_LABEL[q.type]}</span>
                 </div>
@@ -166,7 +188,7 @@ export function FormQuestions() {
             );
           }
           return (
-            <section key={q.id} data-q className="flex flex-col gap-3.5 rounded-2xl border-[1.5px] border-ink bg-surface px-5 pb-5 pt-[18px]">
+            <section key={q.id} data-q={q.id} className="scroll-mb-[100px] scroll-mt-[124px] md:scroll-mb-6 md:scroll-mt-24 flex flex-col gap-3.5 rounded-2xl border-[1.5px] border-ink bg-surface px-5 pb-5 pt-[18px]">
               <div className="flex items-center gap-2">
                 {grip(q.id, i)}
                 <span className="text-xs font-medium leading-[15px] text-[#717680]">Question {i + 1}</span>
@@ -174,12 +196,14 @@ export function FormQuestions() {
                 <span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold leading-[15px] text-accent">Selected</span>
               </div>
               <div className="flex flex-col gap-2.5 md:flex-row">
-                <input value={q.label} maxLength={160} autoFocus={!q.label} onChange={(e) => set(q.id, { label: e.target.value })} placeholder="Type your question" aria-label="Question"
-                  className="h-12 min-w-0 flex-1 rounded-xl border-[1.5px] border-accent bg-app px-4 text-base font-semibold" />
+                {/* grows onto more lines for a long question, so all of it shows on a phone */}
+                <AutoText value={q.label} maxLength={160} autoFocus={!q.label} onChange={(v) => set(q.id, { label: v.replace(/\s*\n\s*/g, " ") })} placeholder="Type your question" aria-label="Question"
+                  onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} enterKeyHint="done"
+                  className="block min-h-12 w-full min-w-0 resize-none rounded-xl border-[1.5px] border-accent bg-app px-4 py-[13px] text-base font-semibold leading-[19px] md:flex-1" />
                 <TypePicker value={q.type} onPick={(t) => retype(q.id, t)} />
               </div>
               <input value={q.help} maxLength={200} onChange={(e) => set(q.id, { help: e.target.value })} placeholder="Add a short note under the question (optional)" aria-label="A short note under the question"
-                className="h-8 w-full border-b border-line bg-transparent px-0.5 text-[13px] placeholder:text-[#717680]" />
+                className="h-8 w-full text-ellipsis border-b border-line bg-transparent px-0.5 text-[13px] placeholder:text-[#717680]" />
               {hasOptions(q.type) ? (
                 <div className="flex flex-col gap-1">
                   {q.options.map((o, oi) => (

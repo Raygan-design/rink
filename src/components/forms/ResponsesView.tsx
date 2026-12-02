@@ -199,7 +199,7 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
         <button type="button" aria-label="Previous answer" disabled={at <= 0} onClick={() => go(-1)} className="grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-line bg-surface hover:bg-app disabled:opacity-40"><ChevronUp size={16} /></button>
         <button type="button" aria-label="Next answer" disabled={at >= list.length - 1} onClick={() => go(1)} className="grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-line bg-surface hover:bg-app disabled:opacity-40"><ChevronDown size={16} /></button>
         <button type="button" onClick={() => setRead([open.id], true)} className="hit hidden h-[34px] items-center gap-[7px] rounded-[11px] bg-ink px-3.5 text-[13px] font-semibold text-white hover:brightness-110 md:inline-flex"><Check size={16} /> Mark as done</button>
-        <button type="button" onClick={() => setRead([open.id], false)} className={cx(line, "hidden md:inline-flex")}><MailOpen size={16} /> Mark as unread</button>
+        <button type="button" onClick={() => setRead([open.id], false)} className={cx(line.replace("inline-flex", "hidden"), "md:inline-flex")}><MailOpen size={16} /> Mark as unread</button>
         <button type="button" aria-label="Delete this answer" onClick={() => { setPicked(new Set([open.id])); setAsk(true); }} className="grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-line bg-surface text-danger hover:bg-[#FEF3F2]"><Trash2 size={16} /></button>
       </div>
       <Detail form={form} r={open} demo={demo} tz={tz} copied={copied} onCopy={() => { setCopied(true); setTimeout(() => setCopied(false), 1400); }} />

@@ -227,7 +227,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                           {q.options.map((o) => {
                             const on = v === o;
                             return (
-                              <button key={o} type="button" role="radio" aria-checked={on} disabled={sending} onClick={() => set(q.id, o)} className="flex min-h-5 items-center gap-3 text-left text-[15px] leading-5 text-[#181D27]">
+                              <button key={o} type="button" role="radio" aria-checked={on} disabled={sending} onClick={() => set(q.id, o)} className="-my-[5px] flex min-h-5 w-full items-center gap-3 py-[5px] text-left text-[15px] leading-5 text-[#181D27]">
                                 <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border-[1.5px]" style={{ borderColor: on ? L.accent : err ? RED : "#D5D7DA" }}>{on && <i className="block h-2.5 w-2.5 rounded-full" style={{ background: L.accent }} />}</span>
                                 {o}
                               </button>
@@ -244,7 +244,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                               const list = Array.isArray(v) ? v : [];
                               const on = list.includes(o);
                               return (
-                                <button key={o} type="button" role="checkbox" aria-checked={on} disabled={sending} onClick={() => set(q.id, on ? list.filter((x) => x !== o) : [...list, o])} className="flex min-h-5 items-center gap-3 text-left text-[15px] leading-5 text-[#181D27]">
+                                <button key={o} type="button" role="checkbox" aria-checked={on} disabled={sending} onClick={() => set(q.id, on ? list.filter((x) => x !== o) : [...list, o])} className="-my-[5px] flex min-h-5 w-full items-center gap-3 py-[5px] text-left text-[15px] leading-5 text-[#181D27]">
                                   <span className="grid h-5 w-5 shrink-0 place-items-center rounded-[5px] border-[1.5px]" style={{ borderColor: on ? L.accent : err ? RED : "#D5D7DA", background: on ? L.accent : "transparent", color: readableOn(L.accent) }}>{on && <Check size={13} strokeWidth={3} />}</span>
                                   {o}
                                 </button>
@@ -272,7 +272,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                             {[1, 2, 3, 4, 5].map((n) => {
                               const on = Number(v ?? 0) >= n;
                               return (
-                                <button key={n} type="button" role="radio" aria-checked={Number(v) === n} aria-label={`${n} ${n === 1 ? "star" : "stars"}`} disabled={sending} onClick={() => set(q.id, String(n))} className="grid h-8 w-6 place-items-center">
+                                <button key={n} type="button" role="radio" aria-checked={Number(v) === n} aria-label={`${n} ${n === 1 ? "star" : "stars"}`} disabled={sending} onClick={() => set(q.id, String(n))} className="-mx-1 -my-1.5 grid h-11 w-8 place-items-center">
                                   <Star size={26} strokeWidth={1.8} fill={on ? L.accent : "none"} color={on ? L.accent : "#D5D7DA"} />
                                 </button>
                               );

@@ -124,6 +124,7 @@ export function FormLookTab({ theme, owner, canHideCredit = true, billing }: { t
   const [thanks, setThanks] = useState(false);
   const [coverMsg, setCoverMsg] = useState("");
   const file = useRef<HTMLInputElement>(null);
+  const preview = useRef<HTMLDivElement>(null);
   const [cropDialog, crop] = useCrop();
   // on a phone the preview starts as a phone
   useEffect(() => { if (window.matchMedia("(max-width: 767px)").matches) setDevice("phone"); }, []);
@@ -138,9 +139,10 @@ export function FormLookTab({ theme, owner, canHideCredit = true, billing }: { t
       <div className="flex min-w-0 flex-1 flex-col gap-3.5 px-4 pb-4 pt-3.5 md:px-7 md:pb-7 md:pt-[22px]">
         <div className="flex items-center gap-2.5">
           <span className="text-sm font-semibold">Preview</span>
-          <span className="hidden text-[13px] text-muted md:inline">Changes show here as you make them</span>
+          <span className="text-[13px] text-muted">Changes show here as you make them</span>
           <span className="flex-1" />
-          <div role="tablist" className="flex gap-0.5 rounded-xl bg-subtle p-1 md:bg-surface">
+          {/* a phone always previews as a phone, so the switch only shows on a computer */}
+          <div role="tablist" className="hidden gap-0.5 rounded-xl bg-subtle p-1 md:flex md:bg-surface">
             {(["phone", "computer"] as const).map((d) => (
               <button key={d} type="button" role="tab" aria-selected={device === d} onClick={() => setDevice(d)}
                 className={cx("h-8 rounded-[9px] px-4 text-[13px] capitalize", device === d ? "bg-surface font-semibold md:bg-subtle" : "font-medium text-muted")}>{d === "phone" ? "Phone" : "Computer"}</button>
@@ -148,7 +150,8 @@ export function FormLookTab({ theme, owner, canHideCredit = true, billing }: { t
           </div>
         </div>
         <div className="flex justify-center">
-          <div className={cx("w-full overflow-hidden rounded-2xl border border-line", device === "phone" ? "max-w-[390px]" : "max-w-[700px]")}>
+          {/* a phone: the preview keeps to part of the screen and scrolls on its own, so the settings below are close by */}
+          <div ref={preview} className={cx("max-h-[min(460px,55dvh)] w-full scroll-mt-[124px] overflow-y-auto overscroll-contain rounded-2xl border border-line md:max-h-none md:overflow-hidden", device === "phone" ? "max-w-[390px]" : "max-w-[700px]")}>
             <FormFill key={thanks ? "done" : "fill"} preview slug={slug} theme={theme} owner={owner} form={live} forceState={thanks ? "done" : undefined} />
           </div>
         </div>
@@ -218,7 +221,7 @@ export function FormLookTab({ theme, owner, canHideCredit = true, billing }: { t
         <Section title="Thank-you message" sub="What people see after they send.">
           <textarea value={draft.thank_you} rows={3} maxLength={300} onChange={(e) => change("thank_you", e.target.value)} aria-label="Thank-you message"
             className="min-h-[84px] w-full resize-none rounded-xl border border-[#D5D7DA] bg-surface px-3.5 py-3 text-sm leading-[17px] focus:border-ink" />
-          <button type="button" onClick={() => setThanks((v) => !v)} className="w-fit text-[13px] font-semibold text-accent">{thanks ? "Back to the form" : "See the thank-you screen"}</button>
+          <button type="button" onClick={() => { setThanks((v) => !v); if (preview.current) preview.current.scrollTop = 0; if (window.matchMedia("(max-width: 767px)").matches) preview.current?.scrollIntoView({ block: "start", behavior: "smooth" }); }} className="w-fit text-[13px] font-semibold text-accent">{thanks ? "Back to the form" : "See the thank-you screen"}</button>
         </Section>
         <Rule />
         {canHideCredit
