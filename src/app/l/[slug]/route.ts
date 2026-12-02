@@ -1,7 +1,7 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { isBlockedDomain } from "@/lib/safe-url";
-import { countsAsVisit, logClick, requestMeta } from "@/lib/track";
+import { campaignFrom, countsAsVisit, logClick, requestMeta } from "@/lib/track";
 import { isOwnVisit } from "@/lib/visitor";
 import type { LinkRow } from "@/lib/types";
 
@@ -28,10 +28,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
 
   const tag = req.nextUrl.searchParams.get("t");
   const via = req.nextUrl.searchParams.get("s");
-  // where the visit that led to this tap came from (the page hands it on)
-  // (or a campaign name on the link itself: ?ref=newsletter, ?utm_source=newsletter)
   const sp = req.nextUrl.searchParams;
-  const src = sp.get("r") ?? sp.get("ref") ?? sp.get("utm_source");
+  // where the visit that led to this tap came from (the page hands it on as ?r=)
+  const handedOn = sp.get("r");
+  // a campaign name on the link itself (?ref=newsletter, ?utm_source=ig): beats the referrer
+  const campaign = campaignFrom({ ref: sp.get("ref"), utm_source: sp.get("utm_source") });
+  const src = campaign ?? handedOn;
   const smart = sp.get("g");
   if (link.password_hash) {
     const url = new URL(`/link/locked/${link.slug}`, req.url);
@@ -45,7 +47,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   // robots, link previews and browsers guessing ahead are sent on but not counted
   // (and the owner testing their own link is not a click either)
   if (countsAsVisit(req.headers, req.method) && !(await isOwnVisit(link.owner))) {
-    const meta = requestMeta(req.headers, tag, via, src, smart);
+    const meta = requestMeta(req.headers, tag, via, handedOn, smart, campaign);
     after(() => logClick(link.id, meta, link.owner));
   }
   return NextResponse.redirect(link.destination, { status: 302, headers: { "Cache-Control": "no-store" } });

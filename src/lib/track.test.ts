@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countsAsVisit, isRobot, requestMeta, sourceFromReferrer } from "@/lib/track";
+import { campaignFrom, campaignSource, countsAsVisit, isRobot, requestMeta, sourceFromReferrer } from "@/lib/track";
 
 const PHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
 const IG = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 320.0.0.12.108";
@@ -54,5 +54,39 @@ describe("where a visit came from", () => {
     expect(sourceFromReferrer("https://rinkbio.com/zuri")).toBe(null);
     expect(sourceFromReferrer("https://www.example.com/page")).toBe("example.com");
     expect(sourceFromReferrer("not a url")).toBe(null);
+  });
+});
+
+describe("a campaign name on the address (?ref= / ?utm_source=)", () => {
+  it("puts known app names in that app's source", () => {
+    expect(campaignSource("ig")).toBe("Instagram");
+    expect(campaignSource("Instagram")).toBe("Instagram");
+    expect(campaignSource("tt")).toBe("TikTok");
+    expect(campaignSource("yt")).toBe("YouTube");
+    expect(campaignSource("twitter")).toBe("X");
+    expect(campaignSource("wa")).toBe("WhatsApp");
+  });
+  it("keeps other plain names as their own source, in small letters", () => {
+    expect(campaignSource("Newsletter")).toBe("newsletter");
+    expect(campaignSource(" dec-launch ")).toBe("dec-launch");
+    expect(campaignSource("spring_2026")).toBe("spring_2026");
+  });
+  it("trusts only a short plain name", () => {
+    for (const bad of ["<script>", "news letter", "evil.com", "https://x.com", "-x", "a".repeat(31), "", null, undefined, ["ig", "tt"]]) {
+      expect(campaignSource(bad as string)).toBe(null);
+    }
+    expect(campaignSource("a".repeat(30))).toBe("a".repeat(30));
+  });
+  it("reads ?ref= first, then ?utm_source=", () => {
+    expect(campaignFrom({ ref: "ig", utm_source: "newsletter" })).toBe("Instagram");
+    expect(campaignFrom({ ref: "<b>", utm_source: "newsletter" })).toBe("newsletter");
+    expect(campaignFrom({})).toBe(null);
+  });
+  it("beats the referrer and the handed-on source, but not a QR scan", () => {
+    const h = headers({ "user-agent": PHONE, referer: "https://t.co/abc" });
+    expect(requestMeta(h, null, null, "Instagram", null, "newsletter").referrer).toBe("newsletter");
+    expect(requestMeta(h, null, null, "Instagram", null, null).referrer).toBe("X");
+    expect(requestMeta(headers({ "user-agent": PHONE }), null, null, "Instagram", null, null).referrer).toBe("Instagram");
+    expect(requestMeta(h, null, "qr", null, null, "ig")).toMatchObject({ via: "qr", referrer: "Instagram" });
   });
 });

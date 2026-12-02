@@ -5,12 +5,12 @@ import { after } from "next/server";
 import { PublicPage } from "@/components/public/PublicPage";
 import { loadPublicPage } from "@/lib/public";
 import { applyRules } from "@/lib/smart";
-import { countsAsVisit, logView, requestMeta } from "@/lib/track";
+import { campaignFrom, countsAsVisit, logView, requestMeta } from "@/lib/track";
 import { isOwnVisit } from "@/lib/visitor";
 import { currentVisitor } from "@/lib/visitor";
 
 type Params = Promise<{ username: string }>;
-type Search = Promise<{ ref?: string; utm_source?: string; s?: string }>;
+type Search = Promise<{ ref?: string | string[]; utm_source?: string | string[]; s?: string | string[] }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { username } = await params;
@@ -25,10 +25,12 @@ export default async function Public({ params, searchParams }: { params: Params;
   const data = await loadPublicPage(username);
   if (!data) notFound();
   const h = await headers();
+  // a campaign name on the address (?ref=ig, ?utm_source=newsletter): only a short plain name, known apps by their name
+  const campaign = campaignFrom(q);
   // who is looking, and which Smart rule (if any) they are shown, before counting: the count remembers the rule
-  const visitor = await currentVisitor(data.page.id, { ref: q.ref ?? q.utm_source });
+  const visitor = await currentVisitor(data.page.id, { ref: campaign });
   const smart = applyRules(data.page.smart_rules, visitor, data.blocks);
-  const meta = requestMeta(h, null, q.s, q.ref ?? q.utm_source, smart.matchedIds[0] ?? null);
+  const meta = requestMeta(h, null, typeof q.s === "string" ? q.s : null, null, smart.matchedIds[0] ?? null, campaign);
   // robots, link previews, prefetches and the owner looking at their own page are not visits
   if (countsAsVisit(h) && !(await isOwnVisit(data.page.owner))) after(() => logView(data.page.id, meta));
   return <PublicPage visit={{ source: meta.referrer, via: meta.via, smart: meta.smart }} page={data.page} blocks={smart.blocks} greeting={smart.greeting} greetingStyle={smart.greetingStyle} />;

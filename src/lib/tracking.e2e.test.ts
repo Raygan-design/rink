@@ -131,12 +131,43 @@ describe("a click on a short link", () => {
     await click("/l/dec?r=Instagram", { ip: "41.0.0.7", headers: { referer: "https://t.co/abc" } }); // a real referrer wins
     expect((await rows())[1]).toMatchObject({ referrer: "X" });
   });
-  it("credits a campaign name on the link itself (?ref= or ?utm_source=) when no other source is known", async () => {
+  it("credits a campaign name on the link itself (?ref= or ?utm_source=), ahead of the referrer", async () => {
     await click("/l/dec?ref=newsletter", { ip: "41.0.1.1" });
     await click("/l/dec?utm_source=podcast", { ip: "41.0.1.2" });
-    await click("/l/dec?ref=newsletter", { ip: "41.0.1.3", headers: { referer: "https://t.co/abc" } }); // a real referrer still wins
+    await click("/l/dec?ref=newsletter", { ip: "41.0.1.3", headers: { referer: "https://t.co/abc" } }); // the owner's own tag wins
+    await click("/l/dec?ref=Newsletter&r=Instagram", { ip: "41.0.1.6" }); // ...and beats the visit's handed-on source; same name, any case
     const r = (await rows()).map((x) => x.referrer);
-    expect(r).toEqual(["newsletter", "podcast", "X"]);
+    expect(r).toEqual(["newsletter", "podcast", "newsletter", "newsletter"]);
+  });
+  it("puts known app names in that app's source (ig, utm_source=instagram, fb, wa...)", async () => {
+    await click("/l/dec?ref=ig", { ip: "41.0.2.1" });
+    await click("/l/dec?utm_source=instagram", { ip: "41.0.2.2" });
+    await click("/l/dec?ref=WA", { ip: "41.0.2.3" });
+    await click("/l/dec?utm_source=fb&utm_medium=paid", { ip: "41.0.2.4" });
+    expect((await rows()).map((x) => x.referrer)).toEqual(["Instagram", "Instagram", "WhatsApp", "Facebook"]);
+  });
+  it("ignores a campaign name that is not a short plain name, and falls back to the referrer", async () => {
+    for (const [i, q] of ["%3Cscript%3E", "news%20letter", "evil.com", "a".repeat(31), "-x", ""].entries()) {
+      await click(`/l/dec?ref=${q}`, { ip: `41.0.3.${i}`, headers: { referer: "https://t.co/abc" } });
+    }
+    expect((await rows()).map((x) => x.referrer)).toEqual(["X", "X", "X", "X", "X", "X"]);
+    await click("/l/dec?ref=%3Cb%3E&utm_source=podcast", { ip: "41.0.3.9" }); // a bad ?ref= does not hide a good ?utm_source=
+    expect((await rows()).at(-1)).toMatchObject({ referrer: "podcast" });
+  });
+  it("keeps a QR scan a QR scan, whatever the campaign name", async () => {
+    await click("/l/dec?s=qr&ref=ig", { ip: "41.0.4.1" });
+    const c = (await db.query("select via, referrer from clicks")).rows[0] as { via: string; referrer: string };
+    expect(c).toEqual({ via: "qr", referrer: "Instagram" });
+  });
+  it("hands a campaign name on to a locked link's password page", async () => {
+    await db.query("update links set password_hash = 'x' where id = $1", [LINK]);
+    try {
+      const r = await click("/l/dec?utm_source=ig", { ip: "41.0.4.2" });
+      expect(new URL(r.headers.get("location")!).searchParams.get("r")).toBe("Instagram");
+      expect(await rows()).toHaveLength(0); // counted only once the password is right
+    } finally {
+      await db.query("update links set password_hash = null where id = $1", [LINK]);
+    }
   });
   it("remembers the Smart rule and the card's page, and the network", async () => {
     await click("/l/dec?g=ab12cd", { ip: "41.0.1.4" });
@@ -164,6 +195,21 @@ describe("a click on a short link", () => {
 });
 
 describe("a page view", () => {
+  const as = (ip: string, extra: Record<string, string> = {}) => ({ get: (k: string) => ({ "user-agent": PHONE, "x-forwarded-for": ip, "x-vercel-ip-country": "GH", ...extra } as Record<string, string>)[k.toLowerCase()] ?? null });
+  it("counts a campaign name on the page address (?ref= / ?utm_source=) as the source, and its card taps follow", async () => {
+    const { campaignFrom, logView, requestMeta } = await import("@/lib/track");
+    // rinkbio.com/zuribloom?ref=ig, opened from a WhatsApp chat that sends a referrer of its own
+    const visit = requestMeta(as("41.2.0.1", { referer: "https://web.whatsapp.com/" }), null, null, null, null, campaignFrom({ ref: "ig" }));
+    expect(visit.referrer).toBe("Instagram");
+    await logView(PAGE, visit);
+    await logView(PAGE, requestMeta(as("41.2.0.2"), null, null, null, null, campaignFrom({ utm_source: "newsletter" })));
+    await logView(PAGE, requestMeta(as("41.2.0.3", { referer: "https://t.co/x" }), null, "qr", null, null, campaignFrom({ ref: ["ig", "tt"] }))); // given twice: ignored
+    const v = (await db.query("select referrer, via from page_views order by id")).rows;
+    expect(v).toEqual([{ referrer: "Instagram", via: "link" }, { referrer: "newsletter", via: "link" }, { referrer: "X", via: "qr" }]);
+    // the page hands visit.referrer on to its cards as ?r=, so the tap lands in the same source
+    await click(`/l/dec?r=${visit.referrer}`, { ip: "41.2.0.1", headers: { referer: "https://rinkbio.com/zuribloom?ref=ig" } });
+    expect((await rows())[0]).toMatchObject({ referrer: "Instagram" });
+  });
   it("counts once for a refresh, not for the same person twice in a row", async () => {
     const { logView, requestMeta } = await import("@/lib/track");
     const h = { get: (k: string) => ({ "user-agent": PHONE, "x-forwarded-for": "41.0.0.9", "x-vercel-ip-country": "NG" } as Record<string, string>)[k.toLowerCase()] ?? null };

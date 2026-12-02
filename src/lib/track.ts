@@ -94,14 +94,53 @@ export function sourceFromReferrer(ref: string | null): string | null {
   }
 }
 
-/** Everything we keep about a visit. We never store the IP address itself. */
+/**
+ * Campaign names typed into an address (?ref=ig, ?utm_source=instagram) that mean an app we already know, so they
+ * land in the same source as a visit referred by that app. Any other plain name is its own source ("newsletter").
+ */
+const CAMPAIGN_NAMES: Record<string, string> = {
+  ig: "Instagram", insta: "Instagram", instagram: "Instagram",
+  tt: "TikTok", tiktok: "TikTok",
+  yt: "YouTube", youtube: "YouTube",
+  x: "X", tw: "X", twitter: "X",
+  fb: "Facebook", facebook: "Facebook", messenger: "Facebook",
+  wa: "WhatsApp", whatsapp: "WhatsApp",
+  li: "LinkedIn", linkedin: "LinkedIn",
+  google: "Google",
+  sc: "Snapchat", snap: "Snapchat", snapchat: "Snapchat",
+  tg: "Telegram", telegram: "Telegram",
+  threads: "Threads", pinterest: "Pinterest",
+};
+
+/**
+ * A campaign name from the address (?ref= or ?utm_source=), as a source: known app names become that app
+ * ("ig" → "Instagram"), other names are kept in small letters so "Newsletter" and "newsletter" count together.
+ * Only a short plain name is trusted: letters, numbers, dashes (and underscores, common in utm tags), at most 30.
+ * Anything else (spaces, dots, addresses, scripts, a name given twice) is ignored.
+ */
+export function campaignSource(v: string | string[] | null | undefined): string | null {
+  const s = typeof v === "string" ? v.trim() : null;
+  if (!s || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,29}$/.test(s)) return null;
+  const k = s.toLowerCase();
+  return CAMPAIGN_NAMES[k] ?? k;
+}
+
+/** The campaign name on an address: ?ref= first, then ?utm_source=. */
+export const campaignFrom = (q: { ref?: string | string[] | null; utm_source?: string | string[] | null }) =>
+  campaignSource(q.ref) ?? campaignSource(q.utm_source);
+
 /**
  * The place a visit came from, handed on from the page to the taps on it (?r=Instagram). A tap's own referrer is
  * our own page, which says nothing, so without this every tap would read "direct". Only plain names are accepted.
  */
 export const cleanSource = (v: string | null | undefined) => (v && /^[A-Za-z0-9][A-Za-z0-9.\- ]{0,38}$/.test(v) ? v : null);
 
-export function requestMeta(h: { get(name: string): string | null }, bioTag?: string | null, via?: string | null, visitSource?: string | null, smart?: string | null): Meta {
+/**
+ * Everything we keep about a visit. We never store the IP address itself.
+ * Where it came from, first match wins: a campaign name on the address (the owner tagged it on purpose), then the
+ * referrer, then the source handed on from the page (?r=). A QR scan (via "qr") is shown as "QR code" whatever this says.
+ */
+export function requestMeta(h: { get(name: string): string | null }, bioTag?: string | null, via?: string | null, visitSource?: string | null, smart?: string | null, campaign?: string | null): Meta {
   const ua = h.get("user-agent") ?? "";
   const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "0.0.0.0";
   const day = new Date().toISOString().slice(0, 10);
@@ -113,7 +152,7 @@ export function requestMeta(h: { get(name: string): string | null }, bioTag?: st
     country: h.get("x-vercel-ip-country"),
     city: cityName,
     ...parseUA(ua),
-    referrer: sourceFromReferrer(h.get("referer")) ?? cleanSource(visitSource),
+    referrer: campaignSource(campaign) ?? sourceFromReferrer(h.get("referer")) ?? cleanSource(visitSource),
     bio_tag: bioTag && /^[a-z0-9_-]{1,20}$/.test(bioTag) ? bioTag : null,
     visitor_hash: visitorId(ip, ua, day),
     via: via === "qr" ? "qr" : "link",

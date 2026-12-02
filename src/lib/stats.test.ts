@@ -46,6 +46,22 @@ describe("where visits came from", () => {
   });
 });
 
+describe("campaign names (?ref= / ?utm_source=) in the sources", () => {
+  it("?ref=ig joins Instagram, a plain name like ?ref=newsletter is its own source, QR stays QR", async () => {
+    const { campaignFrom } = await import("@/lib/track");
+    const stored = (q: { ref?: string; utm_source?: string }) => campaignFrom(q);
+    const raw = [
+      { tag: "ig", referrer: null, via: "link", n: 5 }, // rinkbio.com/you/ig
+      { tag: null, referrer: stored({ ref: "ig" }), via: "link", n: 4 }, // rinkbio.com/you?ref=ig
+      { tag: null, referrer: stored({ utm_source: "instagram" }), via: "link", n: 3 },
+      { tag: null, referrer: stored({ ref: "Newsletter" }), via: "link", n: 2 },
+      { tag: null, referrer: stored({ utm_source: "newsletter" }), via: "link", n: 1 },
+      { tag: null, referrer: stored({ ref: "ig" }), via: "qr", n: 6 }, // a printed QR code whose address has ?ref=ig
+    ];
+    expect(groupSources(raw, withDefaultPlaces())).toEqual([{ label: "Instagram", n: 12 }, { label: "QR code", n: 6 }, { label: "newsletter", n: 3 }]);
+  });
+});
+
 describe("standard tags are named even without a saved place", () => {
   it("rinkbio.com/you/ig is Instagram, and your own saved place wins", () => {
     const p = withDefaultPlaces();
