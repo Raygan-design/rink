@@ -2,9 +2,7 @@ import { notFound } from "next/navigation";
 import { FormPage } from "@/components/forms/FormTabs";
 import { ResponsesView } from "@/components/forms/ResponsesView";
 import { loadForm, loadResponses } from "@/lib/form-data";
-import { perDay } from "@/lib/forms";
 import { getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
-import { todayIn } from "@/lib/range";
 import { requirePage } from "@/lib/session";
 import { viewerTimeZone } from "@/lib/stats-load";
 
@@ -22,7 +20,7 @@ export default async function FormResponses({ params, searchParams }: { params: 
       <ResponsesView
         key={form.id + (view ?? "")}
         form={form} rows={rows} view={view === "summary" ? "summary" : "inbox"} base="/dashboard/forms" tz={tz}
-        days={perDay(rows, 30, todayIn(tz))} csv={PLAN_LIMITS[plan].csvExport}
+        csv={PLAN_LIMITS[plan].csvExport}
       />
     </FormPage>
   );

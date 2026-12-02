@@ -360,3 +360,39 @@ export function perDay(rows: ResponseRow[], days: number, today: string): { day:
   }
   return list;
 }
+
+/** The periods on a form's Summary (Figma G12a). */
+export type SummaryPeriod = "7" | "30" | "90" | "all";
+export const SUMMARY_PERIODS: [SummaryPeriod, string][] = [["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"], ["all", "All time"]];
+
+/** The day an answer came in, in the owner's time zone ("YYYY-MM-DD"). */
+export function dayIn(ts: string, tz: string) {
+  try { return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ts)); }
+  catch { return ts.slice(0, 10); }
+}
+const shiftDay = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const spanDays = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000) + 1;
+
+/**
+ * A form's Summary for one period: the answers in it, how many came in the same number of days before (null for
+ * All time), and the bars for the chart. One bar a day; All time longer than four months uses one bar a week.
+ */
+export function summaryFor(rows: ResponseRow[], period: SummaryPeriod, today: string, tz: string) {
+  const n = period === "all" ? null : Number(period);
+  const day = new Map(rows.map((r) => [r.id, dayIn(r.created_at, tz)]));
+  const first = rows.reduce((m, r) => (day.get(r.id)! < m ? day.get(r.id)! : m), today);
+  const from = n ? shiftDay(today, -(n - 1)) : first;
+  const inside = rows.filter((r) => { const d = day.get(r.id)!; return d >= from && d <= today; });
+  const before = n ? rows.filter((r) => { const d = day.get(r.id)!; return d >= shiftDay(from, -n) && d < from; }).length : null;
+  // the chart starts at least a week back, so a brand-new form still shows a row of days
+  const chartFrom = n ? from : (spanDays(first, today) < 7 ? shiftDay(today, -6) : first);
+  const span = spanDays(chartFrom, today);
+  const step = span > 120 ? 7 : 1;
+  const count = Math.ceil(span / step);
+  const bars = Array.from({ length: count }, (_, i) => {
+    const end = shiftDay(today, -(count - 1 - i) * step);
+    const start = shiftDay(end, -(step - 1));
+    return { start, end, count: inside.filter((r) => { const d = day.get(r.id)!; return d >= start && d <= end; }).length };
+  });
+  return { rows: inside, from, before, bars, step };
+}

@@ -291,6 +291,10 @@ Sidebar order is Home, Page, **Link insights**, Invoices, Link shortener, Settin
 - Invoices table ••• menu: **Copy link** (the client's rinkbio.com/i/… link) replaces "Open", for anything that has been sent (a draft has no link yet). `InvoiceListRow.url`.
 - The Share window (`ShareModal`) is drawn at the top of the page (a portal): opened from the sticky sidebar it used to sit under raised rows, like an invoice row.
 
+## Form Summary: the period button works (2026-12-02)
+- The "30 days" button on a form's Summary was a drawing with nothing behind it. It is now a menu: Last 7 days, Last 30 days (start), Last 90 days, All time (Figma G12a beside the phone summary). Everything on Summary follows it (the answer count, average rating, busiest day, the chart and every question card) except Waiting for you and Last answer. The Answers tile compares with the same number of days before. All time over four months draws one bar a week.
+- Worked out in the browser from the answers (`summaryFor` in `src/lib/forms.ts`, tested), with days in the owner's time zone (the old `days` from the server used UTC days). The button now also shows on a phone, as in Figma.
+
 ## Icons under the name: many, and card or icon per link (2026-11-30, not pushed yet)
 - No small limit any more: up to 30 icons (`MAX_SOCIALS` in `src/lib/socials.ts`) and up to 30 cards at sign-up. Sign-up step 2 has a **Card | Icon** switch on every link (replaces the single "Show them as" switch); "Add another link" can be an icon or a card; the same app can be added twice (two LinkedIn rows). In the editor, "Make it a card" and "Show as an icon" work as before, and the 10-icon cap is gone. Saved through `cleanSocials` (known app, real link, cap).
 - **Parked (owner, 2026-11-30):** a per-icon label ("Personal", "Company") and colour to tell two icons of one app apart. Taken out of code and Figma for now; it would live inside `pages.socials` jsonb, so no migration.

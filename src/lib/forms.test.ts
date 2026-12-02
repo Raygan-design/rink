@@ -36,3 +36,34 @@ describe("forms", () => {
     expect(perDay(rows, 3, "2027-01-02").map((d) => d.count)).toEqual([0, 1, 2]);
   });
 });
+
+describe("form summary periods", () => {
+  const r = (id: string, at: string): ResponseRow => ({ id, form_id: "f", answers: {}, read_at: null, created_at: at });
+  const rows = [r("a", "2026-12-02T09:00:00Z"), r("b", "2026-11-28T09:00:00Z"), r("c", "2026-11-20T09:00:00Z"), r("d", "2026-10-01T09:00:00Z"), r("e", "2026-03-01T09:00:00Z")];
+  it("keeps only the answers in the period and compares with the days before", async () => {
+    const { summaryFor } = await import("@/lib/forms");
+    const w = summaryFor(rows, "7", "2026-12-02", "UTC");
+    expect(w.rows.map((x) => x.id)).toEqual(["a", "b"]);
+    expect(w.before).toBe(1);
+    expect(w.bars).toHaveLength(7);
+    expect(w.bars.at(-1)).toEqual({ start: "2026-12-02", end: "2026-12-02", count: 1 });
+    expect(summaryFor(rows, "30", "2026-12-02", "UTC").rows).toHaveLength(3);
+    expect(summaryFor(rows, "90", "2026-12-02", "UTC").rows).toHaveLength(4);
+  });
+  it("All time counts everything; long spans use one bar a week", async () => {
+    const { summaryFor } = await import("@/lib/forms");
+    const all = summaryFor(rows, "all", "2026-12-02", "UTC");
+    expect(all.rows).toHaveLength(5);
+    expect(all.before).toBeNull();
+    expect(all.step).toBe(7);
+    expect(all.bars.reduce((s, b) => s + b.count, 0)).toBe(5);
+    expect(summaryFor([r("x", "2026-12-02T09:00:00Z")], "all", "2026-12-02", "UTC").bars).toHaveLength(7);
+  });
+  it("uses the owner's time zone for the day", async () => {
+    const { summaryFor } = await import("@/lib/forms");
+    // 23:30 in Accra (UTC) is already the next day in Lagos (UTC+1)
+    const late = [r("z", "2026-12-01T23:30:00Z")];
+    expect(summaryFor(late, "7", "2026-12-02", "Africa/Lagos").bars.at(-1)!.count).toBe(1);
+    expect(summaryFor(late, "7", "2026-12-02", "UTC").bars.at(-1)!.count).toBe(0);
+  });
+});

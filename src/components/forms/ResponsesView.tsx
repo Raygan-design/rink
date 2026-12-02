@@ -1,12 +1,12 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowLeft, Calendar, Check, ChevronDown, ChevronUp, Copy, Download, ImageIcon, Inbox, List, Lock, Mail, MailOpen, Search, Star, Trash2 } from "lucide-react";
 import { deleteResponses, markResponses } from "@/app/dashboard/forms/actions";
 import { TYPE_ICON } from "@/components/forms/ui";
 import { lastAnswerLabel, sentLabel } from "@/lib/form-labels";
-import { isEmpty, QTYPE_LABEL, shownAnswer, type Answer, type FileAnswer, type FormRow, type Question, type ResponseRow } from "@/lib/forms";
+import { dayIn, isEmpty, QTYPE_LABEL, shownAnswer, SUMMARY_PERIODS, summaryFor, type Answer, type FileAnswer, type FormRow, type Question, type ResponseRow, type SummaryPeriod } from "@/lib/forms";
 import { cx, plural } from "@/lib/utils";
 
 const card = "rounded-2xl border border-line bg-surface";
@@ -18,8 +18,6 @@ const bytes = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 10
 export interface ResponsesProps {
   form: FormRow;
   rows: ResponseRow[];
-  /** answers per day for the last 30 days, oldest first (the day is "YYYY-MM-DD") */
-  days: { day: string; count: number }[];
   view: "inbox" | "summary";
   base: string;
   /** the plan includes the CSV download */
@@ -325,15 +323,58 @@ function QCard({ q, title, sub, children, wide }: { q: Question; title: string; 
   );
 }
 
-function SummaryView({ form, rows, days, view, base, csv, demo, tz = "UTC" }: ResponsesProps) {
+/** The period button and its menu (Figma G12 "Button · Period dropdown", G12a open). */
+function PeriodMenu({ period, onPick }: { period: SummaryPeriod; onPick: (p: SummaryPeriod) => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const short = period === "all" ? "All time" : `${period} days`;
+  return (
+    <div ref={box} className="relative shrink-0">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} aria-label={`Period: ${short}`}
+        className="hit inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-surface pl-3.5 pr-3 text-[13px] font-semibold hover:bg-app">
+        <Calendar size={16} /> {short} <ChevronDown size={16} className={cx("transition", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-12 z-40 w-60 rounded-2xl border border-line bg-surface p-1.5 shadow-[0_12px_32px_rgba(20,19,15,0.14)]">
+          {SUMMARY_PERIODS.map(([k, label]) => (
+            <button key={k} type="button" role="menuitemradio" aria-checked={period === k} onClick={() => { onPick(k); setOpen(false); }}
+              className={cx("flex min-h-11 w-full items-center gap-2 rounded-[10px] px-3 text-left text-[13px] hover:bg-app md:min-h-10", period === k ? "bg-app font-semibold" : "font-medium")}>
+              <span className="flex-1">{label}</span>{period === k && <Check size={15} className="text-accent" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SummaryView({ form, rows: allRows, view, base, csv, demo, tz = "UTC" }: ResponsesProps) {
   const here = `${base}/${form.id}/responses`;
   const billing = demo ? "/demo/dash/settings?tab=billing" : "/dashboard/settings?tab=billing";
   const [more, setMore] = useState<Record<string, boolean>>({});
+  const [period, setPeriod] = useState<SummaryPeriod>("30");
+  const today = dayIn(new Date().toISOString(), tz);
+  // everything below follows the period, except "Waiting for you" and "Last answer"
+  const sum = useMemo(() => summaryFor(allRows, period, today, tz), [allRows, period, today, tz]);
+  const rows = sum.rows;
   const total = rows.length;
-  const unread = rows.filter((r) => !r.read_at).length;
-  const lastN = days.reduce((s, d) => s + d.count, 0);
-  const prevN = Math.max(0, total - lastN);
+  const unread = allRows.filter((r) => !r.read_at).length;
+  const days = sum.bars;
   const max = Math.max(1, ...days.map((d) => d.count));
+  const periodWords = period === "all" ? "all time" : `last ${period} days`;
+  const change = sum.before === null ? `since ${dateLabel(sum.from)}`
+    : sum.before === 0 ? (total ? `none in the ${period} days before` : "none before either")
+    : total > sum.before ? `${total - sum.before} more than the ${period} days before`
+    : total < sum.before ? `${sum.before - total} fewer than the ${period} days before`
+    : `same as the ${period} days before`;
   const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const byDay = weekdays.map((n, i) => ({ n, c: rows.filter((r) => new Date(r.created_at).getDay() === i).length }));
   const busiest = byDay.reduce((a, b) => (b.c > a.c ? b : a), byDay[0]);
@@ -353,32 +394,37 @@ function SummaryView({ form, rows, days, view, base, csv, demo, tz = "UTC" }: Re
       {tabBand(here, view)}
       <div className="mx-auto flex max-w-[1240px] flex-col gap-4 px-4 pb-10 pt-3.5 md:px-7 md:pt-[22px]">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
-          <div className="min-w-0 flex-1"><h2 className="font-display text-xl font-bold leading-[26px]">Summary</h2><p className="text-[13px] leading-4 text-muted">{plural(total, "answer")} · last 30 days</p></div>
+          <div className="min-w-0 flex-1"><h2 className="font-display text-xl font-bold leading-[26px]">Summary</h2><p className="text-[13px] leading-4 text-muted">{plural(total, "answer")} · {periodWords}</p></div>
+          {allRows.length > 0 && <PeriodMenu period={period} onPick={setPeriod} />}
           <span className="hidden items-center gap-2 md:flex">
-            <button type="button" aria-label="Period" className={cx(line, "h-[36px] pl-3")}><Calendar size={16} /> 30 days <ChevronDown size={16} /></button>
             <button type="button" disabled title="Coming soon" className={cx(line, "h-[36px] opacity-100")}><List size={16} /> Google Sheets <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">Soon</span></button>
             <CsvButton csv={csv} href={`${here}/export`} demo={demo} billing={billing} className="h-[36px]" />
           </span>
         </div>
-        {total === 0 ? <p className={cx(card, "px-6 py-12 text-center text-sm text-muted")}>The summary fills in when the first answer arrives.</p> : (
+        {allRows.length === 0 ? <p className={cx(card, "px-6 py-12 text-center text-sm text-muted")}>The summary fills in when the first answer arrives.</p>
+          : total === 0 ? <p className={cx(card, "px-6 py-12 text-center text-sm text-muted")}>No answers in the {periodWords}. Pick a longer period to see older ones.</p> : (
           <>
             <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
-              {tile("Answers", String(total), prevN ? `+${lastN} more than before` : `${lastN} in the last 30 days`, "ok")}
+              {tile("Answers", String(total), change, sum.before !== null && total > sum.before ? "ok" : undefined)}
               {tile("Waiting for you", String(unread), unread ? "new, not opened" : "all caught up")}
-              {rate ? tile("Average rating", avg ? avg.toFixed(1) : "–", `out of 5 stars · ${plural(rated.length, "rating")}`) : tile("Last answer", lastAnswerLabel(rows[0].created_at, tz), sentLabel(rows[0].created_at, tz).split(",")[0])}
+              {rate ? tile("Average rating", avg ? avg.toFixed(1) : "–", `out of 5 stars · ${plural(rated.length, "rating")}`) : tile("Last answer", lastAnswerLabel(allRows[0].created_at, tz), sentLabel(allRows[0].created_at, tz).split(",")[0])}
               {tile("Busiest day", busiest.c ? busiest.n : "–", `${plural(busiest.c, "answer")}`)}
             </div>
             <section className={cx(card, "rounded-[20px] px-[18px] pb-4 pt-[18px]")}>
               <h3 className="text-[15px] font-semibold leading-[18px]">Answers over time</h3>
-              <p className="mt-0.5 text-[12.5px] leading-[15px] text-muted">Each bar is one day.{busiest.c ? ` ${busiest.n}s are busiest.` : ""}</p>
-              <div className="mt-4 flex h-[130px] items-end gap-1.5" role="img" aria-label={`${lastN} answers in the last 30 days`}>
-                {days.map((d, i) => (
-                  <div key={d.day} title={`${dateLabel(d.day)}: ${d.count}`} className="flex h-full flex-1 flex-col justify-end">
-                    <i className="block min-h-[3px] rounded-[3px]" style={{ height: `${Math.max(3, (d.count / max) * 100)}%`, background: i >= days.length - 7 ? "#FF5A36" : d.count ? "#FFB9A5" : "#F2F4F7" }} />
-                  </div>
-                ))}
+              <p className="mt-0.5 text-[12.5px] leading-[15px] text-muted">Each bar is one {sum.step === 7 ? "week" : "day"}.{busiest.c ? ` ${busiest.n}s are busiest.` : ""}</p>
+              <div className={cx("mt-4 flex h-[130px] items-end", days.length > 45 ? "gap-[2px]" : "gap-1.5")} role="img" aria-label={`${plural(total, "answer")} in the ${periodWords}`}>
+                {days.map((d, i) => {
+                  // a month or more: the last 7 days stand out; a week or weeks: every bar with answers does
+                  const hot = sum.step === 1 && days.length > 7 ? i >= days.length - 7 : d.count > 0;
+                  return (
+                    <div key={d.end} title={`${sum.step === 7 ? `${dateLabel(d.start)} – ${dateLabel(d.end)}` : dateLabel(d.end)}: ${d.count}`} className="flex h-full min-w-0 flex-1 flex-col justify-end">
+                      <i className="block min-h-[3px] rounded-[3px]" style={{ height: `${Math.max(3, (d.count / max) * 100)}%`, background: hot ? "#FF5A36" : d.count ? "#FFB9A5" : "#F2F4F7" }} />
+                    </div>
+                  );
+                })}
               </div>
-              <div className="mt-2 flex justify-between text-xs text-[#717680]">{[0, 7, 14, 21, days.length - 1].map((i) => <span key={i}>{dateLabel(days[i].day)}</span>)}</div>
+              <div className="mt-2 flex justify-between text-xs text-[#717680]">{[...new Set([0, 1, 2, 3, 4].map((k) => Math.round((k * (days.length - 1)) / 4)))].map((i) => <span key={i}>{dateLabel(sum.step === 7 ? days[i].start : days[i].end)}</span>)}</div>
             </section>
             <div className="md:columns-2 md:gap-4">
               {form.questions.map((q) => {
