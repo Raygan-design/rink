@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Ban, Check, CheckSquare, Copy, ExternalLink, MoreHorizontal, Pencil, ReceiptText, Search, Trash2, X } from "lucide-react";
+import { Ban, Check, CheckSquare, Copy, Link2, MoreHorizontal, Pencil, ReceiptText, Search, Trash2, X } from "lucide-react";
 import { FloatingMenu } from "@/components/FloatingMenu";
 import { cancelInvoice, duplicateInvoice } from "@/app/dashboard/invoices/actions";
 import { DeleteInvoice } from "@/components/invoices/DeleteInvoice";
@@ -20,12 +20,17 @@ const FILTERS: [Filter, string][] = [["all", "All"], ["draft", "Drafts"], ["sent
 /** Invoice, Amount, Due, Status, buttons (Figma F2). */
 const COLS = "lg:grid-cols-[minmax(0,1fr)_112px_136px_96px_150px]";
 
-/** The ••• on each row: open, change, copy or remove it. */
+/** The ••• on each row: copy its link, change it, make a copy, cancel or remove it. Tapping the row opens it. */
 function RowMenu({ r, base, demo }: { r: InvoiceListRow; base: string; demo?: boolean }) {
   const [open, setOpen] = useState(false);
   const [del, setDel] = useState(false);
+  const [copied, setCopied] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const closeMenu = useCallback(() => setOpen(false), []);
+  const copy = async () => {
+    if (!r.url) return;
+    try { await navigator.clipboard.writeText(r.url); setCopied(true); setTimeout(() => { setCopied(false); setOpen(false); }, 900); } catch { setOpen(false); }
+  };
   const item = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium hover:bg-app";
   const act = (action: (fd: FormData) => Promise<void>, children: ReactNode, ask?: string, danger?: boolean) => (
     <form action={demo ? undefined : action} onSubmit={(e) => { if (ask && !window.confirm(ask)) e.preventDefault(); }}>
@@ -41,7 +46,8 @@ function RowMenu({ r, base, demo }: { r: InvoiceListRow; base: string; demo?: bo
         paidLabel={r.paid > 0 ? money(r.currency, r.paid) : undefined} />
       <FloatingMenu anchorRef={btn} open={open} onClose={closeMenu} width={192}>
         <div>
-          <Link href={r.href} className={item}><ExternalLink size={15} className="text-muted" /> Open</Link>
+          {/* the row itself opens the invoice; this copies the client's link (a draft has none yet) */}
+          {r.url && <button type="button" onClick={copy} className={item}>{copied ? <Check size={15} className="text-ok-ink" /> : <Link2 size={15} className="text-muted" />} {copied ? "Copied" : "Copy link"}</button>}
           {r.status !== "cancelled" && <Link href={`${base}/${r.id}/edit`} className={item}><Pencil size={15} className="text-muted" /> Edit</Link>}
           {act(duplicateInvoice, <><Copy size={15} className="text-muted" /> Make a copy</>)}
           {(r.status === "sent" || r.status === "overdue") && act(cancelInvoice, <><Ban size={15} /> Cancel invoice</>, `Cancel ${r.number}? Your client will see it is cancelled.`, true)}

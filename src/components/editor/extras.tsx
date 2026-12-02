@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Download, Loader2, Plus, Share, Trash2, X } from "lucide-react";
+import { createPortal } from "react-dom";
 import QRCode from "qrcode";
 import { CopyButton } from "@/components/CopyButton";
 import { BrandTile, RealBrandIcon } from "@/components/BrandIcon";
@@ -160,6 +161,8 @@ function IconForm({ start, submitLabel, onSubmit, onCancel, extra }: {
  */
 export function ShareModal({ url, name, onClose, title = "Share your page", qr: withQr = true }: { url: string; name: string; onClose: () => void; title?: string; /** false: no QR code and no story picture (a form's QR code is made on its Settings tab, on Starter and above) */ qr?: boolean }) {
   const [qr, setQr] = useState("");
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   // what the printed code holds: the same address plus s=qr, so a scan counts as a QR scan and not a link click
   const qrUrl = url + (url.includes("?") ? "&" : "?") + "s=qr";
   useEffect(() => {
@@ -202,7 +205,9 @@ export function ShareModal({ url, name, onClose, title = "Share your page", qr: 
   // round brand icons with the name underneath, in a row you swipe (the same look as a phone's own share sheet)
   const tile = "group flex w-[72px] shrink-0 flex-col items-center gap-2 text-[12px] font-medium text-ink";
 
-  return (
+  // drawn at the top of the page (a portal): opened from the sticky sidebar it was stuck under raised rows, like an invoice row
+  if (!mounted) return null;
+  return createPortal(
     // its own text colour and font: opened from a dark page it used to inherit white text, so words vanished
     <div className="fixed inset-0 z-50 grid place-items-center bg-ink/60 p-4 font-sans leading-normal text-ink" onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
       <div className="max-h-[92dvh] w-full max-w-[600px] space-y-5 overflow-y-auto rounded-3xl bg-surface p-6 text-ink shadow-2xl" onClick={(e) => e.stopPropagation()}>
@@ -255,5 +260,5 @@ export function ShareModal({ url, name, onClose, title = "Share your page", qr: 
         </div>
       </div>
     </div>
-  );
+  , document.body);
 }

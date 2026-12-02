@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/brand";
 import { currencyForCountry, type Currency } from "@/lib/currency";
 import {
   daysBetween, dueText, money, niceDate, paidSoFar, round2, shownStatus, todayISO, totals,
@@ -123,6 +124,8 @@ export interface InvoiceListRow {
   due: string;
   status: ShownStatus;
   href: string;
+  /** the link the client opens (rinkbio.com/i/...); a draft has none yet */
+  url: string | null;
   /** the client tapped "I have paid this" and it isn't recorded yet */
   saysPaid: boolean;
   /** set when it can be marked paid */
@@ -144,6 +147,7 @@ export function listRows(invoices: InvoiceRow[], today = todayISO(), base?: stri
       id: inv.id, number: inv.number, client: inv.client?.name ?? "",
       what: lines.length ? `${lines[0].title}${lines.length > 1 ? ` · ${lines.length} things` : ""}` : "Nothing added yet",
       amount: money(inv.currency, total), due: dueText(inv, today), status, href: invoiceHref(inv, base),
+      url: inv.status === "draft" ? null : base?.startsWith("/demo") ? `${BRAND.siteUrl}/demo/i?id=${inv.id}` : `${BRAND.siteUrl}/i/${inv.slug}`,
       saysPaid: Boolean(inv.client_says_paid_at) && inv.status === "sent",
       left: status === "sent" || status === "overdue" ? Math.max(0, round2(total - paidSoFar(inv))) : 0,
       paid: status === "cancelled" ? 0 : paidSoFar(inv),

@@ -10,7 +10,8 @@ import type { QType } from "@/lib/forms";
 import { cx } from "@/lib/utils";
 
 /**
- * Forms (Figma L1 "Forms", L2 "Forms", and the yellow note beside it). The builder is live: pick a start,
+ * Forms (Figma L1 "Forms", L2 "Forms", and the yellow note beside it). Forms for gathering anything (contact me,
+ * pre-orders, bookings, sign-ups, feedback), not only bookings. The builder is live: pick a start,
  * switch "must answer", remove or add questions, and the form on the right follows. "Send a test answer"
  * drops a new answer into the Answers card. Nothing here is saved.
  */
@@ -20,25 +21,24 @@ type Start = { key: string; chip: string; title: string; line: string; total: nu
 
 const STARTS: Start[] = [
   {
-    key: "booking", chip: "Booking", title: "Book me", line: "Tell me what you need and I’ll reply on WhatsApp.", total: 4,
+    key: "contact", chip: "Contact me", title: "Contact me", line: "Tell me what you need and I’ll reply within a day.", total: 4,
     qs: [
-      { type: "short", label: "Your name", req: true }, { type: "phone", label: "Phone number", req: true },
-      { type: "choice", label: "What do you need?", req: true, options: ["A call", "A session", "A quote"] },
-      { type: "date", label: "Day you prefer", req: true }, { type: "time", label: "Time you prefer", req: false }, { type: "long", label: "Tell me a little more", req: false },
+      { type: "short", label: "Your name", req: true }, { type: "email", label: "Your email", req: true }, { type: "phone", label: "Phone number", req: false },
+      { type: "choice", label: "What is it about?", req: true, options: ["A project", "A collab", "Something else"] }, { type: "long", label: "Your message", req: true },
     ],
     answers: [
-      { name: "Ama Boateng", color: "#1F9D6B", line: "A session · Sat 14 Dec · 10:00", at: "Just now" },
-      { name: "Kofi Mensah", color: "#2563EB", line: "A call · Fri 13 Dec", at: "1 h ago" },
-      { name: "Esi Owusu", color: "#DB2777", line: "A quote · Mon 16 Dec", at: "Yesterday" },
+      { name: "Ama Boateng", color: "#1F9D6B", line: "A project · “Can you shoot our launch?”", at: "Just now" },
+      { name: "Kofi Mensah", color: "#2563EB", line: "A collab · “Let’s make a video”", at: "1 h ago" },
+      { name: "Esi Owusu", color: "#DB2777", line: "Something else · “Do you sell prints?”", at: "Yesterday" },
     ],
-    more: [{ name: "Yaw Darko", line: "A session · Tue 17 Dec · 14:00" }, { name: "Chidi Okafor", line: "A call · Wed 18 Dec" }, { name: "Fatima Bello", line: "A quote · Thu 19 Dec" }],
+    more: [{ name: "Yaw Darko", line: "A project · “Wedding in March”" }, { name: "Chidi Okafor", line: "A collab · “Podcast guest?”" }, { name: "Fatima Bello", line: "Something else · “Price list, please”" }],
   },
   {
-    key: "order", chip: "Order", title: "Order request", line: "Tell me what you’d like and when you need it.", total: 6,
+    key: "preorder", chip: "Pre-order", title: "Pre-order", line: "Order now and I’ll confirm on WhatsApp.", total: 6,
     qs: [
       { type: "short", label: "Your name", req: true }, { type: "phone", label: "Phone number", req: true },
       { type: "dropdown", label: "What would you like?", req: true }, { type: "number", label: "How many?", req: true },
-      { type: "date", label: "When do you need it?", req: false }, { type: "long", label: "Anything else?", req: false },
+      { type: "date", label: "When do you need it?", req: false },
     ],
     answers: [
       { name: "Adwoa Mensah", color: "#C2410C", line: "2 × Chocolate cake · Sat 21 Dec", at: "Just now" },
@@ -48,17 +48,18 @@ const STARTS: Start[] = [
     more: [{ name: "Kojo Asante", line: "3 × Meat pies · Sun 22 Dec" }, { name: "Ngozi Eze", line: "1 × Birthday cake · 23 Dec" }, { name: "Abena Owusu", line: "2 × Jollof tray · 24 Dec" }],
   },
   {
-    key: "waitlist", chip: "Waitlist", title: "Join the waitlist", line: "Be the first to know when the new collection drops.", total: 18,
+    key: "booking", chip: "Booking", title: "Book me", line: "Pick a day and I’ll confirm on WhatsApp.", total: 9,
     qs: [
-      { type: "short", label: "Your name", req: true }, { type: "email", label: "Your email", req: true }, { type: "phone", label: "WhatsApp number", req: false },
-      { type: "choice", label: "How did you hear about this?", req: false, options: ["Instagram", "TikTok", "A friend"] },
+      { type: "short", label: "Your name", req: true }, { type: "phone", label: "Phone number", req: true },
+      { type: "choice", label: "What do you need?", req: true, options: ["A call", "A session", "A quote"] },
+      { type: "date", label: "Day you prefer", req: true }, { type: "time", label: "Time you prefer", req: false },
     ],
     answers: [
-      { name: "Efua Quaye", color: "#0891B2", line: "Heard on Instagram", at: "Just now" },
-      { name: "Kemi Adebayo", color: "#DB2777", line: "Heard on TikTok", at: "20 min ago" },
-      { name: "Nii Armah", color: "#0F766E", line: "Heard from a friend", at: "2 h ago" },
+      { name: "Efua Quaye", color: "#0891B2", line: "A session · Sat 14 Dec · 10:00", at: "Just now" },
+      { name: "Kemi Adebayo", color: "#DB2777", line: "A call · Fri 13 Dec", at: "20 min ago" },
+      { name: "Nii Armah", color: "#0F766E", line: "A quote · Mon 16 Dec", at: "2 h ago" },
     ],
-    more: [{ name: "Zainab Musa", line: "Heard on TikTok" }, { name: "Kwesi Appiah", line: "Heard on Instagram" }, { name: "Ada Obi", line: "Heard from a friend" }],
+    more: [{ name: "Zainab Musa", line: "A session · Tue 17 Dec · 14:00" }, { name: "Kwesi Appiah", line: "A call · Wed 18 Dec" }, { name: "Ada Obi", line: "A quote · Thu 19 Dec" }],
   },
   {
     key: "feedback", chip: "Feedback", title: "Tell us what you think", line: "It takes a minute. Thank you!", total: 9,
@@ -85,7 +86,7 @@ let uid = 100;
 const withIds = <T,>(xs: T[]) => xs.map((x) => ({ ...x, id: ++uid }));
 
 export function Forms() {
-  const [startKey, setStartKey] = useState("booking");
+  const [startKey, setStartKey] = useState("contact");
   const start = STARTS.find((s) => s.key === startKey)!;
   const [qs, setQs] = useState<Q[]>(() => withIds(STARTS[0].qs));
   const [answers, setAnswers] = useState<Answer[]>(() => withIds(STARTS[0].answers));
@@ -195,9 +196,9 @@ export function Forms() {
       <Reveal className="flex flex-col gap-6 lg:flex-row lg:items-end">
         <div className="flex flex-col gap-3 lg:w-[760px] lg:gap-4">
           <Eyebrow>03 / Forms</Eyebrow>
-          <h2 className="font-display text-[34px] font-bold leading-[37px] tracking-[-0.02em] lg:text-[52px] lg:leading-[56px]">Ask once.<br />Get every answer.</h2>
+          <h2 className="font-display text-[34px] font-bold leading-[37px] tracking-[-0.02em] lg:text-[52px] lg:leading-[56px]">Ask anything.<br />Get every answer.</h2>
           <p className="text-base leading-6 text-muted lg:w-[620px] lg:text-lg lg:leading-7">
-            Bookings, orders, sign-ups and feedback. Make a form in a minute<span className="lg:hidden"> and read every answer in one place.</span><span className="hidden lg:inline">, share it anywhere, and read every answer in one place.</span>
+            Make any form in minutes: contact me, pre-orders, bookings, sign-ups, feedback.<span className="hidden lg:inline"> Share it anywhere and</span><span className="lg:hidden"> Every</span><span className="hidden lg:inline"> every</span> answer lands in one place.
           </p>
         </div>
         <Link href="/signup" className="hidden shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-ink px-5 py-3.5 text-sm font-semibold text-white transition active:scale-[0.97] lg:ml-auto lg:inline-flex">Make your first form <ArrowRight size={15} /></Link>
@@ -206,7 +207,7 @@ export function Forms() {
       {/* the builder: side by side on a computer, stacked on a phone */}
       <Reveal>
         <div className="flex flex-col overflow-hidden rounded-[22px] border border-line bg-surface lg:flex-row lg:rounded-[28px]">
-          <div className="flex w-full flex-col gap-4 p-4 lg:min-h-[602px] lg:w-[440px] lg:shrink-0 lg:gap-[18px] lg:p-7">
+          <div className="flex w-full flex-col gap-4 p-4 lg:min-h-[552px] lg:w-[440px] lg:shrink-0 lg:gap-[18px] lg:p-7">
             <span className="w-fit rounded-full bg-ink px-2.5 py-[5px] text-[11px] font-semibold leading-[13px] text-white"><span className="lg:hidden">Try it · tap to change</span><span className="hidden lg:inline">Try it · change anything</span></span>
             <div className="flex flex-col gap-2">
               <p className={label}>Start from</p>
@@ -279,8 +280,8 @@ export function Forms() {
           <p className="text-base font-semibold leading-[19px] lg:text-lg lg:leading-[22px]">Answers, added up</p>
           <p className="text-[13px] leading-[19px] text-muted lg:text-sm lg:leading-[21px]">Read them one by one, or see every answer counted for you.</p>
           <div className="flex flex-col gap-2.5 rounded-[14px] bg-surface px-4 pb-4 pt-3.5">
-            <div className="flex items-center leading-[15px]"><p className="text-xs font-semibold leading-[15px]">What do you need?</p><span className="ml-auto text-[11px] leading-[13px] text-muted">23 answers</span></div>
-            {([["A session", 12], ["A call", 7], ["A quote", 4]] as const).map(([l, n], i) => (
+            <div className="flex items-center leading-[15px]"><p className="text-xs font-semibold leading-[15px]">What is it about?</p><span className="ml-auto text-[11px] leading-[13px] text-muted">23 answers</span></div>
+            {([["A project", 12], ["A collab", 7], ["Something else", 4]] as const).map(([l, n], i) => (
               <div key={l} className="flex flex-col gap-[5px]">
                 <div className="flex text-xs leading-[15px]"><span className="font-medium">{l}</span><span className="ml-auto font-semibold">{n}</span></div>
                 <div className="h-2 rounded-full bg-subtle"><div className={cx("h-2 rounded-full", i === 0 ? "bg-accent" : "bg-[#FFC7B8]")} style={{ width: `${(n / 12) * 100}%` }} /></div>
@@ -294,12 +295,12 @@ export function Forms() {
           <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-3.5">
             <div className="flex items-center gap-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><ClipboardList size={18} /></span>
-              <span><span className="block font-display text-[15px] font-bold">Book me</span><span className="block text-xs text-muted">I reply within a day</span></span>
+              <span><span className="block font-display text-[15px] font-bold">Contact me</span><span className="block text-xs text-muted">I reply within a day</span></span>
             </div>
             <span className="rounded-[10px] bg-ink py-2.5 text-center text-xs font-semibold text-white">Open the form</span>
           </div>
           <div className="flex items-center gap-2 rounded-[10px] border border-line bg-surface px-3 py-[9px] text-xs font-medium leading-[15px]">
-            <span className="flex-1 truncate">rinkbio.com/f/book-zuri</span><Copy size={14} aria-hidden className="text-muted" />
+            <span className="flex-1 truncate">rinkbio.com/f/contact-zuri</span><Copy size={14} aria-hidden className="text-muted" />
           </div>
         </div>
       </Reveal>

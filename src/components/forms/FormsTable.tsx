@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Check, Copy, Search } from "lucide-react";
+import { Check, Search } from "lucide-react";
 import { FormRowMenu } from "@/components/forms/FormRowMenu";
 import { templateIcon } from "@/components/forms/icons";
 import { BRAND } from "@/lib/brand";
@@ -26,16 +26,6 @@ export function StatusPill({ status }: { status: FormStatus }) {
 }
 
 const NewPill = ({ n }: { n: number }) => <span className="inline-flex shrink-0 items-center rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold leading-[15px] text-accent">{n} new</span>;
-
-function CopyLink({ url, className }: { url: string; className?: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <button type="button" aria-label="Copy the link" title="Copy the link" className={cx("grid h-[14px] w-[14px] place-items-center text-[#717680] hover:text-ink", className)}
-      onClick={async () => { try { await navigator.clipboard.writeText(url); setDone(true); setTimeout(() => setDone(false), 1200); } catch { /* blocked */ } }}>
-      {done ? <Check size={14} className="text-ok-ink" /> : <Copy size={14} />}
-    </button>
-  );
-}
 
 /** The list of forms: one card with its title, search, filters and a table (Figma G4; rows stack on a phone). */
 export function FormsTable({ rows, demo, fab }: { rows: FormRowView[]; demo?: boolean; fab?: React.ReactNode }) {
@@ -108,7 +98,7 @@ export function FormsTable({ rows, demo, fab }: { rows: FormRowView[]; demo?: bo
                         ? <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ok-ink"><Check size={14} strokeWidth={2} /> On your page</span>
                         : <span className="text-[13px] text-[#717680]">Not on your page</span>}
                     </span>
-                    <span className="hidden items-center gap-1.5 text-[13px] text-muted lg:flex"><span className="truncate">rinkbio.com/f/{r.slug}</span><span className="pointer-events-auto"><CopyLink url={url} /></span></span>
+                    <span className="hidden items-center gap-1.5 text-[13px] text-muted lg:flex"><span className="truncate">rinkbio.com/f/{r.slug}</span></span>
                     <span className="pointer-events-auto relative z-10 row-span-1 justify-self-end lg:col-auto">
                       <FormRowMenu id={r.id} title={r.title} url={url} status={r.status} demo={demo} />
                     </span>
