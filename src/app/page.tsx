@@ -1,6 +1,7 @@
 import { FinalCall, Pricing, Questions } from "@/components/landing/Closing";
 import { BuiltFor, Everything } from "@/components/landing/Everything";
 import { Hero } from "@/components/landing/Hero";
+import { Forms } from "@/components/landing/Forms";
 import { Invoicing } from "@/components/landing/Invoicing";
 import { LinkInBio } from "@/components/landing/LinkInBio";
 import { MarketingFooter } from "@/components/landing/MarketingFooter";
@@ -23,7 +24,8 @@ export default function Landing() {
       <div className="bg-app"><Everything /></div>
       <LinkInBio sample={editor} />
       <div className="bg-app"><Invoicing /></div>
-      <Pricing />
+      <Forms />
+      <div className="border-t border-line"><Pricing /></div>
       <Questions />
       <FinalCall />
       <MarketingFooter />

@@ -21,35 +21,34 @@ export const PLANS: Plan[] = [
     key: "free", name: "Free", yearly: 0, monthly: 0,
     features: [
       { t: "Unlimited links and tiles" }, { t: "Themes, fonts and card pictures" },
-      { t: "YouTube and Spotify players" }, { t: "Short links, 1,000 tracked clicks a month" }, { t: "3 bio links · 1 Smart page rule" },
-      { t: "7-day analytics · QR code" }, { t: "“Made with Rink” footer" },
+      { t: "YouTube and Spotify players" }, { t: "Short links and QR code" }, { t: "1 Smart page rule" },
+      { t: "7-day analytics" }, { t: "“Made with Rink” footer" },
     ],
   },
   {
     key: "starter", name: "Starter", yearly: 35, monthly: 45, lead: "Everything in Free, plus",
     features: [
-      { t: "10,000 tracked clicks a month" }, { t: "10 bio links · 3 Smart page rules" }, { t: "30-day analytics + CSV download" },
+      { t: "3 Smart page rules" }, { t: "30-day analytics + CSV download" },
       { t: "Password and expiry on short links" }, { t: "Schedule tiles", soon: true },
     ],
   },
   {
     key: "pro", name: "Pro", yearly: 70, monthly: 85, hot: true, lead: "Everything in Starter, plus",
     features: [
-      { t: "Remove the footer", soon: true }, { t: "Your own domain", soon: true }, { t: "100,000 tracked clicks a month" },
-      { t: "Unlimited bio links and Smart rules" }, { t: "12-month analytics" },
+      { t: "Remove the footer", soon: true }, { t: "Your own domain", soon: true },
+      { t: "Unlimited Smart page rules" }, { t: "12-month analytics" },
       { t: "Email sign-up block", soon: true }, { t: "Upload your own fonts", soon: true },
     ],
   },
   {
     key: "studio", name: "Studio", yearly: 175, monthly: 200, lead: "Everything in Pro, plus",
     features: [
-      { t: "5 pages for clients", soon: true }, { t: "Team seats", soon: true }, { t: "Unlimited tracked clicks" },
+      { t: "5 pages for clients", soon: true }, { t: "Team seats", soon: true },
       { t: "All-time analytics" }, { t: "Priority support on WhatsApp" }, { t: "QR with your logo", soon: true },
     ],
   },
 ];
 
-export const FREE_CLICKS = 1000;
 export const cedi = (n: number) => `GH₵${new Intl.NumberFormat("en-GH").format(n)}`;
 
 /** How much cheaper yearly billing is than monthly, in whole percent. */

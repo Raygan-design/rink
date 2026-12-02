@@ -23,7 +23,7 @@ beforeEach(() => { calls.length = 0; inserts.length = 0; behave = () => ({ error
 describe("counting before and after the newest migration", () => {
   it("uses the newest counting function when it is there", async () => {
     const { logClick } = await import("@/lib/track");
-    await logClick("link-1", meta, "owner-1");
+    await logClick("link-1", meta);
     const c = calls.filter((x) => x.fn === "record_click");
     expect(c).toHaveLength(1);
     expect(c[0].args).toMatchObject({ p_link: "link-1", p_net: "n", p_smart: "r1" });
@@ -32,7 +32,7 @@ describe("counting before and after the newest migration", () => {
   it("falls back to the earlier counting function, still with its checks", async () => {
     behave = (fn, args) => (fn === "record_click" && "p_net" in args ? { error: { code: "PGRST202", message: "Could not find the function public.record_click(...) in the schema cache" } } : { error: null });
     const { logClick } = await import("@/lib/track");
-    await logClick("link-1", meta, "owner-1");
+    await logClick("link-1", meta);
     const c = calls.filter((x) => x.fn === "record_click");
     expect(c).toHaveLength(2);
     expect("p_net" in c[1].args).toBe(false);
@@ -41,7 +41,7 @@ describe("counting before and after the newest migration", () => {
   it("only when no counting function exists at all does it insert plainly", async () => {
     behave = (fn) => (fn === "record_click" ? { error: { code: "PGRST202", message: "Could not find the function" } } : { error: null });
     const { logClick } = await import("@/lib/track");
-    await logClick("link-1", meta, "owner-1");
+    await logClick("link-1", meta);
     expect(inserts).toHaveLength(1);
     expect(inserts[0].table).toBe("clicks");
     expect(inserts[0].row).not.toHaveProperty("net");
@@ -50,7 +50,7 @@ describe("counting before and after the newest migration", () => {
     behave = (fn) => (fn === "record_click" ? { error: { code: "42501", message: "permission denied for function record_click" } } : { error: null });
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const { logClick } = await import("@/lib/track");
-    await logClick("link-1", meta, "owner-1");
+    await logClick("link-1", meta);
     expect(inserts).toHaveLength(0);
     expect(calls.some((x) => x.fn === "log_tracking_failure" && x.args.p_link === "link-1")).toBe(true);
     expect(spy).toHaveBeenCalled();

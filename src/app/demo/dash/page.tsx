@@ -24,7 +24,6 @@ export default async function DemoHome({ searchParams }: { searchParams: Promise
         { key: "card", done: false, title: "Add your first card", body: "A video, song or WhatsApp chat.", action: { kind: "link", label: "Add a card", href: `${DEMO_BASE}/editor` } },
       ] } } : {}),
       title: first ? "Welcome to Rink, Zuri" : "Good afternoon, Zuri", url, name: "Zuri Bloom",
-      planChip: "Free · 312 of 1,000 clicks this month",
       page, blocks: demoBlocks(), cardsLine: "6 cards · Sunrise look",
       steps: [
         { done: true, label: "Add your photo", action: { kind: "link", label: "Add photo", href: `${DEMO_BASE}/editor` } },

@@ -8,7 +8,7 @@ import { cx } from "@/lib/utils";
 import { scrollToSection } from "@/components/landing/motion";
 
 /**
- * The nav on every marketing page (Figma "Nav · marketing"): Link in bio, Invoices,
+ * The nav on every marketing page (Figma "Nav · marketing"): Link in bio, Invoices, Forms,
  * Pricing, Questions, Link shortener; then Log in and Get started free.
  * The current item is bold ink, the others regular and muted. On the landing page
  * the bold item follows the section in view. Sticky: white with a shadow after 8px.
@@ -16,6 +16,7 @@ import { scrollToSection } from "@/components/landing/motion";
 const ITEMS = [
   { id: "link-in-bio", label: "Link in bio" },
   { id: "invoices", label: "Invoices" },
+  { id: "forms", label: "Forms" },
   { id: "pricing", label: "Pricing" },
   { id: "questions", label: "Questions" },
   { id: "shorten", label: "Link shortener", href: "/shorten" },
@@ -82,14 +83,14 @@ export function MarketingNav({ page }: { page: "landing" | "shorten" }) {
     <>
       <header data-marketing-nav
         className={cx("sticky top-0 z-40 transition-[background-color,box-shadow] duration-200", scrolled ? "bg-surface shadow-[0_6px_24px_rgba(20,19,15,0.08)]" : "bg-surface")}>
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-2 px-4 min-[390px]:px-5 lg:h-[76px] lg:px-[120px]">
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-2 px-4 min-[390px]:px-5 lg:h-[76px] lg:px-10 xl:px-[120px]">
           <Logo />
-          <nav aria-label="Main" className="hidden flex-1 items-center justify-center gap-8 lg:flex">
+          <nav aria-label="Main" className="hidden flex-1 items-center justify-center gap-6 lg:flex xl:gap-8">
             {ITEMS.map((i) => {
               const on = active === i.id;
               return (
                 <Link key={i.id} href={hrefFor(i)} onClick={"href" in i ? undefined : (e) => go(e, i.id)} aria-current={on ? "page" : undefined}
-                  className={cx("text-sm transition-colors", on ? "font-bold text-ink" : "font-normal text-muted hover:text-ink")}>
+                  className={cx("whitespace-nowrap text-sm transition-colors", on ? "font-bold text-ink" : "font-normal text-muted hover:text-ink")}>
                   {i.label}
                 </Link>
               );

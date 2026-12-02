@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { ArrowUpRight, ClipboardList, Clock, Globe, Heart, Image as ImageIcon, MapPin, MessageCircle, Music, Play } from "lucide-react";
+import { ArrowUpRight, ChevronRight, ClipboardList, Clock, Globe, Heart, Image as ImageIcon, MapPin, MessageCircle, Music, Play } from "lucide-react";
 import { BRAND as SITE, pageUrl } from "@/lib/brand";
 import { PageTopBar } from "@/components/public/PageTopBar";
 import { FONTS } from "@/lib/font-stacks";
@@ -156,7 +156,7 @@ export function Tile({ b, page, tag, visit, preview, edit }: {
   // shrink to the one-line row that links use.
   // A photo never shrinks to a slim row either: nothing could be seen.
   const rich = ["note", "now", "tip", "map", "photo"].includes(b.kind);
-  const compact = !rich && look !== "card";
+  const compact = !rich && look !== "card" && b.kind !== "form";
   const half = isHalfWidth(b.size);
 
   let bg = t.button, fg = t.buttonText, body: ReactNode, extra: CSSProperties = {};
@@ -166,10 +166,40 @@ export function Tile({ b, page, tag, visit, preview, edit }: {
       bg = "#25D366"; fg = "#14130F";
       body = <Stack icon={<MessageCircle size={22} />} title={title || "Chat on WhatsApp"} sub={sub || "Replies fast"} compact={compact} half={half} />;
       break;
-    case "form":
-      bg = t.button; fg = t.buttonText;
-      body = <Stack icon={<ClipboardList size={22} />} title={title || "Fill in my form"} sub={sub || "Takes a minute"} compact={compact} half={half} />;
+    case "form": {
+      // Figma G10d: icon, title and small line, then a full-width button. White unless the owner picks a colour.
+      const cardBg = safeColour(b.data.bg) ?? "#FFFFFF";
+      bg = cardBg; fg = readableOn(cardBg);
+      const dense = b.data.density === "compact";
+      const dark = fg.toUpperCase() === "#FFFFFF";
+      const line = b.data.show_line !== "0" ? b.data.subtitle : "";
+      const btn: CSSProperties = b.data.btnlook === "outline" ? { border: "1.5px solid color-mix(in srgb, currentColor 30%, transparent)" }
+        : b.data.btnlook === "soft" ? { background: "color-mix(in srgb, currentColor 9%, transparent)" }
+        : { background: dark ? "#FFFFFF" : "#181D27", color: dark ? "#181D27" : "#FFFFFF" };
+      body = (
+        <div className={dense ? "flex flex-col gap-2.5" : "flex flex-col gap-3"}>
+          <div className="flex items-center gap-3 text-left">
+            {b.data.show_icon !== "0" && (
+              <span className={dense ? "grid h-9 w-9 shrink-0 place-items-center rounded-[11px]" : "grid h-11 w-11 shrink-0 place-items-center rounded-[13px]"}
+                style={{ background: dark ? "rgba(255,255,255,0.14)" : `color-mix(in srgb, ${t.accent} 11%, white)`, color: dark ? "#FFFFFF" : t.accent }}>
+                <ClipboardList size={dense ? 18 : 22} />
+              </span>
+            )}
+            <span className="min-w-0 flex-1">
+              <span className={dense ? "block truncate text-[15px] font-bold leading-5" : "block truncate text-[17px] font-bold leading-[22px]"}>{title || "Fill in my form"}</span>
+              {line && <span className="mt-0.5 block truncate text-[13px] leading-4 opacity-70">{line}</span>}
+            </span>
+            {b.data.show_button === "0" && <ChevronRight size={18} className="shrink-0 opacity-55" />}
+          </div>
+          {b.data.show_button !== "0" && (
+            <span className={(dense ? "h-[34px] text-[13px]" : "h-[38px] text-[13.5px]") + " flex items-center justify-center gap-1.5 rounded-full px-3 font-semibold"} style={btn}>
+              <span className="truncate">{b.data.button || "Open the form"}</span><ChevronRight size={14} className="shrink-0" />
+            </span>
+          )}
+        </div>
+      );
       break;
+    }
     case "tip":
       bg = `linear-gradient(150deg, color-mix(in srgb, ${t.accent} 16%, white), color-mix(in srgb, ${t.accent} 34%, white))`;
       fg = "#14130F";
@@ -294,7 +324,7 @@ export function Tile({ b, page, tag, visit, preview, edit }: {
       );
     }
   }
-  if (look === "bold" && b.kind !== "photo") { bg = t.accent; fg = readableOn(t.accent); }
+  if (look === "bold" && b.kind !== "photo" && b.kind !== "form") { bg = t.accent; fg = readableOn(t.accent); }
   const style: CSSProperties = { background: bg, color: fg, borderRadius: t.radius, ...extra };
   // Photo shapes (Figma "Photo card · Wide"): square and round are 1:1; wide is 16:9 across
   // the whole row and 4:3 in half a row (16:9 there would be a thin strip).
@@ -325,10 +355,12 @@ export function Tile({ b, page, tag, visit, preview, edit }: {
   const cls = [
     editCls,
     // min-w-0 and max-w-full: a card can never be wider than its column, whatever is inside it
-    "relative block min-w-0 max-w-full overflow-hidden p-4",
-    isHalfWidth(b.size) ? "col-span-1" : "col-span-2",
+    "relative block min-w-0 max-w-full overflow-hidden",
+    b.kind === "form" ? "p-3.5" : "p-4",
+    // a form card is always one to a row (Figma G10c)
+    isHalfWidth(b.size) && b.kind !== "form" ? "col-span-1" : "col-span-2",
     compact ? "flex flex-col justify-center py-4 text-center" : "",
-    !compact ? "min-h-[132px]" : "",
+    !compact && b.kind !== "form" ? "min-h-[132px]" : "",
   ].join(" ");
 
   // Every card draws its own contents. Notes and "Now" keep their words in data.text,

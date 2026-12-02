@@ -434,10 +434,10 @@ export function SettingsNav({ tab, base, demo }: { tab: SettingsTab; base: strin
 
 /** Plan and billing: the four plans, two by two, with Monthly / Yearly (Figma D6b). */
 const SHORT: Record<string, string[]> = {
-  free: ["Unlimited links", "1,000 tracked clicks a month", "3 bio links · 1 Smart rule", "Invoices"],
-  starter: ["10,000 tracked clicks", "10 bio links · 3 Smart rules", "30-day insights", "Password on short links"],
-  pro: ["100,000 tracked clicks", "Unlimited bio links and rules", "Your own domain (soon)", "Remove the footer (soon)"],
-  studio: ["Unlimited tracked clicks", "All-time insights", "5 pages for clients (soon)", "Priority WhatsApp support"],
+  free: ["Unlimited links", "Short links and QR code", "1 Smart page rule", "Invoices and forms"],
+  starter: ["3 Smart page rules", "30-day insights", "CSV download", "Password on short links"],
+  pro: ["Unlimited Smart rules", "12-month insights", "Your own domain (soon)", "Remove the footer (soon)"],
+  studio: ["All-time insights", "5 pages for clients (soon)", "Team seats (soon)", "Priority WhatsApp support"],
 };
 export function PlansGrid({ currency, current }: { currency: Currency; current: string }) {
   const [yearly, setYearly] = useState(true);

@@ -3,19 +3,25 @@ import { PageEditor } from "@/components/editor/PageEditor";
 import { NotificationBell } from "@/components/dashboard/NotificationBell";
 import { demoBlocks, demoPage } from "@/lib/demo";
 import { demoNotes } from "@/lib/demo-dash";
+import { demoForms } from "@/lib/demo-forms";
+import type { BlockRow } from "@/lib/types";
 
 /** Local only: the editor with sample cards, for checking the editor without signing in. Saving does nothing here. */
-export default async function DemoEditor({ searchParams }: { searchParams: Promise<{ mode?: string; add?: string }> }) {
+export default async function DemoEditor({ searchParams }: { searchParams: Promise<{ mode?: string; add?: string; form?: string }> }) {
   if (process.env.NODE_ENV === "production") notFound();
-  const { mode, add } = await searchParams;
+  const { mode, add, form } = await searchParams;
   const p = demoPage("list");
-  const blocks = demoBlocks();
+  const forms = demoForms().map((f) => ({ id: f.id, title: f.title, slug: f.slug, status: f.status, answers: f.answers, unread: f.unread }));
+  // ?form=1: a form card on top, as in Figma G10b ("Contact me")
+  const formCard: BlockRow = { id: "demo-form", page_id: "demo", kind: "form", size: "w", position: 0, data: { form_id: forms[0]?.id ?? "", title: "Contact me", subtitle: "Tell me what you need", button: "Send me a message" }, link_id: null, visible: true, starts_at: null, ends_at: null, link: null, form: forms[0] ? { id: forms[0].id, title: forms[0].title, slug: forms[0].slug, status: forms[0].status } as BlockRow["form"] : null };
+  const blocks = form ? [formCard, ...demoBlocks()] : demoBlocks();
   return (
     <>
       <PageEditor
         backHref="/demo/dash/page"
         initialAdd={add && add.length < 2000 ? add : undefined}
         initialBlocks={blocks}
+        forms={forms}
         initialMode={mode === "smart" || mode === "design" ? mode : "content"}
         ruleCap={1}
         barEnd={<NotificationBell notes={demoNotes()} newCount={3} />}

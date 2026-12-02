@@ -185,6 +185,12 @@ export async function updateBlock(id: string, patch: BlockPatch): Promise<Result
   pick("italic", (v) => v === "1");
   pick("qmark", (v) => v === "off");
   pick("border", (v) => ["thin", "thick"].includes(v));
+  // a form card (Figma G10b / G10c)
+  pick("density", (v) => v === "compact");
+  pick("btnlook", (v) => ["outline", "soft"].includes(v));
+  for (const k of ["show_icon", "show_line", "show_button"]) pick(k, (v) => v === "0");
+  if (typeof data.button === "string") data.button = data.button.slice(0, 40);
+  if (typeof data.subtitle === "string") data.subtitle = data.subtitle.slice(0, 80);
 
   if (block.kind === "link" && block.link_id) {
     const linkPatch: Record<string, string> = {};

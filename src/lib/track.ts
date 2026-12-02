@@ -1,6 +1,5 @@
 import { createHmac } from "node:crypto";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
-import { isPlan, PLAN_LIMITS } from "@/lib/plan-limits";
 
 export interface Meta {
   country: string | null;
@@ -194,23 +193,14 @@ async function noteFailure(admin: Admin | null, kind: "click" | "view", id: stri
 }
 
 /**
- * Records a click, unless the owner has used up this month's tracked clicks on their plan.
- * The redirect always works; only the counting stops. The database ignores double taps and floods
- * (see migrations 0012 to 0015), so one visitor cannot pump up the numbers or use up the monthly allowance.
+ * Records a click. Clicks are never capped by plan: every click counts, on every plan.
+ * The database ignores double taps and floods (see migrations 0012 to 0015), so one visitor cannot pump up the numbers.
  */
-export async function logClick(linkId: string, meta: Meta, owner?: string) {
+export async function logClick(linkId: string, meta: Meta) {
   if (!hasAdmin()) return;
   let admin: Admin | null = null;
   try {
     admin = createAdmin();
-    if (owner) {
-      const { data: acc } = await admin.from("accounts").select("plan").eq("user_id", owner).maybeSingle();
-      const cap = PLAN_LIMITS[isPlan(acc?.plan) ? acc.plan : "free"].clicks;
-      if (cap !== null) {
-        const { data: used } = await admin.rpc("clicks_this_month", { uid: owner });
-        if (Number(used ?? 0) >= cap) return;
-      }
-    }
     await count(admin, "record_click", linkId, meta, "clicks");
   } catch (e) {
     await noteFailure(admin, "click", linkId, e);

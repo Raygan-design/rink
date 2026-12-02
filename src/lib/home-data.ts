@@ -40,7 +40,7 @@ export function homeMoney(s: Summary | null): { money: HomeMoney; tiles: HomeDat
 /** Turns the last month of visits and taps into what Home shows. Also used by the sample data. */
 export function homeData(x: {
   allViews: Ev[]; allClicks: Click[]; blocks: BlockRow[]; bios: { platform: string; label: string; tag: string }[];
-  url: string; cap: number | null; used: number; planName: string; everClicked: boolean; avatar: boolean; themed: boolean;
+  url: string; everClicked: boolean; avatar: boolean; themed: boolean;
   smartRules: number; themeLabel: string; base?: string;
   /** exact totals from the database (migration 0012); without them Home counts from the recent rows */
   stats?: HomeStats;
@@ -108,7 +108,6 @@ export function homeData(x: {
         : { title: "Shorten any link and see who clicks it: when, where from and on what.", cta: "Open Link shortener", href: `${base}/links` };
 
   return {
-    planChip: x.cap !== null ? `${x.planName} · ${fmtNumber(x.used)} of ${fmtNumber(x.cap)} clicks this month` : null,
     cardsLine: `${x.blocks.length} ${x.blocks.length === 1 ? "card" : "cards"} · ${x.themeLabel} look`,
     topCard: topCard ? `${topCard[0]} · ${fmtNumber(topCard[1])}` : null,
     topPlace: top ? `${top[0]} · ${pct(top[1], Math.max(1, viewsTotal))}%` : null,

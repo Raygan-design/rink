@@ -18,6 +18,8 @@ import { MobileDock, TOOLS, type ToolKey } from "@/components/editor/MobileDock"
 import { useCardDrag } from "@/components/editor/useCardDrag";
 import { useHistory, useUndoKeys } from "@/components/editor/useHistory";
 import { ShareModal, SocialsEditor } from "@/components/editor/extras";
+import { StatusPill } from "@/components/forms/FormsTable";
+import { Switch as Toggle } from "@/components/forms/ui";
 import { useCrop, type CropShape } from "@/components/PhotoCrop";
 import { PublicPage } from "@/components/public/PublicPage";
 import { PreviewAs, previewFor, SmartPanel, type Visitor } from "@/components/smart/SmartEditor";
@@ -44,7 +46,7 @@ interface PageState {
   socials: Social[];
 }
 
-export interface FormChoice { id: string; title: string; slug: string; status: "draft" | "open" | "closed" }
+export interface FormChoice { id: string; title: string; slug: string; status: "draft" | "open" | "closed"; answers?: number; unread?: number }
 type Status = "idle" | "saving" | "saved" | "error";
 type Mode = "content" | "design" | "smart";
 type Track = <T extends { ok: boolean }>(p: Promise<T>) => Promise<T>;
@@ -1070,7 +1072,7 @@ function CardInspector({
           <CardIcon b={b} size={36} />
           <div className="min-w-0 flex-1">
             <p className="truncate font-display text-lg font-bold">{titleOf(b)}</p>
-            <p className="truncate text-xs text-muted">{BLOCK_KIND_LABEL[b.kind]}{b.kind === "link" ? " · opens in a new tab" : ""}</p>
+            <p className="truncate text-xs text-muted">{BLOCK_KIND_LABEL[b.kind]}{b.kind === "link" ? " · opens in a new tab" : b.kind === "form" ? " · opens the form’s own page" : ""}</p>
           </div>
           <button type="button" onClick={onBack} aria-label="Close" className="-mr-1 grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted lg:hidden"><span className="grid h-9 w-9 place-items-center rounded-full bg-subtle"><X size={18} /></span></button>
         </div>
@@ -1080,7 +1082,8 @@ function CardInspector({
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
         {tab === "content" && (
           <>
-            {(b.kind === "link" || titleField) && (
+            {b.kind === "form" && <FormCardContent b={b} forms={forms} onPatch={onPatch} />}
+            {b.kind !== "form" && (b.kind === "link" || titleField) && (
               <label className="block">
                 <span className="mb-1.5 flex text-xs font-semibold">Title <span className="ml-auto font-normal text-muted">shown on the card</span></span>
                 <input value={b.data.title ?? ""} onChange={(e) => onPatch({ title: e.target.value })} placeholder={titleField?.label ?? "Title"} className={inputCls} />
@@ -1092,17 +1095,7 @@ function CardInspector({
                 <input value={b.link?.destination ?? ""} onChange={(e) => onPatch({ url: e.target.value })} placeholder="https://…" inputMode="url" className={inputCls} />
               </label>
             )}
-            {b.kind === "form" && (
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold">Which form</span>
-                <select value={b.data.form_id ?? ""} onChange={(e) => { const f = forms.find((x) => x.id === e.target.value); onPatch({ data: { form_id: e.target.value, ...(f && !b.data.title ? { title: f.title } : {}) } }); }} className={inputCls}>
-                  {!b.data.form_id && <option value="">Choose a form</option>}
-                  {forms.map((f) => <option key={f.id} value={f.id}>{f.title}{f.status === "closed" ? " (closed)" : ""}</option>)}
-                </select>
-                <Link href={b.data.form_id ? `/dashboard/forms/${b.data.form_id}` : "/dashboard/forms/new"} className="mt-1.5 inline-block text-xs font-semibold text-accent hover:underline">{b.data.form_id ? "Edit this form" : "Make a new form"}</Link>
-              </label>
-            )}
-            {restFields.map((f) => (
+            {b.kind !== "form" && restFields.map((f) => (
               <FieldInput key={f.key} def={f} value={b.data[f.key] ?? ""} onChange={(v) => onPatch({ data: { [f.key]: v } })} track={track}
                 cropAs={b.kind === "photo" && f.key === "image" ? {
                   shape: b.data.look === "square" ? "square" : b.data.look === "round" ? "circle" : "wide",
@@ -1254,6 +1247,7 @@ function StylePanel({ block: b, onPatch, track, finding = false, onFind }: { blo
   const current = b.data.look || auto;
   const bg = b.data.bg, fg = b.data.fg;
   if (b.kind === "heading") return <HeadingStyle b={b} onPatch={onPatch} />;
+  if (b.kind === "form") return <FormCardStyle b={b} onPatch={onPatch} />;
   return (
     <div className="space-y-5">
       {cropDialog}
@@ -1799,5 +1793,97 @@ function UndoButtons({ undo, redo, canUndo, canRedo }: { undo: () => void; redo:
       <button type="button" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo (⌘Z)" className={btn}><Undo2 size={17} /></button>
       <button type="button" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo (⇧⌘Z)" className={btn}><Redo2 size={17} /></button>
     </>
+  );
+}
+
+const formInput = "h-[42px] w-full rounded-xl border border-[#D5D7DA] bg-surface px-3.5 text-sm focus:border-ink";
+
+/** A form card's Content tab (Figma G10b): which form, the card's words, where a tap goes. */
+function FormCardContent({ b, forms, onPatch }: { b: BlockRow; forms: FormChoice[]; onPatch: (p: BlockPatch) => void }) {
+  const f = forms.find((x) => x.id === b.data.form_id);
+  const field = (label: string, el: ReactNode, optional?: boolean) => (
+    <label className="block">
+      <span className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold">{label}{optional && <span className="text-xs font-normal text-[#717680]">optional</span>}</span>
+      {el}
+    </label>
+  );
+  return (
+    <div className="space-y-[18px]">
+      <div>
+        <p className="mb-2 text-[13px] font-semibold">Which form</p>
+        {/* the real list is a plain select laid over the box, so the box can show the form's status */}
+        <div className="relative flex h-[42px] items-center gap-2 rounded-xl border border-[#D5D7DA] bg-surface px-3.5 text-sm focus-within:border-ink">
+          <span className={cx("min-w-0 flex-1 truncate", !f && "text-[#717680]")}>{f?.title ?? "Choose a form"}</span>
+          {f && <StatusPill status={f.status} />}
+          <ChevronDown size={16} className="shrink-0 text-muted" />
+          <select aria-label="Which form" value={b.data.form_id ?? ""} className="absolute inset-0 cursor-pointer opacity-0"
+            onChange={(e) => { const n = forms.find((x) => x.id === e.target.value); onPatch({ data: { form_id: e.target.value, ...(n && !b.data.title ? { title: n.title } : {}) } }); }}>
+            {!b.data.form_id && <option value="">Choose a form</option>}
+            {forms.map((x) => <option key={x.id} value={x.id}>{x.title}{x.status === "closed" ? " (closed)" : x.status === "draft" ? " (draft)" : ""}</option>)}
+          </select>
+        </div>
+      </div>
+      {field("Title on your page", <input value={b.data.title ?? ""} maxLength={80} onChange={(e) => onPatch({ title: e.target.value })} placeholder={f?.title || "Contact me"} className={formInput} />)}
+      {field("Small line under it", <input value={b.data.subtitle ?? ""} maxLength={80} onChange={(e) => onPatch({ data: { subtitle: e.target.value } })} placeholder="Tell me what you need" className={formInput} />, true)}
+      {field("Button words", <input value={b.data.button ?? ""} maxLength={40} onChange={(e) => onPatch({ data: { button: e.target.value } })} placeholder="Open the form" className={formInput} />)}
+      <div className="space-y-2 rounded-[14px] bg-app p-3.5">
+        <p className="text-[13px] font-semibold">Tapping the card opens the form’s own page</p>
+        <div className="flex items-center gap-2">
+          <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-accent">{f ? `rinkbio.com/f/${f.slug}` : "Pick a form first"}</span>
+          <Link href={f ? `/dashboard/forms/${f.id}` : "/dashboard/forms/new"} className="inline-flex h-9 shrink-0 items-center rounded-[11px] border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app">{f ? "Edit form" : "Make a form"}</Link>
+        </div>
+        {f && <p className="text-[12.5px] text-muted">{fmtNumber(f.answers ?? 0)} {(f.answers ?? 0) === 1 ? "answer" : "answers"} so far{(f.unread ?? 0) > 0 ? ` · ${fmtNumber(f.unread ?? 0)} new` : ""}</p>}
+      </div>
+    </div>
+  );
+}
+
+/** A form card's Style tab (Figma G10c): colour, what shows, size and the button's look. */
+function FormCardStyle({ b, onPatch }: { b: BlockRow; onPatch: (p: BlockPatch) => void }) {
+  const set = (k: string, v: string) => onPatch({ data: { [k]: v } });
+  const head = (title: string, sub?: string) => (
+    <div className="mb-3"><p className="text-sm font-semibold leading-[17px]">{title}</p>{sub && <p className="mt-0.5 text-[12.5px] text-muted">{sub}</p>}</div>
+  );
+  const seg = (k: string, opts: [string, string][]) => (
+    <div className="inline-flex gap-0.5 rounded-xl bg-subtle p-1" role="group">
+      {opts.map(([v, label]) => {
+        const on = (b.data[k] ?? "") === v;
+        return <button key={v} type="button" aria-pressed={on} onClick={() => set(k, v)} className={cx("rounded-[9px] px-4 py-2 text-[13px] leading-4", on ? "bg-surface font-semibold shadow-sm" : "font-medium text-muted hover:text-ink")}>{label}</button>;
+      })}
+    </div>
+  );
+  const row = (k: string, title: string, sub: string) => (
+    <div className="flex items-center gap-3">
+      <div className="min-w-0 flex-1"><p className="text-sm font-semibold leading-[17px]">{title}</p><p className="mt-0.5 truncate text-[12.5px] text-muted">{sub}</p></div>
+      <Toggle on={b.data[k] !== "0"} onChange={(v) => set(k, v ? "" : "0")} label={title} />
+    </div>
+  );
+  const colours: [string, string][] = [["", "White"], ["#181D27", "Dark"], ["#FF5A36", "Orange"], ["#FFF1EC", "Peach"], ["#D1FADF", "Mint"]];
+  return (
+    <div className="space-y-6">
+      <section>
+        {head("Card colour", "Matches your page unless you pick one.")}
+        <div className="flex gap-2.5">
+          {colours.map(([v, label]) => {
+            const on = (b.data.bg ?? "") === v;
+            return (
+              <button key={label} type="button" aria-label={label} aria-pressed={on} onClick={() => set("bg", v)}
+                className={cx("grid h-9 w-9 place-items-center rounded-[10px] border-2", on ? "border-ink" : "border-transparent")}>
+                <i className="block h-7 w-7 rounded-lg border border-line" style={{ background: v || "#FFFFFF" }} />
+              </button>
+            );
+          })}
+        </div>
+      </section>
+      <section className="space-y-3">
+        <p className="text-sm font-semibold leading-[17px]">What shows on the card</p>
+        {row("show_icon", "Form icon", "The small picture on the left.")}
+        {row("show_line", "Small line", b.data.subtitle || "The line under the title.")}
+        {row("show_button", "Button", b.data.button || "Open the form")}
+      </section>
+      <section>{head("Size")}{seg("density", [["compact", "Compact"], ["", "Regular"]])}</section>
+      <section>{head("Button look")}{seg("btnlook", [["", "Filled"], ["outline", "Outline"], ["soft", "Soft"]])}</section>
+      <p className="flex gap-2.5 rounded-xl bg-accent-soft px-3.5 py-3 text-[12.5px] leading-[15px] text-muted"><ClipboardList size={16} className="shrink-0 text-accent" /> Form cards sit in the list with your other cards, one to a row.</p>
+    </div>
   );
 }

@@ -116,13 +116,7 @@ export async function deleteLink(formData: FormData) {
 
 // ───────────────────────── bio links
 export async function createBioLink(formData: FormData) {
-  const { supabase, page, user } = await requirePage();
-  const plan = await getPlan(supabase, user.id);
-  const cap = PLAN_LIMITS[plan].bioLinks;
-  if (cap !== null) {
-    const { count } = await supabase.from("bio_links").select("id", { count: "exact", head: true }).eq("page_id", page.id);
-    if ((count ?? 0) >= cap) return done("/dashboard/bio-links", friendlyDbError("plan_limit:bio_links", plan) ?? "You've reached your bio link limit.");
-  }
+  const { supabase, page } = await requirePage();
   const platform = PLATFORMS.find((p) => p.key === str(formData, "platform"));
   if (!platform) return done("/dashboard/bio-links", "Pick a place.");
   const label = str(formData, "label").slice(0, 40) || platform.label;
@@ -132,7 +126,7 @@ export async function createBioLink(formData: FormData) {
   const taken = new Set((existing ?? []).map((e) => e.tag));
   for (let n = 2; taken.has(tag) && n < 20; n++) tag = `${platform.tag}${n}`;
   const { error } = await supabase.from("bio_links").insert({ page_id: page.id, platform: platform.key, label, tag });
-  done("/dashboard/bio-links", error ? friendlyDbError(error.message, plan) ?? error.message : undefined, "place-added");
+  done("/dashboard/bio-links", error ? friendlyDbError(error.message) ?? error.message : undefined, "place-added");
 }
 
 export async function deleteBioLink(formData: FormData) {

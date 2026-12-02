@@ -48,7 +48,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   // (and the owner testing their own link is not a click either)
   if (countsAsVisit(req.headers, req.method) && !(await isOwnVisit(link.owner))) {
     const meta = requestMeta(req.headers, tag, via, handedOn, smart, campaign);
-    after(() => logClick(link.id, meta, link.owner));
+    after(() => logClick(link.id, meta));
   }
   return NextResponse.redirect(link.destination, { status: 302, headers: { "Cache-Control": "no-store" } });
 }

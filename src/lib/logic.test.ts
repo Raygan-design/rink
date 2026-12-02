@@ -63,13 +63,15 @@ describe("link safety", () => {
 });
 
 describe("plans", () => {
-  it("free is the smallest, studio unlimited clicks", () => {
-    expect(PLAN_LIMITS.free.clicks).toBeLessThan(PLAN_LIMITS.starter.clicks!);
-    expect(PLAN_LIMITS.studio.clicks).toBeNull();
+  it("free is the smallest; links and clicks are never a plan limit", () => {
+    expect(PLAN_LIMITS.free.smartRules).toBeLessThan(PLAN_LIMITS.starter.smartRules!);
+    expect(PLAN_LIMITS.studio.smartRules).toBeNull();
+    expect(Object.keys(PLAN_LIMITS.free)).not.toContain("clicks");
+    expect(Object.keys(PLAN_LIMITS.free)).not.toContain("bioLinks");
     expect(PLAN_LIMITS.free.linkProtection).toBe(false);
   });
   it("turns database limit errors into plain words", () => {
-    expect(friendlyDbError("plan_limit:bio_links")).toMatch(/Free plan includes 3 bio links/);
+    expect(friendlyDbError("plan_limit:smart_rules")).toMatch(/Free plan includes 1 Smart page rule\./);
     expect(friendlyDbError("rate_limit:links")).toMatch(/quickly/);
     expect(friendlyDbError("something else")).toBeNull();
   });

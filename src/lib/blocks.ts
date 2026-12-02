@@ -51,8 +51,8 @@ export const FIELDS: Record<BlockKind, FieldDef[]> = {
   ],
   // which form it opens is chosen in the editor (data.form_id); the card's words are here
   form: [
-    { key: "title", label: "Card text", placeholder: "Book me" },
-    { key: "subtitle", label: "Short line", placeholder: "Takes a minute" },
+    { key: "title", label: "Title on your page", placeholder: "Contact me" },
+    { key: "subtitle", label: "Small line under it", placeholder: "Tell me what you need" },
   ],
 };
 
@@ -107,7 +107,6 @@ export interface LookDef { value: string; label: string; hint: string }
 export const LOOKS: Partial<Record<BlockKind, LookDef[]>> = {
   link: [{ value: "player", label: "Video player", hint: "Plays right on your page" }, { value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Big picture, title below" }, { value: "bold", label: "Colour block", hint: "Solid colour, big text" }],
   whatsapp: [{ value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Big picture, title below" }, { value: "bold", label: "Colour block", hint: "Solid colour, big text" }],
-  form: [{ value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Big card, title below" }, { value: "bold", label: "Colour block", hint: "Solid colour, big text" }],
   tip: [{ value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Big picture, title below" }, { value: "bold", label: "Colour block", hint: "Solid colour, big text" }],
   map: [{ value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Big picture, title below" }, { value: "bold", label: "Colour block", hint: "Solid colour, big text" }],
   video: [{ value: "player", label: "Video player", hint: "Plays right on your page" }, { value: "classic", label: "Slim row", hint: "Small icon and title" }, { value: "card", label: "Picture card", hint: "Thumbnail, title below" }],

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlignLeft, ArrowLeft, ClipboardList, Clock, Heart, Hourglass, Image as ImageIcon, Link2, Loader2, MapPin, MessageCircle, Music, Play, Plus, Search, Type, X,
+  AlignLeft, ArrowLeft, ClipboardList, Clock, Copy, Globe, Heart, Hourglass, Image as ImageIcon, Link2, Loader2, MapPin, MessageCircle, Music, Play, Plus, Search, Type, X,
 } from "lucide-react";
 import { BrandTile } from "@/components/BrandIcon";
 import { HandleInput } from "@/components/HandleInput";
@@ -23,8 +23,8 @@ interface Option {
   kind?: BlockKind;        // a block
   needsLink?: boolean;     // video / music: ask for the link first
   needsForm?: boolean;     // form: pick which one first
-  tint?: string;           // card colour for blocks
-  wide?: boolean;
+  /** a small chip under the list instead of a full row (Figma G10 "More:") */
+  chip?: boolean;
 }
 
 const plat = (key: string, desc = ""): Option => ({ id: key, label: platformByKey(key).label, desc, platform: platformByKey(key) });
@@ -37,19 +37,20 @@ const PLATFORMS: Option[] = [
 /** The two rows of six shown before "More" (Figma B · Add sheet). */
 const QUICK = new Set(["instagram", "tiktok", "youtube", "whatsapp", "x", "spotify", "threads", "substack", "email", "pinterest", "medium", "reddit"]);
 
-/** Things that make a page feel like yours. Each has its own colour. */
+/** Things you can add (Figma G10): rows of two with a soft icon, then the rarer ones as small chips. */
 const BLOCKS: Option[] = [
-  { id: "video", label: "Video", desc: "Plays right on your page", kind: "video", needsLink: true, tint: "#FFE0DC", wide: true },
-  { id: "countdown", label: "Countdown", desc: "Build hype for a launch", kind: "countdown", tint: "#FFE3C7", wide: true },
-  { id: "form", label: "Form", desc: "Bookings, orders, sign-ups", kind: "form", needsForm: true, tint: "#E6EEFF", wide: true },
-  { id: "music", label: "Music", desc: "Spotify, Apple, SoundCloud", kind: "music", needsLink: true, tint: "#D9F5E3" },
-  { id: "whatsapp", label: "WhatsApp chat", desc: "Let people message you", kind: "whatsapp", tint: "#DDF7E8" },
-  { id: "tip", label: "Tip jar", desc: "Get paid by link", kind: "tip", tint: "#FFE1EA" },
-  { id: "photo", label: "Photo", desc: "Show a picture", kind: "photo", tint: "#E3E7FF" },
-  { id: "map", label: "Map", desc: "Where to find you", kind: "map", tint: "#FFF1BF" },
-  { id: "now", label: "Now", desc: "What you're up to", kind: "now", tint: "#EADDFB" },
-  { id: "note", label: "Note", desc: "A message to visitors", kind: "note", tint: "#EFEBE0" },
-  { id: "heading", label: "Heading", desc: "Split into sections", kind: "heading", tint: "#EFEBE0" },
+  { id: "website", label: "Website", desc: "Any link, with its picture", platform: platformByKey("website") },
+  { id: "video", label: "Video", desc: "YouTube, TikTok, Vimeo", kind: "video", needsLink: true },
+  { id: "music", label: "Music", desc: "Spotify, Apple, SoundCloud", kind: "music", needsLink: true },
+  { id: "whatsapp", label: "WhatsApp chat", desc: "People message you", kind: "whatsapp" },
+  { id: "countdown", label: "Countdown", desc: "Build hype for a launch", kind: "countdown" },
+  { id: "tip", label: "Tip jar", desc: "Get paid by link", kind: "tip" },
+  { id: "photo", label: "Photo", desc: "Show a picture", kind: "photo" },
+  { id: "form", label: "Form", desc: "Questions, sign-ups, enquiries", kind: "form", needsForm: true },
+  { id: "map", label: "Map", desc: "Where to find you", kind: "map", chip: true },
+  { id: "now", label: "Now playing", desc: "What you're up to", kind: "now", chip: true },
+  { id: "heading", label: "Heading", desc: "Split into sections", kind: "heading", chip: true },
+  { id: "note", label: "Note", desc: "A message to visitors", kind: "note", chip: true },
 ];
 
 type Step = { type: "platform"; p: LinkPlatform } | { type: "embed"; kind: "video" | "music" } | { type: "form" };
@@ -88,6 +89,8 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open:
   const [asIcon, setAsIcon] = useState(false);
   const [allPlatforms, setAllPlatforms] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const [canPaste, setCanPaste] = useState(false);
+  useEffect(() => { setCanPaste(typeof navigator !== "undefined" && !!navigator.clipboard?.readText); }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -105,6 +108,8 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open:
   const allMatching = useMemo(() => PLATFORMS.filter(match), [q]); // eslint-disable-line react-hooks/exhaustive-deps
   const platforms = q || allPlatforms ? allMatching : allMatching.filter((o) => QUICK.has(o.id));
   const blocks = useMemo(() => (linksOnly ? [] : BLOCKS.filter(match)), [q, linksOnly]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = blocks.filter((o) => !o.chip);
+  const chips = blocks.filter((o) => o.chip);
 
   if (!open) return null;
 
@@ -150,13 +155,13 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open:
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/45 sm:items-start sm:p-4 sm:pt-[8vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-label="Add to your page" className="flex max-h-[88dvh] w-full max-w-[720px] flex-col rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-2xl sm:max-h-[84vh] sm:rounded-[24px] sm:p-7">
-        <div className="mb-4 flex items-center gap-2">
+      <div role="dialog" aria-modal="true" aria-label="Add to your page" className="flex max-h-[88dvh] w-full max-w-[640px] flex-col rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-2xl sm:max-h-[84vh] sm:rounded-[24px] sm:p-6">
+        <div className="mb-[18px] flex items-center gap-2">
           {step && <button type="button" aria-label="Back" onClick={() => { setStep(null); setError(""); }} className="rounded-lg p-1.5 hover:bg-app"><ArrowLeft size={18} /></button>}
-          <h2 className="flex-1 font-display text-xl font-bold">
+          <h2 className="flex-1 font-display text-[22px] font-bold leading-7">
             {step ? (step.type === "platform" ? `Add ${step.p.label}` : step.type === "form" ? "Add a form" : step.kind === "video" ? "Add a video" : "Add music") : linksOnly ? "Add a link" : "Add to your page"}
           </h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="rounded-lg p-1.5 hover:bg-app"><X size={20} /></button>
+          <button type="button" aria-label="Close" onClick={onClose} className="hit -m-1.5 rounded-lg p-1.5 text-muted hover:bg-app hover:text-ink"><X size={20} /></button>
         </div>
 
         {step?.type === "form" ? (
@@ -242,15 +247,15 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open:
           </form>
         ) : (
           <>
-            <form onSubmit={(e) => { e.preventDefault(); submitPasted(); }} className="relative mb-4">
-              <Search size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted" />
+            <form onSubmit={(e) => { e.preventDefault(); submitPasted(); }} className="relative mb-[18px]">
+              <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
               <input ref={input} value={query} onChange={(e) => { setQuery(e.target.value); setError(""); }} autoComplete="off"
-                placeholder={linksOnly ? "Paste a link, or search (Instagram, TikTok…)" : "Paste a link, or search (YouTube, WhatsApp, countdown…)"}
-                className="w-full rounded-[14px] border border-transparent bg-app py-3.5 pl-11 pr-4 text-[15px] outline-none focus:border-ink focus:bg-surface" />
+                placeholder={linksOnly ? "Paste a link or search" : "Paste a link or search"} aria-label="Paste a link or search"
+                className="h-12 w-full rounded-[14px] border-2 border-line bg-surface pl-[42px] pr-3.5 text-[15px] outline-none placeholder:text-[#717680] focus:border-ink" />
             </form>
-            {error && <p role="alert" className="mb-2 text-xs font-medium text-danger">{error}</p>}
+            {error && <p role="alert" className="-mt-2.5 mb-2 text-xs font-medium text-danger">{error}</p>}
 
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto pb-1">
+            <div className="-mx-1 min-h-0 flex-1 space-y-[18px] overflow-y-auto px-1 pb-1">
               {pastedIsLink && (
                 <button type="button" onClick={submitPasted} disabled={busy}
                   className="flex w-full items-center gap-3.5 rounded-2xl border-2 border-accent bg-accent-soft p-3 text-left">
@@ -263,40 +268,51 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open:
                 </button>
               )}
 
+              {!pastedIsLink && !q && canPaste && (
+                // Figma Phone · Add to your page: one tap adds the link you copied (the phone asks first)
+                <button type="button" disabled={busy} onClick={async () => {
+                  try { const v = (await navigator.clipboard.readText()).trim(); if (looksLikeLink(v)) { setQuery(v); } else setError("There is no link on your clipboard. Copy one first."); } catch { setError("Rink couldn't read your clipboard. Paste the link in the box instead."); }
+                }} className="card-tap flex w-full items-center gap-3 rounded-[14px] bg-accent-soft px-3.5 py-3 text-left md:hidden">
+                  <Copy size={18} className="shrink-0 text-accent" />
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-[17px]">Paste from clipboard</span><span className="block truncate text-xs text-muted">Adds the link you copied</span></span>
+                </button>
+              )}
+
               {platforms.length > 0 && (
                 <section>
-                  <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-muted">{linksOnly ? "Where does it go?" : "Your profiles"}</h3>
-                  <ul className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+                  {/* one line on a computer ("Or choose what to add"); "Your profiles" and "Blocks" on a phone (Figma G10 / Phone · Add to your page) */}
+                  <h3 className="mb-2.5 text-[13px] font-semibold text-muted">{linksOnly ? "Where does it go?" : <><span className="md:hidden">Your profiles</span><span className="hidden md:inline">Or choose what to add</span></>}</h3>
+                  <ul className="grid grid-cols-6 gap-1 md:gap-2">
                     {platforms.map((o) => (
                       <li key={o.id}>
                         <button type="button" onClick={() => choose(o)} disabled={busy}
-                          className="group flex w-full flex-col items-center gap-2 card-tap rounded-2xl bg-app px-1 py-3 hover:bg-subtle">
-                          <BrandTile k={o.platform!.key} size={44} />
-                          <span className="max-w-full truncate px-1 text-xs font-semibold">{o.label}</span>
+                          className="card-tap flex h-[71px] w-full flex-col items-center justify-center gap-1.5 rounded-[14px] border border-line bg-surface hover:bg-app">
+                          <BrandTile k={o.platform!.key} size={30} radius={9} />
+                          <span className="max-w-full truncate text-[10px] font-medium leading-[13px] tracking-[-0.01em] md:px-0.5 md:text-[11px] md:tracking-normal">{o.label}</span>
                         </button>
                       </li>
                     ))}
                   </ul>
                   {!q && !allPlatforms && (
-                    <button type="button" onClick={() => setAllPlatforms(true)} className="-mb-2 mt-1 py-2 text-xs font-semibold text-accent">More: Facebook, LinkedIn, Snapchat, Telegram, website…</button>
+                    <button type="button" onClick={() => setAllPlatforms(true)} className="mt-2 py-1 text-left text-xs font-medium text-[#E04A26] hover:underline">More: Facebook, LinkedIn, Snapchat, Telegram, website…</button>
                   )}
                 </section>
               )}
 
-              {blocks.length > 0 && (
+              {rows.length > 0 && (
                 <section>
-                  <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-muted">Blocks</h3>
-                  <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    {blocks.map((o) => {
-                      const Icon = ICON[o.kind!];
+                  <h3 className="mb-2.5 text-[13px] font-semibold text-muted md:hidden">Blocks</h3>
+                  <ul className="grid grid-cols-2 gap-2">
+                    {rows.map((o) => {
+                      const Icon = o.kind ? ICON[o.kind] : Globe;
                       return (
-                        <li key={o.id} className={o.wide ? "col-span-2" : ""}>
-                          <button type="button" onClick={() => choose(o)} disabled={busy} style={{ background: o.tint }}
-                            className="flex h-full min-h-[88px] w-full flex-col justify-between card-tap rounded-2xl p-3.5 text-left">
-                            <span className="grid h-8 w-8 place-items-center rounded-full bg-white/80 text-ink">{Icon && <Icon size={16} />}</span>
-                            <span className="mt-3 block">
-                              <span className="block text-[14px] font-bold leading-tight">{o.label}</span>
-                              <span className="mt-0.5 block text-[11.5px] leading-snug text-ink/60">{o.desc}</span>
+                        <li key={o.id}>
+                          <button type="button" onClick={() => choose(o)} disabled={busy}
+                            className="card-tap flex min-h-[60px] w-full items-center gap-2.5 rounded-[14px] border border-line bg-surface p-2.5 text-left hover:bg-app md:p-3">
+                            <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent">{Icon && <Icon size={17} />}</span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[13px] font-semibold leading-4 md:truncate">{o.label}</span>
+                              <span className="mt-px hidden truncate text-[11px] leading-[13px] text-muted md:block">{o.desc}</span>
                             </span>
                           </button>
                         </li>
@@ -305,6 +321,18 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open:
                   </ul>
                 </section>
               )}
+
+              {chips.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold text-muted">More:</span>
+                  {chips.map((o) => (
+                    <button key={o.id} type="button" onClick={() => choose(o)} disabled={busy} title={o.desc}
+                      className="hit rounded-full border border-line px-2.5 py-[5px] text-xs font-medium leading-[15px] hover:bg-app">{o.label}</button>
+                  ))}
+                </div>
+              )}
+
+              {!q && !linksOnly && <p className="hidden text-xs text-muted md:block">Tip: paste any link and we work out the rest. New cards go to the top of your page.</p>}
 
               {platforms.length === 0 && blocks.length === 0 && !pastedIsLink && (
                 <p className="px-2 py-8 text-center text-sm text-muted">Nothing matches “{query}”. Paste a link to add it.</p>

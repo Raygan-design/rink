@@ -1,22 +1,17 @@
 import { DashPage } from "@/components/dashboard/DashPage";
-import { Dismissible } from "@/components/Dismissible";
 import { PageAlert } from "@/components/PageAlert";
 import { CreateLinkForm, LinksList, ShortenSheet, type LinkItem } from "@/components/links/LinksList";
 import { NewLinkCard } from "@/components/links/NewLinkCard";
-import { PlanNotice } from "@/components/PlanNotice";
 import { Illustration } from "@/components/Illustration";
 import { Copy, Link2 } from "lucide-react";
-import type { PlanKey } from "@/lib/plan-limits";
 
 /** Link shortener (Figma D2). */
 export function LinksScreen({
-  links, host, protection, error, reported = 0, capped, base = "/dashboard", demo, fresh,
+  links, host, protection, error, reported = 0, base = "/dashboard", demo, fresh,
 }: {
   links: LinkItem[]; host: string; protection: boolean; error?: string; reported?: number;
   /** the link that was just made: shown at the top with a Copy button */
   fresh?: LinkItem | null;
-  /** over this month's tracked clicks: links still work, new clicks aren't counted */
-  capped?: { plan: PlanKey; title: string; used: number; of: number } | null;
   base?: string; demo?: boolean;
 }) {
   return (
@@ -25,13 +20,6 @@ export function LinksScreen({
         {error && <PageAlert message={error} />}
         {reported > 0 && (
           <PageAlert param="reported" message={`${reported === 1 ? "One of your links was" : `${reported} of your links were`} paused after reports from several people. Write to support if you think that is a mistake.`} />
-        )}
-        {capped && (
-          <Dismissible>
-            <PlanNotice plan={capped.plan} title={capped.title} bar={{ used: capped.used, of: capped.of }} className="pr-12">
-              Your links keep working for everyone. New clicks are not counted until next month, or until you move to a bigger plan.
-            </PlanNotice>
-          </Dismissible>
         )}
         {/* a phone with nothing yet shows the whole form on the page (Figma "Phone · nothing yet"); otherwise it opens from the bottom button */}
         <div className={links.length === 0 ? undefined : "hidden md:block"}><CreateLinkForm host={host} protection={protection} demo={demo} /></div>

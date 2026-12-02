@@ -74,7 +74,14 @@ export async function withForms<B extends { kind: string; data: Record<string, s
 }
 
 /** The owner's forms, short, for the card picker on the page editor. */
-export async function formChoices(supabase: SupabaseClient): Promise<{ id: string; title: string; slug: string; status: FormStatus }[]> {
-  const { data, error } = await supabase.from("forms").select("id,title,slug,status").order("created_at", { ascending: false });
-  return error ? [] : ((data ?? []) as { id: string; title: string; slug: string; status: FormStatus }[]);
+export async function formChoices(supabase: SupabaseClient): Promise<{ id: string; title: string; slug: string; status: FormStatus; answers: number; unread: number }[]> {
+  const [{ data, error }, r] = await Promise.all([
+    supabase.from("forms").select("id,title,slug,status").order("created_at", { ascending: false }),
+    // "42 answers so far · 3 new" on the form card's panel (Figma G10b)
+    supabase.from("form_responses").select("form_id,read_at").limit(20000),
+  ]);
+  if (error) return [];
+  const n = new Map<string, { answers: number; unread: number }>();
+  for (const x of r.data ?? []) { const s = n.get(x.form_id as string) ?? { answers: 0, unread: 0 }; s.answers++; if (!x.read_at) s.unread++; n.set(x.form_id as string, s); }
+  return ((data ?? []) as { id: string; title: string; slug: string; status: FormStatus }[]).map((f) => ({ ...f, ...(n.get(f.id) ?? { answers: 0, unread: 0 }) }));
 }

@@ -4,7 +4,7 @@ import { BRAND } from "@/lib/brand";
 
 /** The footer on every marketing page (Figma "Footer · marketing"). */
 const COLS: [string, [string, string][]][] = [
-  ["Product", [["Link in bio", "/#link-in-bio"], ["Invoices", "/#invoices"], ["Link shortener", "/shorten"]]],
+  ["Product", [["Link in bio", "/#link-in-bio"], ["Invoices", "/#invoices"], ["Forms", "/#forms"], ["Link shortener", "/shorten"]]],
   ["Company", [["Pricing", "/#pricing"], ["Support", `mailto:support@${BRAND.host}`], ["Questions", "/#questions"]]],
   ["Legal", [["Terms", "/terms"], ["Privacy", "/privacy"], ["Report a link", "/report"]]],
 ];

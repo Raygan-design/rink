@@ -53,8 +53,6 @@ export interface HomeData {
   title: string;
   url: string;
   name: string;
-  /** "Free · 312 of 1,000 clicks this month"; null when the plan has no cap */
-  planChip: string | null;
   page: Pick<PageRow, "display_name" | "bio" | "avatar_url" | "layout" | "theme" | "username" | "socials"> & { id?: string };
   blocks: BlockRow[];
   /** "6 cards · Sunrise look" */
@@ -103,9 +101,6 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
       title={d.title}
       actionsOnPhone={!!first}
       actions={<>
-        {d.planChip && (
-          <Link href={`${base}/settings?tab=billing`} className="hidden rounded-full bg-subtle px-2 py-[3px] text-xs font-semibold text-muted hover:text-ink lg:block">{d.planChip}</Link>
-        )}
         <ShareButton url={d.url} name={d.name} label="Share page" />
       </>}
     >

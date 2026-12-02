@@ -4,7 +4,7 @@ import { pageUrl } from "@/lib/brand";
 import { homeData, homeMoney } from "@/lib/home-data";
 import { loadInvoicing } from "@/lib/invoice-data";
 import { mainCurrency, summarize } from "@/lib/invoice-summary";
-import { clicksThisMonth, getPlan, PLAN_LIMITS, PLAN_NAME } from "@/lib/plan-limits";
+import { getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
 import { themeName } from "@/lib/presets";
 import { loadEvents } from "@/lib/queries";
 import { requirePage } from "@/lib/session";
@@ -17,12 +17,11 @@ import { withForms } from "@/lib/form-data";
 export default async function Home({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { welcome } = await searchParams;
   const { supabase, page, user } = await requirePage();
-  const [{ clicks: allClicks, views: allViews }, { data: blockData }, { data: bioData }, plan, used, { count: everClicked }, invoicing] = await Promise.all([
+  const [{ clicks: allClicks, views: allViews }, { data: blockData }, { data: bioData }, plan, { count: everClicked }, invoicing] = await Promise.all([
     loadEvents(supabase, 30),
     supabase.from("blocks").select("*, link:links(slug,destination,title)").eq("page_id", page.id).order("position"),
     supabase.from("bio_links").select("platform,label,tag").eq("page_id", page.id),
     getPlan(supabase, user.id),
-    clicksThisMonth(supabase, user.id),
     supabase.from("clicks").select("id", { count: "exact", head: true }).limit(1),
     loadInvoicing(supabase),
   ]);
@@ -45,12 +44,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const first = name.split(/\s+/)[0];
   const hour = new Date().getHours();
   const hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  const cap = PLAN_LIMITS[plan].clicks;
 
   // a brand-new account: nothing viewed, tapped or invoiced yet. Home shows the first-time version (Figma D1 · Home · First time)
   const noActivity = allViews.length === 0 && allClicks.length === 0 && !((everClicked ?? 0) > 0) && !m.money.any;
   const d = homeData({
-    allViews, allClicks, blocks, bios, url, cap, used, planName: PLAN_NAME[plan],
+    allViews, allClicks, blocks, bios, url,
     everClicked: (everClicked ?? 0) > 0, avatar: Boolean(page.avatar_url),
     themed: page.theme.bg !== DEFAULT_THEME.bg || page.theme.font !== DEFAULT_THEME.font,
     smartRules: (page.smart_rules ?? []).length, themeLabel: themeName(page.theme),

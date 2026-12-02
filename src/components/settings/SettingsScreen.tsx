@@ -34,7 +34,6 @@ export interface SettingsData {
   twoStep: boolean;
   plan: string;
   /** one line for the phone's plan card */
-  planLine: string;
   usage: Usage[];
   /** "ayorivers.com", made from the name, for the domain card */
   domainIdea: string;

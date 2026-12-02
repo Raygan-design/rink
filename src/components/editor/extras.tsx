@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Download, Loader2, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Download, Loader2, Plus, Share, Trash2, X } from "lucide-react";
 import QRCode from "qrcode";
 import { CopyButton } from "@/components/CopyButton";
 import { BrandTile, RealBrandIcon } from "@/components/BrandIcon";
@@ -170,6 +170,10 @@ export function ShareModal({ url, name, onClose, title = "Share your page", qr: 
   }, [qrUrl, withQr]);
   const file = (name || "page").toLowerCase().replace(/[^a-z0-9]+/g, "-");
   const shown = url.replace(/^https?:\/\//, "");
+  // "Share to…" opens the phone's own share list (Instagram, Snapchat, Messages...); only where the browser has one
+  const [native, setNative] = useState(false);
+  useEffect(() => { setNative(typeof navigator !== "undefined" && typeof navigator.share === "function"); }, []);
+  const shareTo = () => { navigator.share?.({ title: name || shown, url }).catch(() => {}); };
 
   /** A 1080×1920 picture for an Instagram or WhatsApp story: the link and its QR. */
   const story = async () => {
@@ -233,6 +237,12 @@ export function ShareModal({ url, name, onClose, title = "Share your page", qr: 
           <p className="mb-2.5 text-[13px] font-semibold text-muted">Send it</p>
           <div className="relative">
           <div className="swipe-row -mx-6 flex gap-1 overflow-x-auto px-5 pb-1 pr-12">
+            {native && (
+              <button type="button" onClick={shareTo} className={tile}>
+                <span className="grid h-14 w-14 place-items-center rounded-full bg-subtle transition group-active:scale-95 group-hover:opacity-90"><Share size={24} strokeWidth={2} /></span>
+                Share to…
+              </button>
+            )}
             {send.map(([k, label, go]) => {
               const icon = <span className="transition group-active:scale-95 group-hover:opacity-90"><RealBrandIcon k={k} size={56} /></span>;
               return typeof go === "string"

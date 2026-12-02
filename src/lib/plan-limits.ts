@@ -1,17 +1,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
- * What each plan includes. The database enforces bio links, Smart rules and link
- * protection too (supabase/migrations/0004), so keep these numbers in sync with it
+ * What each plan includes. Clicks and links are never counted against a plan: every plan
+ * gets unlimited links, short links and clicks. The database enforces Smart rules and link
+ * protection too (supabase/migrations/0004, 0020), so keep these in sync with it
  * and with src/lib/plans.ts, which is what the pricing page shows.
  * null means no limit.
  */
 export type PlanKey = "free" | "starter" | "pro" | "studio";
 
 export interface Limits {
-  /** tracked short-link clicks per calendar month */
-  clicks: number | null;
-  bioLinks: number | null;
   smartRules: number | null;
   /** how far back analytics can look, in days */
   historyDays: number;
@@ -24,10 +22,10 @@ export interface Limits {
 }
 
 export const PLAN_LIMITS: Record<PlanKey, Limits> = {
-  free: { clicks: 1_000, bioLinks: 3, smartRules: 1, historyDays: 7, allTime: false, linkProtection: false, csvExport: false },
-  starter: { clicks: 10_000, bioLinks: 10, smartRules: 3, historyDays: 30, allTime: false, linkProtection: true, csvExport: true },
-  pro: { clicks: 100_000, bioLinks: null, smartRules: null, historyDays: 400, allTime: false, linkProtection: true, csvExport: true },
-  studio: { clicks: null, bioLinks: null, smartRules: null, historyDays: 3650, allTime: true, linkProtection: true, csvExport: true },
+  free: { smartRules: 1, historyDays: 7, allTime: false, linkProtection: false, csvExport: false },
+  starter: { smartRules: 3, historyDays: 30, allTime: false, linkProtection: true, csvExport: true },
+  pro: { smartRules: null, historyDays: 400, allTime: false, linkProtection: true, csvExport: true },
+  studio: { smartRules: null, historyDays: 3650, allTime: true, linkProtection: true, csvExport: true },
 };
 
 export const PLAN_NAME: Record<PlanKey, string> = { free: "Free", starter: "Starter", pro: "Pro", studio: "Studio" };
@@ -43,12 +41,6 @@ export async function getPlan(supabase: SupabaseClient, userId: string): Promise
   return isPlan(data?.plan) ? data.plan : "free";
 }
 
-/** Tracked clicks used this calendar month. */
-export async function clicksThisMonth(supabase: SupabaseClient, userId: string): Promise<number> {
-  const { data } = await supabase.rpc("clicks_this_month", { uid: userId });
-  return Number(data ?? 0);
-}
-
 export const fmtLimit = (n: number | null) => (n === null ? "unlimited" : new Intl.NumberFormat("en-GH").format(n));
 
 const upgradeLine = (plan: PlanKey) => {
@@ -58,7 +50,6 @@ const upgradeLine = (plan: PlanKey) => {
 
 /** Turns a database limit error into words a person can act on. Returns null for other errors. */
 export function friendlyDbError(message: string, plan: PlanKey = "free"): string | null {
-  if (message.includes("plan_limit:bio_links")) return `Your ${PLAN_NAME[plan]} plan includes ${fmtLimit(PLAN_LIMITS[plan].bioLinks)} bio links.${upgradeLine(plan)}`;
   if (message.includes("plan_limit:smart_rules")) return `Your ${PLAN_NAME[plan]} plan includes ${fmtLimit(PLAN_LIMITS[plan].smartRules)} Smart page ${PLAN_LIMITS[plan].smartRules === 1 ? "rule" : "rules"}.${upgradeLine(plan)}`;
   if (message.includes("plan_feature:link_protection")) return "Passwords and expiry dates on short links are on the Starter plan and above.";
   if (message.includes("rate_limit:links")) return "You're creating links very quickly. Please wait a little and try again.";

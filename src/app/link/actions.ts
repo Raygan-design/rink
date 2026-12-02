@@ -37,6 +37,6 @@ export async function unlockLink(formData: FormData) {
     await admin.rpc("unlock_failed", { p_link: link.id, p_visitor: meta.visitor_hash, p_net: meta.net });
     redirect(back(1));
   }
-  if (countsAsVisit(h, "POST") && !(await isOwnVisit(link.owner))) await logClick(link.id, meta, link.owner);
+  if (countsAsVisit(h, "POST") && !(await isOwnVisit(link.owner))) await logClick(link.id, meta);
   redirect(link.destination);
 }

@@ -49,7 +49,7 @@ export function Everything() {
           <Eyebrow>One place for your work</Eyebrow>
           <h2 className="font-display text-[34px] font-bold leading-[37px] tracking-[-0.02em] lg:text-[52px] lg:leading-[56px]">Everything you need <br className="hidden lg:block" />to run your work.</h2>
         </div>
-        <p className="text-base leading-6 text-muted lg:ml-auto lg:w-[440px] lg:text-lg lg:leading-7">Build a page for everything you do, and design and track your invoices, all in one place.</p>
+        <p className="text-base leading-6 text-muted lg:ml-auto lg:w-[440px] lg:text-lg lg:leading-7">Build a page for everything you do, send invoices, and collect answers with forms, all in one place.</p>
       </Reveal>
 
       <Reveal className="grid gap-7 lg:grid-cols-2 lg:gap-6">
@@ -105,13 +105,27 @@ export function Everything() {
         </div>
       </Reveal>
 
-      <Reveal className="flex flex-wrap items-center gap-2 lg:gap-3">
-        <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted lg:mr-2 lg:text-xs">Coming soon</span>
-        {[["Forms", "▤"], ["Storefront", "◫"], ["Bookings", "◷"], ["Connect your socials", "◎"]].map(([t, i]) => (
-          <span key={t} className="inline-flex items-center gap-2 rounded-full border border-line bg-surface py-[7px] pl-3 pr-3 text-[13px] font-semibold lg:py-[9px] lg:pl-2.5 lg:pr-3.5 lg:text-sm">
-            <span className="hidden text-muted lg:inline">{i}</span>{t}
-          </span>
-        ))}
+      {/* forms: a wide card on a computer, a third card on a phone */}
+      <Reveal>
+        <div className="rk-lift flex flex-col gap-3.5 rounded-[22px] border border-line bg-surface p-5 lg:flex-row lg:items-center lg:gap-12 lg:rounded-3xl lg:p-7">
+          <div className="flex flex-col gap-3.5 lg:flex-1 lg:gap-5">
+            <Top tag="03 · Forms" />
+            <h3 className="font-display text-2xl font-bold leading-7 tracking-[-0.01em] lg:text-[30px] lg:leading-[34px]">Forms that fill your inbox.</h3>
+            <p className="text-sm leading-[21px] text-muted lg:text-[15px] lg:leading-[23px]">Ask for bookings, orders, sign-ups or feedback<span className="lg:hidden">, and read every answer in one place.</span><span className="hidden lg:inline">. Share the form anywhere and read every answer in one place.</span></p>
+            <ExploreLink id="forms" className="hidden lg:block">Explore forms</ExploreLink>
+          </div>
+          <div className="flex flex-col rounded-2xl bg-app px-3 py-1 lg:w-[640px] lg:shrink-0 lg:rounded-[18px] lg:px-[18px] lg:py-2">
+            {[["Ama Boateng", "#1F9D6B", "Booking request · wants a session on 14 Dec", "2 min ago", true], ["Kofi Mensah", "#2563EB", "Order request · 3 cakes for Saturday", "1 h ago", true], ["Serwaa Events", "#8B5CF6", "Contact me · asking about wedding prices", "Yesterday", false], ["Tobi Adeyemi", "#C2410C", "Feedback · ★★★★★ “Loved it”", "2 days ago", false]].map(([n, c, sub, at, isNew], i) => (
+              <div key={n as string} className={cx("flex items-center gap-2 py-[9px] lg:gap-2.5 lg:py-2.5", i === 3 && "hidden lg:flex")}>
+                <span className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full font-display text-[11px] font-bold text-white lg:h-[30px] lg:w-[30px] lg:text-[13px]" style={{ background: c as string }}>{(n as string)[0]}</span>
+                <span className="min-w-0"><span className="block text-xs font-semibold leading-[15px] lg:text-[13px] lg:leading-4">{n}</span><span className="mt-px hidden truncate text-[11px] leading-[13px] text-muted lg:block">{sub}</span></span>
+                <span className="ml-auto shrink-0 text-[11px] font-medium text-muted lg:text-xs">{at}</span>
+                {isNew && <span className="rounded-full bg-accent-soft px-[9px] py-1 text-[11px] font-semibold text-accent">New</span>}
+              </div>
+            ))}
+          </div>
+          <ExploreLink id="forms" className="lg:hidden">Explore forms</ExploreLink>
+        </div>
       </Reveal>
     </section>
   );
@@ -126,6 +140,6 @@ function Top({ tag }: { tag: string }) {
   );
 }
 
-function ExploreLink({ id, children }: { id: string; children: React.ReactNode }) {
-  return <Link href={`#${id}`} data-scroll={id} className="-my-3 w-fit py-3 text-sm font-semibold text-accent hover:underline">{children}  →</Link>;
+function ExploreLink({ id, children, className }: { id: string; children: React.ReactNode; className?: string }) {
+  return <Link href={`#${id}`} data-scroll={id} className={cx("-my-3 w-fit py-3 text-sm font-semibold text-accent hover:underline", className)}>{children}  →</Link>;
 }

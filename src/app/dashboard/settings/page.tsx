@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { SettingsScreen } from "@/components/settings/SettingsScreen";
 import { BRAND } from "@/lib/brand";
 import { currencyForCountry } from "@/lib/currency";
-import { clicksThisMonth, getPlan, PLAN_LIMITS, PLAN_NAME, fmtLimit } from "@/lib/plan-limits";
+import { getPlan, PLAN_LIMITS, PLAN_NAME } from "@/lib/plan-limits";
 import { requirePage } from "@/lib/session";
 import { dayMonth, nextLinkChange } from "@/lib/link-rule";
 import { sinceWords } from "@/lib/utils";
@@ -17,11 +17,7 @@ const domainIdea = (name: string, username: string) => `${(name.toLowerCase().re
 export default async function Settings({ searchParams }: { searchParams: Promise<{ tab?: string; plans?: string; changed?: string }> }) {
   const sp = await searchParams;
   const { supabase, user, page } = await requirePage();
-  const [plan, used, { count: bios }] = await Promise.all([
-    getPlan(supabase, user.id),
-    clicksThisMonth(supabase, user.id),
-    supabase.from("bio_links").select("id", { count: "exact", head: true }).eq("page_id", page.id),
-  ]);
+  const plan = await getPlan(supabase, user.id);
   const limits = PLAN_LIMITS[plan];
   const meta = (user.user_metadata ?? {}) as { password_changed_at?: string };
   const providers = new Set((user.identities ?? []).map((i) => i.provider));
@@ -42,10 +38,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       twoStep: (user.factors ?? []).some((f) => f.factor_type === "totp" && f.status === "verified"),
       lastChanged: sinceWords(meta.password_changed_at ?? user.created_at),
       plan: PLAN_NAME[plan],
-      planLine: `Unlimited links, short links and ${fmtLimit(limits.clicks)} tracked clicks a month. Paid plans are coming soon.`,
+      // links and clicks are never counted against a plan, so the only thing to show is Smart rules
       usage: [
-        { label: "Tracked clicks this month", used, of: limits.clicks },
-        { label: "Bio links", used: bios ?? 0, of: limits.bioLinks },
         { label: "Smart page rules", used: (page.smart_rules ?? []).length, of: limits.smartRules },
       ],
       domainIdea: domainIdea(page.display_name, page.username),

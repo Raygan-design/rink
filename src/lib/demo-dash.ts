@@ -25,8 +25,6 @@ export function demoNotes(): ShownNote[] {
     { id: "n3", tone: "due", isNew: true, at: hoursAgo(8), title: "Invoice INV-1044 is due tomorrow", meta: "Zee Studios · GH₵2,000",
       href: inv, action: { label: "Send reminder", href: inv } },
     { id: "n4", tone: "milestone", isNew: false, at: hoursAgo(30), title: "Your page passed 1,000 views", meta: "Yesterday", href: `${DEMO_BASE}/analytics` },
-    { id: "n5", tone: "usage", isNew: false, at: hoursAgo(40), title: "You have used 80% of this month’s free clicks", meta: "800 of 1,000 · resets on 1 Dec",
-      href: `${DEMO_BASE}/settings?tab=billing`, action: { label: "See plans", href: `${DEMO_BASE}/settings?tab=billing` } },
     { id: "n6", tone: "reported", isNew: false, at: hoursAgo(60), title: "A short link you made was reported", meta: "rinkbio.com/l/9fk2a · we are checking it",
       href: `${DEMO_BASE}/links`, action: { label: "Review", href: `${DEMO_BASE}/links` } },
     { id: "n7", tone: "seen", isNew: false, at: hoursAgo(80), title: "Lagos Beats opened your invoice", meta: "INV-0009 · seen 2 times", href: inv },

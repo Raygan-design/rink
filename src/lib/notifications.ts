@@ -99,8 +99,6 @@ export const VIEW_MILESTONES = [100, 500, 1_000, 5_000, 10_000, 50_000, 100_000,
 export interface PageFacts {
   /** the biggest milestone passed, and when the view that passed it came in */
   milestone?: { views: number; at: string } | null;
-  /** tracked clicks this month against the plan's cap (null = no cap) */
-  clicks?: { used: number; cap: number | null; monthStart: string; resets: string } | null;
   /** short links paused after reports */
   reported?: { slug: string; short: string; at: string }[];
   /** "/dashboard", or "/demo/dash" for the sample-data dashboard */
@@ -111,24 +109,12 @@ export interface PageFacts {
 export function pageNotes(f: PageFacts): Note[] {
   const out: Note[] = [];
   const base = f.base ?? "/dashboard";
-  const plans = `${base}/settings?tab=billing`;
   if (f.milestone) {
     out.push({
       id: `views-${f.milestone.views}`, tone: "milestone", at: f.milestone.at,
       title: `Your page passed ${fmtNumber(f.milestone.views)} views`,
       meta: dayWord(f.milestone.at), href: `${base}/analytics`,
     });
-  }
-  if (f.clicks && f.clicks.cap) {
-    const pct = Math.floor(((f.clicks.used / f.clicks.cap) * 100) / 10) * 10;
-    if (pct >= 80) {
-      out.push({
-        id: `usage-${f.clicks.monthStart}-${pct}`, tone: "usage", at: f.clicks.monthStart,
-        title: pct >= 100 ? "You have used all of this month’s free clicks" : `You have used ${pct}% of this month’s free clicks`,
-        meta: `${fmtNumber(f.clicks.used)} of ${fmtNumber(f.clicks.cap)} · resets on ${f.clicks.resets}`,
-        href: plans, action: { label: "See plans", href: plans },
-      });
-    }
   }
   for (const l of f.reported ?? []) {
     out.push({

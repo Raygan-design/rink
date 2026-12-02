@@ -8,10 +8,8 @@ export default async function DemoSettings({ searchParams }: { searchParams: Pro
     <SettingsScreen demo phoneList={!plans && !tab} base="/demo/dash" tab={plans === "1" || tab === "billing" ? "billing" : tab === "domain" ? "domain" : tab === "security" ? "security" : "account"} d={{
       user: DEMO_USER, name: "Zuri Bloom", email: "zuri@example.com", newEmail: null, linkLocked: null, username: "zuribloom", host: "rinkbio.com/",
       lastChanged: "3 weeks ago", hasPassword: true, hasGoogle: false, twoStep: false,
-      plan: "Free", planLine: "Unlimited links, short links and 1,000 tracked clicks a month. Paid plans are coming soon.",
+      plan: "Free",
       usage: [
-        { label: "Tracked clicks this month", used: 312, of: 1000 },
-        { label: "Bio links", used: 3, of: 3 },
         { label: "Smart page rules", used: 1, of: 1 },
       ],
       domainIdea: "zuribloom.com", currency: "GHS",

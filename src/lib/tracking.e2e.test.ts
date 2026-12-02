@@ -20,12 +20,10 @@ let asOwner = false;
 vi.mock("@/lib/visitor", () => ({ isOwnVisit: async () => asOwner }));
 
 let db: PGlite;
-let monthUsed = 0;
 vi.mock("@/lib/supabase/admin", () => ({
   hasAdmin: () => true,
   createAdmin: () => ({
     rpc: async (fn: string, args: Record<string, unknown>) => {
-      if (fn === "clicks_this_month") return { data: monthUsed, error: null };
       const keys = Object.keys(args);
       try {
         const r = await db.query(`select ${fn}(${keys.map((k, i) => `${k} => $${i + 1}`).join(", ")}) as r`, keys.map((k) => args[k]));
@@ -72,7 +70,7 @@ beforeAll(async () => {
   await db.query("insert into blocks(page_id, link_id) values ($1,$2)", [PAGE, LINK]);
 });
 afterAll(async () => { await db.close(); });
-beforeEach(async () => { await db.exec("delete from clicks; delete from page_views;"); monthUsed = 0; asOwner = false; pending.length = 0; });
+beforeEach(async () => { await db.exec("delete from clicks; delete from page_views;"); asOwner = false; pending.length = 0; });
 
 async function click(path: string, o: { ip?: string; ua?: string; method?: string; headers?: Record<string, string> } = {}) {
   const { GET } = await import("@/app/l/[slug]/route");
@@ -178,11 +176,11 @@ describe("a click on a short link", () => {
     await click("/l/dec?g=%3Cscript%3E", { ip: "41.0.1.5" });
     expect(((await db.query("select smart from clicks order by id desc limit 1")).rows[0] as { smart: string | null }).smart).toBe(null);
   });
-  it("stops counting (but still opens) when the month's allowance is used up", async () => {
-    monthUsed = 1000;
+  it("never stops counting: clicks are not capped by plan", async () => {
+    await db.query("insert into clicks(link_id, visitor_hash, ts) select $1, 'v' || g, now() - interval '2 days' from generate_series(1, 1500) g", [LINK]);
     const r = await click("/l/dec", { ip: "41.0.0.8" });
     expect(r.status).toBe(302);
-    expect(await rows()).toHaveLength(0);
+    expect(await rows()).toHaveLength(1501);
   });
   it("keeps a flood from one visitor in check", async () => {
     await db.query("insert into clicks(link_id, visitor_hash, ts) select $1, 'x', now() - interval '20 minutes' from generate_series(1, 300)", [LINK]);
