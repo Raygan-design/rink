@@ -30,13 +30,11 @@ const POLICY = [
 /**
  * Search engines must skip every copy of Rink that is not the real rinkbio.com: staging.rinkbio.com and the
  * preview address of every branch. Those send "X-Robots-Tag: noindex, nofollow" (= "don't list this page").
- * The real site (rinkbio.com, www.rinkbio.com) never sends it. The check is the site address set in Vercel
- * (NEXT_PUBLIC_SITE_URL) or Vercel saying "this is a preview", so nothing to switch on or off by hand.
+ * The check is Vercel's own label for the build: "preview" (staging and every branch) gets it, "production"
+ * (the real site) never does. It does not look at the site address, which on the real site can be set in
+ * several ways (see src/lib/brand.ts), so nothing to switch on or off by hand.
  */
-const siteHost = (() => {
-  try { return process.env.NEXT_PUBLIC_SITE_URL ? new URL(process.env.NEXT_PUBLIC_SITE_URL).hostname : ""; } catch { return ""; }
-})();
-const notTheRealSite = process.env.VERCEL_ENV === "preview" || (siteHost !== "" && siteHost !== "rinkbio.com" && siteHost !== "www.rinkbio.com");
+const notTheRealSite = process.env.VERCEL_ENV === "preview";
 
 const headers = [
   { key: "X-Content-Type-Options", value: "nosniff" },
