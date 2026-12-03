@@ -75,6 +75,26 @@ V3 is now the live design (V2 stays in Figma as history). Same screens and flows
 3h. **Feedback screenshots (2026-12-02): run `supabase/migrations/0021_feedback_screenshots.sql`.** People can add up to 3 screenshots (pick them, or paste one into the message box). The browser makes each one smaller (at most 1600 px, JPG) first. The server checks each is really a picture (first bytes), keeps it in the private storage folder `feedback` (Supabase → Storage; only the server can write or read it), lists the paths in `feedback.screenshots`, and attaches the pictures to the support email. Until 0021 is run, messages still save and the pictures still come with the email.
 4. A `support@rinkbio.com` alias in Zoho; a final logo (then refresh the email templates); Paystack when paid plans start.
 
+## Staging (set up 2026-12-03)
+
+A second copy of the site for checking changes before they go live.
+
+- **Address:** https://staging.rinkbio.com (Vercel project `rink`, personal account). It serves the git branch **`staging`**. Namecheap DNS has `CNAME staging` pointing at Vercel.
+- **Database:** its own Supabase project **`rink-staging`** (ref `qqgucjnytxzuwszrgupm`), same structure as live (migrations 0001–0021 plus table grants for the app's roles, which new Supabase projects do not add on their own). It holds **no real customer data**. Live is project `rink` (ref `qwpekudkjisuptjqwzfz`).
+- **Keys:** in Vercel → Settings → Environment Variables, set for **Preview + branch `staging` only**: `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`. The live keys are Production-only, so a staging build can never reach the live database. When adding a variable, Vercel ticks Production by default: untick it and pick only branch `staging`. Public-prefix names (`NEXT_PUBLIC_*`) must be type Config; the service-role key is Secret. `TRACKING_SALT` is left unset (the app falls back to the service-role key).
+- **Left unset on purpose** (so tests never email real people or reach the real inbox): `RESEND_API_KEY`, `DASHFORMS_PROJECT_ID`, `FEEDBACK_TO_EMAIL`. So sign-up emails are not sent on staging; read the confirmation link in Supabase (rink-staging → Authentication → Users) or turn off "Confirm email" there if needed.
+- **Supabase Auth (rink-staging):** Site URL and redirect URLs point at staging.rinkbio.com.
+
+### Workflow
+
+1. Push the change to the `staging` branch. Vercel builds it.
+2. Check it at staging.rinkbio.com.
+3. When happy, merge into `main` (that deploys live). Run `npm run typecheck` and `npm run build` first.
+4. **Migrations:** run each new file in the rink-staging SQL editor first, test, then run it on live (project `rink`) at merge time. Keep the two databases identical.
+5. If GitHub has an outage and a push does not build: Vercel → Deployments → Create Deployment → pick `staging`.
+
+Not done yet: a "noindex" header and a small "Staging" ribbon so nobody mistakes staging for live (ribbon needs a Figma design first).
+
 ## Database
 
 Migrations in `supabase/migrations/` are run by hand in the Supabase SQL editor, in order.
@@ -87,7 +107,7 @@ Migrations in `supabase/migrations/` are run by hand in the Supabase SQL editor,
 | `0004_plans_and_protection.sql` | accounts and plans, limit functions and triggers, link rate limits and lock flags, reports, blocked domains | applied |
 | `0005_free_short_links.sql` | free short links with no account (nullable `links.owner`, `maker_hash`, 10 a day per person) | **not run yet** |
 | `0006_invoicing.sql` | `invoice_clients`, `invoices`, `invoice_payments`, `pages.billing` (ways to pay + invoice look), RLS, 200 invoices a day cap | applied (2026-11-18) |
-| `0009_tidy_security_advisor.sql` | locks internal functions away from the public API, pins two search paths, stops anyone listing the avatars bucket | **run it** (nothing in the app depends on it) |
+| `0009_tidy_security_advisor.sql` | locks internal functions away from the public API, pins two search paths, stops anyone listing the avatars bucket | applied on live 2026-12-03 |
 
 A new migration must be a new numbered file, and the owner must run it before the code that needs it ships.
 
