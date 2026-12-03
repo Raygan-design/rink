@@ -32,6 +32,9 @@ export interface WelcomeStep { k: string; title: string; body: string; copy?: st
  * already see where they are. Their link with Copy and Share, then three
  * optional ways to get the first visitors. Nothing is required: "Skip for now"
  * or ✕ closes it, and it becomes "Done" once they've done anything.
+ * "Share" never stacks a second window on top: on a phone it opens the phone's own
+ * share list; elsewhere "Share your page" (E5) takes this window's place and closing it
+ * brings this window back.
  */
 export function WelcomeModal({ url, name, steps }: { url: string; name: string; steps: WelcomeStep[] }) {
   const router = useRouter();
@@ -44,7 +47,8 @@ export function WelcomeModal({ url, name, steps }: { url: string; name: string; 
   useEffect(() => setMounted(true), []);
   useEffect(() => {
     if (!open) return;
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    // Escape closes the share window first (when it is open), then this one
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { if (sharing) setSharing(false); else close(); } };
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);
   });
@@ -60,6 +64,8 @@ export function WelcomeModal({ url, name, steps }: { url: string; name: string; 
   };
 
   if (!open || !mounted) return null;
+  // One window at a time: "Share" swaps this window for "Share your page" (Figma E5), and closing that brings this one back
+  if (sharing) return <ShareModal url={url} name={name} onClose={() => setSharing(false)} />;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center font-sans text-ink sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Your page is live">
       <button type="button" aria-label="Close" onClick={close} className="absolute inset-0 bg-ink/40" />
@@ -114,7 +120,6 @@ export function WelcomeModal({ url, name, steps }: { url: string; name: string; 
           {done.size > 0 && <button type="button" onClick={close} className="min-h-11 rounded-xl bg-ink px-5 text-sm font-semibold text-white">Done</button>}
         </div>
       </div>
-      {sharing && <ShareModal url={url} name={name} onClose={() => setSharing(false)} />}
     </div>,
     document.body,
   );
