@@ -10,7 +10,7 @@ export default async function DemoHome({ searchParams }: { searchParams: Promise
   const url = DEMO_PAGE_URL;
   return (
     <>
-    {welcome && <WelcomeModal url={url} name="Zuri Bloom" steps={[
+    {welcome && <WelcomeModal url={url} steps={[
       { k: "instagram", title: "Add it to your Instagram bio", body: "Copies your Instagram link", copy: `${url}/ig`, where: "In Instagram: Edit profile → Links." },
       { k: "tiktok", title: "Add it to your TikTok bio", body: "Copies your TikTok link", copy: `${url}/tt`, where: "In TikTok: Edit profile → Website." },
       { k: "whatsapp", title: "Post it on your WhatsApp status", body: "Opens WhatsApp with a message", href: "https://wa.me/" },

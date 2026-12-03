@@ -3,9 +3,8 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
-import { Check, ChevronRight, Copy, Share2, Sparkles, X } from "lucide-react";
+import { Check, ChevronRight, Copy, Sparkles, X } from "lucide-react";
 import { BrandTile } from "@/components/BrandIcon";
-import { ShareModal } from "@/components/editor/extras";
 import { cx } from "@/lib/utils";
 
 /**
@@ -29,26 +28,22 @@ export interface WelcomeStep { k: string; title: string; body: string; copy?: st
 
 /**
  * You are live (Figma E4): a modal over Home right after sign-up, so people
- * already see where they are. Their link with Copy and Share, then three
+ * already see where they are. Their link with Copy, then three
  * optional ways to get the first visitors. Nothing is required: "Skip for now"
  * or ✕ closes it, and it becomes "Done" once they've done anything.
- * "Share" never stacks a second window on top: on a phone it opens the phone's own
- * share list; elsewhere "Share your page" (E5) takes this window's place and closing it
- * brings this window back.
+ * There is no Share button here (owner): Copy is enough, and Share lives on Home.
  */
-export function WelcomeModal({ url, name, steps }: { url: string; name: string; steps: WelcomeStep[] }) {
+export function WelcomeModal({ url, steps }: { url: string; steps: WelcomeStep[] }) {
   const router = useRouter();
   const path = usePathname();
   const [open, setOpen] = useState(true);
   const [mounted, setMounted] = useState(false);
   const [done, setDone] = useState<Set<string>>(new Set());
   const [note, setNote] = useState<{ k: string; text: string } | null>(null);
-  const [sharing, setSharing] = useState(false);
   useEffect(() => setMounted(true), []);
   useEffect(() => {
     if (!open) return;
-    // Escape closes the share window first (when it is open), then this one
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { if (sharing) setSharing(false); else close(); } };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);
   });
@@ -56,16 +51,8 @@ export function WelcomeModal({ url, name, steps }: { url: string; name: string; 
   const mark = (k: string) => setDone((d) => new Set(d).add(k));
   // closing takes ?welcome=1 off the address, so a reload doesn't bring it back
   const close = () => { setOpen(false); router.replace(path, { scroll: false }); };
-  const share = async () => {
-    if (typeof navigator !== "undefined" && navigator.share) {
-      try { await navigator.share({ title: name, url }); mark("share"); return; } catch { /* closed, or not allowed */ }
-    }
-    setSharing(true); mark("share");
-  };
 
   if (!open || !mounted) return null;
-  // One window at a time: "Share" swaps this window for "Share your page" (Figma E5), and closing that brings this one back
-  if (sharing) return <ShareModal url={url} name={name} onClose={() => setSharing(false)} />;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center font-sans text-ink sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Your page is live">
       <button type="button" aria-label="Close" onClick={close} className="absolute inset-0 bg-ink/40" />
@@ -77,15 +64,12 @@ export function WelcomeModal({ url, name, steps }: { url: string; name: string; 
         <h2 className="mt-3 font-display text-[26px] font-bold leading-tight">Your page is live 🎉</h2>
         <p className="mt-1 text-sm text-muted">Share it so people can find you. Everything here is optional.</p>
 
-        {/* phone: the link on its own line, Copy and Share side by side under it; computer: one row */}
+        {/* phone: the link on its own line, Copy full width under it; computer: one row */}
         <div className="mt-4 flex flex-wrap items-center gap-2 rounded-[14px] bg-app p-2.5 sm:flex-nowrap sm:py-2 sm:pl-3.5 sm:pr-2">
           <a href={url} target="_blank" rel="noopener noreferrer" className="w-full min-w-0 truncate px-1 font-display text-[17px] font-bold hover:underline sm:w-auto sm:flex-1 sm:px-0">{shown}</a>
           <button type="button" onClick={async () => { if (await copyText(url)) mark("link"); }}
             className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent px-3.5 text-[13px] font-semibold text-white sm:flex-none">
             {done.has("link") ? <><Check size={15} /> Copied</> : <><Copy size={15} /> Copy</>}
-          </button>
-          <button type="button" onClick={share} className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-[13px] font-semibold hover:bg-subtle sm:flex-none">
-            <Share2 size={15} /> Share
           </button>
         </div>
 
