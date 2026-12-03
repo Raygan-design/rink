@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PageAlert } from "@/components/PageAlert";
 import { ChecklistRow } from "@/components/settings/ChecklistRow";
+import { SearchableRow } from "@/components/settings/SearchableRow";
 import { changeUsername, saveName } from "@/app/dashboard/settings/actions";
 import type { NavUser } from "@/components/dashboard/DashNav";
 import { DashPage } from "@/components/dashboard/DashPage";
@@ -27,6 +28,8 @@ export interface SettingsData {
   linkLocked: string | null;
   /** "rinkbio.com/" */
   host: string;
+  /** "Show my page in Google"; true unless the creator turned it off */
+  searchable?: boolean;
   lastChanged: string | null;
   hasPassword: boolean;
   hasGoogle: boolean;
@@ -91,6 +94,7 @@ export function SettingsScreen({ d, tab = "account", phoneList, base = "/dashboa
                 <FieldRow {...fields.link} />
                 <ChecklistRow />
               </section>
+              <SearchableRow on={d.searchable !== false} address={link} demo={demo} />
               <DeleteAccount username={d.username} hasPassword={d.hasPassword} demo={demo} />
               {/* phones: Log out lives here, the computer has it in the list on the left */}
               <div className="overflow-hidden rounded-[20px] border border-line bg-surface text-danger md:hidden"><LogOutItem demo={demo} /></div>

@@ -1,5 +1,10 @@
 import { FinalCall, Pricing, Questions } from "@/components/landing/Closing";
 import { BuiltFor, Everything } from "@/components/landing/Everything";
+import type { Metadata } from "next";
+import { JsonLd } from "@/components/JsonLd";
+import { QS } from "@/components/landing/faq";
+import { BRAND } from "@/lib/brand";
+import { SITE_DESCRIPTION, SITE_TITLE, siteJsonLd, socialTags } from "@/lib/seo";
 import { Hero } from "@/components/landing/Hero";
 import { Forms } from "@/components/landing/Forms";
 import { Invoicing } from "@/components/landing/Invoicing";
@@ -8,6 +13,8 @@ import { MarketingFooter } from "@/components/landing/MarketingFooter";
 import { MarketingNav } from "@/components/landing/MarketingNav";
 import { authSample } from "@/lib/demo";
 import "@/components/landing/landing.css";
+
+export const metadata: Metadata = { alternates: { canonical: "/" }, ...socialTags(`${BRAND.displayName} · ${SITE_TITLE}`, SITE_DESCRIPTION, "/") };
 
 /**
  * The landing page (Figma V2 "L1 · Landing · desktop" and "L2 · Landing · phone").
@@ -18,6 +25,7 @@ export default function Landing() {
   const editor = authSample();
   return (
     <main className="overflow-x-clip bg-surface">
+      <JsonLd data={siteJsonLd(QS)} />
       <MarketingNav page="landing" />
       <Hero sample={hero} />
       <BuiltFor />

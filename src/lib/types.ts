@@ -82,6 +82,8 @@ export interface PageRow {
   /** how people pay you and how invoices look (migration 0006) */
   billing?: Billing;
   published: boolean;
+  /** false = keep this page out of Google (migration 0022); missing before it is run, which counts as true */
+  searchable?: boolean;
   created_at: string;
 }
 

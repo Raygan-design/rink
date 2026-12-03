@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { LegalPage, SUPPORT_EMAIL } from "@/components/legal/LegalPage";
+import { socialTags } from "@/lib/seo";
 import { BRAND } from "@/lib/brand";
 
-export const metadata: Metadata = { title: "Terms of use", description: "The rules for using Rink, in plain words." };
+export const metadata: Metadata = { title: "Terms of use", description: "The rules for using Rink, in plain words.", alternates: { canonical: "/terms" }, ...socialTags("Terms of use · Rink", "The rules for using Rink, in plain words.", "/terms") };
 
 export default function Terms() {
   return (

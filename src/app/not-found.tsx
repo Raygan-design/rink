@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { Logo } from "@/components/Logo";
 import { LinkButton } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
+
+export const metadata: Metadata = { title: "Page not found" };
 
 export default function NotFound() {
   return (

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { PublicPage } from "@/components/public/PublicPage";
 import { loadPublicPage } from "@/lib/public";
+import { creatorMetadata, hiddenMetadata } from "@/lib/seo";
 import { applyRules } from "@/lib/smart";
 import { campaignFrom, countsAsVisit, logView, requestMeta } from "@/lib/track";
 import { isOwnVisit } from "@/lib/visitor";
@@ -15,8 +16,9 @@ type Search = Promise<{ ref?: string | string[]; utm_source?: string | string[];
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { username } = await params;
   const data = await loadPublicPage(username);
-  if (!data) return { title: "Page not found" };
-  return { title: data.page.display_name || `@${data.page.username}`, description: data.page.bio || undefined };
+  if (!data) return { title: "Page not found", ...hiddenMetadata };
+  // /name/ig is the same page as /name: search engines are pointed at the plain address
+  return creatorMetadata(data.page);
 }
 
 /**

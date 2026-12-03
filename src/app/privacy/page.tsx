@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { LegalPage, SUPPORT_EMAIL } from "@/components/legal/LegalPage";
+import { socialTags } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Privacy", description: "What Rink collects, why, and the choices you have." };
+export const metadata: Metadata = { title: "Privacy", description: "What Rink collects, why, and the choices you have.", alternates: { canonical: "/privacy" }, ...socialTags("Privacy · Rink", "What Rink collects, why, and the choices you have.", "/privacy") };
 
 export default function Privacy() {
   return (

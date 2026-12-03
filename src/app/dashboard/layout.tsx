@@ -8,7 +8,7 @@ import { getPlan, PLAN_NAME } from "@/lib/plan-limits";
 import { requirePage } from "@/lib/session";
 import { hasSupabase } from "@/lib/supabase/server";
 
-export const metadata = { title: "Dashboard" };
+export const metadata = { title: "Dashboard", robots: { index: false, follow: false } };
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   if (!hasSupabase()) return <SetupNotice />;

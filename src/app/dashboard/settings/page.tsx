@@ -33,6 +33,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       username: page.username,
       linkLocked: lockedLine(page.username_changed_at),
       host: `${BRAND.host}/`,
+      searchable: page.searchable !== false,
       hasPassword: providers.has("email"),
       hasGoogle: providers.has("google"),
       twoStep: (user.factors ?? []).some((f) => f.factor_type === "totp" && f.status === "verified"),

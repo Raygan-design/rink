@@ -25,6 +25,16 @@ export async function saveName(_: SettingsState, formData: FormData): Promise<Se
   return { message: "Saved." };
 }
 
+/** "Show my page in Google": on by default. Off keeps the page out of the sitemap and sends noindex. */
+export async function setSearchable(on: boolean): Promise<SettingsState> {
+  const { supabase, page } = await requirePage();
+  const { error } = await supabase.from("pages").update({ searchable: !!on }).eq("id", page.id);
+  if (error) return { error: /searchable/i.test(error.message) ? "This isn't switched on yet. Try again soon." : error.message };
+  revalidatePath("/dashboard/settings");
+  revalidatePath(`/${page.username}`);
+  return { message: on ? "Your page can be found in Google." : "Your page is hidden from Google." };
+}
+
 export async function sendPasswordLink(): Promise<SettingsState> {
   const { user } = await requirePage();
   if (!user.email) return { error: "No email on this account." };

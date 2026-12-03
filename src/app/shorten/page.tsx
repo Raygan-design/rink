@@ -2,11 +2,14 @@ import { MarketingFooter } from "@/components/landing/MarketingFooter";
 import { MarketingNav } from "@/components/landing/MarketingNav";
 import { Shortener } from "@/components/landing/Shortener";
 import { BRAND } from "@/lib/brand";
+import { socialTags } from "@/lib/seo";
 import "@/components/landing/landing.css";
 
 export const metadata = {
   title: "Free link shortener",
   description: `Paste a long link and get a short ${BRAND.host} link. No account needed.`,
+  alternates: { canonical: "/shorten" },
+  ...socialTags("Free link shortener · Rink", `Paste a long link and get a short ${BRAND.host} link. No account needed.`, "/shorten"),
 };
 
 /** The free link shortener (Figma "L3 · Link shortener · desktop" and "Phone · Link shortener"). One section only. */
