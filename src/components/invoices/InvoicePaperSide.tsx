@@ -7,9 +7,12 @@ import { money, niceDate, PAY_KINDS, totals, type InvoiceLook, type PayMethod } 
 import { cx, readableOn } from "@/lib/utils";
 import type { PaperClient, PaperInvoice, PaperOwner, PaperPart } from "./InvoicePaper";
 
-/**
- * Template 2, "Side panel" (Figma F15 and its Clean / Classic frames): who it is from, the number, the dates and how to pay sit in a column;
- * the bill sits beside it. On a phone the column becomes a header with the amount due. The look (Clean, Bold, Classic) and colour work as in the Band layout.
+/*
+ * Template 2, "Side panel" (Figma F15 / F15b / F15c: a 760 px invoice with a 268 px column on the left).
+ * Two layouts: on a phone the column becomes a header on top (stacked, as in the Figma phone frames);
+ * from 448 px wide, or on any laptop-size screen (the editor's preview is narrow there), the column sits on the LEFT.
+ * In the column layout every size follows Figma at 760 px and shrinks smoothly below that (clamp + cqw = % of the invoice's width).
+ * @md:x lg:x below means "x, once the column is on the left" (written out for the container width and for laptop screens).
  */
 export function InvoicePaperSide({
   inv, client, owner, pay, look, paid = 0, highlight = null, onPick, copyable = false, className, badge, totalLabel = "Total", payTitle = "How to pay", footer,
@@ -23,12 +26,15 @@ export function InvoicePaperSide({
   const display = { fontFamily: FONTS[look.font]?.stack };
   const editing = Boolean(onPick);
   const panel = look.template === "bold" ? look.colour : look.template === "classic" ? "#14130F" : "#FFFFFF";
-  const on = look.template === "clean" ? "#14130F" : readableOn(panel);
-  const soft = look.template === "clean" ? "#6B6A63" : `${on}B3`;
-  const rule = look.template === "clean" ? "#E7E5DF" : `${on}2E`;
+  const on = look.template === "clean" ? "#181D27" : readableOn(panel);
+  const soft = look.template === "clean" ? "#535862" : `${on}D9`; // titles and small labels (Figma: white at 85%)
+  const label = look.template === "clean" ? "#535862" : `${on}CC`; // (white at 80%)
+  const rule = look.template === "clean" ? "#E9EAEB" : `${on}40`;
   const picture = look.logo || owner.avatar;
   const left = Math.max(0, t.total - paid);
   const lines = inv.items.filter((i) => i.title.trim() || i.price > 0);
+  // the "Due in 6 days" pill is drawn by the page; here it is only recoloured to the column (Figma: white on Bold, soft colour on Clean, colour on Classic)
+  const pillVars = { "--pill-bg": look.template === "bold" ? "#FFFFFF" : look.template === "classic" ? look.colour : `${look.colour}22`, "--pill-fg": look.template === "classic" ? readableOn(look.colour) : look.colour } as React.CSSProperties;
 
   const part = (key: PaperPart, children: ReactNode, extra?: string) => editing ? (
     <div role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); onPick?.(key); }}
@@ -44,16 +50,16 @@ export function InvoicePaperSide({
   );
 
   const payRows = pay.length === 0 ? (
-    <p className="mt-1 text-xs" style={{ color: soft }}>{editing ? "Add a way to pay in step 3." : "Ask for payment details."}</p>
+    <p className="mt-1 text-xs" style={{ color: label }}>{editing ? "Add a way to pay in step 3." : "Ask for payment details."}</p>
   ) : (
-    <ul className={cx("mt-2", copyable ? "space-y-2" : "space-y-2.5")}>
+    <ul className="mt-3 space-y-3">
       {pay.map((p) => (
         <li key={p.id} className="flex flex-col items-start gap-1.5">
           <span className="min-w-0 max-w-full">
-            <span className="block text-[11px]" style={{ color: soft }}>{p.label || PAY_KINDS.find((k) => k.value === p.kind)?.label}</span>
-            <span className="block break-words text-xs font-semibold">{p.details}</span>
+            <span className="block text-[11px] @md:text-[clamp(9.5px,1.45cqw,11px)] lg:text-[clamp(9.5px,1.45cqw,11px)]" style={{ color: label }}>{p.label || PAY_KINDS.find((k) => k.value === p.kind)?.label}</span>
+            <span className="mt-0.5 block break-words text-xs font-semibold @md:text-[clamp(10px,1.71cqw,13px)] lg:text-[clamp(10px,1.71cqw,13px)]">{p.details}</span>
           </span>
-          {copyable && p.details && <CopyButton text={p.details} label="Copy" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-black/10 px-2.5 py-1.5 text-current hover:bg-black/15 print:hidden" />}
+          {copyable && p.details && <CopyButton text={p.details} label="Copy" className="hit inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-black/10 px-2.5 py-1.5 text-current hover:bg-black/15 print:hidden" />}
         </li>
       ))}
     </ul>
@@ -61,65 +67,65 @@ export function InvoicePaperSide({
 
   return (
     <div className="@container">
-    <article className={cx("relative overflow-hidden rounded-2xl bg-white text-ink shadow-[0_10px_28px_rgba(0,0,0,0.12)] @xl:grid @xl:grid-cols-[250px_minmax(0,1fr)]", className)}>
+    <article className={cx("relative overflow-hidden rounded-[20px] bg-white text-ink shadow-[0_14px_36px_rgba(20,19,15,0.1)] @md:grid lg:grid @md:grid-cols-[minmax(128px,min(35.3%,268px))_minmax(0,1fr)] lg:grid-cols-[minmax(128px,min(35.3%,268px))_minmax(0,1fr)]", className)}>
       {/* the column (a header on a phone) */}
-      <aside className="flex flex-col gap-4 px-6 py-6 @xl:px-6"
+      <aside className="flex flex-col gap-4 px-6 py-6 @md:gap-[clamp(14px,3.16cqw,24px)] lg:gap-[clamp(14px,3.16cqw,24px)] @md:px-[clamp(14px,3.42cqw,26px)] lg:px-[clamp(14px,3.42cqw,26px)] @md:py-[clamp(18px,3.95cqw,30px)] lg:py-[clamp(18px,3.95cqw,30px)]"
         style={{ background: panel, color: on, borderRight: look.template === "classic" ? `4px solid ${look.colour}` : look.template === "clean" ? `1px solid ${rule}` : undefined }}>
         <div>
           {picture
              
-            ? <img src={picture} alt="" className="h-11 w-11 rounded-full bg-white object-cover" />
-            : <span className="grid h-11 w-11 place-items-center rounded-full text-base font-bold"
+            ? <img src={picture} alt="" className="h-11 w-11 rounded-full bg-white object-cover @md:h-[clamp(34px,6.05cqw,46px)] lg:h-[clamp(34px,6.05cqw,46px)] @md:w-[clamp(34px,6.05cqw,46px)] lg:w-[clamp(34px,6.05cqw,46px)]" />
+            : <span className="grid h-11 w-11 place-items-center rounded-full text-base font-bold @md:h-[clamp(34px,6.05cqw,46px)] lg:h-[clamp(34px,6.05cqw,46px)] @md:w-[clamp(34px,6.05cqw,46px)] lg:w-[clamp(34px,6.05cqw,46px)] @md:text-[clamp(14px,2.5cqw,19px)] lg:text-[clamp(14px,2.5cqw,19px)]"
                 style={{ ...display, background: look.template === "bold" ? "#FFFFFF" : look.colour, color: look.template === "bold" ? look.colour : readableOn(look.colour) }}>
                 {(owner.name || "?").slice(0, 1).toUpperCase()}
               </span>}
-          <p className="mt-3 truncate text-[17px] font-bold leading-tight tracking-tight" style={display}>{owner.name}</p>
-          {owner.tagline && <p className="truncate text-[11px]" style={{ color: soft }}>{owner.tagline}</p>}
+          <p className="mt-3 truncate text-[17px] font-bold leading-tight tracking-tight @md:text-[clamp(14px,2.63cqw,20px)] lg:text-[clamp(14px,2.63cqw,20px)]" style={display}>{owner.name}</p>
+          {owner.tagline && <p className="mt-[3px] truncate text-[11px] @md:text-[clamp(10px,1.58cqw,12px)] lg:text-[clamp(10px,1.58cqw,12px)]" style={{ color: soft }}>{owner.tagline}</p>}
         </div>
 
-        <div className="border-t pt-4" style={{ borderColor: rule }}>
-          <div className="flex items-baseline justify-between gap-3 @xl:block">
+        <div className="border-t pt-4 @md:pt-[clamp(14px,3.16cqw,24px)] lg:pt-[clamp(14px,3.16cqw,24px)]" style={{ borderColor: rule }}>
+          <div className="flex items-baseline justify-between gap-3 @md:block lg:block">
             <p className="text-[10px] font-semibold uppercase tracking-[0.08em]" style={{ color: soft }}>Invoice</p>
-            <p className="text-[15px] font-bold" style={display}>{inv.number}</p>
+            <p className="text-[15px] font-bold @md:mt-1 lg:mt-1 @md:text-[clamp(13px,2.37cqw,18px)] lg:text-[clamp(13px,2.37cqw,18px)]" style={display}>{inv.number}</p>
           </div>
           {/* phone only: the amount due sits in the header */}
-          <div className="mt-3 @xl:hidden">
-            <p className="text-[11px]" style={{ color: soft }}>Amount due</p>
+          <div className="mt-3 @md:hidden lg:hidden">
+            <p className="text-[11px]" style={{ color: label }}>Amount due</p>
             <p className="mt-0.5 text-[34px]">{amount}</p>
           </div>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] @xl:block @xl:space-y-3">
-            <p className="hidden @xl:block"><span className="block" style={{ color: soft }}>Sent</span><span className="block text-xs font-semibold">{niceDate(inv.issue_date)}</span></p>
-            {inv.due_date && <p><span className="hidden @xl:block" style={{ color: soft }}>Due</span><span className="text-xs font-semibold"><span className="@xl:hidden">Due </span>{niceDate(inv.due_date)}</span></p>}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] @md:block lg:block @md:mt-[clamp(14px,3.16cqw,24px)] lg:mt-[clamp(14px,3.16cqw,24px)] @md:space-y-[clamp(14px,3.16cqw,24px)] lg:space-y-[clamp(14px,3.16cqw,24px)]">
+            <p className="hidden @md:block lg:block"><span className="block text-[11px] font-medium @md:text-[clamp(9.5px,1.45cqw,11px)] lg:text-[clamp(9.5px,1.45cqw,11px)]" style={{ color: label }}>Sent</span><span className="mt-0.5 block text-xs font-semibold @md:text-[clamp(11px,1.84cqw,14px)] lg:text-[clamp(11px,1.84cqw,14px)]">{niceDate(inv.issue_date)}</span></p>
+            {inv.due_date && <p><span className="hidden text-[11px] font-medium @md:block lg:block @md:text-[clamp(9.5px,1.45cqw,11px)] lg:text-[clamp(9.5px,1.45cqw,11px)]" style={{ color: label }}>Due</span><span className="text-xs font-semibold @md:mt-0.5 lg:mt-0.5 @md:block lg:block @md:text-[clamp(11px,1.84cqw,14px)] lg:text-[clamp(11px,1.84cqw,14px)]"><span className="@md:hidden lg:hidden">Due </span>{niceDate(inv.due_date)}</span></p>}
           </div>
-          {badge && <div className="mt-3">{badge}</div>}
+          {badge && <div className="mt-3 @md:mt-[clamp(14px,3.16cqw,24px)] lg:mt-[clamp(14px,3.16cqw,24px)] [&>span]:!mt-0 [&>span]:!bg-[var(--pill-bg)] [&>span]:!text-[var(--pill-fg)]" style={pillVars}>{badge}</div>}
         </div>
 
         {/* computer only: how to pay sits in the column */}
-        <div className="hidden border-t pt-4 @xl:block" style={{ borderColor: rule }}>
+        <div className="hidden border-t pt-4 @md:block lg:block @md:pt-[clamp(14px,3.16cqw,24px)] lg:pt-[clamp(14px,3.16cqw,24px)]" style={{ borderColor: rule }}>
           {part("pay", (
             <div>
-              <p className="text-[11px] font-semibold" style={{ color: soft }}>{payTitle}</p>
+              <p className="text-[11px] font-semibold @md:text-[clamp(9.5px,1.45cqw,11px)] lg:text-[clamp(9.5px,1.45cqw,11px)]" style={{ color: soft }}>{payTitle}</p>
               {payRows}
             </div>
           ))}
         </div>
       </aside>
 
-      <div className="min-w-0 space-y-4 px-6 py-6 @xl:px-7">
+      <div className="min-w-0 space-y-4 px-6 py-6 @md:space-y-0 lg:space-y-0 @md:flex lg:flex @md:flex-col lg:flex-col @md:gap-[clamp(12px,2.9cqw,22px)] lg:gap-[clamp(12px,2.9cqw,22px)] @md:px-[clamp(14px,4.2cqw,32px)] lg:px-[clamp(14px,4.2cqw,32px)] @md:pt-[clamp(18px,3.95cqw,30px)] lg:pt-[clamp(18px,3.95cqw,30px)] @md:pb-[clamp(16px,3.42cqw,26px)] lg:pb-[clamp(16px,3.42cqw,26px)]">
         {part("who", (
-          <div className="flex flex-wrap items-start gap-3">
+          <div className="flex flex-wrap items-start gap-3 @md:flex-nowrap lg:flex-nowrap">
             <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-semibold text-muted">Billed to</p>
+              <p className="text-[10px] font-semibold text-muted @md:text-[clamp(9.5px,1.45cqw,11px)] lg:text-[clamp(9.5px,1.45cqw,11px)] @md:font-medium lg:font-medium">Billed to</p>
               {client
-                ? <><p className="mt-0.5 truncate text-sm font-semibold" style={display}>{client.name}</p>
-                    {(client.email || client.phone) && <p className="truncate text-[11px] text-muted">{client.email || client.phone}</p>}</>
+                ? <><p className="mt-0.5 truncate text-sm font-semibold @md:text-[clamp(12px,2.1cqw,16px)] lg:text-[clamp(12px,2.1cqw,16px)]" style={display}>{client.name}</p>
+                    {(client.email || client.phone) && <p className="truncate text-[11px] text-muted @md:text-[clamp(10px,1.58cqw,12px)] lg:text-[clamp(10px,1.58cqw,12px)]">{client.email || client.phone}</p>}</>
                 : <p className="mt-0.5 text-sm font-semibold text-muted">{editing ? "Pick who it is for" : "—"}</p>}
             </div>
-            <div className="hidden text-right @xl:block">
-              <p className="text-[10px] font-semibold text-muted">{left > 0 && paid > 0 ? "Left to pay" : "Amount due"}</p>
-              <p className="mt-0.5 text-[28px]">{amount}</p>
+            <div className="hidden text-right @md:block lg:block @md:shrink-0 lg:shrink-0">
+              <p className="text-[10px] font-semibold text-muted @md:text-[clamp(9.5px,1.45cqw,11px)] lg:text-[clamp(9.5px,1.45cqw,11px)] @md:font-medium lg:font-medium">{left > 0 && paid > 0 ? "Left to pay" : "Amount due"}</p>
+              <p className="mt-0.5 text-[28px] @md:text-[clamp(20px,4.47cqw,34px)] lg:text-[clamp(20px,4.47cqw,34px)] @md:leading-[1.12] lg:leading-[1.12]">{amount}</p>
             </div>
-            <div className="text-right @xl:hidden">
+            <div className="text-right @md:hidden lg:hidden">
               <p className="text-[11px] text-muted">Sent</p>
               <p className="text-xs font-semibold">{niceDate(inv.issue_date)}</p>
             </div>
@@ -128,14 +134,14 @@ export function InvoicePaperSide({
 
         {part("what", (
           <div>
-            <div className="grid grid-cols-[minmax(0,1fr)_26px_70px] @xl:grid-cols-[minmax(0,1fr)_40px_90px] gap-2 border-b border-line pb-2 text-[10px] font-semibold text-muted">
+            <div className="grid grid-cols-[minmax(0,1fr)_26px_70px] gap-2 border-b border-line pb-2 text-[10px] font-semibold text-muted @md:grid-cols-[minmax(0,1fr)_clamp(26px,5.3cqw,40px)_clamp(56px,10.5cqw,80px)] lg:grid-cols-[minmax(0,1fr)_clamp(26px,5.3cqw,40px)_clamp(56px,10.5cqw,80px)] @md:gap-[clamp(6px,1.58cqw,12px)] lg:gap-[clamp(6px,1.58cqw,12px)] @md:text-[clamp(9.5px,1.45cqw,11px)] lg:text-[clamp(9.5px,1.45cqw,11px)]">
               <span>What you did</span><span className="text-right">Qty</span><span className="text-right">Amount</span>
             </div>
             {lines.length === 0 ? (
               <p className="py-3 text-xs text-muted">{editing ? "Add what you did in step 2." : "No lines yet."}</p>
             ) : lines.map((i) => (
-              <div key={i.id} className="print-keep grid grid-cols-[minmax(0,1fr)_26px_70px] @xl:grid-cols-[minmax(0,1fr)_40px_90px] items-baseline gap-2 border-b border-subtle py-2.5 text-xs last:border-0">
-                <span className="min-w-0 break-words">{i.title || "Untitled"}<span className="block text-[10px] text-muted @xl:hidden">{i.qty} × {m(i.price)}</span></span>
+              <div key={i.id} className="print-keep grid grid-cols-[minmax(0,1fr)_26px_70px] items-baseline gap-2 border-b border-line py-2.5 text-xs @md:grid-cols-[minmax(0,1fr)_clamp(26px,5.3cqw,40px)_clamp(56px,10.5cqw,80px)] lg:grid-cols-[minmax(0,1fr)_clamp(26px,5.3cqw,40px)_clamp(56px,10.5cqw,80px)] @md:items-center lg:items-center @md:gap-[clamp(6px,1.58cqw,12px)] lg:gap-[clamp(6px,1.58cqw,12px)] @md:py-[clamp(7px,1.45cqw,11px)] lg:py-[clamp(7px,1.45cqw,11px)] @md:text-[clamp(11px,1.71cqw,13px)] lg:text-[clamp(11px,1.71cqw,13px)]">
+                <span className="min-w-0 break-words">{i.title || "Untitled"}<span className="block text-[10px] text-muted @md:hidden lg:hidden">{i.qty} × {m(i.price)}</span></span>
                 <span className="text-right">{i.qty}</span>
                 <span className="text-right font-semibold">{m(i.qty * i.price)}</span>
               </div>
@@ -143,22 +149,22 @@ export function InvoicePaperSide({
           </div>
         ))}
 
-        <div className="print-keep ml-auto w-full space-y-2.5 text-[13px] @xl:max-w-[300px]">
+        <div className="print-keep mt-1 flex w-full flex-col items-end gap-2 @md:mt-0 lg:mt-0 @md:gap-2 lg:gap-2">
           <Row label="Subtotal" value={m(t.subtotal)} />
           {t.discount > 0 && <Row label="Discount" value={`-${m(t.discount)}`} />}
           {t.tax > 0 && <Row label={`Tax (${inv.tax_percent}%)`} value={m(t.tax)} />}
-          <div className="flex items-baseline justify-between gap-4 pt-1">
+          <div className="flex items-center gap-4">
             <span className="text-[13px] font-semibold">{totalLabel}</span>
-            <span className="text-[24px] font-bold leading-none tracking-tight" style={display}>{m(t.total)}</span>
+            <span className="text-[22px] font-bold leading-none tracking-tight @md:text-[clamp(17px,2.9cqw,22px)] lg:text-[clamp(17px,2.9cqw,22px)]" style={display}>{m(t.total)}</span>
           </div>
           {t.deposit > 0 && t.deposit < t.total && paid < t.deposit && <Row label={`Deposit to pay now (${inv.deposit_percent}%)`} value={m(t.deposit)} strong />}
           {paid > 0 && inv.status !== "paid" && <><Row label="Paid so far" value={m(paid)} /><Row label="Left to pay" value={m(left)} strong /></>}
         </div>
 
-        {inv.note && <p className="whitespace-pre-line text-[11px] leading-relaxed text-muted">{inv.note}</p>}
+        {inv.note && <p className="whitespace-pre-line text-xs leading-[18px] text-muted">{inv.note}</p>}
 
         {/* phone only: how to pay sits under the bill, in a tinted box */}
-        <div className="@xl:hidden">
+        <div className="@md:hidden lg:hidden">
           {part("pay", (
             <div className="print-keep rounded-xl px-4 py-3" style={{ background: `${look.colour}14` }}>
               <p className="text-[10px] font-semibold" style={{ color: look.colour }}>{payTitle}</p>
@@ -172,7 +178,7 @@ export function InvoicePaperSide({
                         <span className="block text-[11px] text-muted">{p.label || PAY_KINDS.find((k) => k.value === p.kind)?.label}</span>
                         <span className="block break-words text-xs font-semibold">{p.details}</span>
                       </span>
-                      {copyable && p.details && <CopyButton text={p.details} label="Copy" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-ink hover:bg-subtle print:hidden" />}
+                      {copyable && p.details && <CopyButton text={p.details} label="Copy" className="hit inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-ink hover:bg-subtle print:hidden" />}
                     </li>
                   ))}
                 </ul>
@@ -194,9 +200,9 @@ export function InvoicePaperSide({
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className="flex items-baseline justify-between gap-4">
+    <div className="flex items-baseline gap-6 text-xs">
       <span className={strong ? "font-semibold" : "text-muted"}>{label}</span>
-      <span className={strong ? "font-semibold" : ""}>{value}</span>
+      <span className="font-semibold">{value}</span>
     </div>
   );
 }
