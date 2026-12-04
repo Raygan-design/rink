@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { FONTS } from "@/lib/font-stacks";
 import {
-  money, niceDate, PAY_KINDS, totals, type InvoiceItem, type InvoiceLook, type InvoiceStatus, type PayMethod,
+  amountScale, money, niceDate, PAY_KINDS, totals, type InvoiceItem, type InvoiceLook, type InvoiceStatus, type PayMethod,
 } from "@/lib/invoices";
 import type { Currency } from "@/lib/currency";
 import { cx, readableOn } from "@/lib/utils";
@@ -55,6 +55,13 @@ export function InvoicePaper({
   const left = Math.max(0, t.total - paid);
   const lines = inv.items.filter((i) => i.title.trim() || i.price > 0);
   const editing = Boolean(onPick);
+  // when a price or amount is very long the Price column would squeeze the words, so the price moves under them instead
+  const longMoney = lines.some((i) => m(i.price).length > 11 || m(i.qty * i.price).length > 11);
+  const cols = longMoney
+    ? "grid-cols-[minmax(0,1fr)_minmax(26px,auto)_auto]"
+    : "grid-cols-[minmax(0,1fr)_minmax(26px,auto)_minmax(62px,auto)_minmax(70px,auto)] sm:grid-cols-[minmax(0,1fr)_minmax(40px,auto)_minmax(76px,auto)_minmax(84px,auto)]";
+  const totalText = m(t.total);
+  const totalSize = ["text-[28px]", "text-[22px]", "text-[17px]"][amountScale(totalText)];
   // in the editor, a click on a name, line, amount or way to pay goes to its own box (the editor finds it by this name)
   const tg = (t: string) => (editing ? t : undefined);
 
@@ -79,12 +86,12 @@ export function InvoicePaper({
               {(owner.name || "?").slice(0, 1).toUpperCase()}
             </span>}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[17px] font-bold leading-tight tracking-tight" style={display}>{owner.name}</p>
-          {owner.tagline && <p className="truncate text-[11px] opacity-80">{owner.tagline}</p>}
+          <p className="line-clamp-2 break-words text-[17px] font-bold leading-tight tracking-tight" style={display}>{owner.name}</p>
+          {owner.tagline && <p className="line-clamp-2 break-words text-[11px] opacity-80">{owner.tagline}</p>}
         </div>
-        <div className="shrink-0 text-right">
+        <div className="max-w-[55%] shrink-0 text-right">
           <p className="text-[10px] font-semibold uppercase tracking-[0.08em] opacity-80">Invoice</p>
-          <p className="text-[15px] font-bold" style={{ ...display, color: accent }}>{inv.number}</p>
+          <p className="break-all text-[15px] font-bold" style={{ ...display, color: accent }}>{inv.number}</p>
           {badge}
         </div>
       </header>
@@ -95,8 +102,8 @@ export function InvoicePaper({
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-semibold text-muted">Billed to</p>
               {client
-                ? <><p data-target={tg("client")} className="mt-0.5 truncate text-sm font-semibold">{client.name}</p>
-                    {(client.email || client.phone) && <p data-target={tg("client")} className="truncate text-[11px] text-muted">{client.email || client.phone}</p>}</>
+                ? <><p data-target={tg("client")} className="mt-0.5 line-clamp-2 break-words text-sm font-semibold">{client.name}</p>
+                    {(client.email || client.phone) && <p data-target={tg("client")} className="break-all text-[11px] text-muted">{client.email || client.phone}</p>}</>
                 : <p className="mt-0.5 text-sm font-semibold text-muted">{editing ? "Pick who it is for" : "—"}</p>}
             </div>
             <div className="text-right">
@@ -107,18 +114,18 @@ export function InvoicePaper({
         ))}
 
         {part("what", (
-          <div>
-            <div className="grid grid-cols-[minmax(0,1fr)_26px_62px_70px] sm:grid-cols-[minmax(0,1fr)_40px_76px_84px] gap-2 border-b border-line pb-2 text-[10px] font-semibold text-muted">
-              <span>What you did</span><span className="text-right">Qty</span><span className="text-right">Price</span><span className="text-right">Amount</span>
+          <div className={cx("grid gap-x-2", cols)}>
+            <div className="col-span-full grid grid-cols-subgrid border-b border-line pb-2 text-[10px] font-semibold text-muted">
+              <span>What you did</span><span className="text-right">Qty</span>{!longMoney && <span className="text-right">Price</span>}<span className="text-right">Amount</span>
             </div>
             {lines.length === 0 ? (
-              <p className="py-3 text-xs text-muted">{editing ? "Add what you did in step 2." : "No lines yet."}</p>
+              <p className="col-span-full py-3 text-xs text-muted">{editing ? "Add what you did in step 2." : "No lines yet."}</p>
             ) : lines.map((i) => (
-              <div key={i.id} className="print-keep grid grid-cols-[minmax(0,1fr)_26px_62px_70px] sm:grid-cols-[minmax(0,1fr)_40px_76px_84px] items-baseline gap-2 border-b border-subtle py-2 text-xs last:border-0">
-                <span data-target={tg(`line:${i.id}:title`)} className="min-w-0 break-words">{i.title || "Untitled"}</span>
-                <span data-target={tg(`line:${i.id}:qty`)} className="text-right">{i.qty}</span>
-                <span data-target={tg(`line:${i.id}:price`)} className="text-right">{m(i.price)}</span>
-                <span data-target={tg(`line:${i.id}:price`)} className="text-right font-semibold">{m(i.qty * i.price)}</span>
+              <div key={i.id} className="print-keep col-span-full grid grid-cols-subgrid items-baseline border-b border-subtle py-2 text-xs last:border-0">
+                <span data-target={tg(`line:${i.id}:title`)} className="min-w-0 [overflow-wrap:anywhere]">{i.title || "Untitled"}{longMoney && <span data-target={tg(`line:${i.id}:price`)} className="block text-[10px] text-muted">{m(i.price)} each</span>}</span>
+                <span data-target={tg(`line:${i.id}:qty`)} className="whitespace-nowrap text-right">{i.qty}</span>
+                {!longMoney && <span data-target={tg(`line:${i.id}:price`)} className="whitespace-nowrap text-right">{m(i.price)}</span>}
+                <span data-target={tg(`line:${i.id}:price`)} className="whitespace-nowrap text-right font-semibold">{m(i.qty * i.price)}</span>
               </div>
             ))}
           </div>
@@ -132,8 +139,8 @@ export function InvoicePaper({
             {t.tax > 0 && <Row label={`Tax (${inv.tax_percent}%)`} value={m(t.tax)} />}
           </div>
           <div className="flex items-center justify-between gap-4 border-t border-line px-4 py-3.5">
-            <span className="text-[13px] font-semibold">{totalLabel}</span>
-            <span className="text-[28px] font-bold leading-none tracking-tight" style={display}>{m(t.total)}</span>
+            <span className="shrink-0 text-[13px] font-semibold">{totalLabel}</span>
+            <span className={cx("min-w-0 font-bold leading-none tracking-tight [overflow-wrap:anywhere]", totalSize)} style={display}>{totalText}</span>
           </div>
           {((t.deposit > 0 && t.deposit < t.total && paid < t.deposit) || (paid > 0 && inv.status !== "paid")) && (
             <div className="space-y-2.5 border-t border-line px-4 py-3.5">
@@ -155,7 +162,7 @@ export function InvoicePaper({
                     {/* the invoice: name on the left, number on the right (Figma F3); the client's copy: stacked, with Copy */}
                     <span className={cx("min-w-0 flex-1", !copyable && "flex flex-wrap items-baseline justify-between gap-x-3")}>
                       <span className="block text-[11px] text-muted">{p.label || PAY_KINDS.find((k) => k.value === p.kind)?.label}</span>
-                      <span className="block break-words text-xs font-semibold">{p.details}</span>
+                      <span className="block whitespace-pre-line text-xs font-semibold [overflow-wrap:anywhere]">{p.details}</span>
                     </span>
                     {copyable && p.details && <CopyButton text={p.details} label="Copy" className="hit inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-app px-2.5 py-1.5 text-ink hover:bg-subtle print:hidden" />}
                   </li>
@@ -165,7 +172,7 @@ export function InvoicePaper({
           </div>
         ))}
 
-        {inv.note && part("pay", <p data-target={tg("note")} className="whitespace-pre-line text-[11px] leading-relaxed text-muted">{inv.note}</p>)}
+        {inv.note && part("pay", <p data-target={tg("note")} className="whitespace-pre-line text-[11px] leading-relaxed text-muted [overflow-wrap:anywhere]">{inv.note}</p>)}
         {footer ?? <p className="pt-1 text-center text-[10px] text-muted">Made with Rink</p>}
       </div>
 
@@ -179,8 +186,8 @@ export function InvoicePaper({
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-4">
-      <span className={strong ? "font-semibold" : "text-muted"}>{label}</span>
-      <span className={strong ? "font-semibold" : ""}>{value}</span>
+      <span className={cx("min-w-0", strong ? "font-semibold" : "text-muted")}>{label}</span>
+      <span className={cx("shrink-0 whitespace-nowrap text-right", strong && "font-semibold")}>{value}</span>
     </div>
   );
 }

@@ -290,6 +290,58 @@ export function slugFor(username: string, number: string) {
 
 export const newId = () => Math.random().toString(36).slice(2, 10);
 
+// ───────────────────────── limits (one place, so the boxes, the screen and the server agree)
+/**
+ * What one invoice can hold. The screen stops people at these and says so; the server cuts at them as a last guard.
+ * `total` is under a billion because the database keeps a payment as at most 9,999,999,999.99, so a bigger invoice could never be marked paid.
+ */
+export const INVOICE_LIMITS = {
+  /** lines a person can add (about two A4 pages) */
+  items: 40,
+  /** lines the server will still read, so an invoice made before the limit is never cut */
+  itemsRead: 60,
+  title: 120,
+  number: 30,
+  note: 500,
+  payMethods: 12,
+  payLabel: 60,
+  payDetails: 160,
+  qty: 1_000_000,
+  /** the biggest an invoice (before tax) can be */
+  total: 999_999_999.99,
+} as const;
+
+/**
+ * How big a big amount may be drawn: 0 = normal, 1 = long (GH₵12,345,678), 2 = very long (GH₵1,000,000,000.50).
+ * The invoice uses it to pick a smaller type size so a long amount never runs out of its box.
+ */
+export const amountScale = (text: string): 0 | 1 | 2 => (text.length > 14 ? 2 : text.length > 10 ? 1 : 0);
+
+/** True when the lines add up to more than one invoice can hold. */
+export function overTotalLimit(items: Pick<InvoiceItem, "qty" | "price">[]) {
+  return items.reduce((s, i) => s + round2(i.qty) * round2(i.price), 0) > INVOICE_LIMITS.total;
+}
+
+/**
+ * Cleans what someone types into a number box: digits and one decimal point, at most two decimals.
+ * "1.2.3" becomes "1.23", "12abc" becomes "12", "-5" becomes "5", ".5" becomes "0.5".
+ */
+export function cleanNumberText(v: string, decimals = 2): string {
+  let out = "";
+  let dot = false;
+  let after = 0;
+  for (const ch of v) {
+    if (ch >= "0" && ch <= "9") {
+      if (dot) { if (after >= decimals) continue; after++; }
+      out += ch;
+    } else if (ch === "." && !dot && decimals > 0) {
+      dot = true;
+      out += out === "" ? "0." : ".";
+    }
+  }
+  return out;
+}
+
 // ───────────────────────── cleaning what comes in
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const num = (v: unknown, max = 1e9) => {
@@ -300,19 +352,19 @@ const str = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
 
 export function cleanItems(raw: unknown): InvoiceItem[] {
   if (!Array.isArray(raw)) return [];
-  return raw.slice(0, 60).map((r) => {
+  return raw.slice(0, INVOICE_LIMITS.itemsRead).map((r) => {
     const o = (r ?? {}) as Record<string, unknown>;
-    return { id: str(o.id, 20) || newId(), title: str(o.title, 120), qty: num(o.qty, 1e6), price: num(o.price) };
+    return { id: str(o.id, 20) || newId(), title: str(o.title, INVOICE_LIMITS.title), qty: num(o.qty, INVOICE_LIMITS.qty), price: num(o.price, INVOICE_LIMITS.total) };
   });
 }
 
 export function cleanPay(raw: unknown): PayMethod[] {
   if (!Array.isArray(raw)) return [];
   const kinds = PAY_KINDS.map((k) => k.value);
-  return raw.slice(0, 12).map((r) => {
+  return raw.slice(0, INVOICE_LIMITS.payMethods).map((r) => {
     const o = (r ?? {}) as Record<string, unknown>;
     const kind = kinds.includes(o.kind as PayKind) ? (o.kind as PayKind) : "other";
-    return { id: str(o.id, 20) || newId(), kind, label: str(o.label, 60), details: str(o.details, 160) };
+    return { id: str(o.id, 20) || newId(), kind, label: str(o.label, INVOICE_LIMITS.payLabel), details: str(o.details, INVOICE_LIMITS.payDetails) };
   }).filter((m) => m.label || m.details);
 }
 

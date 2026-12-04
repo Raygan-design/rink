@@ -164,7 +164,7 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, e
                   <span className="mt-0.5 block truncate text-xs text-muted">{r.number} · {r.what}</span>
                 </span>
               </div>
-              <p className="pointer-events-none text-right font-display text-[15px] font-bold lg:text-left">{r.amount}</p>
+              <p className="pointer-events-none whitespace-nowrap text-right font-display text-[15px] font-bold lg:text-left">{r.amount}</p>
               <span className={cx("pointer-events-none hidden text-xs lg:block", r.status === "overdue" ? "font-semibold text-danger" : "text-muted")}>{r.due}</span>
               <span className="pointer-events-none flex items-center gap-2">
                 <StatusPill status={r.status} />
@@ -206,7 +206,7 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, e
             onClose={() => setAsking(false)} onDone={stopSelecting} />
         )}
         {shown.length > 0 && (
-          <p className="flex h-11 items-center rounded-b-[20px] border-t border-line bg-app px-[18px] text-xs text-muted">
+          <p className="flex min-h-11 items-center rounded-b-[20px] border-t border-line bg-app px-[18px] py-2 text-xs text-muted">
             {shown.length === 1 ? "1 invoice" : `${shown.length} invoices`} · {money(currency, collected)} collected, {money(currency, out)} still out
           </p>
         )}

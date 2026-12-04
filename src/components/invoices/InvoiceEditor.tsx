@@ -12,10 +12,11 @@ import { InvoiceSwitcher, type SwitchItem } from "@/components/invoices/InvoiceS
 import { SendSheet, Toggle } from "@/components/invoices/SendSheet";
 import { BottomSheet, type Snap } from "@/components/BottomSheet";
 import { StatusPill } from "@/components/invoices/StatusPill";
+import { GrowBox, NumField } from "@/components/invoices/fields";
 import { CURRENCIES, CURRENCY_LIST, type Currency } from "@/lib/currency";
 import { FONTS } from "@/lib/font-stacks";
 import {
-  addDays, daysBetween, DUE_CHOICES, dueText, LOOK_COLOURS, LOOK_FONTS, money, newId, niceDate, LAYOUTS, PAY_KINDS, payFor, round2, shownStatus, TEMPLATES, totals,
+  addDays, daysBetween, DUE_CHOICES, dueText, LOOK_COLOURS, LOOK_FONTS, money, newId, niceDate, INVOICE_LIMITS, LAYOUTS, overTotalLimit, PAY_KINDS, payFor, round2, shownStatus, TEMPLATES, totals,
   type Billing, type InvoiceItem, type InvoiceLook, type InvoiceRow, type InvoiceStatus, type PayKind, type PayMethod,
 } from "@/lib/invoices";
 import { cx } from "@/lib/utils";
@@ -37,6 +38,7 @@ const STEPS: { n: Step; label: string; hint: string }[] = [
 ];
 const NEXT_LABEL: Record<Step, string> = { 1: "Next: what you did", 2: "Next: how to pay", 3: "Next: how it looks", 4: "Send it" };
 const PART_STEP: Record<PaperPart, Step> = { who: 1, what: 2, pay: 3 };
+const fmtWhole = (n: number) => Math.floor(n).toLocaleString("en-US");
 
 /** Draws the eye to a box for a moment (the orange glow is `.field-flash` in globals.css). */
 function flashField(el: HTMLElement) {
@@ -235,10 +237,14 @@ export function InvoiceEditor({
   const payOn = payFor(inv, pay);
   const paid = (initial.payments ?? []).reduce((s, p) => s + p.amount, 0);
 
+  // rough A4 page count: about 14 lines fit on page one (the header and the pay box take the rest), about 24 on each page after
+  const lineCount = inv.items.filter((i) => i.title.trim() || i.price > 0).length;
+  const pages = lineCount <= 14 ? 1 : 1 + Math.ceil((lineCount - 14) / 24);
   const warnings = [
     !client && "Pick who it is for (step 1).",
     !inv.items.some((i) => i.title.trim() && i.price > 0) && "Add what you did and a price (step 2).",
     payOn.length === 0 && "Switch on at least one way to pay (step 3).",
+    pages > 1 && `On paper this will be about ${pages} pages. That is fine, the lines just carry on to the next page.`,
   ].filter(Boolean) as string[];
 
   const goNext = () => {
@@ -489,7 +495,7 @@ function WhoStep({ inv, patch, clients, client, onClientAdded, onPick, demo, foc
           <div>
             <label className="flex items-center gap-2 rounded-[11px] border border-ink bg-surface px-3 py-2.5">
               <Search size={15} className="text-muted" />
-              <input autoFocus data-field="client" value={q} onChange={(e) => { setQ(e.target.value); setAdding(false); }} placeholder="Type a name"
+              <input autoFocus data-field="client" maxLength={80} value={q} onChange={(e) => { setQ(e.target.value); setAdding(false); }} placeholder="Type a name"
                 className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted/70" aria-label="Who is this for?" />
               {client && <button type="button" aria-label="Keep the current client" onClick={() => setPicking(false)} className="text-muted hover:text-ink"><X size={15} /></button>}
             </label>
@@ -515,8 +521,8 @@ function WhoStep({ inv, patch, clients, client, onClientAdded, onPick, demo, foc
               {adding && (
                 <div className="space-y-2 border-t border-subtle p-2">
                   <p className="text-xs font-semibold">New client: {q.trim()}</p>
-                  <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email (optional)" type="email" className={input} />
-                  <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="WhatsApp number with country code (optional)" inputMode="tel" className={input} />
+                  <input value={email} maxLength={120} onChange={(e) => setEmail(e.target.value)} placeholder="Email (optional)" type="email" className={input} />
+                  <input value={phone} maxLength={40} onChange={(e) => setPhone(e.target.value)} placeholder="WhatsApp number with country code (optional)" inputMode="tel" className={input} />
                   {err && <p className="text-xs font-medium text-danger">{err}</p>}
                   <button type="button" disabled={busy} onClick={save} className="inline-flex items-center gap-1.5 rounded-[10px] bg-ink px-3 py-2 text-xs font-semibold text-white disabled:opacity-60">
                     {busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Save client
@@ -531,7 +537,7 @@ function WhoStep({ inv, patch, clients, client, onClientAdded, onPick, demo, foc
 
       <div className="grid grid-cols-2 gap-2.5">
         <label className="block"><span className={label}>Invoice number</span>
-          <input value={inv.number} onChange={(e) => patch({ number: e.target.value })} className={cx(input, "font-semibold")} /></label>
+          <input value={inv.number} maxLength={INVOICE_LIMITS.number} onChange={(e) => patch({ number: e.target.value })} className={cx(input, "font-semibold")} /></label>
         <label className="block"><span className={label}>Currency</span>
           <select value={inv.currency} onChange={(e) => patch({ currency: e.target.value as Currency }, 0)} className={input}>
             {CURRENCY_LIST.map((c) => <option key={c} value={c}>{CURRENCIES[c].symbol} {CURRENCIES[c].label.split(" ").pop()}</option>)}
@@ -559,7 +565,18 @@ function WhatStep({ inv, patch, total, deposit }: { inv: Edit; patch: (p: Partia
   const [taxOn, setTaxOn] = useState(inv.tax_percent > 0);
   const sym = CURRENCIES[inv.currency].symbol;
   const setItems = (items: InvoiceItem[], ms?: number) => patch({ items }, ms);
-  const edit = (id: string, p: Partial<InvoiceItem>) => setItems(inv.items.map((i) => (i.id === id ? { ...i, ...p } : i)));
+  // a change that would take the invoice over what it can hold is refused, with a word about it
+  const [tooBig, setTooBig] = useState(false);
+  useEffect(() => { if (!tooBig) return; const t = window.setTimeout(() => setTooBig(false), 6000); return () => window.clearTimeout(t); }, [tooBig]);
+  const edit = (id: string, p: Partial<InvoiceItem>): boolean => {
+    const next = inv.items.map((i) => (i.id === id ? { ...i, ...p } : i));
+    if (overTotalLimit(next)) { setTooBig(true); return false; }
+    setTooBig(false);
+    setItems(next);
+    return true;
+  };
+  const atCap = inv.items.length >= INVOICE_LIMITS.items;
+  const subtotal = totals(inv).subtotal;
   const move = (i: number, d: -1 | 1) => {
     const j = i + d;
     if (j < 0 || j >= inv.items.length) return;
@@ -567,10 +584,10 @@ function WhatStep({ inv, patch, total, deposit }: { inv: Edit; patch: (p: Partia
     [next[i], next[j]] = [next[j], next[i]];
     setItems(next, 0);
   };
-  const numIn = (v: string) => v.replace(/[^\d.]/g, "");
   // a copy of a line sits right under it, with the same words and price, ready to change
   const [added, setAdded] = useState<string | null>(null);
   const duplicate = (i: number) => {
+    if (atCap) return;
     const copy = { ...inv.items[i], id: newId() };
     const next = [...inv.items];
     next.splice(i + 1, 0, copy);
@@ -595,48 +612,55 @@ function WhatStep({ inv, patch, total, deposit }: { inv: Edit; patch: (p: Partia
             <div className="flex items-center gap-1.5">
               <span className="min-w-0 flex-1">
                 <span className="mb-1 block text-xs font-medium text-muted">Line {i + 1}</span>
-                <input data-field={`line:${it.id}:title`} value={it.title} onChange={(e) => edit(it.id, { title: e.target.value })} placeholder="What did you do?" aria-label="What you did"
+                <GrowBox dataField={`line:${it.id}:title`} value={it.title} onChange={(v) => edit(it.id, { title: v })} placeholder="What did you do?" ariaLabel="What you did"
+                  maxLength={INVOICE_LIMITS.title} onEnter={() => document.querySelector<HTMLElement>(`[data-field="line:${it.id}:qty"]`)?.focus()}
                   className={cx(field, "w-full font-semibold placeholder:font-normal")} />
               </span>
               <span className="flex shrink-0 self-end pb-1.5">
                 <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:opacity-25"><ArrowUp size={14} /></button>
                 <button type="button" aria-label="Move down" disabled={i === inv.items.length - 1} onClick={() => move(i, 1)} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:opacity-25"><ArrowDown size={14} /></button>
-                <button type="button" aria-label="Duplicate line" title="Duplicate" onClick={() => duplicate(i)} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink"><Copy size={14} /></button>
+                <button type="button" aria-label="Duplicate line" title={atCap ? `Up to ${INVOICE_LIMITS.items} lines` : "Duplicate"} disabled={atCap} onClick={() => duplicate(i)} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:opacity-25"><Copy size={14} /></button>
                 <button type="button" aria-label="Remove line" onClick={() => setItems(inv.items.filter((x) => x.id !== it.id), 0)} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-danger"><Trash2 size={14} /></button>
               </span>
             </div>
-            <div className="flex items-center gap-2">
-              <input data-field={`line:${it.id}:qty`} inputMode="decimal" value={it.qty || ""} onChange={(e) => edit(it.id, { qty: Number(numIn(e.target.value)) || 0 })} aria-label="How many" placeholder="1"
-                className={cx(field, "w-14 shrink-0 text-center")} />
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+              <NumField dataField={`line:${it.id}:qty`} value={it.qty} max={INVOICE_LIMITS.qty} onValue={(n) => edit(it.id, { qty: n })} ariaLabel="How many" placeholder="1"
+                onBlurValue={(n) => { if (n <= 0) edit(it.id, { qty: 1 }); }}
+                className={cx(field, "w-20 shrink-0 text-center")} />
               <span className="text-[13px] text-muted">×</span>
-              <span data-field={`line:${it.id}:price`} className="flex min-w-0 flex-1 items-center rounded-[11px] border border-line bg-surface px-3 py-2.5 text-[13px] focus-within:border-ink">
+              <span data-field={`line:${it.id}:price`} className="flex min-w-[120px] flex-1 items-center rounded-[11px] border border-line bg-surface px-3 py-2.5 text-[13px] focus-within:border-ink">
                 <span className="mr-1 text-muted">{sym}</span>
-                <input inputMode="decimal" value={it.price || ""} onChange={(e) => edit(it.id, { price: Number(numIn(e.target.value)) || 0 })} aria-label="Price" placeholder="0"
+                <NumField value={it.price} max={INVOICE_LIMITS.total} onValue={(n) => edit(it.id, { price: n })} ariaLabel="Price" placeholder="0"
                   className="min-w-0 flex-1 bg-transparent outline-none" />
               </span>
               <span className="text-[13px] text-muted">=</span>
-              <span className="shrink-0 font-display text-sm font-bold">{money(inv.currency, it.qty * it.price)}</span>
+              <span className="ml-auto min-w-0 break-all text-right font-display text-sm font-bold">{money(inv.currency, it.qty * it.price)}</span>
             </div>
           </li>
         ))}
       </ul>
-      <button type="button" onClick={() => setItems([...inv.items, { id: newId(), title: "", qty: 1, price: 0 }], 0)}
-        className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-line py-2.5 text-[13px] font-semibold hover:bg-app">
-        <Plus size={15} /> Add a line
-      </button>
+      {tooBig && <p role="alert" className="rounded-xl bg-[#FEE4E2] px-3 py-2.5 text-xs font-medium text-danger">One invoice can hold up to {fmtWhole(INVOICE_LIMITS.total)}. That number is too big, so it was not used.</p>}
+      {atCap ? (
+        <p className="rounded-xl bg-app px-3 py-3 text-center text-xs text-muted">An invoice can have up to {INVOICE_LIMITS.items} lines (about two pages). Make a second invoice for the rest.</p>
+      ) : (
+        <button type="button" onClick={() => setItems([...inv.items, { id: newId(), title: "", qty: 1, price: 0 }], 0)}
+          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-line py-2.5 text-[13px] font-semibold hover:bg-app">
+          <Plus size={15} /> Add a line{inv.items.length >= INVOICE_LIMITS.items - 10 && <span className="font-normal text-muted"> · {inv.items.length} of {INVOICE_LIMITS.items}</span>}
+        </button>
+      )}
 
       <div className="space-y-3 pt-1">
         <Switch title="Take something off" sub={discountOn ? "Discount, as an amount" : "Discount"} on={discountOn}
           onChange={(v) => { setDiscountOn(v); if (!v) patch({ discount: 0 }, 0); }}>
           {discountOn && <span className="flex items-center rounded-[11px] border border-line bg-surface px-3 py-2 text-[13px] focus-within:border-ink">
             <span className="mr-1 text-muted">{sym}</span>
-            <input inputMode="decimal" autoFocus value={inv.discount || ""} onChange={(e) => patch({ discount: Number(numIn(e.target.value)) || 0 })} aria-label="Discount" className="min-w-0 flex-1 bg-transparent outline-none" />
+            <NumField autoFocus value={inv.discount} max={subtotal} onValue={(n) => { if (n > subtotal) return false; patch({ discount: n }); }} ariaLabel="Discount" className="min-w-0 flex-1 bg-transparent outline-none" />
           </span>}
         </Switch>
         <Switch title="Add tax or VAT" sub="A percentage on top" on={taxOn}
           onChange={(v) => { setTaxOn(v); patch({ tax_percent: v ? 15 : 0 }, 0); }}>
           {taxOn && <span className="flex items-center rounded-[11px] border border-line bg-surface px-3 py-2 text-[13px] focus-within:border-ink">
-            <input inputMode="decimal" value={inv.tax_percent || ""} onChange={(e) => patch({ tax_percent: Math.min(100, Number(numIn(e.target.value)) || 0) })} aria-label="Tax percent" className="min-w-0 flex-1 bg-transparent outline-none" />
+            <NumField value={inv.tax_percent} max={100} onValue={(n) => { if (n > 100) return false; patch({ tax_percent: n }); }} ariaLabel="Tax percent" className="min-w-0 flex-1 bg-transparent outline-none" />
             <span className="ml-1 text-muted">%</span>
           </span>}
         </Switch>
@@ -651,7 +675,7 @@ function WhatStep({ inv, patch, total, deposit }: { inv: Edit; patch: (p: Partia
 
       <div className="flex items-center rounded-xl bg-ink px-3.5 py-3 text-white">
         <span className="text-[13px] font-semibold">Total</span>
-        <span className="ml-auto font-display text-[22px] font-bold">{money(inv.currency, total)}</span>
+        <span className="ml-auto min-w-0 break-all text-right font-display text-[22px] font-bold">{money(inv.currency, total)}</span>
       </div>
     </>
   );
@@ -675,7 +699,9 @@ function PayStep({ inv, patch, pay, setPay, focus }: { inv: Edit; patch: (p: Par
   // tapping a way to pay on the invoice opens its details
   useEffect(() => { if (focus?.key.startsWith("pay:")) setOpen(focus.key.slice(4)); }, [focus]);
 
+  const atPayCap = pay.length >= INVOICE_LIMITS.payMethods;
   const add = (kind: PayKind) => {
+    if (atPayCap) return;
     const k = PAY_KINDS.find((x) => x.value === kind)!;
     const m: PayMethod = { id: newId(), kind, label: kind === "other" ? "" : k.label, details: "" };
     setPay([...pay, m]);
@@ -708,8 +734,8 @@ function PayStep({ inv, patch, pay, setPay, focus }: { inv: Edit; patch: (p: Par
               </div>
               {open === m.id && (
                 <div className="mt-3 space-y-2">
-                  <input value={m.label} onChange={(e) => edit(m.id, { label: e.target.value })} placeholder="Name, e.g. MTN Mobile Money" aria-label="Name" className={input} />
-                  <input data-field={`pay:${m.id}`} value={m.details} onChange={(e) => edit(m.id, { details: e.target.value })} aria-label="Details"
+                  <input value={m.label} maxLength={INVOICE_LIMITS.payLabel} onChange={(e) => edit(m.id, { label: e.target.value })} placeholder="Name, e.g. MTN Mobile Money" aria-label="Name" className={input} />
+                  <GrowBox dataField={`pay:${m.id}`} value={m.details} onChange={(v) => edit(m.id, { details: v })} ariaLabel="Details" maxLength={INVOICE_LIMITS.payDetails} multiline minRows={1}
                     placeholder={PAY_KINDS.find((k) => k.value === m.kind)?.example || "Details your client needs"} className={input} />
                   <div className="flex items-center">
                     <button type="button" onClick={() => remove(m.id)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-danger hover:bg-[#FEE4E2]"><Trash2 size={13} /> Remove</button>
@@ -721,6 +747,9 @@ function PayStep({ inv, patch, pay, setPay, focus }: { inv: Edit; patch: (p: Par
           );
         })}
       </ul>
+      {atPayCap ? (
+        <p className="rounded-xl bg-app px-3 py-3 text-center text-xs text-muted">You can save up to {INVOICE_LIMITS.payMethods} ways to pay. Remove one to add another.</p>
+      ) : (<>
       {/* Figma F5: the button, then one chip per kind; a chip adds that kind straight away */}
       <button type="button" onClick={() => add(PAY_KINDS.find((k) => !pay.some((m) => m.kind === k.value))?.value ?? "other")}
         className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-line py-2.5 text-[13px] font-semibold hover:bg-app">
@@ -729,9 +758,10 @@ function PayStep({ inv, patch, pay, setPay, focus }: { inv: Edit; patch: (p: Par
       <div className="flex flex-wrap gap-1.5">
         {PAY_KINDS.map((k) => <button key={k.value} type="button" onClick={() => add(k.value)} className="rounded-full bg-app px-2.5 py-1 text-xs font-medium text-muted hover:bg-subtle hover:text-ink">{k.label}</button>)}
       </div>
+      </>)}
       <label className="block pt-1"><span className={label}>Note at the bottom</span>
-        <textarea data-field="note" value={inv.note} onChange={(e) => patch({ note: e.target.value })} maxLength={500} rows={2} placeholder="Thank you! Please use the invoice number as the reference."
-          className={cx(input, "resize-y")} /></label>
+        <GrowBox dataField="note" value={inv.note} onChange={(v) => patch({ note: v })} maxLength={INVOICE_LIMITS.note} multiline minRows={2} placeholder="Thank you! Please use the invoice number as the reference."
+          className={input} /></label>
     </>
   );
 }

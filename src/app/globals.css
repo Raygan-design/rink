@@ -280,6 +280,9 @@ button[data-working]:has(> svg:only-child)::before { margin-right: 0; }
 
   /* keep a line, a row of buttons or the totals from splitting across pages */
   .print-keep { break-inside: avoid; }
+
+  /* a long Side panel invoice: the colour column would be cut at the page edge, so it stacks on top and the lines run on to the next page */
+  article[data-many="true"] { display: block !important; overflow: visible !important; }
 }
 
 /* "frame:" = a computer or a tablet held upright: wide AND tall enough to show a page inside a phone frame. A phone on its side is wide but short, so it gets the page itself. */

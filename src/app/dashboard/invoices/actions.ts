@@ -7,7 +7,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { CURRENCY_LIST, currencyForCountry, type Currency } from "@/lib/currency";
 import {
-  addDays, cleanBilling, cleanItems, cleanLook, cleanPay, isStandardNumber, missingTables, nextNumber, numberForClient, paidSoFar, PAID_BY,
+  addDays, cleanBilling, cleanItems, cleanLook, cleanPay, INVOICE_LIMITS, isStandardNumber, missingTables, nextNumber, numberForClient, overTotalLimit, paidSoFar, PAID_BY,
   round2, shapeInvoice, totals, type Billing, type ClientRow, type InvoiceItem, type InvoiceStatus, type PaidBy,
 } from "@/lib/invoices";
 import { withDone } from "@/lib/done";
@@ -137,7 +137,7 @@ export async function saveInvoice(id: string, patch: InvoicePatch): Promise<Resu
   const update: Record<string, unknown> = {};
   if (patch.client_id !== undefined) update.client_id = await ownClient(supabase, patch.client_id);
   if (patch.number !== undefined) {
-    const n = patch.number.trim().slice(0, 30);
+    const n = patch.number.trim().slice(0, INVOICE_LIMITS.number);
     if (!n) return fail("Give the invoice a number.");
     update.number = n;
   }
@@ -153,12 +153,16 @@ export async function saveInvoice(id: string, patch: InvoicePatch): Promise<Resu
     if (patch.due_date !== null && !DATE.test(patch.due_date)) return fail("That due date isn’t valid.");
     update.due_date = patch.due_date;
   }
-  if (patch.items !== undefined) update.items = cleanItems(patch.items);
-  if (patch.discount !== undefined) update.discount = Math.max(0, round2(patch.discount));
+  if (patch.items !== undefined) {
+    const items = cleanItems(patch.items);
+    if (overTotalLimit(items)) return fail("That is more than one invoice can hold (999,999,999). Lower a price or a quantity.");
+    update.items = items;
+  }
+  if (patch.discount !== undefined) update.discount = Math.min(INVOICE_LIMITS.total, Math.max(0, round2(patch.discount)));
   if (patch.tax_percent !== undefined) update.tax_percent = Math.min(100, Math.max(0, round2(patch.tax_percent)));
   if (patch.deposit_percent !== undefined) update.deposit_percent = Math.min(100, Math.max(0, round2(patch.deposit_percent)));
-  if (patch.note !== undefined) update.note = patch.note.slice(0, 500);
-  if (patch.pay_ids !== undefined) update.pay_ids = patch.pay_ids.map(String).slice(0, 12);
+  if (patch.note !== undefined) update.note = patch.note.slice(0, INVOICE_LIMITS.note);
+  if (patch.pay_ids !== undefined) update.pay_ids = patch.pay_ids.map(String).slice(0, INVOICE_LIMITS.payMethods);
   if (!Object.keys(update).length) return { ok: true };
   const { error } = await supabase.from("invoices").update(update).eq("id", id);
   if (error) return fail(friendly(error.message));
