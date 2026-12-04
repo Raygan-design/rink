@@ -35,7 +35,7 @@ export function InvoicePaper({
   inv, client, owner, pay, look, paid = 0, highlight = null, onPick, copyable = false, className, badge, totalLabel = "Total", payTitle = "How to pay", footer,
 }: {
   inv: PaperInvoice; client: PaperClient | null; owner: PaperOwner; pay: PayMethod[]; look: InvoiceLook;
-  paid?: number; highlight?: PaperPart | null; onPick?: (part: PaperPart) => void; copyable?: boolean; className?: string;
+  paid?: number; highlight?: PaperPart | null; onPick?: (part: PaperPart, target?: string) => void; copyable?: boolean; className?: string;
   /** the client's copy (Figma F10): a pill under the number, e.g. "Due in 6 days" */
   badge?: ReactNode;
   totalLabel?: string;
@@ -55,9 +55,11 @@ export function InvoicePaper({
   const left = Math.max(0, t.total - paid);
   const lines = inv.items.filter((i) => i.title.trim() || i.price > 0);
   const editing = Boolean(onPick);
+  // in the editor, a click on a name, line, amount or way to pay goes to its own box (the editor finds it by this name)
+  const tg = (t: string) => (editing ? t : undefined);
 
   const part = (key: PaperPart, children: ReactNode, extra?: string) => editing ? (
-    <div role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); onPick?.(key); }}
+    <div role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); onPick?.(key, (e.target as HTMLElement).closest("[data-target]")?.getAttribute("data-target") ?? undefined); }}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick?.(key); } }}
       className={cx("-mx-2 cursor-pointer rounded-xl px-2 py-2 outline-none transition",
         highlight === key ? "ring-2 ring-accent" : "hover:ring-2 hover:ring-accent/30 focus-visible:ring-2 focus-visible:ring-accent/60", extra)}>
@@ -93,8 +95,8 @@ export function InvoicePaper({
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-semibold text-muted">Billed to</p>
               {client
-                ? <><p className="mt-0.5 truncate text-sm font-semibold">{client.name}</p>
-                    {(client.email || client.phone) && <p className="truncate text-[11px] text-muted">{client.email || client.phone}</p>}</>
+                ? <><p data-target={tg("client")} className="mt-0.5 truncate text-sm font-semibold">{client.name}</p>
+                    {(client.email || client.phone) && <p data-target={tg("client")} className="truncate text-[11px] text-muted">{client.email || client.phone}</p>}</>
                 : <p className="mt-0.5 text-sm font-semibold text-muted">{editing ? "Pick who it is for" : "—"}</p>}
             </div>
             <div className="text-right">
@@ -113,10 +115,10 @@ export function InvoicePaper({
               <p className="py-3 text-xs text-muted">{editing ? "Add what you did in step 2." : "No lines yet."}</p>
             ) : lines.map((i) => (
               <div key={i.id} className="print-keep grid grid-cols-[minmax(0,1fr)_26px_62px_70px] sm:grid-cols-[minmax(0,1fr)_40px_76px_84px] items-baseline gap-2 border-b border-subtle py-2 text-xs last:border-0">
-                <span className="min-w-0 break-words">{i.title || "Untitled"}</span>
-                <span className="text-right">{i.qty}</span>
-                <span className="text-right">{m(i.price)}</span>
-                <span className="text-right font-semibold">{m(i.qty * i.price)}</span>
+                <span data-target={tg(`line:${i.id}:title`)} className="min-w-0 break-words">{i.title || "Untitled"}</span>
+                <span data-target={tg(`line:${i.id}:qty`)} className="text-right">{i.qty}</span>
+                <span data-target={tg(`line:${i.id}:price`)} className="text-right">{m(i.price)}</span>
+                <span data-target={tg(`line:${i.id}:price`)} className="text-right font-semibold">{m(i.qty * i.price)}</span>
               </div>
             ))}
           </div>
@@ -149,7 +151,7 @@ export function InvoicePaper({
             ) : (
               <ul className={cx("mt-1.5", copyable ? "space-y-2" : "space-y-1")}>
                 {pay.map((p) => (
-                  <li key={p.id} className={cx("flex items-center gap-3", copyable && "rounded-lg bg-white px-3 py-2")}>
+                  <li key={p.id} data-target={tg(`pay:${p.id}`)} className={cx("flex items-center gap-3", copyable && "rounded-lg bg-white px-3 py-2")}>
                     {/* the invoice: name on the left, number on the right (Figma F3); the client's copy: stacked, with Copy */}
                     <span className={cx("min-w-0 flex-1", !copyable && "flex flex-wrap items-baseline justify-between gap-x-3")}>
                       <span className="block text-[11px] text-muted">{p.label || PAY_KINDS.find((k) => k.value === p.kind)?.label}</span>
@@ -163,7 +165,7 @@ export function InvoicePaper({
           </div>
         ))}
 
-        {inv.note && <p className="whitespace-pre-line text-[11px] leading-relaxed text-muted">{inv.note}</p>}
+        {inv.note && part("pay", <p data-target={tg("note")} className="whitespace-pre-line text-[11px] leading-relaxed text-muted">{inv.note}</p>)}
         {footer ?? <p className="pt-1 text-center text-[10px] text-muted">Made with Rink</p>}
       </div>
 

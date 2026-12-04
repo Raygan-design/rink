@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
-  ArrowDown, ArrowRight, ArrowUp, Banknote, Check, Eye, ImageIcon, Landmark, Link2, Loader2, Pencil, Plus, Redo2, Search, Send, Smartphone, Trash2, Undo2, Wallet, X,
+  ArrowDown, ArrowRight, ArrowUp, Banknote, Check, Copy, Eye, ImageIcon, Landmark, Link2, Loader2, Pencil, Plus, Redo2, Search, Send, Smartphone, Trash2, Undo2, Wallet, X,
 } from "lucide-react";
 import { addClient, saveBilling, saveInvoice, suggestInvoiceNumber, uploadInvoiceLogo, type InvoicePatch } from "@/app/dashboard/invoices/actions";
 import { InvoicePaper, type PaperOwner, type PaperPart } from "@/components/invoices/InvoicePaper";
@@ -37,6 +37,14 @@ const STEPS: { n: Step; label: string; hint: string }[] = [
 ];
 const NEXT_LABEL: Record<Step, string> = { 1: "Next: what you did", 2: "Next: how to pay", 3: "Next: how it looks", 4: "Send it" };
 const PART_STEP: Record<PaperPart, Step> = { who: 1, what: 2, pay: 3 };
+
+/** Draws the eye to a box for a moment (the orange glow is `.field-flash` in globals.css). */
+function flashField(el: HTMLElement) {
+  el.classList.remove("field-flash");
+  void el.offsetWidth;
+  el.classList.add("field-flash");
+  window.setTimeout(() => el.classList.remove("field-flash"), 1700);
+}
 const KIND_ICON: Record<PayKind, React.ComponentType<{ size?: number }>> = { mobile_money: Smartphone, bank: Landmark, link: Link2, cash: Banknote, other: Wallet };
 
 /** a phone is narrower than md (768px); the editor lays itself out differently there */
@@ -107,6 +115,28 @@ export function InvoiceEditor({
   const [sending, setSending] = useState(false);
   // on a phone the form fills the screen; Preview swaps it for the invoice itself
   const [showPaper, setShowPaper] = useState(false);
+  // a click on a part of the invoice (a line, the client, a way to pay, the note) says which box to open and flash
+  const [focus, setFocus] = useState<{ key: string; n: number } | null>(null);
+  const pickPart = useCallback((p: PaperPart, target?: string) => {
+    setStep(PART_STEP[p]);
+    if (target) setFocus({ key: target, n: Date.now() });
+  }, []);
+  useEffect(() => {
+    if (!focus) return;
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const go = () => {
+      const el = document.querySelector<HTMLElement>(`[data-field="${focus.key}"]`);
+      if (!el) { if (tries++ < 25) timer = setTimeout(go, 40); else setFocus(null); return; }
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      const input = el.matches("input,textarea,select") ? el : el.querySelector<HTMLElement>("input,textarea,select");
+      input?.focus({ preventScroll: true });
+      flashField(el);
+      setFocus(null);
+    };
+    timer = setTimeout(go, 30);
+    return () => clearTimeout(timer);
+  }, [focus]);
   const phone = usePhone();
   const [snap, setSnap] = useState<Snap>("half");
 
@@ -220,7 +250,7 @@ export function InvoiceEditor({
     <InvoicePaper
       inv={{ ...inv, status: invStatus }} client={client} owner={{ ...owner, tagline }} pay={payOn} look={look} paid={paid}
       highlight={step === 1 ? "who" : step === 2 ? "what" : step === 3 ? "pay" : null}
-      onPick={(p) => setStep(PART_STEP[p])}
+      onPick={pickPart}
       className={step === 4 ? "ring-2 ring-accent" : undefined}
     />
   );
@@ -239,10 +269,10 @@ export function InvoiceEditor({
 
   const stepBody = (
     <>
-            {step === 1 && <WhoStep inv={inv} patch={patch} clients={clients} client={client} demo={demo}
+            {step === 1 && <WhoStep inv={inv} patch={patch} clients={clients} client={client} demo={demo} focus={focus}
               onClientAdded={(c) => { setClients((cs) => [...cs, c]); void pickClient(c.id); }} onPick={pickClient} />}
             {step === 2 && <WhatStep inv={inv} patch={patch} total={t.total} deposit={t.deposit} />}
-            {step === 3 && <PayStep inv={inv} patch={patch} pay={pay} setPay={(p) => patchBilling({ pay: p })} />}
+            {step === 3 && <PayStep inv={inv} patch={patch} pay={pay} setPay={(p) => patchBilling({ pay: p })} focus={focus} />}
             {step === 4 && <LookStep look={look} setLook={(l, ms) => patchBilling({ look: l }, ms)} tagline={tagline} setTagline={(v) => patchBilling({ tagline: v }, 700)} avatar={owner.avatar} demo={demo} track={track} />}
     </>
   );
@@ -282,9 +312,9 @@ export function InvoiceEditor({
         {showPaper ? (
           <div className="min-h-0 flex-1 overflow-y-auto bg-[#F2F4F7] px-4 pb-8 pt-5">
             <p className="mb-3.5 text-center text-xs text-muted">This is what your client will see</p>
-            <div className="mx-auto w-full max-w-[520px]">
+            <div className={cx("mx-auto w-full", look.layout === "side" ? "max-w-[780px]" : "max-w-[520px]")}>
               <InvoicePaper inv={{ ...inv, status: invStatus }} client={client} owner={{ ...owner, tagline }} pay={payOn} look={look} paid={paid}
-                highlight={null} onPick={(p) => { setStep(PART_STEP[p]); setShowPaper(false); }} />
+                highlight={null} onPick={(p, target) => { pickPart(p, target); setShowPaper(false); }} />
             </div>
             <button type="button" onClick={() => setShowPaper(false)} className="mx-auto mt-4 flex min-h-11 items-center gap-1.5 rounded-full bg-ink px-5 text-sm font-semibold text-white"><Pencil size={15} /> Back to editing</button>
           </div>
@@ -353,7 +383,7 @@ export function InvoiceEditor({
         {/* canvas: the invoice itself */}
         <div className={cx("bg-[#F2F4F7] px-4 pb-8 pt-5 lg:flex-1 lg:overflow-y-auto lg:pb-10", !showPaper && "max-lg:hidden", showPaper && "max-lg:min-h-[calc(100dvh-61px)]")}>
           <p className="mb-3.5 text-center text-xs text-muted"><span className="hidden lg:inline">{STEPS[step - 1].hint}</span><span className="lg:hidden">This is what your client will see</span></p>
-          <div className="relative mx-auto w-full max-w-[520px]">{paper}</div>
+          <div className={cx("relative mx-auto w-full", look.layout === "side" ? "max-w-[780px]" : "max-w-[520px]")}>{paper}</div>
           <button type="button" onClick={() => setShowPaper(false)} className="mx-auto mt-4 flex items-center gap-1.5 rounded-full bg-ink px-5 py-3 text-sm font-semibold text-white lg:hidden"><Pencil size={15} /> Back to editing</button>
         </div>
 
@@ -410,11 +440,13 @@ function StepTabs({ step, onStep }: { step: Step; onStep: (s: Step) => void }) {
 }
 
 // ───────────────────────── 1 · who and when
-function WhoStep({ inv, patch, clients, client, onClientAdded, onPick, demo }: {
+function WhoStep({ inv, patch, clients, client, onClientAdded, onPick, demo, focus }: {
   inv: Edit; patch: (p: Partial<Edit>, ms?: number) => void; clients: ClientLite[]; client: ClientLite | null;
-  onClientAdded: (c: ClientLite) => void; onPick: (id: string) => void | Promise<void>; demo?: boolean;
+  onClientAdded: (c: ClientLite) => void; onPick: (id: string) => void | Promise<void>; demo?: boolean; focus?: { key: string; n: number } | null;
 }) {
   const [picking, setPicking] = useState(!client);
+  // tapping the client on the invoice opens the box to change them
+  useEffect(() => { if (focus?.key === "client") setPicking(true); }, [focus]);
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
   const [email, setEmail] = useState("");
@@ -457,7 +489,7 @@ function WhoStep({ inv, patch, clients, client, onClientAdded, onPick, demo }: {
           <div>
             <label className="flex items-center gap-2 rounded-[11px] border border-ink bg-surface px-3 py-2.5">
               <Search size={15} className="text-muted" />
-              <input autoFocus value={q} onChange={(e) => { setQ(e.target.value); setAdding(false); }} placeholder="Type a name"
+              <input autoFocus data-field="client" value={q} onChange={(e) => { setQ(e.target.value); setAdding(false); }} placeholder="Type a name"
                 className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted/70" aria-label="Who is this for?" />
               {client && <button type="button" aria-label="Keep the current client" onClick={() => setPicking(false)} className="text-muted hover:text-ink"><X size={15} /></button>}
             </label>
@@ -536,6 +568,24 @@ function WhatStep({ inv, patch, total, deposit }: { inv: Edit; patch: (p: Partia
     setItems(next, 0);
   };
   const numIn = (v: string) => v.replace(/[^\d.]/g, "");
+  // a copy of a line sits right under it, with the same words and price, ready to change
+  const [added, setAdded] = useState<string | null>(null);
+  const duplicate = (i: number) => {
+    const copy = { ...inv.items[i], id: newId() };
+    const next = [...inv.items];
+    next.splice(i + 1, 0, copy);
+    setItems(next, 0);
+    setAdded(copy.id);
+  };
+  useEffect(() => {
+    if (!added) return;
+    const t = window.setTimeout(() => {
+      const el = document.querySelector<HTMLElement>(`[data-field="line:${added}:title"]`);
+      if (el) { el.scrollIntoView({ block: "nearest", behavior: "smooth" }); (el as HTMLInputElement).focus({ preventScroll: true }); (el as HTMLInputElement).select(); flashField(el); }
+      setAdded(null);
+    }, 30);
+    return () => window.clearTimeout(t);
+  }, [added]);
 
   return (
     <>
@@ -545,20 +595,21 @@ function WhatStep({ inv, patch, total, deposit }: { inv: Edit; patch: (p: Partia
             <div className="flex items-center gap-1.5">
               <span className="min-w-0 flex-1">
                 <span className="mb-1 block text-xs font-medium text-muted">Line {i + 1}</span>
-                <input value={it.title} onChange={(e) => edit(it.id, { title: e.target.value })} placeholder="What did you do?" aria-label="What you did"
+                <input data-field={`line:${it.id}:title`} value={it.title} onChange={(e) => edit(it.id, { title: e.target.value })} placeholder="What did you do?" aria-label="What you did"
                   className={cx(field, "w-full font-semibold placeholder:font-normal")} />
               </span>
               <span className="flex shrink-0 self-end pb-1.5">
                 <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:opacity-25"><ArrowUp size={14} /></button>
                 <button type="button" aria-label="Move down" disabled={i === inv.items.length - 1} onClick={() => move(i, 1)} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:opacity-25"><ArrowDown size={14} /></button>
+                <button type="button" aria-label="Duplicate line" title="Duplicate" onClick={() => duplicate(i)} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink"><Copy size={14} /></button>
                 <button type="button" aria-label="Remove line" onClick={() => setItems(inv.items.filter((x) => x.id !== it.id), 0)} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-danger"><Trash2 size={14} /></button>
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <input inputMode="decimal" value={it.qty || ""} onChange={(e) => edit(it.id, { qty: Number(numIn(e.target.value)) || 0 })} aria-label="How many" placeholder="1"
+              <input data-field={`line:${it.id}:qty`} inputMode="decimal" value={it.qty || ""} onChange={(e) => edit(it.id, { qty: Number(numIn(e.target.value)) || 0 })} aria-label="How many" placeholder="1"
                 className={cx(field, "w-14 shrink-0 text-center")} />
               <span className="text-[13px] text-muted">×</span>
-              <span className="flex min-w-0 flex-1 items-center rounded-[11px] border border-line bg-surface px-3 py-2.5 text-[13px] focus-within:border-ink">
+              <span data-field={`line:${it.id}:price`} className="flex min-w-0 flex-1 items-center rounded-[11px] border border-line bg-surface px-3 py-2.5 text-[13px] focus-within:border-ink">
                 <span className="mr-1 text-muted">{sym}</span>
                 <input inputMode="decimal" value={it.price || ""} onChange={(e) => edit(it.id, { price: Number(numIn(e.target.value)) || 0 })} aria-label="Price" placeholder="0"
                   className="min-w-0 flex-1 bg-transparent outline-none" />
@@ -619,8 +670,10 @@ function Switch({ title, sub, on, onChange, children }: { title: string; sub: st
 }
 
 // ───────────────────────── 3 · how to pay
-function PayStep({ inv, patch, pay, setPay }: { inv: Edit; patch: (p: Partial<Edit>, ms?: number) => void; pay: PayMethod[]; setPay: (p: PayMethod[]) => void }) {
+function PayStep({ inv, patch, pay, setPay, focus }: { inv: Edit; patch: (p: Partial<Edit>, ms?: number) => void; pay: PayMethod[]; setPay: (p: PayMethod[]) => void; focus?: { key: string; n: number } | null }) {
   const [open, setOpen] = useState<string | null>(null);
+  // tapping a way to pay on the invoice opens its details
+  useEffect(() => { if (focus?.key.startsWith("pay:")) setOpen(focus.key.slice(4)); }, [focus]);
 
   const add = (kind: PayKind) => {
     const k = PAY_KINDS.find((x) => x.value === kind)!;
@@ -656,7 +709,7 @@ function PayStep({ inv, patch, pay, setPay }: { inv: Edit; patch: (p: Partial<Ed
               {open === m.id && (
                 <div className="mt-3 space-y-2">
                   <input value={m.label} onChange={(e) => edit(m.id, { label: e.target.value })} placeholder="Name, e.g. MTN Mobile Money" aria-label="Name" className={input} />
-                  <input value={m.details} onChange={(e) => edit(m.id, { details: e.target.value })} aria-label="Details"
+                  <input data-field={`pay:${m.id}`} value={m.details} onChange={(e) => edit(m.id, { details: e.target.value })} aria-label="Details"
                     placeholder={PAY_KINDS.find((k) => k.value === m.kind)?.example || "Details your client needs"} className={input} />
                   <div className="flex items-center">
                     <button type="button" onClick={() => remove(m.id)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-danger hover:bg-[#FEE4E2]"><Trash2 size={13} /> Remove</button>
@@ -677,7 +730,7 @@ function PayStep({ inv, patch, pay, setPay }: { inv: Edit; patch: (p: Partial<Ed
         {PAY_KINDS.map((k) => <button key={k.value} type="button" onClick={() => add(k.value)} className="rounded-full bg-app px-2.5 py-1 text-xs font-medium text-muted hover:bg-subtle hover:text-ink">{k.label}</button>)}
       </div>
       <label className="block pt-1"><span className={label}>Note at the bottom</span>
-        <textarea value={inv.note} onChange={(e) => patch({ note: e.target.value })} maxLength={500} rows={2} placeholder="Thank you! Please use the invoice number as the reference."
+        <textarea data-field="note" value={inv.note} onChange={(e) => patch({ note: e.target.value })} maxLength={500} rows={2} placeholder="Thank you! Please use the invoice number as the reference."
           className={cx(input, "resize-y")} /></label>
     </>
   );

@@ -284,3 +284,9 @@ button[data-working]:has(> svg:only-child)::before { margin-right: 0; }
 
 /* "frame:" = a computer or a tablet held upright: wide AND tall enough to show a page inside a phone frame. A phone on its side is wide but short, so it gets the page itself. */
 @custom-variant frame (@media (min-width: 768px) and (min-height: 560px));
+
+/* editor: the box you were sent to glows for a moment; parts of the invoice you can click light up */
+@keyframes rink-flash { 0% { box-shadow: 0 0 0 4px rgba(255, 90, 54, 0.5); } 100% { box-shadow: 0 0 0 4px rgba(255, 90, 54, 0); } }
+.field-flash { animation: rink-flash 1.6s ease-out; }
+article [data-target] { cursor: pointer; border-radius: 4px; transition: background-color 0.12s; }
+article [data-target]:hover { background-color: rgb(255 90 54 / 0.12); }

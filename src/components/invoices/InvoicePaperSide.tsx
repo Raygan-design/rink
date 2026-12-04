@@ -18,13 +18,15 @@ export function InvoicePaperSide({
   inv, client, owner, pay, look, paid = 0, highlight = null, onPick, copyable = false, className, badge, totalLabel = "Total", payTitle = "How to pay", footer,
 }: {
   inv: PaperInvoice; client: PaperClient | null; owner: PaperOwner; pay: PayMethod[]; look: InvoiceLook;
-  paid?: number; highlight?: PaperPart | null; onPick?: (part: PaperPart) => void; copyable?: boolean; className?: string;
+  paid?: number; highlight?: PaperPart | null; onPick?: (part: PaperPart, target?: string) => void; copyable?: boolean; className?: string;
   badge?: ReactNode; totalLabel?: string; payTitle?: string; footer?: ReactNode;
 }) {
   const t = totals(inv);
   const m = (n: number) => money(inv.currency, n);
   const display = { fontFamily: FONTS[look.font]?.stack };
   const editing = Boolean(onPick);
+  // in the editor, a click on a name, line, amount or way to pay goes to its own box (the editor finds it by this name)
+  const tg = (t: string) => (editing ? t : undefined);
   const panel = look.template === "bold" ? look.colour : look.template === "classic" ? "#14130F" : "#FFFFFF";
   const on = look.template === "clean" ? "#181D27" : readableOn(panel);
   const soft = look.template === "clean" ? "#535862" : `${on}D9`; // titles and small labels (Figma: white at 85%)
@@ -37,7 +39,7 @@ export function InvoicePaperSide({
   const pillVars = { "--pill-bg": look.template === "bold" ? "#FFFFFF" : look.template === "classic" ? look.colour : `${look.colour}22`, "--pill-fg": look.template === "classic" ? readableOn(look.colour) : look.colour } as React.CSSProperties;
 
   const part = (key: PaperPart, children: ReactNode, extra?: string) => editing ? (
-    <div role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); onPick?.(key); }}
+    <div role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); onPick?.(key, (e.target as HTMLElement).closest("[data-target]")?.getAttribute("data-target") ?? undefined); }}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick?.(key); } }}
       className={cx("-mx-2 cursor-pointer rounded-xl px-2 py-2 outline-none transition",
         highlight === key ? "ring-2 ring-accent" : "hover:ring-2 hover:ring-accent/30 focus-visible:ring-2 focus-visible:ring-accent/60", extra)}>
@@ -45,8 +47,22 @@ export function InvoicePaperSide({
     </div>
   ) : <div className={extra}>{children}</div>;
 
+  const amountText = m(left > 0 && paid > 0 ? left : t.total);
+  // very long amounts (GH₵50,000,000,000) get smaller steps so they always fit: 0 = normal, 1 = long, 2 = very long
+  const big = amountText.length > 14 ? 2 : amountText.length > 10 ? 1 : 0;
+  const phoneAmountSize = ["text-[34px]", "text-[26px]", "text-[19px]"][big];
+  const sideAmountSize = [
+    "text-[28px] @md:text-[clamp(20px,4.47cqw,34px)] lg:text-[clamp(20px,4.47cqw,34px)]",
+    "text-[22px] @md:text-[clamp(16px,3.1cqw,24px)] lg:text-[clamp(16px,3.1cqw,24px)]",
+    "text-[16px] @md:text-[clamp(13px,2.3cqw,17px)] lg:text-[clamp(13px,2.3cqw,17px)]",
+  ][big];
+  const totalSize = [
+    "text-[22px] @md:text-[clamp(17px,2.9cqw,22px)] lg:text-[clamp(17px,2.9cqw,22px)]",
+    "text-[19px] @md:text-[clamp(15px,2.4cqw,19px)] lg:text-[clamp(15px,2.4cqw,19px)]",
+    "text-[15px] @md:text-[clamp(13px,1.9cqw,15px)] lg:text-[clamp(13px,1.9cqw,15px)]",
+  ][big];
   const amount = (
-    <span className="font-bold leading-none tracking-tight" style={display}>{m(left > 0 && paid > 0 ? left : t.total)}</span>
+    <span className="font-bold leading-none tracking-tight [overflow-wrap:anywhere]" style={display}>{amountText}</span>
   );
 
   const payRows = pay.length === 0 ? (
@@ -54,7 +70,7 @@ export function InvoicePaperSide({
   ) : (
     <ul className="mt-3 space-y-3">
       {pay.map((p) => (
-        <li key={p.id} className="flex flex-col items-start gap-1.5">
+        <li key={p.id} data-target={tg(`pay:${p.id}`)} className="flex flex-col items-start gap-1.5">
           <span className="min-w-0 max-w-full">
             <span className="block text-[11px] @md:text-[clamp(9.5px,1.45cqw,11px)] lg:text-[clamp(9.5px,1.45cqw,11px)]" style={{ color: label }}>{p.label || PAY_KINDS.find((k) => k.value === p.kind)?.label}</span>
             <span className="mt-0.5 block break-words text-xs font-semibold @md:text-[clamp(10px,1.71cqw,13px)] lg:text-[clamp(10px,1.71cqw,13px)]">{p.details}</span>
@@ -91,7 +107,7 @@ export function InvoicePaperSide({
           {/* phone only: the amount due sits in the header */}
           <div className="mt-3 @md:hidden lg:hidden">
             <p className="text-[11px]" style={{ color: label }}>Amount due</p>
-            <p className="mt-0.5 text-[34px]">{amount}</p>
+            <p className={cx("mt-0.5", phoneAmountSize)}>{amount}</p>
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] @md:block lg:block @md:mt-[clamp(14px,3.16cqw,24px)] lg:mt-[clamp(14px,3.16cqw,24px)] @md:space-y-[clamp(14px,3.16cqw,24px)] lg:space-y-[clamp(14px,3.16cqw,24px)]">
             <p className="hidden @md:block lg:block"><span className="block text-[11px] font-medium @md:text-[clamp(9.5px,1.45cqw,11px)] lg:text-[clamp(9.5px,1.45cqw,11px)]" style={{ color: label }}>Sent</span><span className="mt-0.5 block text-xs font-semibold @md:text-[clamp(11px,1.84cqw,14px)] lg:text-[clamp(11px,1.84cqw,14px)]">{niceDate(inv.issue_date)}</span></p>
@@ -117,13 +133,13 @@ export function InvoicePaperSide({
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-semibold text-muted @md:text-[clamp(9.5px,1.45cqw,11px)] lg:text-[clamp(9.5px,1.45cqw,11px)] @md:font-medium lg:font-medium">Billed to</p>
               {client
-                ? <><p className="mt-0.5 truncate text-sm font-semibold @md:text-[clamp(12px,2.1cqw,16px)] lg:text-[clamp(12px,2.1cqw,16px)]" style={display}>{client.name}</p>
-                    {(client.email || client.phone) && <p className="truncate text-[11px] text-muted @md:text-[clamp(10px,1.58cqw,12px)] lg:text-[clamp(10px,1.58cqw,12px)]">{client.email || client.phone}</p>}</>
+                ? <><p data-target={tg("client")} className="mt-0.5 truncate text-sm font-semibold @md:text-[clamp(12px,2.1cqw,16px)] lg:text-[clamp(12px,2.1cqw,16px)]" style={display}>{client.name}</p>
+                    {(client.email || client.phone) && <p data-target={tg("client")} className="truncate text-[11px] text-muted @md:text-[clamp(10px,1.58cqw,12px)] lg:text-[clamp(10px,1.58cqw,12px)]">{client.email || client.phone}</p>}</>
                 : <p className="mt-0.5 text-sm font-semibold text-muted">{editing ? "Pick who it is for" : "—"}</p>}
             </div>
-            <div className="hidden text-right @md:block lg:block @md:shrink-0 lg:shrink-0">
+            <div className="hidden text-right @md:block lg:block @md:max-w-[62%] lg:max-w-[62%] @md:shrink-0 lg:shrink-0">
               <p className="text-[10px] font-semibold text-muted @md:text-[clamp(9.5px,1.45cqw,11px)] lg:text-[clamp(9.5px,1.45cqw,11px)] @md:font-medium lg:font-medium">{left > 0 && paid > 0 ? "Left to pay" : "Amount due"}</p>
-              <p className="mt-0.5 text-[28px] @md:text-[clamp(20px,4.47cqw,34px)] lg:text-[clamp(20px,4.47cqw,34px)] @md:leading-[1.12] lg:leading-[1.12]">{amount}</p>
+              <p className={cx("mt-0.5 @md:leading-[1.12] lg:leading-[1.12]", sideAmountSize)}>{amount}</p>
             </div>
             <div className="text-right @md:hidden lg:hidden">
               <p className="text-[11px] text-muted">Sent</p>
@@ -133,17 +149,17 @@ export function InvoicePaperSide({
         ))}
 
         {part("what", (
-          <div>
-            <div className="grid grid-cols-[minmax(0,1fr)_26px_70px] gap-2 border-b border-line pb-2 text-[10px] font-semibold text-muted @md:grid-cols-[minmax(0,1fr)_clamp(26px,5.3cqw,40px)_clamp(56px,10.5cqw,80px)] lg:grid-cols-[minmax(0,1fr)_clamp(26px,5.3cqw,40px)_clamp(56px,10.5cqw,80px)] @md:gap-[clamp(6px,1.58cqw,12px)] lg:gap-[clamp(6px,1.58cqw,12px)] @md:text-[clamp(9.5px,1.45cqw,11px)] lg:text-[clamp(9.5px,1.45cqw,11px)]">
-              <span>What you did</span><span className="text-right">Qty</span><span className="text-right">Amount</span>
+          <div className="grid grid-cols-[minmax(0,1fr)_26px_auto] gap-x-2 @md:grid-cols-[minmax(0,1fr)_clamp(26px,5.3cqw,40px)_auto] lg:grid-cols-[minmax(0,1fr)_clamp(26px,5.3cqw,40px)_auto] @md:gap-x-[clamp(6px,1.58cqw,12px)] lg:gap-x-[clamp(6px,1.58cqw,12px)]">
+            <div className="col-span-full grid grid-cols-subgrid border-b border-line pb-2 text-[10px] font-semibold text-muted @md:text-[clamp(9.5px,1.45cqw,11px)] lg:text-[clamp(9.5px,1.45cqw,11px)]">
+              <span>What you did</span><span className="text-right">Qty</span><span className="min-w-[70px] text-right @md:min-w-[clamp(56px,10.5cqw,80px)] lg:min-w-[clamp(56px,10.5cqw,80px)]">Amount</span>
             </div>
             {lines.length === 0 ? (
-              <p className="py-3 text-xs text-muted">{editing ? "Add what you did in step 2." : "No lines yet."}</p>
+              <p className="col-span-full py-3 text-xs text-muted">{editing ? "Add what you did in step 2." : "No lines yet."}</p>
             ) : lines.map((i) => (
-              <div key={i.id} className="print-keep grid grid-cols-[minmax(0,1fr)_26px_70px] items-baseline gap-2 border-b border-line py-2.5 text-xs @md:grid-cols-[minmax(0,1fr)_clamp(26px,5.3cqw,40px)_clamp(56px,10.5cqw,80px)] lg:grid-cols-[minmax(0,1fr)_clamp(26px,5.3cqw,40px)_clamp(56px,10.5cqw,80px)] @md:items-center lg:items-center @md:gap-[clamp(6px,1.58cqw,12px)] lg:gap-[clamp(6px,1.58cqw,12px)] @md:py-[clamp(7px,1.45cqw,11px)] lg:py-[clamp(7px,1.45cqw,11px)] @md:text-[clamp(11px,1.71cqw,13px)] lg:text-[clamp(11px,1.71cqw,13px)]">
-                <span className="min-w-0 break-words">{i.title || "Untitled"}<span className="block text-[10px] text-muted @md:hidden lg:hidden">{i.qty} × {m(i.price)}</span></span>
-                <span className="text-right">{i.qty}</span>
-                <span className="text-right font-semibold">{m(i.qty * i.price)}</span>
+              <div key={i.id} className="print-keep col-span-full grid grid-cols-subgrid items-baseline border-b border-line py-2.5 text-xs @md:items-center lg:items-center @md:py-[clamp(7px,1.45cqw,11px)] lg:py-[clamp(7px,1.45cqw,11px)] @md:text-[clamp(11px,1.71cqw,13px)] lg:text-[clamp(11px,1.71cqw,13px)]">
+                <span data-target={tg(`line:${i.id}:title`)} className="min-w-0 break-words">{i.title || "Untitled"}<span className="block text-[10px] text-muted @md:hidden lg:hidden">{i.qty} × {m(i.price)}</span></span>
+                <span data-target={tg(`line:${i.id}:qty`)} className="text-right">{i.qty}</span>
+                <span data-target={tg(`line:${i.id}:price`)} className="whitespace-nowrap text-right font-semibold">{m(i.qty * i.price)}</span>
               </div>
             ))}
           </div>
@@ -153,15 +169,15 @@ export function InvoicePaperSide({
           <Row label="Subtotal" value={m(t.subtotal)} />
           {t.discount > 0 && <Row label="Discount" value={`-${m(t.discount)}`} />}
           {t.tax > 0 && <Row label={`Tax (${inv.tax_percent}%)`} value={m(t.tax)} />}
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
             <span className="text-[13px] font-semibold">{totalLabel}</span>
-            <span className="text-[22px] font-bold leading-none tracking-tight @md:text-[clamp(17px,2.9cqw,22px)] lg:text-[clamp(17px,2.9cqw,22px)]" style={display}>{m(t.total)}</span>
+            <span className={cx("font-bold leading-none tracking-tight [overflow-wrap:anywhere]", totalSize)} style={display}>{m(t.total)}</span>
           </div>
           {t.deposit > 0 && t.deposit < t.total && paid < t.deposit && <Row label={`Deposit to pay now (${inv.deposit_percent}%)`} value={m(t.deposit)} strong />}
           {paid > 0 && inv.status !== "paid" && <><Row label="Paid so far" value={m(paid)} /><Row label="Left to pay" value={m(left)} strong /></>}
         </div>
 
-        {inv.note && <p className="whitespace-pre-line text-xs leading-[18px] text-muted">{inv.note}</p>}
+        {inv.note && part("pay", <p data-target={tg("note")} className="whitespace-pre-line text-xs leading-[18px] text-muted">{inv.note}</p>)}
 
         {/* phone only: how to pay sits under the bill, in a tinted box */}
         <div className="@md:hidden lg:hidden">
@@ -173,7 +189,7 @@ export function InvoicePaperSide({
               ) : (
                 <ul className="mt-1.5 space-y-2">
                   {pay.map((p) => (
-                    <li key={p.id} className="flex items-center gap-3">
+                    <li key={p.id} data-target={tg(`pay:${p.id}`)} className="flex items-center gap-3">
                       <span className="min-w-0 flex-1">
                         <span className="block text-[11px] text-muted">{p.label || PAY_KINDS.find((k) => k.value === p.kind)?.label}</span>
                         <span className="block break-words text-xs font-semibold">{p.details}</span>
