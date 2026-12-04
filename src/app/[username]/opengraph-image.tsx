@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { BRAND } from "@/lib/brand";
+import { ogFonts } from "@/lib/og-fonts";
 import { creatorName } from "@/lib/seo";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { readableOn } from "@/lib/utils";
@@ -11,6 +12,7 @@ export const contentType = "image/png";
 
 export default async function Image({ params }: { params: Promise<{ username: string }> }) {
   const { username } = await params;
+  const fonts = await ogFonts();
   type Card = { username: string; display_name: string; bio: string; theme: { bg?: string; text?: string; accent?: string } };
   let page = null as Card | null;
   if (hasAdmin() && /^[a-z0-9_.-]{1,40}$/i.test(username)) {
@@ -19,8 +21,8 @@ export default async function Image({ params }: { params: Promise<{ username: st
   }
   if (!page) {
     return new ImageResponse(
-      (<div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: "#FFE9E3", color: "#14130F", fontSize: 64, fontWeight: 700 }}>{BRAND.displayName}</div>),
-      size,
+      (<div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: "#FFE9E3", color: "#14130F", fontSize: 64, fontWeight: 800 }}>{BRAND.displayName}</div>),
+      { ...size, fonts },
     );
   }
   const bg = page.theme?.bg || "#FFE9E3";
@@ -29,13 +31,13 @@ export default async function Image({ params }: { params: Promise<{ username: st
   const name = creatorName(page);
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: bg, color: text, padding: "64px 80px" }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: bg, color: text, padding: "64px 80px", fontFamily: "Inter" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 28 }}>
-          <div style={{ width: 120, height: 120, borderRadius: 999, background: accent, color: readableOn(accent), display: "flex", alignItems: "center", justifyContent: "center", fontSize: 60, fontWeight: 700 }}>
+          <div style={{ width: 120, height: 120, borderRadius: 999, background: accent, color: readableOn(accent), display: "flex", alignItems: "center", justifyContent: "center", fontSize: 60, fontWeight: 800 }}>
             {name.slice(0, 1).toUpperCase()}
           </div>
           <div style={{ display: "flex", flexDirection: "column" }}>
-            <div style={{ display: "flex", fontSize: 72, fontWeight: 700, letterSpacing: -2 }}>{name.slice(0, 28)}</div>
+            <div style={{ display: "flex", fontSize: 72, fontWeight: 800, letterSpacing: -2 }}>{name.slice(0, 28)}</div>
             <div style={{ display: "flex", fontSize: 32, opacity: 0.7 }}>@{page.username}</div>
           </div>
         </div>
@@ -49,6 +51,6 @@ export default async function Image({ params }: { params: Promise<{ username: st
         </div>
       </div>
     ),
-    size,
+    { ...size, fonts },
   );
 }

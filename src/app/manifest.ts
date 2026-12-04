@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: BRAND.displayName,
     short_name: BRAND.displayName,
-    description: "Link in bio, short links and invoices for creators in Africa.",
+    description: "Link in bio, forms and invoices for creators in Africa.",
     start_url: "/",
     display: "standalone",
     background_color: "#FFFFFF",

@@ -51,6 +51,8 @@ const headers = [
 ];
 
 const config: NextConfig = {
+  // the share-picture fonts are read from disk at run time, so they must be shipped with those routes
+  outputFileTracingIncludes: { "/opengraph-image": ["./src/assets/fonts/**"], "/[username]/opengraph-image": ["./src/assets/fonts/**"] },
   reactStrictMode: true,
   poweredByHeader: false,
   // photos are cropped and made smaller in the browser first; this is room to spare

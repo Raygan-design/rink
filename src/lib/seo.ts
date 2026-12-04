@@ -3,9 +3,9 @@ import { BRAND, pageUrl } from "@/lib/brand";
 import type { PageRow, Social } from "@/lib/types";
 
 /** What search results and link previews say about Rink itself. Africa is named on purpose: it is who Rink is for. */
-export const SITE_TITLE = "Link in bio, short links and invoices for creators in Africa";
+export const SITE_TITLE = "Link in bio, forms and invoices for creators in Africa";
 export const SITE_DESCRIPTION =
-  "Build a link in bio page, make short links with click tracking, and send invoices. Built for creators in Ghana, Nigeria, Kenya, South Africa and across Africa.";
+  "Build a link in bio page, collect answers with forms, and send invoices. Built for creators in Ghana, Nigeria, Kenya, South Africa and across Africa.";
 
 /** Public pages that belong in the sitemap (Pricing is a section of the landing page, so it has no address of its own). */
 export const SITEMAP_PATHS = ["/", "/shorten", "/terms", "/privacy"] as const;
