@@ -193,10 +193,10 @@ export function CheckEmail({ email, onBack }: { email: string; onBack: () => voi
       <form action={action} className="flex flex-wrap items-center gap-1.5 text-sm leading-[17px]">
         <input type="hidden" name="email" value={email} />
         <span className="text-muted">Did not get it?</span>
-        <button disabled={pending} className="font-semibold text-accent disabled:opacity-60">{pending ? "Sending…" : "Send a new code"}</button>
+        <button disabled={pending} className="-my-3.5 py-3.5 font-semibold text-accent disabled:opacity-60">{pending ? "Sending…" : "Send a new code"}</button>
       </form>
       <div className="h-px bg-line" />
-      <button type="button" onClick={onBack} className="flex w-fit items-center gap-1.5 text-sm font-semibold leading-[17px]"><ArrowLeft size={15} /> Wrong email? Go back</button>
+      <button type="button" onClick={onBack} className="-my-3.5 flex w-fit items-center gap-1.5 py-3.5 text-sm font-semibold leading-[17px]"><ArrowLeft size={15} /> Wrong email? Go back</button>
       <p className="text-xs leading-[15px] text-muted">Tip: check your spam or promotions folder too.</p>
     </div>
   );

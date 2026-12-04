@@ -24,8 +24,12 @@ export type PaidBy = "mobile_money" | "bank" | "cash" | "card" | "other";
 
 export interface InvoiceItem { id: string; title: string; qty: number; price: number }
 
+/** The look (colours of the top band or column). Saved as `template` for historical reasons. */
 export type InvoiceTemplate = "clean" | "bold" | "classic";
+/** The layout: "band" is the original (a band on top), "side" is the Side panel. Missing means "band", so old invoices do not change. */
+export type InvoiceLayout = "band" | "side";
 export interface InvoiceLook {
+  layout: InvoiceLayout;
   template: InvoiceTemplate;
   colour: string;
   font: FontKey;
@@ -97,8 +101,13 @@ export interface InvoiceRow {
 export const INVOICE_SELECT = "*, client:invoice_clients(id,name,email,phone), payments:invoice_payments(*)";
 
 export const DEFAULT_LOOK: InvoiceLook = {
-  template: "bold", colour: "#FF5A36", font: "space-grotesk", logo: "", stamp: true, pdf: true,
+  layout: "band", template: "bold", colour: "#FF5A36", font: "space-grotesk", logo: "", stamp: true, pdf: true,
 };
+
+export const LAYOUTS: { value: InvoiceLayout; label: string }[] = [
+  { value: "band", label: "Band" },
+  { value: "side", label: "Side panel" },
+];
 
 export const TEMPLATES: { value: InvoiceTemplate; label: string }[] = [
   { value: "clean", label: "Clean" },
@@ -311,6 +320,7 @@ export function cleanLook(raw: unknown): InvoiceLook {
   const o = (raw ?? {}) as Record<string, unknown>;
   const logo = str(o.logo, 500);
   return {
+    layout: o.layout === "side" ? "side" : "band",
     template: (["clean", "bold", "classic"] as const).includes(o.template as InvoiceTemplate) ? (o.template as InvoiceTemplate) : DEFAULT_LOOK.template,
     colour: HEX.test(String(o.colour)) ? String(o.colour) : DEFAULT_LOOK.colour,
     font: (String(o.font) in FONTS ? o.font : DEFAULT_LOOK.font) as FontKey,

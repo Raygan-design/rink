@@ -8,6 +8,7 @@ import {
 } from "@/lib/invoices";
 import type { Currency } from "@/lib/currency";
 import { cx, readableOn } from "@/lib/utils";
+import { InvoicePaperSide } from "./InvoicePaperSide";
 
 export type PaperPart = "who" | "what" | "pay";
 
@@ -42,6 +43,8 @@ export function InvoicePaper({
   /** the client's copy: the buttons and small print, inside the invoice */
   footer?: ReactNode;
 }) {
+  // template 2: its own file, so the Band layout below stays exactly as it was
+  if (look.layout === "side") return <InvoicePaperSide {...{ inv, client, owner, pay, look, paid, highlight, onPick, copyable, className, badge, totalLabel, payTitle, footer }} />;
   const t = totals(inv);
   const m = (n: number) => money(inv.currency, n);
   const display = { fontFamily: FONTS[look.font]?.stack };
@@ -152,7 +155,7 @@ export function InvoicePaper({
                       <span className="block text-[11px] text-muted">{p.label || PAY_KINDS.find((k) => k.value === p.kind)?.label}</span>
                       <span className="block break-words text-xs font-semibold">{p.details}</span>
                     </span>
-                    {copyable && p.details && <CopyButton text={p.details} label="Copy" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-app px-2.5 py-1.5 text-ink hover:bg-subtle print:hidden" />}
+                    {copyable && p.details && <CopyButton text={p.details} label="Copy" className="hit inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-app px-2.5 py-1.5 text-ink hover:bg-subtle print:hidden" />}
                   </li>
                 ))}
               </ul>

@@ -50,15 +50,19 @@ export function DashPage({
   return (
     <>
       <header className="sticky top-0 z-30 flex h-14 items-center gap-x-2 border-b border-line bg-surface pl-5 pr-4 md:h-16 md:gap-x-3 md:px-7">
-        {centre && <div className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 md:block">{centre}</div>}
+        {centre && <div className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 lg:block">{centre}</div>}
         {typeof title === "string"
           ? <h1 className="min-w-0 flex-1 truncate font-display text-xl font-bold">{title}</h1>
           : <h1 className="flex min-w-0 flex-1 items-center font-display text-xl font-bold">{title}</h1>}
         {actions && <div className="hidden items-center gap-3 md:flex">{actions}</div>}
         <div className="flex shrink-0 items-center gap-2">{bell}{me}</div>
       </header>
-      {(centre || actions) && actionsOnPhone && (
-        <div className={cx("swipe-row items-center gap-2 md:hidden", tight ? "px-4 pt-3.5" : "px-5 pt-3")}>{centre}{phoneActions ?? actions}</div>
+      {/* the tabs sit in the middle of the bar only where there is room (1024 and up); on a tablet held upright they take this row, without the buttons, which stay in the bar */}
+      {(centre || (actions && actionsOnPhone)) && (
+        <div className={cx("swipe-row items-center gap-2", centre ? "md:px-7 lg:hidden" : "md:hidden", tight ? "px-4 pt-3.5" : "px-5 pt-3")}>
+          {centre}
+          {actionsOnPhone && (phoneActions ?? actions) ? <span className="contents md:hidden">{phoneActions ?? actions}</span> : null}
+        </div>
       )}
       <div className={cx("pb-12 md:px-7", tight ? "px-4 pt-3 md:pt-[22px]" : cx("md:pt-7", snug ? "px-4 pt-3.5" : "px-5 pt-5"))}>
         <div className={cx("mx-auto", max)}>

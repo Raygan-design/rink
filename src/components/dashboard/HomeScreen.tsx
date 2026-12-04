@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowUpRight, Bell, Palette, Plus, Sparkles } from "lucide-react";
-import { createInvoice } from "@/app/dashboard/invoices/actions";
+import { NewInvoiceChooser } from "@/components/invoices/ChooseTemplate";
 import { BrandTile } from "@/components/BrandIcon";
 import { ShareButton } from "@/components/ShareButton";
 import { AddLinkBar } from "@/components/dashboard/AddLinkBar";
@@ -128,7 +128,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
         </section>
 
         {/* 1 · four numbers (Figma V3 number cards: name, number, change; no bars or icons) */}
-        <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 md:gap-4 min-[1180px]:grid-cols-4">
           {first
             ? FIRST_TILES.map(([label, hint]) => <StatCard key={label} empty label={label} value="—" note={hint} href={tileLink(label)?.href} more={tileLink(label)?.more} />)
             : d.tiles.map((t) => (
@@ -137,12 +137,12 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
         </div>
 
         {/* 2 · the chart and your page */}
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="grid gap-4 min-[1180px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <section className={cx(card, "flex h-[292px] min-w-0 flex-col p-[18px]")}>
             {first ? <HomeChartEmpty url={d.url} /> : <HomeChart days={d.days} maxDays={d.maxDays} />}
           </section>
 
-          <section className={cx(card, "min-w-0 flex-col gap-3 p-[18px] lg:h-[292px]", first ? "flex" : "hidden md:flex")}>
+          <section className={cx(card, "min-w-0 flex-col gap-3 p-[18px] min-[1180px]:h-[292px]", first ? "flex" : "hidden md:flex")}>
             <div className="flex items-center gap-3">
               <div className="relative h-[104px] w-16 shrink-0 overflow-hidden rounded-xl border-[3px] border-ink" style={{ background: d.page.theme.bg }}>
                 <div className="pointer-events-none absolute left-0 top-0 w-[390px] origin-top-left scale-[0.149]" aria-hidden>
@@ -172,8 +172,8 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
         </div>
 
         {/* 3 · live clicks, invoices, the idea */}
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <section className={cx(card, "flex min-w-0 flex-col gap-3 p-[18px]", first ? "lg:h-[276px]" : "lg:h-[300px]")}>
+        <div className="grid gap-4 min-[880px]:grid-cols-2 min-[1180px]:grid-cols-3">
+          <section className={cx(card, "flex min-w-0 flex-col gap-3 p-[18px]", first ? "min-[1180px]:h-[276px]" : "min-[1180px]:h-[300px]")}>
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-semibold">Live clicks</h2>
               {d.clicks.length > 0 && <span className="rounded-full bg-ok-soft px-2 py-[3px] text-xs font-semibold text-ok-ink">● now</span>}
@@ -207,7 +207,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
             )}
           </section>
 
-          <section className={cx(card, "flex min-w-0 flex-col gap-3 p-[18px]", first ? "lg:h-[276px]" : "lg:h-[300px]")}>
+          <section className={cx(card, "flex min-w-0 flex-col gap-3 p-[18px]", first ? "min-[1180px]:h-[276px]" : "min-[1180px]:h-[300px]")}>
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-semibold">Invoices</h2>
               {d.money.any && <Link href={inv} className="hit -my-2.5 ml-auto py-2.5 pl-3 text-xs font-semibold text-accent hover:underline">See all</Link>}
@@ -245,13 +245,13 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
                 <p className="max-w-[300px] text-xs leading-4 text-muted">Make an invoice in a minute and send the link on WhatsApp.</p>
               </div>
             )}
-            {demo
-              ? <Link href={`${inv}/inv13/edit`} className={newBtn}><Plus size={15} /> {d.money.any ? "New invoice" : "Make your first invoice"}</Link>
-              : <form action={createInvoice} className="mt-auto"><button className={cx(newBtn, "w-full")}><Plus size={15} /> {d.money.any ? "New invoice" : "Make your first invoice"}</button></form>}
+            <div className="mt-auto">
+              <NewInvoiceChooser demo={demo} className="w-full" label={d.money.any ? "New invoice" : "Make your first invoice"} buttonClass={cx(newBtn, "w-full")} />
+            </div>
           </section>
 
           {first ? <FirstTip igUrl={first.igUrl} /> : (
-          <section className="flex min-w-0 flex-col gap-3 rounded-[20px] bg-ink p-[18px] text-white md:col-span-2 lg:col-span-1 lg:h-[300px]">
+          <section className="flex min-w-0 flex-col gap-3 rounded-[20px] bg-ink p-[18px] text-white min-[880px]:col-span-2 min-[1180px]:col-span-1 min-[1180px]:h-[300px]">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-accent"><Sparkles size={14} /> Idea for you</p>
             <p className="font-display text-lg font-bold leading-[23px]">{d.idea.title}</p>
             {next && (

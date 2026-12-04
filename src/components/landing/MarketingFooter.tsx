@@ -23,7 +23,7 @@ export function MarketingFooter() {
               <div key={h} className="flex flex-col lg:w-[180px] lg:gap-3">
                 <p className="hidden text-[13px] font-semibold lg:block">{h}</p>
                 {items.map(([l, href]) => (
-                  <Link key={l} href={href} className="flex min-h-11 items-center text-[13px] text-muted hover:text-ink lg:min-h-0 lg:text-sm">{l}</Link>
+                  <Link key={l} href={href} className="flex min-h-11 items-center text-[13px] text-muted hover:text-ink lg:-my-3 lg:min-h-0 lg:py-3 lg:text-sm">{l}</Link>
                 ))}
               </div>
             ))}

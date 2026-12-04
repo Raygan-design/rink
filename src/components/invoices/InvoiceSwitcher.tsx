@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check, ChevronDown, ChevronUp, List, Plus, Search } from "lucide-react";
-import { createInvoice } from "@/app/dashboard/invoices/actions";
+import { TemplateWindow } from "@/components/invoices/ChooseTemplate";
 import { StatusPill } from "@/components/invoices/StatusPill";
 import type { ShownStatus } from "@/lib/invoices";
 import { cx } from "@/lib/utils";
@@ -21,6 +21,7 @@ const GROUPS: { title: string; has: ShownStatus[] }[] = [
 /** The invoice number at the top of the editor and the invoice screen. Opens a list to jump to another one; the arrows step through it. */
 export function InvoiceSwitcher({ current, items, demo }: { current: string; items: SwitchItem[]; demo?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [q, setQ] = useState("");
   const box = useRef<HTMLDivElement>(null);
   const here = items.find((i) => i.id === current);
@@ -50,10 +51,10 @@ export function InvoiceSwitcher({ current, items, demo }: { current: string; ite
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="listbox"
         className={cx("flex min-w-0 items-center gap-2 rounded-[10px] px-2.5 py-1.5", open ? "bg-subtle" : "hover:bg-subtle")}>
         <span className="shrink-0 font-display text-lg font-bold md:text-xl">{here?.number ?? "Invoice"}</span>
-        {here?.client && <span className="hidden truncate text-sm font-medium text-muted sm:inline">{here.client}</span>}
+        {here?.client && <span className="hidden truncate text-sm font-medium text-muted sm:inline md:hidden lg:inline">{here.client}</span>}
         <ChevronDown size={16} className="shrink-0 text-muted" />
       </button>
-      <span className="hidden shrink-0 overflow-hidden rounded-[10px] border border-line sm:flex">
+      <span className="hidden shrink-0 overflow-hidden rounded-[10px] border border-line sm:flex md:hidden lg:flex">
         <Link href={prev?.href ?? "#"} aria-label="Previous invoice" aria-disabled={!prev} className={step}><ChevronUp size={15} /></Link>
         <Link href={next?.href ?? "#"} aria-label="Next invoice" aria-disabled={!next} className={step}><ChevronDown size={15} /></Link>
       </span>
@@ -91,13 +92,8 @@ export function InvoiceSwitcher({ current, items, demo }: { current: string; ite
             })}
           </div>
           <div className="mt-1 flex items-center border-t border-subtle pt-1">
-            {demo ? (
-              <span className="inline-flex items-center gap-1.5 rounded-[10px] px-2.5 py-2 text-[13px] font-semibold text-accent"><Plus size={15} /> New invoice</span>
-            ) : (
-              <form action={createInvoice}>
-                <button className="inline-flex items-center gap-1.5 rounded-[10px] px-2.5 py-2 text-[13px] font-semibold text-accent hover:bg-accent-soft"><Plus size={15} /> New invoice</button>
-              </form>
-            )}
+            <button type="button" onClick={() => setPicking(true)} className="inline-flex items-center gap-1.5 rounded-[10px] px-2.5 py-2 text-[13px] font-semibold text-accent hover:bg-accent-soft"><Plus size={15} /> New invoice</button>
+            {picking && <TemplateWindow demo={demo} onClose={() => setPicking(false)} />}
             <Link href="/dashboard/invoices" className="ml-auto inline-flex items-center gap-1.5 rounded-[10px] px-2.5 py-2 text-[13px] font-semibold text-muted hover:text-ink"><List size={15} /> All invoices</Link>
           </div>
         </div>

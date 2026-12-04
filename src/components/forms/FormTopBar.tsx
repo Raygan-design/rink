@@ -29,7 +29,7 @@ export function FormTopBar({ on, unread, demo, bell }: { on: FormTab; unread: nu
     <nav aria-label="This form" className="flex gap-0.5 rounded-xl bg-subtle p-1">
       {tabs.map((t) => (
         <Link key={t.href} href={t.href} aria-current={t.on ? "page" : undefined}
-          className={cx("flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[9px] px-1.5 text-[13px] md:flex-none md:px-4", t.on ? "bg-surface font-semibold text-ink" : "font-medium text-muted hover:text-ink")}>
+          className={cx("flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[9px] px-1.5 text-[13px] max-[339px]:gap-1 max-[339px]:px-0.5 max-[339px]:text-xs xl:flex-none xl:px-4", t.on ? "bg-surface font-semibold text-ink" : "font-medium text-muted hover:text-ink")}>
           {t.label}
         </Link>
       ))}
@@ -53,8 +53,8 @@ export function FormTopBar({ on, unread, demo, bell }: { on: FormTab; unread: nu
           <ChevronLeft size={22} className="md:hidden" /><ArrowLeft size={18} className="hidden md:block" />
         </Link>
         {name}
-        <StatusPill status={draft.status} />
-        <span className="hidden md:block">{tabBar}</span>
+        <span className="max-[339px]:hidden"><StatusPill status={draft.status} /></span>
+        <span className="hidden xl:block">{tabBar}</span>
         <span className="min-w-0 flex-1 text-xs font-medium text-muted" aria-live="polite">
           {saving === "saving" ? "Saving…" : saving === "error" ? <span className="text-danger" title={error}>Not saved</span> : null}
         </span>
@@ -63,12 +63,12 @@ export function FormTopBar({ on, unread, demo, bell }: { on: FormTab; unread: nu
           <Eye size={16} /><span className="hidden md:inline">Preview</span>
         </a>
         {/* Share opens the share window (copy the link, WhatsApp, QR code...); the Settings tab holds the form's options */}
-        <button type="button" onClick={() => setSharing(true)} className="hit inline-flex h-[34px] shrink-0 items-center justify-center gap-[7px] rounded-[11px] bg-accent px-3.5 text-[13px] font-semibold text-white hover:brightness-95">
-          <Share size={16} /> Share
+        <button type="button" onClick={() => setSharing(true)} className="hit inline-flex h-[34px] shrink-0 items-center justify-center gap-[7px] rounded-[11px] bg-accent px-3.5 max-[339px]:px-2.5 text-[13px] font-semibold text-white hover:brightness-95">
+          <Share size={16} /> <span className="max-[339px]:sr-only">Share</span>
         </button>
         <span className="hidden md:block">{bell}</span>
       </div>
-      <div className="px-4 pb-3 md:hidden">{tabBar}</div>
+      <div className="px-4 pb-3 md:px-5 xl:hidden">{tabBar}</div>
       {/* drawn at the top of the page, so it sits over the phone's bottom bar too */}
       {sharing && createPortal(<ShareModal url={`${window.location.origin}${demo ? "/demo/f" : `/f/${slug}`}`} name={draft.title} title="Share your form" qr={false} onClose={() => setSharing(false)} />, document.body)}
     </header>

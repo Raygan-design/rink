@@ -78,8 +78,9 @@ input:autofill, textarea:autofill, select:autofill { -webkit-text-fill-color: cu
 /* ───────────────────────── phones: no zoom when you tap a box
    iPhones zoom the whole page in when you tap a box whose text is under 16px,
    and the screen then looks broken until you pinch out. On phones every box
-   uses at least 16px. (Not in a layer, so it wins over text-sm and friends.) */
-@media (max-width: 767px) {
+   uses at least 16px. Same on any touch screen, so an iPad held either way does not zoom either.
+   (Not in a layer, so it wins over text-sm and friends.) */
+@media (max-width: 767px), (pointer: coarse) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
   textarea, select { font-size: max(16px, 1em); }
 }
@@ -280,3 +281,6 @@ button[data-working]:has(> svg:only-child)::before { margin-right: 0; }
   /* keep a line, a row of buttons or the totals from splitting across pages */
   .print-keep { break-inside: avoid; }
 }
+
+/* "frame:" = a computer or a tablet held upright: wide AND tall enough to show a page inside a phone frame. A phone on its side is wide but short, so it gets the page itself. */
+@custom-variant frame (@media (min-width: 768px) and (min-height: 560px));

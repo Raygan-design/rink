@@ -83,7 +83,7 @@ export function SettingsScreen({ d, tab = "account", phoneList, base = "/dashboa
         <SettingsList name={d.user.name} address={link} avatar={d.user.avatar} accent={d.user.accent} plan={d.plan} email={d.email}
           twoStep={d.twoStep} support={d.support} base={base} demo={demo} />
       )}
-      <div className={cx("flex-col gap-4 md:flex md:flex-row md:gap-6", phoneList ? "hidden" : "flex")}>
+      <div className={cx("flex-col gap-4 md:flex md:flex-col lg:flex-row lg:gap-6", phoneList ? "hidden" : "flex")}>
         <SettingsNav tab={tab} base={base} demo={demo} />
         <div className="flex w-full max-w-[700px] min-w-0 flex-col gap-4">
           {tab === "account" && (

@@ -334,10 +334,10 @@ export function LinksList({ links, base = "/dashboard", demo, freshId }: { links
                 {l.locked && <Lock size={12} className="text-muted" aria-label="Password protected" />}
               </span>
             </div>
-            <span className="pointer-events-none hidden w-[200px] truncate text-[13px] text-muted lg:block">{l.dest}</span>
-            <span className="pointer-events-none flex shrink-0 items-center justify-end gap-2.5 pl-1 md:w-[170px] md:justify-start">
+            <span className="pointer-events-none hidden w-[200px] truncate text-[13px] text-muted xl:block">{l.dest}</span>
+            <span className="pointer-events-none flex shrink-0 items-center justify-end gap-2.5 pl-1 lg:w-[80px] lg:justify-start xl:w-[170px]">
               <span className="text-sm font-semibold">{fmtNumber(l.clicks)}</span>
-              <span className="hidden md:block"><RowSpark values={l.spark} /></span>
+              <span className="hidden xl:block"><RowSpark values={l.spark} /></span>
             </span>
             <span className={cx("pointer-events-none hidden shrink-0 rounded-full px-2 py-[3px] text-xs font-semibold sm:block", l.status === "Active" ? "bg-ok-soft text-ok-ink" : "bg-subtle text-muted")}>{l.status}</span>
             <span className="relative z-10 ml-auto flex shrink-0 items-center gap-1">

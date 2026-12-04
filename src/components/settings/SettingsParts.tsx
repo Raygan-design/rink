@@ -414,10 +414,10 @@ export function SettingsNav({ tab, base, demo }: { tab: SettingsTab; base: strin
     { id: "billing", label: "Plan and billing", Icon: CreditCard },
     { id: "domain", label: "Your domain", Icon: Globe },
   ];
-  const item = "flex items-center gap-2.5 whitespace-nowrap rounded-[10px] px-3 py-2.5 text-left text-sm md:w-full";
+  const item = "flex items-center gap-2.5 whitespace-nowrap rounded-[10px] px-3 py-2.5 text-left text-sm lg:w-full";
   return (
     // computer: the list on the left (a phone gets the list in SettingsList instead)
-    <nav className="hidden md:sticky md:top-[92px] md:flex md:w-[200px] md:shrink-0 md:flex-col md:gap-1 md:self-start">
+    <nav className="hidden md:flex md:flex-row md:flex-wrap md:gap-1.5 lg:sticky lg:top-[92px] lg:w-[200px] lg:shrink-0 lg:flex-col lg:gap-1 lg:self-start">
       {items.map(({ id, label, Icon }) => (
         <Link key={id} href={`${base}/settings${id === "account" ? "" : `?tab=${id}`}`} aria-current={tab === id ? "page" : undefined} scroll={false}
           className={cx(item, tab === id ? "border border-line bg-surface font-semibold" : "border border-transparent font-medium text-muted hover:text-ink max-md:border-line/70 max-md:bg-surface/60")}>

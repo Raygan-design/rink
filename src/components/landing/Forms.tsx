@@ -139,7 +139,7 @@ export function Forms() {
   };
 
   const paper = (
-    <div className="relative flex h-[420px] flex-col overflow-hidden rounded-[18px] bg-surface shadow-[0_14px_36px_rgba(20,19,15,0.12)] lg:absolute lg:bottom-8 lg:left-6 lg:top-8 lg:h-auto lg:w-[340px] xl:left-14">
+    <div className="relative flex h-[420px] flex-col overflow-hidden rounded-[18px] bg-surface shadow-[0_14px_36px_rgba(20,19,15,0.12)] xl:absolute xl:bottom-8 xl:top-8 xl:h-auto xl:w-[340px] xl:left-14">
       <div className="h-11 shrink-0 bg-gradient-to-r from-[#FF8A6B] to-[#FFD3C4]" />
       <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="flex flex-col gap-3 px-5 pb-5 pt-[18px]">
@@ -165,7 +165,7 @@ export function Forms() {
   );
 
   const inbox = (
-    <div className="flex flex-col gap-2.5 rounded-[18px] border border-line bg-surface p-4 lg:absolute lg:bottom-6 lg:right-6 lg:w-[314px] lg:border-0 lg:shadow-[0_14px_36px_rgba(20,19,15,0.16)]">
+    <div className="flex flex-col gap-2.5 rounded-[18px] border border-line bg-surface p-4 xl:absolute xl:bottom-6 xl:right-6 xl:w-[314px] xl:border-0 xl:shadow-[0_14px_36px_rgba(20,19,15,0.16)]">
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
           <p className="font-display text-[15px] font-bold leading-[19px]">Answers</p>
@@ -192,29 +192,29 @@ export function Forms() {
   );
 
   return (
-    <section id="forms" className="mx-auto flex w-full max-w-[1440px] flex-col gap-7 px-6 py-14 lg:gap-14 lg:px-[120px] lg:py-28">
-      <Reveal className="flex flex-col gap-6 lg:flex-row lg:items-end">
-        <div className="flex flex-col gap-3 lg:w-[760px] lg:gap-4">
+    <section id="forms" className="mx-auto flex w-full max-w-[820px] xl:max-w-[1440px] flex-col gap-7 px-6 py-14 xl:gap-14 xl:px-[120px] xl:py-28">
+      <Reveal className="flex flex-col gap-6 xl:flex-row xl:items-end">
+        <div className="flex flex-col gap-3 xl:w-[760px] xl:gap-4">
           <Eyebrow>03 / Forms</Eyebrow>
-          <h2 className="font-display text-[34px] font-bold leading-[37px] tracking-[-0.02em] lg:text-[52px] lg:leading-[56px]">Ask anything.<br />Get every answer.</h2>
-          <p className="text-base leading-6 text-muted lg:w-[620px] lg:text-lg lg:leading-7">
-            Make any form in minutes: contact me, pre-orders, bookings, sign-ups, feedback.<span className="hidden lg:inline"> Share it anywhere and</span><span className="lg:hidden"> Every</span><span className="hidden lg:inline"> every</span> answer lands in one place.
+          <h2 className="font-display text-[34px] font-bold leading-[37px] tracking-[-0.02em] xl:text-[52px] xl:leading-[56px]">Ask anything.<br />Get every answer.</h2>
+          <p className="text-base leading-6 text-muted xl:w-[620px] xl:text-lg xl:leading-7">
+            Make any form in minutes: contact me, pre-orders, bookings, sign-ups, feedback.<span className="hidden xl:inline"> Share it anywhere and</span><span className="xl:hidden"> Every</span><span className="hidden xl:inline"> every</span> answer lands in one place.
           </p>
         </div>
-        <Link href="/signup" className="hidden shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-ink px-5 py-3.5 text-sm font-semibold text-white transition active:scale-[0.97] lg:ml-auto lg:inline-flex">Make your first form <ArrowRight size={15} /></Link>
+        <Link href="/signup" className="hidden shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-ink px-5 py-3.5 text-sm font-semibold text-white transition active:scale-[0.97] xl:ml-auto xl:inline-flex">Make your first form <ArrowRight size={15} /></Link>
       </Reveal>
 
       {/* the builder: side by side on a computer, stacked on a phone */}
       <Reveal>
-        <div className="flex flex-col overflow-hidden rounded-[22px] border border-line bg-surface lg:flex-row lg:rounded-[28px]">
-          <div className="flex w-full flex-col gap-4 p-4 lg:min-h-[552px] lg:w-[440px] lg:shrink-0 lg:gap-[18px] lg:p-7">
-            <span className="w-fit rounded-full bg-ink px-2.5 py-[5px] text-[11px] font-semibold leading-[13px] text-white"><span className="lg:hidden">Try it · tap to change</span><span className="hidden lg:inline">Try it · change anything</span></span>
+        <div className="flex flex-col overflow-hidden rounded-[22px] border border-line bg-surface xl:flex-row xl:rounded-[28px]">
+          <div className="flex w-full flex-col gap-4 p-4 xl:min-h-[552px] xl:w-[440px] xl:shrink-0 xl:gap-[18px] xl:p-7">
+            <span className="w-fit rounded-full bg-ink px-2.5 py-[5px] text-[11px] font-semibold leading-[13px] text-white"><span className="xl:hidden">Try it · tap to change</span><span className="hidden xl:inline">Try it · change anything</span></span>
             <div className="flex flex-col gap-2">
               <p className={label}>Start from</p>
               <div className="flex flex-wrap gap-1.5">
                 {STARTS.map((s) => (
                   <button key={s.key} type="button" aria-pressed={startKey === s.key} onClick={(e) => { pick(s); spring(e.currentTarget); }}
-                    className={cx("rounded-full px-3 py-[11px] text-xs font-semibold leading-[15px] lg:py-2", startKey === s.key ? "bg-ink text-white" : "border border-line bg-surface hover:bg-app")}>{s.chip}</button>
+                    className={cx("rounded-full px-3 py-[11px] text-xs font-semibold leading-[15px] xl:py-2", startKey === s.key ? "bg-ink text-white" : "border border-line bg-surface hover:bg-app")}>{s.chip}</button>
                 ))}
               </div>
             </div>
@@ -223,7 +223,7 @@ export function Forms() {
               {qs.map((q) => {
                 const Icon = TYPE_ICON[q.type];
                 return (
-                  <div key={q.id} className={cx("flex items-center gap-2.5 rounded-[10px] bg-app px-2 py-2.5 lg:py-2", flash === q.id && "rk-pop")}>
+                  <div key={q.id} className={cx("flex items-center gap-2.5 rounded-[10px] bg-app px-2 py-2.5 xl:py-2", flash === q.id && "rk-pop")}>
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-line bg-surface text-muted"><Icon size={14} /></span>
                     <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{q.label}</span>
                     <button type="button" role="switch" aria-checked={q.req} aria-label={`${q.label}: must answer`} onClick={() => toggle(q.id)}
@@ -243,31 +243,31 @@ export function Forms() {
                 <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
                   {ADDABLE.map((a) => {
                     const Icon = TYPE_ICON[a.type];
-                    return <button key={a.type} type="button" onClick={() => addQ(a)} className="flex min-h-11 items-center gap-1.5 rounded-lg bg-app px-2.5 text-xs font-medium hover:bg-subtle lg:min-h-9"><Icon size={13} className="shrink-0 text-muted" />{a.label}</button>;
+                    return <button key={a.type} type="button" onClick={() => addQ(a)} className="flex min-h-11 items-center gap-1.5 rounded-lg bg-app px-2.5 text-xs font-medium hover:bg-subtle xl:min-h-9"><Icon size={13} className="shrink-0 text-muted" />{a.label}</button>;
                   })}
                 </div>
               </div>
             ) : (
               <button type="button" onClick={() => setPicking(true)} disabled={qs.length >= MAX_Q}
-                className="flex min-h-11 items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-line text-xs font-semibold leading-[15px] hover:bg-app disabled:opacity-40 lg:min-h-0 lg:py-2.5">
+                className="flex min-h-11 items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-line text-xs font-semibold leading-[15px] hover:bg-app disabled:opacity-40 xl:min-h-0 xl:py-2.5">
                 <Plus size={14} />{qs.length >= MAX_Q ? "That’s plenty for a demo" : "Add a question"}
               </button>
             )}
-            <button type="button" onClick={(e) => { sendTest(); spring(e.currentTarget); }} className="hidden rounded-xl bg-accent py-[13px] text-sm font-semibold leading-[17px] text-white hover:brightness-95 lg:mt-auto lg:block">Send a test answer</button>
+            <button type="button" onClick={(e) => { sendTest(); spring(e.currentTarget); }} className="hidden rounded-xl bg-accent py-[13px] text-sm font-semibold leading-[17px] text-white hover:brightness-95 xl:mt-auto xl:block">Send a test answer</button>
           </div>
-          <div className="relative flex flex-1 flex-col gap-3 bg-[#F2F4F7] p-4 lg:block lg:p-0">
+          <div className="relative flex flex-1 flex-col gap-3 bg-[#F2F4F7] p-4 xl:block xl:p-0">
             {paper}
-            <button type="button" onClick={(e) => { sendTest(); spring(e.currentTarget); }} className="min-h-12 w-full rounded-xl bg-accent text-sm font-semibold text-white lg:hidden">Send a test answer</button>
+            <button type="button" onClick={(e) => { sendTest(); spring(e.currentTarget); }} className="min-h-12 w-full rounded-xl bg-accent text-sm font-semibold text-white xl:hidden">Send a test answer</button>
             {inbox}
           </div>
         </div>
       </Reveal>
 
       {/* three cards */}
-      <Reveal className="grid gap-7 lg:grid-cols-3 lg:items-start lg:gap-6">
-        <div className="flex flex-col gap-3.5 rounded-[18px] bg-app p-[18px] lg:rounded-[22px] lg:p-6">
-          <p className="text-base font-semibold leading-[19px] lg:text-lg lg:leading-[22px]">13 kinds of question</p>
-          <p className="text-[13px] leading-[19px] text-muted lg:text-sm lg:leading-[21px]">From a short answer to stars, dates and file uploads. Mark the ones people must answer.</p>
+      <Reveal className="grid gap-7 xl:grid-cols-3 xl:items-start xl:gap-6">
+        <div className="flex flex-col gap-3.5 rounded-[18px] bg-app p-[18px] xl:rounded-[22px] xl:p-6">
+          <p className="text-base font-semibold leading-[19px] xl:text-lg xl:leading-[22px]">13 kinds of question</p>
+          <p className="text-[13px] leading-[19px] text-muted xl:text-sm xl:leading-[21px]">From a short answer to stars, dates and file uploads. Mark the ones people must answer.</p>
           <div className="flex flex-wrap gap-1.5">
             {([["short", "Short answer"], ["email", "Email"], ["phone", "Phone number"], ["choice", "Multiple choice"], ["ticks", "Tick boxes"], ["rating", "Rating"], ["date", "Date"], ["file", "File upload"]] as [QType, string][]).map(([t, l]) => {
               const Icon = TYPE_ICON[t];
@@ -276,9 +276,9 @@ export function Forms() {
             <span className="inline-flex items-center rounded-full bg-subtle px-2.5 py-[7px] text-xs font-medium leading-[15px] text-muted">+5 more</span>
           </div>
         </div>
-        <div className="flex flex-col gap-3.5 rounded-[18px] bg-app p-[18px] lg:rounded-[22px] lg:p-6">
-          <p className="text-base font-semibold leading-[19px] lg:text-lg lg:leading-[22px]">Answers, added up</p>
-          <p className="text-[13px] leading-[19px] text-muted lg:text-sm lg:leading-[21px]">Read them one by one, or see every answer counted for you.</p>
+        <div className="flex flex-col gap-3.5 rounded-[18px] bg-app p-[18px] xl:rounded-[22px] xl:p-6">
+          <p className="text-base font-semibold leading-[19px] xl:text-lg xl:leading-[22px]">Answers, added up</p>
+          <p className="text-[13px] leading-[19px] text-muted xl:text-sm xl:leading-[21px]">Read them one by one, or see every answer counted for you.</p>
           <div className="flex flex-col gap-2.5 rounded-[14px] bg-surface px-4 pb-4 pt-3.5">
             <div className="flex items-center leading-[15px]"><p className="text-xs font-semibold leading-[15px]">What is it about?</p><span className="ml-auto text-[11px] leading-[13px] text-muted">23 answers</span></div>
             {([["A project", 12], ["A collab", 7], ["Something else", 4]] as const).map(([l, n], i) => (
@@ -289,9 +289,9 @@ export function Forms() {
             ))}
           </div>
         </div>
-        <div className="flex flex-col gap-3.5 rounded-[18px] bg-app p-[18px] lg:rounded-[22px] lg:p-6">
-          <p className="text-base font-semibold leading-[19px] lg:text-lg lg:leading-[22px]">On your page, or anywhere</p>
-          <p className="text-[13px] leading-[19px] text-muted lg:text-sm lg:leading-[21px]">Add it to your page as a card, or send the link on WhatsApp or as a QR code.</p>
+        <div className="flex flex-col gap-3.5 rounded-[18px] bg-app p-[18px] xl:rounded-[22px] xl:p-6">
+          <p className="text-base font-semibold leading-[19px] xl:text-lg xl:leading-[22px]">On your page, or anywhere</p>
+          <p className="text-[13px] leading-[19px] text-muted xl:text-sm xl:leading-[21px]">Add it to your page as a card, or send the link on WhatsApp or as a QR code.</p>
           <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-3.5">
             <div className="flex items-center gap-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><ClipboardList size={18} /></span>
@@ -304,7 +304,7 @@ export function Forms() {
           </div>
         </div>
       </Reveal>
-      <Link href="/signup" className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-ink px-5 py-3.5 text-sm font-semibold text-white lg:hidden">Make your first form <ArrowRight size={15} /></Link>
+      <Link href="/signup" className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-ink px-5 py-3.5 text-sm font-semibold text-white xl:hidden">Make your first form <ArrowRight size={15} /></Link>
     </section>
   );
 }

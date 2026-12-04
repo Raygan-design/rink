@@ -87,9 +87,9 @@ export function InvoiceDetail({
         <StatusPill status={status} />
       </span>}
       actions={<>
-        <Link href={`${base}/${inv.id}/edit`} className={ghost}><Pencil size={15} /> Edit</Link>
-        {open && <a href={wa} target="_blank" rel="noopener noreferrer" className={ghost}><BellRing size={15} /> WhatsApp reminder</a>}
-        {open && <a href={mail} className={ghost}><Mail size={15} /> Email reminder</a>}
+        <Link href={`${base}/${inv.id}/edit`} aria-label="Edit" title="Edit" className={ghost}><Pencil size={15} /><span className="hidden xl:inline"> Edit</span></Link>
+        {open && <a href={wa} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp reminder" title="WhatsApp reminder" className={cx(ghost, "max-lg:hidden")}><BellRing size={15} /><span className="hidden xl:inline"> WhatsApp reminder</span></a>}
+        {open && <a href={mail} aria-label="Email reminder" title="Email reminder" className={cx(ghost, "max-lg:hidden")}><Mail size={15} /><span className="hidden xl:inline"> Email reminder</span></a>}
         {open && left > 0 && (
           <MarkPaidButton demo={demo} info={markInfo} startOpen={record} className="inline-flex items-center gap-2 rounded-xl bg-accent px-3.5 py-2 text-[13px] font-semibold text-white hover:brightness-95">
             <Check size={15} /> Mark as paid
@@ -109,6 +109,13 @@ export function InvoiceDetail({
     >
 
       {error && <PageAlert message={error} className="mb-4" />}
+      {/* on a tablet the two reminders do not fit in the bar next to the title, so they sit here */}
+      {open && (
+        <div className="mb-4 hidden gap-2 md:flex lg:hidden">
+          <a href={wa} target="_blank" rel="noopener noreferrer" className={ghost}><BellRing size={15} /> WhatsApp reminder</a>
+          <a href={mail} className={ghost}><Mail size={15} /> Email reminder</a>
+        </div>
+      )}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_336px]">
         <div className="min-w-0 space-y-4">
           {/* how much */}
@@ -121,7 +128,7 @@ export function InvoiceDetail({
                   {status === "overdue" && inv.due_date ? `${dueText(inv, today)} · was due ${niceDate(inv.due_date)}` : dueText(inv, today)}
                 </p>
               </div>
-              <a href={publicUrl} target="_blank" rel="noopener noreferrer" aria-label="Open the invoice" className="hidden shrink-0 sm:block"><MiniPaper inv={inv} owner={owner} look={look} /></a>
+              <a href={publicUrl} target="_blank" rel="noopener noreferrer" aria-label="Open the invoice" className="hidden shrink-0 sm:block lg:hidden xl:block"><MiniPaper inv={inv} owner={owner} look={look} /></a>
             </div>
             <div className="mt-4 h-2 overflow-hidden rounded-full bg-subtle" aria-hidden>
               <i className="block h-full rounded-full bg-ok" style={{ width: `${t.total ? Math.min(100, (paid / t.total) * 100) : 0}%` }} />

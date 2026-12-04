@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PageAlert } from "@/components/PageAlert";
+import { NewInvoiceChooser } from "@/components/invoices/ChooseTemplate";
 import { Bell, Eye, Plus } from "lucide-react";
 import { Illustration } from "@/components/Illustration";
 import { createInvoice } from "@/app/dashboard/invoices/actions";
@@ -27,13 +28,8 @@ export const INVOICE_TABS = (on: "analytics" | "invoices" | "clients", base = "/
 
 export function NewInvoiceButton({ demo, clientId, label = "New invoice", className }: { demo?: boolean; clientId?: string; label?: string; className?: string }) {
   const cls = cx("hit inline-flex items-center justify-center gap-[7px] rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95", className);
-  if (demo) return <Link href="/demo/dash/invoices/inv13/edit" className={cls}><Plus size={16} /> {label}</Link>;
-  return (
-    <form action={createInvoice} className={className?.includes("w-full") ? "w-full" : undefined}>
-      {clientId && <input type="hidden" name="client_id" value={clientId} />}
-      <button className={cls}><Plus size={16} /> {label}</button>
-    </form>
-  );
+  // the "Choose a template" window comes first, then the invoice is made
+  return <NewInvoiceChooser demo={demo} clientId={clientId} label={label} className={className} buttonClass={cls} />;
 }
 
 /** Invoices has two screens here: the list of every invoice (view "list"), and the Analytics tab with what you made and what is still owed (view "analytics"). */

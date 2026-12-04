@@ -128,38 +128,38 @@ export function LinkInBio({ sample }: { sample: { page: PageRow; blocks: BlockRo
 
   return (
     <section id="link-in-bio" className="scroll-mt-0 bg-surface">
-      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-7 px-6 py-14 lg:gap-14 lg:px-[120px] lg:py-28">
-        <Reveal className="flex flex-col gap-3 lg:w-[760px] lg:gap-4">
+      <div className="mx-auto flex w-full max-w-[820px] xl:max-w-[1440px] flex-col gap-7 px-6 py-14 xl:gap-14 xl:px-[120px] xl:py-28">
+        <Reveal className="flex flex-col gap-3 xl:w-[760px] xl:gap-4">
           <Eyebrow>01 / Link in bio</Eyebrow>
-          <h2 className="font-display text-[34px] font-bold leading-[37px] tracking-[-0.02em] lg:text-[52px] lg:leading-[56px]">One link.<br />All of your world.</h2>
-          <p className="text-base leading-6 text-muted lg:w-[620px] lg:text-lg lg:leading-7">Give people a clear next step. Bring your work, socials, content and bookings together on a page that looks like you.</p>
+          <h2 className="font-display text-[34px] font-bold leading-[37px] tracking-[-0.02em] xl:text-[52px] xl:leading-[56px]">One link.<br />All of your world.</h2>
+          <p className="text-base leading-6 text-muted xl:w-[620px] xl:text-lg xl:leading-7">Give people a clear next step. Bring your work, socials, content and bookings together on a page that looks like you.</p>
         </Reveal>
 
-        <div className="flex flex-col gap-7 lg:flex-row lg:items-start lg:gap-10">
+        <div className="flex flex-col gap-7 xl:flex-row xl:items-start xl:gap-10">
           {/* features: tabs that drive the demo */}
-          <Reveal className="flex flex-col gap-2 lg:w-[400px] lg:shrink-0 lg:gap-2.5">
+          <Reveal className="flex flex-col gap-2 xl:w-[400px] xl:shrink-0 xl:gap-2.5">
             {FEATURES.map(([t, d], i) => (
               <button key={t} type="button" onClick={() => setTab(i)} aria-pressed={tab === i}
-                className={cx("flex items-start gap-2.5 rounded-[14px] px-4 py-3.5 text-left transition-colors lg:gap-3.5 lg:rounded-[18px] lg:px-5 lg:py-[18px]", tab === i ? "bg-accent-soft" : "bg-app hover:bg-subtle lg:border lg:border-line lg:bg-surface")}>
-                <span className={cx("grid h-6 w-6 shrink-0 place-items-center rounded-full font-display text-[11px] font-bold lg:h-7 lg:w-7 lg:text-xs", tab === i ? "bg-accent text-white" : "bg-subtle text-muted")}>{i + 1}</span>
+                className={cx("flex items-start gap-2.5 rounded-[14px] px-4 py-3.5 text-left transition-colors xl:gap-3.5 xl:rounded-[18px] xl:px-5 xl:py-[18px]", tab === i ? "bg-accent-soft" : "bg-app hover:bg-subtle xl:border xl:border-line xl:bg-surface")}>
+                <span className={cx("grid h-6 w-6 shrink-0 place-items-center rounded-full font-display text-[11px] font-bold xl:h-7 xl:w-7 xl:text-xs", tab === i ? "bg-accent text-white" : "bg-subtle text-muted")}>{i + 1}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-semibold lg:text-[17px]">{t}</span>
-                  <span className={cx("mt-1 text-[13px] leading-5 lg:text-sm lg:leading-[21px]", tab === i ? "block text-[#5A4A45]" : "hidden text-muted lg:block")}>{d}</span>
+                  <span className="block text-[15px] font-semibold xl:text-[17px]">{t}</span>
+                  <span className={cx("mt-1 text-[13px] leading-5 xl:text-sm xl:leading-[21px]", tab === i ? "block text-[#5A4A45]" : "hidden text-muted xl:block")}>{d}</span>
                 </span>
-                <span className="text-base text-muted lg:hidden">{tab === i ? "−" : "+"}</span>
+                <span className="text-base text-muted xl:hidden">{tab === i ? "−" : "+"}</span>
               </button>
             ))}
-            <Link href="/signup" className="mt-1 hidden w-fit items-center gap-2 rounded-xl bg-ink px-5 py-3.5 text-sm font-semibold text-white transition active:scale-[0.97] lg:inline-flex">Create your page <ArrowRight size={15} /></Link>
+            <Link href="/signup" className="mt-1 hidden w-fit items-center gap-2 rounded-xl bg-ink px-5 py-3.5 text-sm font-semibold text-white transition active:scale-[0.97] xl:inline-flex">Create your page <ArrowRight size={15} /></Link>
           </Reveal>
 
           {/* the demo */}
           <Reveal className="w-full">
-            <div className="flex flex-col overflow-hidden rounded-[22px] border border-line bg-app lg:h-[640px] lg:w-[760px] lg:flex-row lg:rounded-[28px]">
-              <div className="flex flex-col gap-4 p-4 lg:w-[330px] lg:shrink-0 lg:gap-[18px] lg:p-7">
+            <div className="flex flex-col overflow-hidden rounded-[22px] border border-line bg-app xl:h-[640px] xl:w-[760px] xl:flex-row xl:rounded-[28px]">
+              <div className="flex flex-col gap-4 p-4 xl:w-[330px] xl:shrink-0 xl:gap-[18px] xl:p-7">
                 <span className="w-fit rounded-full bg-ink px-2.5 py-[5px] text-[11px] font-semibold text-white">Try it · tap a card</span>
-                <div key={tab} className="rk-up hidden lg:block">{palette[tab]}</div>
+                <div key={tab} className="rk-up hidden xl:block">{palette[tab]}</div>
                 {/* phone: chips scroll sideways */}
-                <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">
+                <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] xl:hidden [&::-webkit-scrollbar]:hidden">
                   {CHIPS.slice(0, 6).map((c) => {
                     const on = added.some((a) => a.key === c.key);
                     return (
@@ -171,23 +171,23 @@ export function LinkInBio({ sample }: { sample: { page: PageRow; blocks: BlockRo
                   })}
                 </div>
                 {toast && (
-                  <div key={toast.id} className="rk-pop mt-auto hidden items-center gap-2.5 rounded-[14px] bg-ink py-[11px] pl-3.5 pr-3 text-xs font-medium text-white lg:flex">
+                  <div key={toast.id} className="rk-pop mt-auto hidden items-center gap-2.5 rounded-[14px] bg-ink py-[11px] pl-3.5 pr-3 text-xs font-medium text-white xl:flex">
                     <Check size={14} className="text-[#7CE3A9]" strokeWidth={3} />{toast.label} added to your page
                     <button type="button" onClick={undo} className="ml-auto font-semibold text-[#FFB4A3] hover:underline">Undo</button>
                   </div>
                 )}
               </div>
-              <div className="flex justify-center bg-[#F2F4F7] px-4 pb-4 pt-3 [perspective:1200px] lg:flex-1 lg:items-start lg:pt-8">
-                <span className="hidden lg:block">{phone("[zoom:0.6646]", "275px", "568px")}</span>
-                <span className="lg:hidden">{phone("[zoom:0.5179]", "218px", "430px")}</span>
+              <div className="flex justify-center bg-[#F2F4F7] px-4 pb-4 pt-3 [perspective:1200px] xl:flex-1 xl:items-start xl:pt-8">
+                <span className="hidden xl:block">{phone("[zoom:0.6646]", "275px", "568px")}</span>
+                <span className="xl:hidden">{phone("[zoom:0.5179]", "218px", "430px")}</span>
               </div>
             </div>
           </Reveal>
-          <Link href="/signup" className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-ink px-5 py-3.5 text-sm font-semibold text-white lg:hidden">Create your page <ArrowRight size={15} /></Link>
+          <Link href="/signup" className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-ink px-5 py-3.5 text-sm font-semibold text-white xl:hidden">Create your page <ArrowRight size={15} /></Link>
         </div>
 
         {/* three small cards */}
-        <Reveal className="hidden gap-6 lg:grid lg:grid-cols-3">
+        <Reveal className="hidden gap-6 xl:grid xl:grid-cols-3">
           <div className="flex flex-col gap-3.5 rounded-[22px] bg-app p-6">
             <p className="text-lg font-semibold">Smart greetings</p>
             <p className="text-sm leading-[21px] text-muted">Your page knows where people came from and says the right thing.</p>

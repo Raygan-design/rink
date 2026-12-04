@@ -90,14 +90,14 @@ export function MarketingNav({ page }: { page: "landing" | "shorten" }) {
               const on = active === i.id;
               return (
                 <Link key={i.id} href={hrefFor(i)} onClick={"href" in i ? undefined : (e) => go(e, i.id)} aria-current={on ? "page" : undefined}
-                  className={cx("whitespace-nowrap text-sm transition-colors", on ? "font-bold text-ink" : "font-normal text-muted hover:text-ink")}>
+                  className={cx("whitespace-nowrap py-3 text-sm transition-colors", on ? "font-bold text-ink" : "font-normal text-muted hover:text-ink")}>
                   {i.label}
                 </Link>
               );
             })}
           </nav>
           <div className="ml-auto flex items-center gap-2 lg:ml-0 lg:gap-[22px]">
-            <Link href="/login" className="hidden text-sm font-semibold lg:block">Log in</Link>
+            <Link href="/login" className="hidden py-3 text-sm font-semibold lg:block">Log in</Link>
             <Link href="/signup" className="inline-flex min-h-11 items-center rounded-xl bg-accent px-3.5 text-[13px] font-semibold text-white hover:brightness-95 lg:min-h-0 lg:px-[18px] lg:py-3 lg:text-sm">
               <span className="lg:hidden">Get started</span><span className="hidden lg:inline">Get started free</span>
             </Link>
@@ -111,7 +111,7 @@ export function MarketingNav({ page }: { page: "landing" | "shorten" }) {
 
       {/* phone: full-screen menu (Figma "Phone · menu open") */}
       {open && (
-        <div role="dialog" aria-modal="true" aria-label="Menu" className="rk-fade fixed inset-0 z-50 flex flex-col bg-surface lg:hidden">
+        <div role="dialog" aria-modal="true" aria-label="Menu" className="rk-fade fixed inset-0 z-50 flex flex-col overflow-y-auto bg-surface lg:hidden">
           <div className="flex h-16 items-center px-5">
             <Logo />
             <button type="button" onClick={() => setOpen(false)} aria-label="Close the menu" className="ml-auto grid h-11 w-11 place-items-center rounded-xl bg-app"><X size={16} /></button>
@@ -124,7 +124,7 @@ export function MarketingNav({ page }: { page: "landing" | "shorten" }) {
               </Link>
             ))}
           </nav>
-          <div className="mt-auto flex flex-col gap-2.5 px-6 pb-8">
+          <div className="mt-auto flex flex-col gap-2.5 px-6 pb-8 pt-4">
             <Link href="/signup" className="rounded-[14px] bg-accent py-[15px] text-center text-[15px] font-semibold text-white">Get started free</Link>
             <Link href="/login" className="rounded-[14px] border border-line py-[15px] text-center text-[15px] font-semibold">Log in</Link>
           </div>

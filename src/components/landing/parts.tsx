@@ -25,7 +25,7 @@ export function AbsaMark({ size = 26 }: { size?: number }) {
 }
 
 export function Eyebrow({ children, className }: { children: ReactNode; className?: string }) {
-  return <p className={cx("text-[11px] font-bold uppercase tracking-[0.08em] text-accent lg:text-xs", className)}>{children}</p>;
+  return <p className={cx("text-[11px] font-bold uppercase tracking-[0.08em] text-accent xl:text-xs", className)}>{children}</p>;
 }
 
 export function Pill({ children, className, dot }: { children: ReactNode; className?: string; dot?: string }) {
@@ -50,12 +50,12 @@ export function Tick({ children, dark, muted }: { children: ReactNode; dark?: bo
 /** Section heading: eyebrow, big title, optional line under it. */
 export function Heading({ eyebrow, title, sub, className, center, dark }: { eyebrow: string; title: ReactNode; sub?: ReactNode; className?: string; center?: boolean; dark?: boolean }) {
   return (
-    <div className={cx("flex flex-col gap-3 lg:gap-4", center && "items-center text-center", className)}>
+    <div className={cx("flex flex-col gap-3 xl:gap-4", center && "items-center text-center", className)}>
       <Eyebrow>{eyebrow}</Eyebrow>
-      <h2 className={cx("font-display text-[34px] font-bold leading-[37px] tracking-[-0.02em] lg:text-[52px] lg:leading-[56px]", dark ? "text-white" : "text-ink")}>{title}</h2>
-      {sub && <p className={cx("text-base leading-6 lg:text-lg lg:leading-7", dark ? "text-[#A4A7AE]" : "text-muted")}>{sub}</p>}
+      <h2 className={cx("font-display text-[34px] font-bold leading-[37px] tracking-[-0.02em] md:text-[44px] md:leading-[48px] xl:text-[52px] xl:leading-[56px]", dark ? "text-white" : "text-ink")}>{title}</h2>
+      {sub && <p className={cx("text-base leading-6 xl:text-lg xl:leading-7", dark ? "text-[#A4A7AE]" : "text-muted")}>{sub}</p>}
     </div>
   );
 }
 
-export const wrap = "mx-auto w-full max-w-[1440px] px-6 lg:px-[120px]";
+export const wrap = "mx-auto w-full max-w-[820px] xl:max-w-[1440px] px-6 xl:px-[120px]";

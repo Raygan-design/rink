@@ -15,7 +15,7 @@ import { StatusPill } from "@/components/invoices/StatusPill";
 import { CURRENCIES, CURRENCY_LIST, type Currency } from "@/lib/currency";
 import { FONTS } from "@/lib/font-stacks";
 import {
-  addDays, daysBetween, DUE_CHOICES, dueText, LOOK_COLOURS, LOOK_FONTS, money, newId, niceDate, PAY_KINDS, payFor, round2, shownStatus, TEMPLATES, totals,
+  addDays, daysBetween, DUE_CHOICES, dueText, LOOK_COLOURS, LOOK_FONTS, money, newId, niceDate, LAYOUTS, PAY_KINDS, payFor, round2, shownStatus, TEMPLATES, totals,
   type Billing, type InvoiceItem, type InvoiceLook, type InvoiceRow, type InvoiceStatus, type PayKind, type PayMethod,
 } from "@/lib/invoices";
 import { cx } from "@/lib/utils";
@@ -358,7 +358,7 @@ export function InvoiceEditor({
         </div>
 
         {/* inspector */}
-        <aside className={cx("flex min-h-[calc(100dvh-61px)] flex-col bg-surface lg:min-h-0 lg:w-[420px] lg:shrink-0 lg:border-l lg:border-line", showPaper && "max-lg:hidden")}>
+        <aside className={cx("flex min-h-[calc(100dvh-61px)] flex-col bg-surface lg:min-h-0 lg:w-[360px] xl:w-[420px] lg:shrink-0 lg:border-l lg:border-line", showPaper && "max-lg:hidden")}>
           <div className="sticky top-[61px] z-20 bg-surface px-5 pb-3.5 pt-4 lg:static lg:pt-[18px]">
             <StepTabs step={step} onStep={setStep} />
           </div>
@@ -500,7 +500,7 @@ function WhoStep({ inv, patch, clients, client, onClientAdded, onPick, demo }: {
       <div className="grid grid-cols-2 gap-2.5">
         <label className="block"><span className={label}>Invoice number</span>
           <input value={inv.number} onChange={(e) => patch({ number: e.target.value })} className={cx(input, "font-semibold")} /></label>
-        <label className="block"><span className={label}>Money</span>
+        <label className="block"><span className={label}>Currency</span>
           <select value={inv.currency} onChange={(e) => patch({ currency: e.target.value as Currency }, 0)} className={input}>
             {CURRENCY_LIST.map((c) => <option key={c} value={c}>{CURRENCIES[c].symbol} {CURRENCIES[c].label.split(" ").pop()}</option>)}
           </select></label>
@@ -707,6 +707,21 @@ function LookStep({ look, setLook, tagline, setTagline, avatar, demo, track }: {
   return (
     <>
       {cropDialog}
+      <div>
+        <span className={label}>Template</span>
+        <div className="grid grid-cols-2 gap-2.5">
+          {LAYOUTS.map((ly) => (
+            <button key={ly.value} type="button" onClick={() => set({ layout: ly.value })} className="text-center">
+              <span className={cx("flex h-[68px] overflow-hidden rounded-[10px] bg-white", ly.value === "band" ? "flex-col" : "flex-row", look.layout === ly.value ? "ring-2 ring-accent" : "ring-1 ring-line")}>
+                <span className="block" style={{ background: thumbBand[look.template], ...(ly.value === "band" ? { height: 18, borderTop: look.template === "clean" ? `3px solid ${look.colour}` : undefined } : { width: "34%", borderRight: look.template === "clean" ? `3px solid ${look.colour}` : undefined }) }} />
+                <span className="block flex-1 space-y-1.5 p-2.5">{[60, 45, 32].map((w) => <i key={w} className="block h-1 rounded bg-line" style={{ width: `${w}%` }} />)}</span>
+              </span>
+              <span className={cx("mt-1.5 block text-xs", look.layout === ly.value ? "font-semibold" : "text-muted")}>{ly.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div>
         <span className={label}>Look</span>
         <div className="grid grid-cols-3 gap-2.5">

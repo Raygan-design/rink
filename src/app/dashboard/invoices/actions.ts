@@ -70,10 +70,23 @@ async function ownClient(supabase: Supa, id: string | null | undefined) {
 }
 
 // ───────────────────────── invoices
-/** Makes a draft with your usual settings and opens it. Form field: client_id (optional). */
+/** The template (layout) the page uses now, so the "Choose a template" window can start on it. */
+export async function currentInvoiceLayout(): Promise<"band" | "side"> {
+  const { page } = await requirePage();
+  return cleanBilling(page.billing).look.layout;
+}
+
+/** Makes a draft with your usual settings and opens it. Form fields: client_id (optional), layout ("band" or "side", optional: the template chosen in the window). */
 export async function createInvoice(formData: FormData) {
   const { supabase, user, page } = await requirePage();
-  const billing = cleanBilling(page.billing);
+  let billing = cleanBilling(page.billing);
+  const chosen = String(formData.get("layout") ?? "");
+  if ((chosen === "band" || chosen === "side") && chosen !== billing.look.layout) {
+    // the look is saved on the page and shared by every invoice, so the template is too
+    billing = cleanBilling({ ...billing, look: { ...billing.look, layout: chosen } });
+    const { error: lookErr } = await supabase.from("pages").update({ billing }).eq("id", page.id);
+    if (lookErr) redirect(`/dashboard/invoices?error=${encodeURIComponent(friendly(lookErr.message))}`);
+  }
   const clientId = await ownClient(supabase, String(formData.get("client_id") ?? "") || null);
   const { data: rows, error: readErr } = await supabase.from("invoices").select("currency").eq("owner", user.id).order("created_at", { ascending: false }).limit(1);
   if (readErr) redirect(`/dashboard/invoices?error=${encodeURIComponent(friendly(readErr.message))}`);

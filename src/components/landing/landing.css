@@ -78,3 +78,13 @@
   .rk-marquee-window { -webkit-mask-image: none; mask-image: none; }
   .rk-lift:hover { transform: none; }
 }
+
+/*
+ * The desktop layout is drawn for a 1440 px screen. Between 1280 and 1439 (a 13" laptop, an iPad Pro on its side)
+ * it is shown slightly smaller so nothing is cut off; below 1280 (iPads, phones) the narrow layout is used.
+ * Each step is at or under width ÷ 1440, so the 1440 px design always fits.
+ */
+@media (min-width: 1280px) and (max-width: 1319px) { .rk-fit { zoom: 0.88; } }
+@media (min-width: 1320px) and (max-width: 1359px) { .rk-fit { zoom: 0.91; } }
+@media (min-width: 1360px) and (max-width: 1399px) { .rk-fit { zoom: 0.94; } }
+@media (min-width: 1400px) and (max-width: 1439px) { .rk-fit { zoom: 0.97; } }

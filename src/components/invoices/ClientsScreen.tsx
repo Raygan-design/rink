@@ -30,13 +30,13 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice }
       title="Invoices"
       centre={<SectionTabs items={INVOICE_TABS("clients", base)} />}
       actions={<>
-        <Link href={`${base}/clients?add=1`} className="hit inline-flex items-center gap-[7px] rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95"><Plus size={16} /> Add a client</Link>
+        <Link href={`${base}/clients?add=1`} className="hit inline-flex items-center gap-[7px] whitespace-nowrap rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95"><Plus size={16} /> Add a client</Link>
       </>}
     >
       {notice && <PageAlert tone="notice" param="notice" message={notice} className="mb-5" />}
       {error && <PageAlert message={error} className="mb-5" />}
 
-      <div className={cx("grid gap-4", (!noneYet || showForm) && "lg:grid-cols-[minmax(0,1fr)_360px]")}>
+      <div className={cx("grid grid-cols-[minmax(0,1fr)] gap-4", (!noneYet || showForm) && "lg:grid-cols-[minmax(0,1fr)_360px]")}>
         <div className="min-w-0">
           {clients.length === 0 ? (
             <div className={cx(card, "relative min-h-[460px] overflow-hidden")}>

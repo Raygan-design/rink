@@ -27,6 +27,7 @@ export default function Landing() {
     <main className="overflow-x-clip bg-surface">
       <JsonLd data={siteJsonLd(QS)} />
       <MarketingNav page="landing" />
+      <div className="rk-fit">
       <Hero sample={hero} />
       <BuiltFor />
       <div className="bg-app"><Everything /></div>
@@ -36,6 +37,7 @@ export default function Landing() {
       <div className="border-t border-line"><Pricing /></div>
       <Questions />
       <FinalCall />
+      </div>
       <MarketingFooter />
     </main>
   );

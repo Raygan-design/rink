@@ -45,7 +45,7 @@ function gist(form: FormRow, r: ResponseRow) {
 const dateLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 /** A small button in the style of the whole app (Figma: white, thin line, 11px corners). */
-const line = "hit inline-flex h-9 items-center justify-center gap-[7px] rounded-[11px] border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app";
+const line = "hit inline-flex h-9 items-center whitespace-nowrap justify-center gap-[7px] rounded-[11px] border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app";
 
 export function CsvButton({ csv, href, demo, billing, className }: { csv: boolean; href: string; demo?: boolean; billing: string; className?: string }) {
   return csv
@@ -60,7 +60,7 @@ export function ResponsesView(p: ResponsesProps) {
 
 /** One strip above both views, so the Answers / Summary switch never moves when you change tabs. */
 const tabBand = (here: string, view: "inbox" | "summary", hideOnPhone?: boolean) => (
-  <div className={cx("border-b border-line bg-surface px-4 py-3 md:px-7", hideOnPhone ? "hidden md:block" : "block")}>
+  <div className={cx("border-b border-line bg-surface px-4 py-3 md:px-7", hideOnPhone ? "hidden lg:block" : "block")}>
     <div className="max-w-[360px]">{subTabs(here, view, true)}</div>
   </div>
 );
@@ -125,7 +125,7 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
   }
 
   const head = (
-    <div className={cx("flex flex-col bg-surface md:w-[500px] md:shrink-0 md:border-r md:border-line", mobileOpen ? "hidden md:flex" : "flex")}>
+    <div className={cx("flex flex-col bg-surface lg:w-[380px] lg:shrink-0 lg:border-r lg:border-line xl:w-[500px]", mobileOpen ? "hidden lg:flex" : "flex")}>
       {picking && picked.size > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5 px-4 pb-3 pt-4 md:px-[18px]">
           <span className="mr-auto text-[15px] font-semibold">{picked.size} picked</span>
@@ -189,20 +189,20 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
   );
 
   const pane = open && (
-    <div className={cx("min-w-0 flex-1 flex-col gap-3.5 bg-subtle px-4 pb-24 pt-3.5 md:flex md:px-7 md:pb-7 md:pt-[22px]", mobileOpen ? "flex" : "hidden")}>
-      <div className="flex items-center gap-2">
-        <button type="button" onClick={() => setMobileOpen(false)} aria-label="Back to the answers" className="grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-surface md:hidden"><ArrowLeft size={16} /></button>
+    <div className={cx("min-w-0 flex-1 flex-col gap-3.5 bg-subtle px-4 pb-24 pt-3.5 lg:flex lg:px-7 lg:pb-7 lg:pt-[22px]", mobileOpen ? "flex" : "hidden")}>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => setMobileOpen(false)} aria-label="Back to the answers" className="grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-surface lg:hidden"><ArrowLeft size={16} /></button>
         <span className="text-[13px] font-medium text-muted">Answer {at + 1} of {list.length}</span>
         <span className="flex-1" />
         <button type="button" aria-label="Previous answer" disabled={at <= 0} onClick={() => go(-1)} className="grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-line bg-surface hover:bg-app disabled:opacity-40"><ChevronUp size={16} /></button>
         <button type="button" aria-label="Next answer" disabled={at >= list.length - 1} onClick={() => go(1)} className="grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-line bg-surface hover:bg-app disabled:opacity-40"><ChevronDown size={16} /></button>
-        <button type="button" onClick={() => setRead([open.id], true)} className="hit hidden h-[34px] items-center gap-[7px] rounded-[11px] bg-ink px-3.5 text-[13px] font-semibold text-white hover:brightness-110 md:inline-flex"><Check size={16} /> Mark as done</button>
-        <button type="button" onClick={() => setRead([open.id], false)} className={cx(line.replace("inline-flex", "hidden"), "md:inline-flex")}><MailOpen size={16} /> Mark as unread</button>
+        <button type="button" onClick={() => setRead([open.id], true)} className="hit hidden h-[34px] items-center gap-[7px] rounded-[11px] bg-ink px-3.5 text-[13px] font-semibold text-white hover:brightness-110 whitespace-nowrap lg:inline-flex"><Check size={16} /> Mark as done</button>
+        <button type="button" onClick={() => setRead([open.id], false)} className={cx(line.replace("inline-flex", "hidden"), "whitespace-nowrap lg:inline-flex")}><MailOpen size={16} /> Mark as unread</button>
         <button type="button" aria-label="Delete this answer" onClick={() => { setPicked(new Set([open.id])); setAsk(true); }} className="grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-line bg-surface text-danger hover:bg-[#FEF3F2]"><Trash2 size={16} /></button>
       </div>
       <Detail form={form} r={open} demo={demo} tz={tz} copied={copied} onCopy={() => { setCopied(true); setTimeout(() => setCopied(false), 1400); }} />
       {/* a phone: the two buttons that do not fit above sit in a bar at the bottom */}
-      <div className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t border-line bg-surface px-4 pb-[max(env(safe-area-inset-bottom),24px)] pt-3 md:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t border-line bg-surface px-4 pb-[max(env(safe-area-inset-bottom),24px)] pt-3 md:left-[232px] lg:hidden">
         <button type="button" onClick={() => setRead([open.id], true)} className="hit inline-flex h-10 flex-1 items-center justify-center gap-[7px] rounded-[11px] bg-ink text-[13px] font-semibold text-white"><Check size={16} /> Mark as done</button>
         <button type="button" onClick={() => setRead([open.id], false)} className="hit inline-flex h-10 flex-1 items-center justify-center gap-[7px] rounded-[11px] border border-line bg-surface text-[13px] font-semibold"><MailOpen size={16} /> Mark as unread</button>
       </div>
@@ -210,10 +210,10 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
   );
 
   return (
-    <div className="flex min-h-[calc(100dvh-112px)] flex-col md:min-h-[calc(100dvh-64px)]">
+    <div className="flex min-h-[calc(100dvh-112px)] flex-col md:min-h-[calc(100dvh-120px)] xl:min-h-[calc(100dvh-64px)]">
      {tabBand(here, view, mobileOpen)}
-     <div className="flex flex-1 flex-col md:flex-row">
-      {err && <p role="alert" className="m-4 rounded-xl bg-[#FEF3F2] p-3 text-sm font-medium text-danger md:hidden">{err}</p>}
+     <div className="flex flex-1 flex-col lg:flex-row">
+      {err && <p role="alert" className="m-4 rounded-xl bg-[#FEF3F2] p-3 text-sm font-medium text-danger lg:hidden">{err}</p>}
       {head}
       {pane}
       {ask && (

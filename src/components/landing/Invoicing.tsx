@@ -81,7 +81,7 @@ export function Invoicing() {
   const numColour = template === "Bold" ? "#FFFFFF" : colour;
 
   const paper = (
-    <div className="w-full overflow-hidden rounded-[18px] bg-surface shadow-[0_14px_36px_rgba(20,19,15,0.12)] lg:w-[400px]">
+    <div className="w-full overflow-hidden rounded-[18px] bg-surface shadow-[0_14px_36px_rgba(20,19,15,0.12)] xl:w-[400px]">
       <div className="flex items-center gap-2.5 px-[22px] py-[18px] transition-colors duration-300" style={band}>
         <span className="grid h-[34px] w-[34px] place-items-center rounded-full font-display text-[15px] font-bold" style={{ background: template === "Clean" ? colour : "#FFFFFF", color: template === "Clean" ? "#FFFFFF" : template === "Classic" ? "#181D27" : colour }}>Z</span>
         <span><span className="block font-display text-[15px] font-bold">Zuri Bloom</span><span className="block text-[10px] opacity-85">Photographer · Accra</span></span>
@@ -124,7 +124,7 @@ export function Invoicing() {
     <div className="flex flex-wrap gap-1.5">
       {clients.map((k, i) => (
         <button key={k.name + i} type="button" onClick={(e) => { setClient(i); spring(e.currentTarget); }} aria-pressed={client === i}
-          className={cx("inline-flex min-h-11 items-center gap-1.5 rounded-full py-[5px] pl-[5px] text-xs font-semibold lg:min-h-0", small ? "pr-2.5" : "pr-[11px]", client === i ? "bg-ink text-white" : "border border-line bg-surface")}>
+          className={cx("inline-flex min-h-11 items-center gap-1.5 rounded-full py-[5px] pl-[5px] text-xs font-semibold xl:min-h-0", small ? "pr-2.5" : "pr-[11px]", client === i ? "bg-ink text-white" : "border border-line bg-surface")}>
           <span className="grid h-5 w-5 place-items-center rounded-full font-display text-[9px] font-bold text-white" style={{ background: k.color }}>{k.name[0].toUpperCase()}</span>{k.name}
         </button>
       ))}
@@ -140,50 +140,50 @@ export function Invoicing() {
       {adding ? (
         <form onSubmit={(e) => { e.preventDefault(); addClient(); }} className="rk-down flex items-center gap-2">
           <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Client’s name" aria-label="New client’s name" maxLength={40}
-            className="min-h-11 min-w-0 flex-1 rounded-[10px] border border-ink bg-surface px-3 text-base outline-none lg:min-h-0 lg:py-2.5 lg:text-[13px]" />
-          <button type="submit" disabled={!newName.trim()} className="min-h-11 rounded-[10px] bg-ink px-4 text-xs font-semibold text-white disabled:opacity-40 lg:min-h-0 lg:px-3.5 lg:py-2.5">Add</button>
-          <button type="button" onClick={() => { setAdding(false); setNewName(""); }} className="min-h-11 px-1 text-xs font-semibold text-muted hover:text-ink lg:min-h-0">Cancel</button>
+            className="min-h-11 min-w-0 flex-1 rounded-[10px] border border-ink bg-surface px-3 text-base outline-none xl:min-h-0 xl:py-2.5 xl:text-[13px]" />
+          <button type="submit" disabled={!newName.trim()} className="min-h-11 rounded-[10px] bg-ink px-4 text-xs font-semibold text-white disabled:opacity-40 xl:min-h-0 xl:px-3.5 xl:py-2.5">Add</button>
+          <button type="button" onClick={() => { setAdding(false); setNewName(""); }} className="min-h-11 px-1 text-xs font-semibold text-muted hover:text-ink xl:min-h-0">Cancel</button>
         </form>
       ) : (
-        <button type="button" onClick={() => setAdding(true)} className="min-h-11 w-fit rounded-full border border-line px-3.5 text-xs font-semibold text-accent hover:bg-app lg:min-h-0 lg:px-[11px] lg:py-[7px]">+ New client</button>
+        <button type="button" onClick={() => setAdding(true)} className="min-h-11 w-fit rounded-full border border-line px-3.5 text-xs font-semibold text-accent hover:bg-app xl:min-h-0 xl:px-[11px] xl:py-[7px]">+ New client</button>
       )}
     </div>,
     // What
     <div key="what" className="flex flex-col gap-2">
       <p className={label}>What you did</p>
       {lines.map((l, i) => (
-        <div key={l.id} className="flex flex-wrap items-center gap-1.5 rounded-xl bg-app p-1.5 lg:flex-nowrap lg:bg-transparent lg:p-0">
+        <div key={l.id} className="flex flex-wrap items-center gap-1.5 rounded-xl bg-app p-1.5 xl:flex-nowrap xl:bg-transparent xl:p-0">
           <input value={l.title} onChange={(e) => edit(i, { title: e.target.value.slice(0, 60) })} placeholder="What you did" aria-label={`Line ${i + 1}`} autoFocus={l.id === fresh}
-            className="min-h-11 min-w-0 basis-full rounded-[10px] border border-transparent bg-surface px-3 text-base font-medium outline-none focus:border-ink lg:min-h-0 lg:flex-1 lg:basis-auto lg:bg-app lg:py-2.5 lg:text-[13px] lg:focus:bg-surface" />
-          <span className="flex items-center rounded-[10px] border border-line bg-surface text-[13px] lg:gap-1.5 lg:px-2 lg:py-2">
-            <button type="button" aria-label="Fewer" onClick={() => setQ(i, -1)} className="grid h-11 w-11 place-items-center text-muted hover:text-ink lg:h-auto lg:w-auto"><Minus size={13} /></button>
-            <span className="w-6 text-center font-semibold lg:w-5">{l.q}</span>
-            <button type="button" aria-label="More" onClick={() => setQ(i, 1)} className="grid h-11 w-11 place-items-center text-muted hover:text-ink lg:h-auto lg:w-auto"><Plus size={13} /></button>
+            className="min-h-11 min-w-0 basis-full rounded-[10px] border border-transparent bg-surface px-3 text-base font-medium outline-none focus:border-ink xl:min-h-0 xl:flex-1 xl:basis-auto xl:bg-app xl:py-2.5 xl:text-[13px] xl:focus:bg-surface" />
+          <span className="flex items-center rounded-[10px] border border-line bg-surface text-[13px] xl:gap-1.5 xl:px-2 xl:py-2">
+            <button type="button" aria-label="Fewer" onClick={() => setQ(i, -1)} className="grid h-11 w-11 place-items-center text-muted hover:text-ink xl:h-auto xl:w-auto"><Minus size={13} /></button>
+            <span className="w-6 text-center font-semibold xl:w-5">{l.q}</span>
+            <button type="button" aria-label="More" onClick={() => setQ(i, 1)} className="grid h-11 w-11 place-items-center text-muted hover:text-ink xl:h-auto xl:w-auto"><Plus size={13} /></button>
           </span>
-          <label className="flex min-h-11 min-w-0 flex-1 items-center rounded-[10px] border border-line bg-surface px-2 focus-within:border-ink lg:min-h-0 lg:w-[92px] lg:flex-none">
+          <label className="flex min-h-11 min-w-0 flex-1 items-center rounded-[10px] border border-line bg-surface px-2 focus-within:border-ink xl:min-h-0 xl:w-[92px] xl:flex-none">
             <span className="text-[11px] text-muted">{c.fmt(0).replace(/[\d.,]+$/, "")}</span>
             <input inputMode="decimal" value={l.price || ""} placeholder="0" aria-label={`Price for line ${i + 1}`}
               onChange={(e) => { const v = Number(e.target.value.replace(/[^\d.]/g, "")) || 0; edit(i, { base: v / RATE[cur] }); }}
-              className="min-w-0 flex-1 bg-transparent py-2.5 pl-1 text-base font-semibold outline-none lg:text-[13px]" />
+              className="min-w-0 flex-1 bg-transparent py-2.5 pl-1 text-base font-semibold outline-none xl:text-[13px]" />
           </label>
-          <button type="button" aria-label={`Remove line ${i + 1}`} onClick={() => removeLine(i)} disabled={items.length < 2} className="grid h-11 w-11 place-items-center rounded-lg text-muted hover:bg-app hover:text-danger disabled:opacity-30 lg:h-7 lg:w-7"><X size={14} /></button>
+          <button type="button" aria-label={`Remove line ${i + 1}`} onClick={() => removeLine(i)} disabled={items.length < 2} className="grid h-11 w-11 place-items-center rounded-lg text-muted hover:bg-app hover:text-danger disabled:opacity-30 xl:h-7 xl:w-7"><X size={14} /></button>
         </div>
       ))}
-      <button type="button" onClick={addLine} className="min-h-11 rounded-[10px] border border-dashed border-line text-xs font-semibold hover:bg-app lg:min-h-0 lg:py-[9px]">+ Add a line</button>
+      <button type="button" onClick={addLine} className="min-h-11 rounded-[10px] border border-dashed border-line text-xs font-semibold hover:bg-app xl:min-h-0 xl:py-[9px]">+ Add a line</button>
     </div>,
     // Pay
     <div key="pay" className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+      <div className="flex flex-col gap-2 xl:flex-row xl:items-center">
         <p className={label}>Currency</p>
-        <div className="flex gap-0.5 rounded-[10px] bg-subtle p-[3px] lg:ml-auto">
-          {(Object.keys(CUR) as Cur[]).map((k) => <button key={k} type="button" onClick={() => setCur(k)} className={cx("min-h-10 flex-1 rounded-lg px-2.5 text-xs lg:min-h-0 lg:flex-none lg:py-[5px]", cur === k ? "bg-surface font-semibold" : "font-medium text-muted")}>{CUR[k].label}</button>)}
+        <div className="flex gap-0.5 rounded-[10px] bg-subtle p-[3px] xl:ml-auto">
+          {(Object.keys(CUR) as Cur[]).map((k) => <button key={k} type="button" onClick={() => setCur(k)} className={cx("min-h-10 flex-1 rounded-lg px-2.5 text-xs xl:min-h-0 xl:flex-none xl:py-[5px]", cur === k ? "bg-surface font-semibold" : "font-medium text-muted")}>{CUR[k].label}</button>)}
         </div>
       </div>
       <div className="flex flex-col gap-1.5">
         <p className={label}>Payment methods</p>
         {METHODS.map((m) => (
-          <div key={m.key} className="flex min-h-12 items-center gap-2.5 rounded-[10px] bg-app px-2.5 py-2 lg:min-h-0">
-            {m.mark(22)}<span className="min-w-0"><span className="block text-xs font-semibold lg:inline">{m.name}</span><span className="block text-[11px] text-muted lg:ml-2.5 lg:inline">{m.short}</span></span>
+          <div key={m.key} className="flex min-h-12 items-center gap-2.5 rounded-[10px] bg-app px-2.5 py-2 xl:min-h-0">
+            {m.mark(22)}<span className="min-w-0"><span className="block text-xs font-semibold xl:inline">{m.name}</span><span className="block text-[11px] text-muted xl:ml-2.5 xl:inline">{m.short}</span></span>
             <button type="button" role="switch" aria-checked={on[m.key]} aria-label={`Show ${m.name}`} onClick={() => setOn((o) => ({ ...o, [m.key]: !o[m.key] }))}
               className={cx("relative ml-auto h-5 w-[34px] shrink-0 rounded-full transition-colors before:absolute before:-inset-3 before:content-['']", on[m.key] ? "bg-ok" : "bg-line")}>
               <i className={cx("absolute top-0.5 block h-4 w-4 rounded-full bg-white shadow-sm transition-all", on[m.key] ? "left-4" : "left-0.5")} />
@@ -209,10 +209,10 @@ export function Invoicing() {
       </div>
       <div className="flex flex-col gap-2">
         <p className={label}>Colour</p>
-        <div className="grid grid-cols-6 gap-2 lg:flex lg:gap-2">
+        <div className="grid grid-cols-6 gap-2 xl:flex xl:gap-2">
           {LOOK_COLOURS.map((k) => (
             <button key={k} type="button" aria-label={`Colour ${k}`} aria-pressed={colour === k} onClick={(e) => { setColour(k); spring(e.currentTarget); }}
-              className={cx("grid aspect-square w-full max-w-11 place-items-center rounded-full lg:h-8 lg:w-8", colour === k && "ring-2 ring-ink ring-offset-2")} style={{ background: k }}>
+              className={cx("grid aspect-square w-full max-w-11 place-items-center rounded-full xl:h-8 xl:w-8", colour === k && "ring-2 ring-ink ring-offset-2")} style={{ background: k }}>
               {colour === k && <Check size={14} className="text-white" strokeWidth={3} />}
             </button>
           ))}
@@ -222,38 +222,38 @@ export function Invoicing() {
   ];
 
   return (
-    <section id="invoices" className="mx-auto flex w-full max-w-[1440px] flex-col gap-7 px-6 py-14 lg:gap-14 lg:px-[120px] lg:py-28">
-      <Reveal className="flex flex-col gap-6 lg:flex-row lg:items-end">
-        <div className="flex flex-col gap-3 lg:w-[760px] lg:gap-4">
+    <section id="invoices" className="mx-auto flex w-full max-w-[820px] xl:max-w-[1440px] flex-col gap-7 px-6 py-14 xl:gap-14 xl:px-[120px] xl:py-28">
+      <Reveal className="flex flex-col gap-6 xl:flex-row xl:items-end">
+        <div className="flex flex-col gap-3 xl:w-[760px] xl:gap-4">
           <Eyebrow>02 / Invoicing</Eyebrow>
-          <h2 className="font-display text-[34px] font-bold leading-[37px] tracking-[-0.02em] lg:text-[52px] lg:leading-[56px]">Less invoice admin.<br />More actual work.</h2>
-          <p className="text-base leading-6 text-muted lg:w-[620px] lg:text-lg lg:leading-7">Build a branded invoice, send a link or PDF, and know where it stands.<span className="hidden lg:inline"> All without opening another tool.</span></p>
+          <h2 className="font-display text-[34px] font-bold leading-[37px] tracking-[-0.02em] xl:text-[52px] xl:leading-[56px]">Less invoice admin.<br />More actual work.</h2>
+          <p className="text-base leading-6 text-muted xl:w-[620px] xl:text-lg xl:leading-7">Build a branded invoice, send a link or PDF, and know where it stands.<span className="hidden xl:inline"> All without opening another tool.</span></p>
         </div>
-        <Link href="/signup" className="hidden items-center gap-2 rounded-xl bg-ink px-5 py-3.5 text-sm font-semibold text-white transition active:scale-[0.97] lg:ml-auto lg:inline-flex">Create your first invoice <ArrowRight size={15} /></Link>
+        <Link href="/signup" className="hidden items-center gap-2 rounded-xl bg-ink px-5 py-3.5 text-sm font-semibold text-white transition active:scale-[0.97] xl:ml-auto xl:inline-flex">Create your first invoice <ArrowRight size={15} /></Link>
       </Reveal>
 
       {/* the builder: side by side on a computer, stacked on a phone */}
       <Reveal>
-        <div className="flex flex-col overflow-hidden rounded-[22px] border border-line bg-surface lg:flex-row lg:rounded-[28px]">
-          <div className="flex w-full flex-col gap-4 p-4 sm:p-5 lg:w-[440px] lg:shrink-0 lg:gap-[18px] lg:p-7">
-            <span className="w-fit rounded-full bg-ink px-2.5 py-[5px] text-[11px] font-semibold text-white"><span className="lg:hidden">Try it · tap to change</span><span className="hidden lg:inline">Try it · change anything</span></span>
+        <div className="flex flex-col overflow-hidden rounded-[22px] border border-line bg-surface xl:flex-row xl:rounded-[28px]">
+          <div className="flex w-full flex-col gap-4 p-4 sm:p-5 xl:w-[440px] xl:shrink-0 xl:gap-[18px] xl:p-7">
+            <span className="w-fit rounded-full bg-ink px-2.5 py-[5px] text-[11px] font-semibold text-white"><span className="xl:hidden">Try it · tap to change</span><span className="hidden xl:inline">Try it · change anything</span></span>
             <div role="tablist" aria-label="Invoice steps" className="flex gap-0.5 rounded-xl bg-subtle p-1">
               {STEPS.map((s, i) => (
                 <button key={s} type="button" role="tab" aria-selected={step === i} onClick={() => setStep(i)}
-                  className={cx("flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[9px] text-xs transition-colors lg:min-h-0 lg:py-[7px]", step === i ? "bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>
+                  className={cx("flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[9px] text-xs transition-colors xl:min-h-0 xl:py-[7px]", step === i ? "bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>
                   <span className={cx("grid h-4 w-4 place-items-center rounded-full text-[9px] font-bold transition-colors", i < step ? "bg-ok text-white" : i === step ? "bg-ink text-white" : "bg-line text-muted")}>{i < step ? "✓" : i + 1}</span>{s}
                 </button>
               ))}
             </div>
-            <div key={step} className="rk-up lg:min-h-[300px] lg:flex-1">{panels[step]}</div>
-            <button type="button" onClick={(e) => { setSheet(true); spring(e.currentTarget); }} className="hidden rounded-xl bg-accent py-[13px] text-sm font-semibold text-white hover:brightness-95 lg:mt-auto lg:block">Send it</button>
+            <div key={step} className="rk-up xl:min-h-[300px] xl:flex-1">{panels[step]}</div>
+            <button type="button" onClick={(e) => { setSheet(true); spring(e.currentTarget); }} className="hidden rounded-xl bg-accent py-[13px] text-sm font-semibold text-white hover:brightness-95 xl:mt-auto xl:block">Send it</button>
           </div>
-          <div className="relative flex flex-1 flex-col items-center justify-center gap-4 bg-[#F2F4F7] p-4 sm:p-6 lg:p-10">
+          <div className="relative flex flex-1 flex-col items-center justify-center gap-4 bg-[#F2F4F7] p-4 sm:p-6 xl:p-10">
             {paper}
-            <button type="button" onClick={(e) => { setSheet(true); spring(e.currentTarget); }} className={cx("min-h-12 w-full rounded-xl bg-accent text-sm font-semibold text-white lg:hidden", sheet && "hidden")}>Send it</button>
+            <button type="button" onClick={(e) => { setSheet(true); spring(e.currentTarget); }} className={cx("min-h-12 w-full rounded-xl bg-accent text-sm font-semibold text-white xl:hidden", sheet && "hidden")}>Send it</button>
             {sheet && (
-              <div className="rk-up w-full rounded-[18px] bg-surface p-4 shadow-[0_14px_36px_rgba(20,19,15,0.16)] lg:absolute lg:bottom-6 lg:right-6 lg:w-[330px]">
-                <div className="flex items-center"><p className="font-display text-[15px] font-bold">Send invoice INV-0012</p><button type="button" aria-label="Close" onClick={() => { setSheet(false); setSent(null); }} className="ml-auto grid h-11 w-11 place-items-center rounded-lg hover:bg-app lg:h-auto lg:w-auto lg:p-1"><X size={15} /></button></div>
+              <div className="rk-up w-full rounded-[18px] bg-surface p-4 shadow-[0_14px_36px_rgba(20,19,15,0.16)] xl:absolute xl:bottom-6 xl:right-6 xl:w-[330px]">
+                <div className="flex items-center"><p className="font-display text-[15px] font-bold">Send invoice INV-0012</p><button type="button" aria-label="Close" onClick={() => { setSheet(false); setSent(null); }} className="ml-auto grid h-11 w-11 place-items-center rounded-lg hover:bg-app xl:h-auto xl:w-auto xl:p-1"><X size={15} /></button></div>
                 {sendTiles("mt-3")}
               </div>
             )}
@@ -262,19 +262,19 @@ export function Invoicing() {
       </Reveal>
 
       {/* three cards */}
-      <Reveal className="grid gap-4 lg:grid-cols-3 lg:gap-6">
-        <div className="flex flex-col gap-3.5 rounded-[18px] border border-line bg-surface p-[18px] lg:rounded-[22px] lg:p-6">
-          <p className="text-base font-semibold lg:text-lg">Payment methods</p>
-          <p className="text-[13px] leading-[19px] text-muted lg:text-sm lg:leading-[21px]">Your invoice lists how to pay you. Add your mobile money and bank details once, then switch them on per invoice.</p>
+      <Reveal className="grid gap-4 xl:grid-cols-3 xl:gap-6">
+        <div className="flex flex-col gap-3.5 rounded-[18px] border border-line bg-surface p-[18px] xl:rounded-[22px] xl:p-6">
+          <p className="text-base font-semibold xl:text-lg">Payment methods</p>
+          <p className="text-[13px] leading-[19px] text-muted xl:text-sm xl:leading-[21px]">Your invoice lists how to pay you. Add your mobile money and bank details once, then switch them on per invoice.</p>
           {METHODS.map((m) => (
             <div key={m.key} className="flex items-center gap-2.5 rounded-xl bg-app px-3 py-2.5">
               {m.mark(26)}<span><span className="block text-[11px] text-muted">{m.name}</span><span className="block text-[13px] font-semibold">{m.detail}</span></span>
             </div>
           ))}
         </div>
-        <div className="flex flex-col gap-3.5 rounded-[18px] border border-line bg-surface p-[18px] lg:rounded-[22px] lg:p-6">
-          <p className="text-base font-semibold lg:text-lg">“I have paid this”</p>
-          <p className="text-[13px] leading-[19px] text-muted lg:text-sm lg:leading-[21px]">Your client tells you they’ve paid with one tap. You check, then mark the invoice paid.</p>
+        <div className="flex flex-col gap-3.5 rounded-[18px] border border-line bg-surface p-[18px] xl:rounded-[22px] xl:p-6">
+          <p className="text-base font-semibold xl:text-lg">“I have paid this”</p>
+          <p className="text-[13px] leading-[19px] text-muted xl:text-sm xl:leading-[21px]">Your client tells you they’ve paid with one tap. You check, then mark the invoice paid.</p>
           <div className="flex items-start gap-2.5 rounded-[14px] bg-ok-soft p-3">
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ok text-white"><Check size={14} strokeWidth={3} /></span>
             <div className="flex flex-col gap-[3px]">
@@ -282,14 +282,14 @@ export function Invoicing() {
               <p className="text-[11px] text-ok-ink">INV-0012 · GH₵1,800</p>
               {paid
                 ? <span className="rk-pop mt-1.5 w-fit rounded-full bg-surface px-2.5 py-[5px] text-[11px] font-semibold text-ok-ink">Paid ✓</span>
-                : <div className="mt-1.5 flex gap-1.5"><button type="button" onClick={(e) => { setPaid(true); spring(e.currentTarget); }} className="min-h-11 rounded-full bg-ok px-3.5 text-[11px] font-semibold text-white lg:min-h-0 lg:px-2.5 lg:py-[5px]">Mark as paid</button><span className="rounded-full bg-surface px-2.5 py-[5px] text-[11px] font-semibold text-ok-ink">Not yet</span></div>}
+                : <div className="mt-1.5 flex gap-1.5"><button type="button" onClick={(e) => { setPaid(true); spring(e.currentTarget); }} className="min-h-11 rounded-full bg-ok px-3.5 text-[11px] font-semibold text-white xl:min-h-0 xl:px-2.5 xl:py-[5px]">Mark as paid</button><span className="rounded-full bg-surface px-2.5 py-[5px] text-[11px] font-semibold text-ok-ink">Not yet</span></div>}
             </div>
           </div>
         </div>
-        <div className="flex flex-col gap-3.5 rounded-[18px] border border-line bg-surface p-[18px] lg:rounded-[22px] lg:p-6">
-          <p className="text-base font-semibold lg:text-lg">Friendly reminders</p>
-          <p className="text-[13px] leading-[19px] text-muted lg:text-sm lg:leading-[21px]">One tap writes a polite WhatsApp or email about a late invoice.<span className="hidden lg:inline"> No awkward chasing.</span></p>
-          <div className="hidden flex-col gap-1.5 rounded-[14px] bg-[#DCF8C6] px-3.5 py-3 lg:flex">
+        <div className="flex flex-col gap-3.5 rounded-[18px] border border-line bg-surface p-[18px] xl:rounded-[22px] xl:p-6">
+          <p className="text-base font-semibold xl:text-lg">Friendly reminders</p>
+          <p className="text-[13px] leading-[19px] text-muted xl:text-sm xl:leading-[21px]">One tap writes a polite WhatsApp or email about a late invoice.<span className="hidden xl:inline"> No awkward chasing.</span></p>
+          <div className="hidden flex-col gap-1.5 rounded-[14px] bg-[#DCF8C6] px-3.5 py-3 xl:flex">
             <p className="text-xs leading-[17px]">Hi Zenith Media, a friendly reminder about invoice INV-0011 for GH₵600. You can see it here: rinkbio.com/i/zuribloom-0011</p>
             <p className="text-right text-[10px] text-[#4F7A58]">10:24 ✓✓</p>
           </div>
@@ -298,21 +298,21 @@ export function Invoicing() {
 
       {/* tracked totals */}
       <Reveal>
-        <div className="grid grid-cols-2 gap-3 rounded-[20px] bg-ink p-[18px] lg:flex lg:items-center lg:gap-0 lg:rounded-3xl lg:px-8 lg:py-7">
-          <div className="hidden w-[260px] shrink-0 flex-col gap-1.5 lg:flex">
+        <div className="grid grid-cols-2 gap-3 rounded-[20px] bg-ink p-[18px] xl:flex xl:items-center xl:gap-0 xl:rounded-3xl xl:px-8 xl:py-7">
+          <div className="hidden w-[260px] shrink-0 flex-col gap-1.5 xl:flex">
             <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#FF8A6B]">Every invoice, at a glance</p>
             <p className="w-[240px] text-[15px] leading-[22px] text-white">Rink keeps a running total of what you’ve invoiced and marked paid.</p>
           </div>
           {([["Paid this month", 4250, "+18% vs last month", "#7CE3A9", "+18%"], ["Waiting to be paid", 2100, "3 invoices out", "#A4A7AE", "3 out"], ["Overdue", 600, "1 invoice · 4 days late", "#FF8A6B", "4 days late"], ["Paid all time", 38900, "since June 2026", "#A4A7AE", "since June"]] as const).map(([l, v, note, col, short]) => (
-            <div key={l} className="flex flex-col gap-0.5 lg:flex-1 lg:gap-1 lg:border-l lg:border-[#33312C] lg:pl-6">
-              <span className="text-[11px] font-medium text-[#A4A7AE] lg:text-xs">{l === "Waiting to be paid" ? <><span className="lg:hidden">Waiting</span><span className="hidden lg:inline">{l}</span></> : l === "Paid all time" ? <><span className="lg:hidden">All time</span><span className="hidden lg:inline">{l}</span></> : l}</span>
-              <CountUp value={v} format={(n) => `GH₵${n.toLocaleString("en-US")}`} className={cx("font-display text-[22px] font-bold tracking-[-0.01em] lg:text-[30px]", l === "Overdue" ? "text-[#FF8A6B]" : "text-white")} />
-              <span className="text-[11px]" style={{ color: col }}><span className="lg:hidden">{short}</span><span className="hidden lg:inline">{note}</span></span>
+            <div key={l} className="flex flex-col gap-0.5 xl:flex-1 xl:gap-1 xl:border-l xl:border-[#33312C] xl:pl-6">
+              <span className="text-[11px] font-medium text-[#A4A7AE] xl:text-xs">{l === "Waiting to be paid" ? <><span className="xl:hidden">Waiting</span><span className="hidden xl:inline">{l}</span></> : l === "Paid all time" ? <><span className="xl:hidden">All time</span><span className="hidden xl:inline">{l}</span></> : l}</span>
+              <CountUp value={v} format={(n) => `GH₵${n.toLocaleString("en-US")}`} className={cx("font-display text-[22px] font-bold tracking-[-0.01em] xl:text-[30px]", l === "Overdue" ? "text-[#FF8A6B]" : "text-white")} />
+              <span className="text-[11px]" style={{ color: col }}><span className="xl:hidden">{short}</span><span className="hidden xl:inline">{note}</span></span>
             </div>
           ))}
         </div>
       </Reveal>
-      <Link href="/signup" className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-ink px-5 py-3.5 text-sm font-semibold text-white lg:hidden">Create your first invoice <ArrowRight size={15} /></Link>
+      <Link href="/signup" className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-ink px-5 py-3.5 text-sm font-semibold text-white xl:hidden">Create your first invoice <ArrowRight size={15} /></Link>
     </section>
   );
 }

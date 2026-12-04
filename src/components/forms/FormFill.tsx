@@ -199,7 +199,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                       return (
                         <span className={cx(fieldCls, dim)} style={{ ...fieldR, ...bad }}>
                           <span className="relative flex shrink-0 items-center gap-1.5 border-r border-[#E9EAEB] pr-2.5">
-                            <select aria-label="Country code" value={code} disabled={sending} onChange={(e) => setPhone(q.id, e.target.value, local)} className="appearance-none bg-transparent pr-4">
+                            <select aria-label="Country code" value={code} disabled={sending} onChange={(e) => setPhone(q.id, e.target.value, local)} className="-my-3 appearance-none bg-transparent py-3 pr-4">
                               {CODES.map((c) => <option key={c} value={c}>{c}</option>)}
                             </select>
                             <ChevronDown size={14} className="pointer-events-none absolute right-2.5 text-[#535862]" />
@@ -223,11 +223,11 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                       );
                     case "choice":
                       return (
-                        <div role="radiogroup" aria-labelledby={id} className="flex flex-col gap-2.5">
+                        <div role="radiogroup" aria-labelledby={id} className="flex flex-col gap-2.5 pointer-coarse:gap-0">
                           {q.options.map((o) => {
                             const on = v === o;
                             return (
-                              <button key={o} type="button" role="radio" aria-checked={on} disabled={sending} onClick={() => set(q.id, o)} className="-my-[5px] flex min-h-5 w-full items-center gap-3 py-[5px] text-left text-[15px] leading-5 text-[#181D27]">
+                              <button key={o} type="button" role="radio" aria-checked={on} disabled={sending} onClick={() => set(q.id, o)} className="-my-[5px] flex min-h-5 w-full items-center gap-3 py-[5px] text-left text-[15px] leading-5 text-[#181D27] pointer-coarse:my-0 pointer-coarse:min-h-11 pointer-coarse:py-2.5">
                                 <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border-[1.5px]" style={{ borderColor: on ? L.accent : err ? RED : "#D5D7DA" }}>{on && <i className="block h-2.5 w-2.5 rounded-full" style={{ background: L.accent }} />}</span>
                                 {o}
                               </button>
@@ -239,12 +239,12 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                       return (
                         <>
                           <p className="-mt-1 text-[13px] leading-4 text-[#535862]">Pick all that apply.</p>
-                          <div role="group" aria-labelledby={id} className="flex flex-col gap-2.5">
+                          <div role="group" aria-labelledby={id} className="flex flex-col gap-2.5 pointer-coarse:gap-0">
                             {q.options.map((o) => {
                               const list = Array.isArray(v) ? v : [];
                               const on = list.includes(o);
                               return (
-                                <button key={o} type="button" role="checkbox" aria-checked={on} disabled={sending} onClick={() => set(q.id, on ? list.filter((x) => x !== o) : [...list, o])} className="-my-[5px] flex min-h-5 w-full items-center gap-3 py-[5px] text-left text-[15px] leading-5 text-[#181D27]">
+                                <button key={o} type="button" role="checkbox" aria-checked={on} disabled={sending} onClick={() => set(q.id, on ? list.filter((x) => x !== o) : [...list, o])} className="-my-[5px] flex min-h-5 w-full items-center gap-3 py-[5px] text-left text-[15px] leading-5 text-[#181D27] pointer-coarse:my-0 pointer-coarse:min-h-11 pointer-coarse:py-2.5">
                                   <span className="grid h-5 w-5 shrink-0 place-items-center rounded-[5px] border-[1.5px]" style={{ borderColor: on ? L.accent : err ? RED : "#D5D7DA", background: on ? L.accent : "transparent", color: readableOn(L.accent) }}>{on && <Check size={13} strokeWidth={3} />}</span>
                                   {o}
                                 </button>
@@ -272,7 +272,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                             {[1, 2, 3, 4, 5].map((n) => {
                               const on = Number(v ?? 0) >= n;
                               return (
-                                <button key={n} type="button" role="radio" aria-checked={Number(v) === n} aria-label={`${n} ${n === 1 ? "star" : "stars"}`} disabled={sending} onClick={() => set(q.id, String(n))} className="-mx-1 -my-1.5 grid h-11 w-8 place-items-center">
+                                <button key={n} type="button" role="radio" aria-checked={Number(v) === n} aria-label={`${n} ${n === 1 ? "star" : "stars"}`} disabled={sending} onClick={() => set(q.id, String(n))} className="-mx-1 -my-1.5 grid h-11 w-8 place-items-center pointer-coarse:w-10">
                                   <Star size={26} strokeWidth={1.8} fill={on ? L.accent : "none"} color={on ? L.accent : "#D5D7DA"} />
                                 </button>
                               );
@@ -323,7 +323,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
     <div className={cx("@container flex flex-col items-center px-4 pb-10 @md:px-0", preview ? "min-h-full pt-7" : "min-h-dvh pt-[58px] md:pt-12")}
       style={{ background: L.background, color: L.text, fontFamily: FONTS.inter.stack, ["--fh" as string]: FONTS[L.font]?.stack }}>
       <div className={cx("w-full overflow-hidden rounded-[20px] border border-[#F0E6DA] bg-white text-[#181D27]", preview ? "max-w-[540px]" : "max-w-[640px]")}>
-        {L.cover && <Cover accent={L.accent} image={form.look.coverImage} className="h-32 @md:h-[168px]" />}
+        {L.cover && <Cover accent={L.accent} image={form.look.coverImage} className="h-32 @md:h-[168px] [@media(max-height:500px)]:h-20" />}
         <div className="flex flex-col gap-2 px-5 pt-6 @md:px-8">
           <Owner owner={owner} accent={L.accent} />
           {shown === "fill" && (

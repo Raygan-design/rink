@@ -23,34 +23,34 @@ const cedi = (n: number) => `GH₵${Math.round(n).toLocaleString("en-US")}`;
 export function Pricing() {
   const [yearly, setYearly] = useState(true);
   return (
-    <section id="pricing" className="mx-auto flex w-full max-w-[1440px] flex-col items-center gap-[22px] px-6 py-14 lg:gap-10 lg:px-[120px] lg:py-28">
-      <Reveal className="flex flex-col items-center gap-3 text-center lg:gap-3.5">
+    <section id="pricing" className="mx-auto flex w-full max-w-[820px] xl:max-w-[1440px] flex-col items-center gap-[22px] px-6 py-14 xl:gap-10 xl:px-[120px] xl:py-28">
+      <Reveal className="flex flex-col items-center gap-3 text-center xl:gap-3.5">
         <Eyebrow>Pricing</Eyebrow>
-        <h2 className="font-display text-[32px] font-bold leading-[35px] tracking-[-0.02em] lg:text-[52px] lg:leading-[56px]">Start free.<br className="hidden lg:block" /> Upgrade when you need more.</h2>
-        <p className="text-sm text-muted lg:text-base">Prices in cedis. Cancel any time.</p>
+        <h2 className="font-display text-[32px] font-bold leading-[35px] tracking-[-0.02em] xl:text-[52px] xl:leading-[56px]">Start free.<br className="hidden xl:block" /> Upgrade when you need more.</h2>
+        <p className="text-sm text-muted xl:text-base">Prices in cedis. Cancel any time.</p>
       </Reveal>
       <div role="group" aria-label="Billing" className="relative flex gap-1 rounded-[14px] border border-line bg-surface p-1">
         {([[true, "Yearly"], [false, "Monthly"]] as const).map(([v, l]) => (
           <button key={l} type="button" onClick={() => setYearly(v)} aria-pressed={yearly === v}
-            className={cx("flex min-h-11 items-center gap-2 rounded-[10px] px-3.5 text-[13px] font-semibold transition-colors duration-200 lg:min-h-0 lg:px-[18px] lg:py-2.5 lg:text-sm", yearly === v ? "bg-ink text-white" : "text-muted")}>
-            {l}{v && <span className="rounded-full bg-accent px-2 py-[3px] text-[10px] font-semibold text-white lg:text-[11px]">Save up to 22%</span>}
+            className={cx("flex min-h-11 items-center gap-2 rounded-[10px] px-3.5 text-[13px] font-semibold transition-colors duration-200 xl:min-h-0 xl:px-[18px] xl:py-2.5 xl:text-sm", yearly === v ? "bg-ink text-white" : "text-muted")}>
+            {l}{v && <span className="rounded-full bg-accent px-2 py-[3px] text-[10px] font-semibold text-white xl:text-[11px]">Save up to 22%</span>}
           </button>
         ))}
       </div>
-      <Reveal className="grid w-full gap-4 lg:grid-cols-4">
+      <Reveal className="grid w-full gap-4 md:grid-cols-2 xl:grid-cols-4">
         {PLANS.map((p) => {
           const dk = !!p.hot;
           return (
-            <div key={p.name} className={cx("rk-lift flex flex-col rounded-[22px] p-[22px] lg:rounded-3xl lg:p-[26px]", dk ? "bg-ink text-white shadow-[0_14px_36px_rgba(20,19,15,0.16)]" : "border border-line bg-surface")}>
+            <div key={p.name} className={cx("rk-lift flex flex-col rounded-[22px] p-[22px] xl:rounded-3xl xl:p-[26px]", dk ? "bg-ink text-white shadow-[0_14px_36px_rgba(20,19,15,0.16)]" : "border border-line bg-surface")}>
               <div className="flex h-7 items-center"><p className="font-display text-xl font-bold tracking-[-0.01em]">{p.name}</p>{dk && <span className="ml-auto rounded-full bg-accent px-[9px] py-1 text-[11px] font-semibold text-white">Most popular</span>}</div>
-              <div className="mt-2 flex items-end gap-2 lg:mt-4 lg:flex-col lg:items-start lg:gap-0">
-                <p className="font-display text-[34px] font-bold tracking-[-0.015em] lg:text-[40px]"><Tween value={yearly ? p.yearly : p.monthly} format={cedi} /></p>
-                <p className={cx("pb-1.5 text-xs lg:pb-0", dk ? "text-[#A4A7AE]" : "text-muted")}>{p.name === "Free" ? "forever" : yearly ? "/ month, billed yearly" : "/ month, billed monthly"}</p>
+              <div className="mt-2 flex items-end gap-2 xl:mt-4 xl:flex-col xl:items-start xl:gap-0">
+                <p className="font-display text-[34px] font-bold tracking-[-0.015em] xl:text-[40px]"><Tween value={yearly ? p.yearly : p.monthly} format={cedi} /></p>
+                <p className={cx("pb-1.5 text-xs xl:pb-0", dk ? "text-[#A4A7AE]" : "text-muted")}>{p.name === "Free" ? "forever" : yearly ? "/ month, billed yearly" : "/ month, billed monthly"}</p>
               </div>
               <p className={cx("min-h-[15px] text-[11px] font-semibold", dk ? "text-[#FFB4A3]" : "text-accent")}>
                 {p.name === "Free" ? "" : yearly ? `${cedi(p.monthly)} billed monthly` : `Save ${Math.round((1 - p.yearly / p.monthly) * 100)}% billed yearly`}
               </p>
-              <div className="mt-3 flex flex-1 flex-col gap-2 lg:mt-[18px] lg:gap-[9px]">
+              <div className="mt-3 flex flex-1 flex-col gap-2 xl:mt-[18px] xl:gap-[9px]">
                 {p.lead && <p className={cx("text-xs font-semibold", dk ? "text-[#A4A7AE]" : "text-muted")}>{p.lead}</p>}
                 {p.features.map(([f, soon]) => (
                   <p key={f} className="flex items-start gap-2 text-[13px] leading-[18px]">
@@ -76,20 +76,20 @@ export function Questions() {
   const [open, setOpen] = useState(0);
   return (
     <section id="questions" className="bg-app">
-      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 px-6 py-14 lg:flex-row lg:items-start lg:gap-16 lg:px-[120px] lg:py-[104px]">
-        <Reveal className="flex flex-col gap-3 lg:w-[420px] lg:shrink-0 lg:gap-4">
+      <div className="mx-auto flex w-full max-w-[820px] xl:max-w-[1440px] flex-col gap-5 px-6 py-14 xl:flex-row xl:items-start xl:gap-16 xl:px-[120px] xl:py-[104px]">
+        <Reveal className="flex flex-col gap-3 xl:w-[420px] xl:shrink-0 xl:gap-4">
           <Eyebrow>Before you get started</Eyebrow>
-          <h2 className="font-display text-[34px] font-bold leading-[37px] tracking-[-0.02em] lg:text-5xl lg:leading-[52px]">Good questions.<br className="hidden lg:block" /> Straight answers.</h2>
-          <p className="hidden text-lg text-muted lg:block">The essentials, without the fine print.</p>
+          <h2 className="font-display text-[34px] font-bold leading-[37px] tracking-[-0.02em] xl:text-5xl xl:leading-[52px]">Good questions.<br className="hidden xl:block" /> Straight answers.</h2>
+          <p className="hidden text-lg text-muted xl:block">The essentials, without the fine print.</p>
         </Reveal>
         <Reveal className="flex flex-1 flex-col">
           {QS.map(([q, a], i) => (
-            <div key={q} className={cx("py-4 lg:py-[22px]", i > 0 && "border-t border-line")}>
+            <div key={q} className={cx("py-4 xl:py-[22px]", i > 0 && "border-t border-line")}>
               <button type="button" onClick={() => setOpen(open === i ? -1 : i)} aria-expanded={open === i} className="flex min-h-11 w-full items-center gap-3 text-left">
-                <span className="flex-1 text-[15px] font-semibold lg:text-[19px]">{q}</span>
+                <span className="flex-1 text-[15px] font-semibold xl:text-[19px]">{q}</span>
                 <span className={cx("grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full transition-colors", open === i ? "bg-ink text-white" : "bg-surface")}>{open === i ? <Minus size={14} /> : <Plus size={14} />}</span>
               </button>
-              <div className="rk-acc" data-open={open === i}><div><p className="pt-2.5 text-sm leading-[21px] text-muted lg:max-w-[640px] lg:text-[15px] lg:leading-[23px]">{a}</p></div></div>
+              <div className="rk-acc" data-open={open === i}><div><p className="pt-2.5 text-sm leading-[21px] text-muted xl:max-w-[640px] xl:text-[15px] xl:leading-[23px]">{a}</p></div></div>
             </div>
           ))}
         </Reveal>
@@ -100,12 +100,12 @@ export function Questions() {
 
 export function FinalCall() {
   return (
-    <section className="mx-auto w-full max-w-[1440px] px-4 py-10 lg:px-[120px] lg:py-24">
-      <Reveal className="flex flex-col items-center gap-4 rounded-[28px] bg-accent px-[22px] py-10 text-center lg:gap-[22px] lg:rounded-[36px] lg:px-16 lg:py-[72px]">
-        <h2 className="font-display text-4xl font-bold leading-[38px] tracking-[-0.02em] text-white lg:text-[64px] lg:leading-[66px]">Make room for<br className="hidden lg:block" /> what’s next.</h2>
-        <p className="text-[15px] leading-[22px] text-accent-soft lg:text-[19px]">Your next link. Your next client. Your next chapter.</p>
-        <div className="w-full lg:w-[540px]"><ClaimForm dark /></div>
-        <p className="text-xs font-medium text-accent-soft lg:text-[13px]">Free to start. No credit card needed.</p>
+    <section className="mx-auto w-full max-w-[820px] xl:max-w-[1440px] px-4 py-10 xl:px-[120px] xl:py-24">
+      <Reveal className="flex flex-col items-center gap-4 rounded-[28px] bg-accent px-[22px] py-10 text-center xl:gap-[22px] xl:rounded-[36px] xl:px-16 xl:py-[72px]">
+        <h2 className="font-display text-4xl font-bold leading-[38px] tracking-[-0.02em] text-white xl:text-[64px] xl:leading-[66px]">Make room for<br className="hidden xl:block" /> what’s next.</h2>
+        <p className="text-[15px] leading-[22px] text-accent-soft xl:text-[19px]">Your next link. Your next client. Your next chapter.</p>
+        <div className="w-full xl:w-[540px]"><ClaimForm dark /></div>
+        <p className="text-xs font-medium text-accent-soft xl:text-[13px]">Free to start. No credit card needed.</p>
       </Reveal>
     </section>
   );

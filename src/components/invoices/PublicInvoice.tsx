@@ -52,7 +52,7 @@ export function PublicInvoice({
 
   return (
     <main className="min-h-dvh bg-app px-4 pb-14 pt-6 print:min-h-0 print:bg-white print:p-0 md:pt-10">
-      <div className="mx-auto w-full max-w-[660px] space-y-4 print:space-y-0">
+      <div className={`mx-auto w-full ${look.layout === "side" ? "max-w-[780px]" : "max-w-[660px]"} space-y-4 print:space-y-0`}>
         <p className="flex justify-center print:hidden">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-[13px] font-semibold text-muted"><Lock size={12} /> {BRAND.host}/i/{slug}</span>
         </p>

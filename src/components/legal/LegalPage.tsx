@@ -41,12 +41,12 @@ export function LegalPage({ title, intro, sections, dated = true }: { title: str
 
       <footer className="mx-auto flex max-w-[1440px] flex-col gap-4 px-5 py-8 md:flex-row md:items-center md:px-20 md:py-12">
         <p className="text-[13px] text-muted">© {new Date().getFullYear()} Rink · {BRAND.host}</p>
-        <nav className="flex gap-5 text-sm font-medium text-muted md:ml-auto md:gap-6">
-          <Link href="/#pricing" className="hover:text-ink">Pricing</Link>
-          <Link href="/terms" className="hover:text-ink">Terms</Link>
-          <Link href="/privacy" className="hover:text-ink">Privacy</Link>
-          <Link href="/report" className="hover:text-ink">Report a link</Link>
-          <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-ink">Support</a>
+        <nav className="-my-3 flex flex-wrap gap-x-5 text-sm font-medium text-muted md:my-0 md:ml-auto md:gap-6">
+          <Link href="/#pricing" className="py-3 hover:text-ink md:py-0">Pricing</Link>
+          <Link href="/terms" className="py-3 hover:text-ink md:py-0">Terms</Link>
+          <Link href="/privacy" className="py-3 hover:text-ink md:py-0">Privacy</Link>
+          <Link href="/report" className="py-3 hover:text-ink md:py-0">Report a link</Link>
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="py-3 hover:text-ink md:py-0">Support</a>
         </nav>
       </footer>
     </main>

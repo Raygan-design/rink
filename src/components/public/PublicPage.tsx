@@ -447,7 +447,7 @@ export function PublicPage({ page, blocks, tag, visit, preview, greeting, greeti
   const photoFx = t.bgMode === "image" && t.bgImage && ((t.bgBlur ?? 0) > 0 || (t.bgDim ?? 0) > 0);
   const page_ = (
     <div
-      className={[preview ? "page-preview min-h-full px-5 py-9" : "page-preview min-h-dvh px-5 pb-12 pt-[18px] md:min-h-full", photoFx ? "relative isolate overflow-hidden" : ""].join(" ")}
+      className={[preview ? "page-preview min-h-full px-5 py-9" : "page-preview min-h-dvh px-5 pb-12 pt-[18px] frame:min-h-full", photoFx ? "relative isolate overflow-hidden" : ""].join(" ")}
       style={{ background: photoFx ? t.bg : background, color: textOnBg, fontFamily: FONTS[t.font]?.stack }}
     >
       {photoFx && (
@@ -509,18 +509,18 @@ export function PublicPage({ page, blocks, tag, visit, preview, greeting, greeti
         {greeting && <SmartMessage text={greeting} s={greetingStyle} theme={t} className="mb-3" />}
         {content}
         {!preview && page.id && <SeenMarker pageId={page.id} />}
-        <footer className={["mt-10 text-center text-[11px] font-medium opacity-50", preview ? "" : "md:hidden"].join(" ")}>Made with {SITE.displayName}</footer>
+        <footer className={["mt-10 text-center text-[11px] font-medium opacity-50", preview ? "" : "frame:hidden"].join(" ")}>Made with {SITE.displayName}</footer>
       </div>
     </div>
   );
   if (preview) return page_;
   // on a computer the page sits in a phone frame on a grey screen (Figma P2); on a phone it fills the screen
   return (
-    <div className="md:flex md:min-h-dvh md:flex-col md:items-center md:justify-center md:gap-4 md:bg-[#E7E5DE] md:py-8">
-      <div className="md:h-[min(820px,calc(100dvh-88px))] md:w-[410px] md:overflow-hidden md:rounded-[52px] md:bg-ink md:p-[10px] md:shadow-[0_24px_60px_rgba(0,0,0,0.18)]">
-        <div className="md:h-full md:overflow-y-auto md:rounded-[42px] md:[scrollbar-width:none]" style={{ background }}>{page_}</div>
+    <div className="[background:var(--pp-bg)] frame:flex frame:min-h-dvh frame:flex-col frame:items-center frame:justify-center frame:gap-4 frame:[background:#E7E5DE] frame:py-8" style={{ "--pp-bg": background } as React.CSSProperties}>
+      <div className="frame:h-[min(820px,calc(100dvh-88px))] frame:w-[410px] frame:overflow-hidden frame:rounded-[52px] frame:bg-ink frame:p-[10px] frame:shadow-[0_24px_60px_rgba(0,0,0,0.18)]">
+        <div className="frame:h-full frame:overflow-y-auto frame:rounded-[42px] frame:[scrollbar-width:none]" style={{ background }}>{page_}</div>
       </div>
-      <p className="hidden text-xs font-medium text-muted md:block">Made with {SITE.displayName} · <a href="/" className="hover:text-ink">Make your own page</a></p>
+      <p className="hidden text-xs font-medium text-muted frame:block">Made with {SITE.displayName} · <a href="/" className="hover:text-ink">Make your own page</a></p>
     </div>
   );
 }

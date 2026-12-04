@@ -166,7 +166,7 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
       <main className="fixed inset-0 z-40 flex flex-col bg-surface">
         <div className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-4">
           <Logo />
-          <div className="ml-auto flex items-center gap-1.5">
+          <div className="ml-auto flex items-center gap-1.5 max-[339px]:hidden">
             {STEPS.map((s, i) => <i key={s} className={cx("h-1.5 rounded-full transition-all", i === step ? "w-9 bg-accent" : i < step ? "w-5 bg-accent" : "w-5 bg-subtle")} />)}
           </div>
           <span className="whitespace-nowrap text-[13px] font-medium text-muted">Step {step + 1} of {STEPS.length}</span>
@@ -218,7 +218,7 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
       <div className="flex min-w-0 flex-col px-5 pb-44 pt-5 sm:px-12 sm:py-7 lg:px-24 lg:pt-9">
         <div className="flex items-center gap-4">
           <Logo />
-          <div className="ml-auto flex items-center gap-1.5">
+          <div className="ml-auto flex items-center gap-1.5 max-[339px]:hidden">
             {STEPS.map((s, i) => <i key={s} className={cx("h-1.5 rounded-full transition-all", i === step ? "w-9 bg-accent" : i < step ? "w-5 bg-accent" : "w-5 bg-subtle")} />)}
           </div>
           <span className="whitespace-nowrap text-[13px] font-medium text-muted">Step {step + 1} of {STEPS.length}</span>
