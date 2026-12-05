@@ -22,7 +22,7 @@ export interface PayMethod { id: string; kind: PayKind; label: string; details: 
 /** How a payment that landed was made. */
 export type PaidBy = "mobile_money" | "bank" | "cash" | "card" | "other";
 
-export interface InvoiceItem { id: string; title: string; qty: number; price: number }
+export interface InvoiceItem { id: string; title: string; qty: number; price: number; }
 
 /** The look (colours of the top band or column). Saved as `template` for historical reasons. */
 export type InvoiceTemplate = "clean" | "bold" | "classic";
@@ -39,6 +39,27 @@ export interface InvoiceLook {
   stamp: boolean;
   /** let the client download a PDF */
   pdf: boolean;
+  /** the owner's own wording for the fixed words on the invoice ("Invoice" -> "Quote", "Qty" -> "Hours"); missing means the default */
+  labels?: Partial<Record<LabelKey, string>>;
+}
+
+/** The words on an invoice the owner can rename, with what they say by default. */
+export const LABELS = [
+  { key: "doc", label: "Title of the invoice", fallback: "Invoice" },
+  { key: "billedTo", label: "Who it is for", fallback: "Billed to" },
+  { key: "item", label: "First column", fallback: "Description" },
+  { key: "qty", label: "Second column", fallback: "Qty" },
+  { key: "price", label: "Third column", fallback: "Price" },
+  { key: "amount", label: "Last column", fallback: "Amount" },
+  { key: "subtotal", label: "Before tax", fallback: "Subtotal" },
+  { key: "total", label: "The total", fallback: "Total" },
+] as const;
+export type LabelKey = (typeof LABELS)[number]["key"];
+export const LABEL_MAX = 24;
+/** The word to show: the owner's own if they set one, else the default. */
+export function word(look: Pick<InvoiceLook, "labels">, key: LabelKey): string {
+  const own = look.labels?.[key]?.trim();
+  return own || LABELS.find((l) => l.key === key)!.fallback;
 }
 
 /** Saved on the page (pages.billing) and reused on every invoice. */
@@ -350,11 +371,16 @@ const num = (v: unknown, max = 1e9) => {
 };
 const str = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
 
+/** A title may break onto a second line (Enter), but not run to blank lines: at most one break in a row, none at the ends, spaces around a break dropped. */
+export function lines(v: string): string {
+  return v.replace(/\r/g, "").replace(/[ \t]*\n[ \t\n]*/g, "\n").trim();
+}
+
 export function cleanItems(raw: unknown): InvoiceItem[] {
   if (!Array.isArray(raw)) return [];
   return raw.slice(0, INVOICE_LIMITS.itemsRead).map((r) => {
     const o = (r ?? {}) as Record<string, unknown>;
-    return { id: str(o.id, 20) || newId(), title: str(o.title, INVOICE_LIMITS.title), qty: num(o.qty, INVOICE_LIMITS.qty), price: num(o.price, INVOICE_LIMITS.total) };
+    return { id: str(o.id, 20) || newId(), title: lines(str(o.title, INVOICE_LIMITS.title)), qty: num(o.qty, INVOICE_LIMITS.qty), price: num(o.price, INVOICE_LIMITS.total) };
   });
 }
 
@@ -379,7 +405,18 @@ export function cleanLook(raw: unknown): InvoiceLook {
     logo: /^https:\/\//.test(logo) ? logo : "",
     stamp: o.stamp === undefined ? DEFAULT_LOOK.stamp : Boolean(o.stamp),
     pdf: o.pdf === undefined ? DEFAULT_LOOK.pdf : Boolean(o.pdf),
+    ...cleanLabels(o.labels),
   };
+}
+
+function cleanLabels(raw: unknown): { labels?: Partial<Record<LabelKey, string>> } {
+  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const out: Partial<Record<LabelKey, string>> = {};
+  for (const l of LABELS) {
+    const v = str(o[l.key], LABEL_MAX).replace(/\s+/g, " ");
+    if (v && v !== l.fallback) out[l.key] = v;
+  }
+  return Object.keys(out).length ? { labels: out } : {};
 }
 
 export function cleanBilling(raw: unknown): Required<Billing> {

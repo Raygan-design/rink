@@ -16,7 +16,7 @@ import { GrowBox, NumField } from "@/components/invoices/fields";
 import { CURRENCIES, CURRENCY_LIST, type Currency } from "@/lib/currency";
 import { FONTS } from "@/lib/font-stacks";
 import {
-  addDays, daysBetween, DUE_CHOICES, dueText, LOOK_COLOURS, LOOK_FONTS, money, newId, niceDate, INVOICE_LIMITS, LAYOUTS, overTotalLimit, PAY_KINDS, payFor, round2, shownStatus, TEMPLATES, totals,
+  addDays, daysBetween, DUE_CHOICES, dueText, LOOK_COLOURS, LOOK_FONTS, money, newId, niceDate, INVOICE_LIMITS, LABEL_MAX, LABELS, LAYOUTS, overTotalLimit, PAY_KINDS, payFor, round2, shownStatus, TEMPLATES, totals,
   type Billing, type InvoiceItem, type InvoiceLook, type InvoiceRow, type InvoiceStatus, type PayKind, type PayMethod,
 } from "@/lib/invoices";
 import { cx } from "@/lib/utils";
@@ -32,7 +32,7 @@ type Edit = Pick<InvoiceRow, "client_id" | "number" | "currency" | "issue_date" 
 
 const STEPS: { n: Step; label: string; hint: string }[] = [
   { n: 1, label: "Who", hint: "Click any part of the invoice to change it" },
-  { n: 2, label: "What", hint: "Each line is its own box, so it is clear what you are typing" },
+  { n: 2, label: "What", hint: "Each line is its own box. Press Enter to start a second line" },
   { n: 3, label: "Pay", hint: "Your client sees every way to pay that is switched on" },
   { n: 4, label: "Look", hint: "This is what your client will see" },
 ];
@@ -613,7 +613,7 @@ function WhatStep({ inv, patch, total, deposit }: { inv: Edit; patch: (p: Partia
               <span className="min-w-0 flex-1">
                 <span className="mb-1 block text-xs font-medium text-muted">Line {i + 1}</span>
                 <GrowBox dataField={`line:${it.id}:title`} value={it.title} onChange={(v) => edit(it.id, { title: v })} placeholder="What did you do?" ariaLabel="What you did"
-                  maxLength={INVOICE_LIMITS.title} onEnter={() => document.querySelector<HTMLElement>(`[data-field="line:${it.id}:qty"]`)?.focus()}
+                  maxLength={INVOICE_LIMITS.title} multiline
                   className={cx(field, "w-full font-semibold placeholder:font-normal")} />
               </span>
               <span className="flex shrink-0 self-end pb-1.5">
@@ -816,6 +816,21 @@ function LookStep({ look, setLook, tagline, setTagline, avatar, demo, track }: {
               </span>
               <span className={cx("mt-1.5 block text-xs", look.template === tp.value ? "font-semibold" : "text-muted")}>{tp.label}</span>
             </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <span className={label}>Words on the invoice</span>
+        <p className="-mt-1 mb-2 text-xs text-muted">Change any word to suit you, like “Quote” for “Invoice” or “Hours” for “Qty”. Clear a box to go back to the usual word.</p>
+        <div className="grid grid-cols-2 gap-2">
+          {LABELS.map((l) => (
+            <label key={l.key} className="block min-w-0">
+              <span className="mb-1 block truncate text-[11px] font-medium text-muted">{l.label}</span>
+              <input value={look.labels?.[l.key] ?? ""} maxLength={LABEL_MAX} placeholder={l.fallback} aria-label={l.label} data-field={`label:${l.key}`}
+                onChange={(e) => { const labels = { ...look.labels, [l.key]: e.target.value }; if (!e.target.value) delete labels[l.key]; set({ labels: Object.keys(labels).length ? labels : undefined }); }}
+                className={input} />
+            </label>
           ))}
         </div>
       </div>

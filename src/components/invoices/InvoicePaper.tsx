@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { FONTS } from "@/lib/font-stacks";
 import {
-  amountScale, money, niceDate, PAY_KINDS, totals, type InvoiceItem, type InvoiceLook, type InvoiceStatus, type PayMethod,
+  amountScale, money, word, niceDate, PAY_KINDS, totals, type InvoiceItem, type InvoiceLook, type InvoiceStatus, type PayMethod,
 } from "@/lib/invoices";
 import type { Currency } from "@/lib/currency";
 import { cx, readableOn } from "@/lib/utils";
@@ -55,11 +55,13 @@ export function InvoicePaper({
   const left = Math.max(0, t.total - paid);
   const lines = inv.items.filter((i) => i.title.trim() || i.price > 0);
   const editing = Boolean(onPick);
-  // when a price or amount is very long the Price column would squeeze the words, so the price moves under them instead
-  const longMoney = lines.some((i) => m(i.price).length > 11 || m(i.qty * i.price).length > 11);
+  // the Price column always stays. Long money gets smaller type; only an extreme one (GH₵100,000,000.00 and up) moves the price under the words
+  const widest = Math.max(0, ...lines.flatMap((i) => [m(i.price).length, m(i.qty * i.price).length]));
+  const longMoney = widest > 15;
+  const moneySize = widest > 12 ? "text-[10px]" : widest > 9 ? "text-[11px]" : "";
   const cols = longMoney
     ? "grid-cols-[minmax(0,1fr)_minmax(26px,auto)_auto]"
-    : "grid-cols-[minmax(0,1fr)_minmax(26px,auto)_minmax(62px,auto)_minmax(70px,auto)] sm:grid-cols-[minmax(0,1fr)_minmax(40px,auto)_minmax(76px,auto)_minmax(84px,auto)]";
+    : "grid-cols-[minmax(0,1fr)_minmax(26px,auto)_auto_auto] sm:grid-cols-[minmax(0,1fr)_minmax(40px,auto)_auto_auto]";
   const totalText = m(t.total);
   const totalSize = ["text-[28px]", "text-[22px]", "text-[17px]"][amountScale(totalText)];
   // in the editor, a click on a name, line, amount or way to pay goes to its own box (the editor finds it by this name)
@@ -90,7 +92,7 @@ export function InvoicePaper({
           {owner.tagline && <p className="line-clamp-2 break-words text-[11px] opacity-80">{owner.tagline}</p>}
         </div>
         <div className="max-w-[55%] shrink-0 text-right">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.08em] opacity-80">Invoice</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.08em] opacity-80">{word(look, "doc")}</p>
           <p className="break-all text-[15px] font-bold" style={{ ...display, color: accent }}>{inv.number}</p>
           {badge}
         </div>
@@ -100,7 +102,7 @@ export function InvoicePaper({
         {part("who", (
           <div className="flex flex-wrap items-start gap-3">
             <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-semibold text-muted">Billed to</p>
+              <p className="text-[10px] font-semibold text-muted">{word(look, "billedTo")}</p>
               {client
                 ? <><p data-target={tg("client")} className="mt-0.5 line-clamp-2 break-words text-sm font-semibold">{client.name}</p>
                     {(client.email || client.phone) && <p data-target={tg("client")} className="break-all text-[11px] text-muted">{client.email || client.phone}</p>}</>
@@ -116,16 +118,16 @@ export function InvoicePaper({
         {part("what", (
           <div className={cx("grid gap-x-2", cols)}>
             <div className="col-span-full grid grid-cols-subgrid border-b border-line pb-2 text-[10px] font-semibold text-muted">
-              <span>What you did</span><span className="text-right">Qty</span>{!longMoney && <span className="text-right">Price</span>}<span className="text-right">Amount</span>
+              <span>{word(look, "item")}</span><span className="text-right">{word(look, "qty")}</span>{!longMoney && <span className="text-right">{word(look, "price")}</span>}<span className="text-right">{word(look, "amount")}</span>
             </div>
             {lines.length === 0 ? (
               <p className="col-span-full py-3 text-xs text-muted">{editing ? "Add what you did in step 2." : "No lines yet."}</p>
             ) : lines.map((i) => (
               <div key={i.id} className="print-keep col-span-full grid grid-cols-subgrid items-baseline border-b border-subtle py-2 text-xs last:border-0">
-                <span data-target={tg(`line:${i.id}:title`)} className="min-w-0 [overflow-wrap:anywhere]">{i.title || "Untitled"}{longMoney && <span data-target={tg(`line:${i.id}:price`)} className="block text-[10px] text-muted">{m(i.price)} each</span>}</span>
+                <span data-target={tg(`line:${i.id}:title`)} className="min-w-0 whitespace-pre-line [overflow-wrap:anywhere]">{i.title || "Untitled"}{longMoney && <span data-target={tg(`line:${i.id}:price`)} className="block text-[10px] text-muted">{m(i.price)} each</span>}</span>
                 <span data-target={tg(`line:${i.id}:qty`)} className="whitespace-nowrap text-right">{i.qty}</span>
-                {!longMoney && <span data-target={tg(`line:${i.id}:price`)} className="whitespace-nowrap text-right">{m(i.price)}</span>}
-                <span data-target={tg(`line:${i.id}:price`)} className="whitespace-nowrap text-right font-semibold">{m(i.qty * i.price)}</span>
+                {!longMoney && <span data-target={tg(`line:${i.id}:price`)} className={cx("whitespace-nowrap text-right", moneySize)}>{m(i.price)}</span>}
+                <span data-target={tg(`line:${i.id}:price`)} className={cx("whitespace-nowrap text-right font-semibold", moneySize)}>{m(i.qty * i.price)}</span>
               </div>
             ))}
           </div>
@@ -134,12 +136,12 @@ export function InvoicePaper({
         {/* the sums sit in their own box: small lines on top, then the amount to pay big on its own row */}
         <div className="print-keep ml-auto w-full rounded-2xl border border-line bg-app text-[13px] sm:max-w-[330px]">
           <div className="space-y-2.5 px-4 py-3.5">
-            <Row label="Subtotal" value={m(t.subtotal)} />
+            <Row label={word(look, "subtotal")} value={m(t.subtotal)} />
             {t.discount > 0 && <Row label="Discount" value={`-${m(t.discount)}`} />}
             {t.tax > 0 && <Row label={`Tax (${inv.tax_percent}%)`} value={m(t.tax)} />}
           </div>
           <div className="flex items-center justify-between gap-4 border-t border-line px-4 py-3.5">
-            <span className="shrink-0 text-[13px] font-semibold">{totalLabel}</span>
+            <span className="shrink-0 text-[13px] font-semibold">{look.labels?.total ? word(look, "total") : totalLabel}</span>
             <span className={cx("min-w-0 font-bold leading-none tracking-tight [overflow-wrap:anywhere]", totalSize)} style={display}>{totalText}</span>
           </div>
           {((t.deposit > 0 && t.deposit < t.total && paid < t.deposit) || (paid > 0 && inv.status !== "paid")) && (

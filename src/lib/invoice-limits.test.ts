@@ -47,3 +47,17 @@ describe("what one invoice can hold", () => {
     expect(t.total).toBe(INVOICE_LIMITS.total);
   });
 });
+
+import { cleanLook, lines, word } from "./invoices";
+describe("wording and line breaks", () => {
+  it("keeps one break, drops blank lines and edges", () => {
+    expect(lines("  Shoot\n\n\n  full day \n")).toBe("Shoot\nfull day");
+  });
+  it("uses the owner's word, else the usual one", () => {
+    const look = cleanLook({ labels: { doc: "  Quote ", qty: "Qty", amount: "", bogus: "x" } });
+    expect(look.labels).toEqual({ doc: "Quote" });
+    expect(word(look, "doc")).toBe("Quote");
+    expect(word(look, "qty")).toBe("Qty");
+    expect(cleanLook({}).labels).toBeUndefined();
+  });
+});
