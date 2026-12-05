@@ -22,7 +22,9 @@ export interface PayMethod { id: string; kind: PayKind; label: string; details: 
 /** How a payment that landed was made. */
 export type PaidBy = "mobile_money" | "bank" | "cash" | "card" | "other";
 
-export interface InvoiceItem { id: string; title: string; qty: number; price: number; }
+/** A column the owner added to the table (e.g. "Date", "Unit"); each line holds its own short text for it, by the column's id. */
+export interface ExtraColumn { id: string; name: string }
+export interface InvoiceItem { id: string; title: string; qty: number; price: number; extra?: Record<string, string> }
 
 /** The look (colours of the top band or column). Saved as `template` for historical reasons. */
 export type InvoiceTemplate = "clean" | "bold" | "classic";
@@ -41,6 +43,14 @@ export interface InvoiceLook {
   pdf: boolean;
   /** the owner's own wording for the fixed words on the invoice ("Invoice" -> "Quote", "Qty" -> "Hours"); missing means the default */
   labels?: Partial<Record<LabelKey, string>>;
+  /** which of the optional columns show (missing = the layout's usual: Qty on both, Price only on Band) and the owner's own extra columns */
+  columns?: { qty?: boolean; price?: boolean; extras?: ExtraColumn[] };
+}
+export const COLUMN_LIMITS = { extras: 2, name: 24, value: 60 } as const;
+/** Is the Qty / Price column shown? Band shows both by default; the Side panel shows Qty and keeps Price under the description. */
+export function showsColumn(look: Pick<InvoiceLook, "columns" | "layout">, key: "qty" | "price"): boolean {
+  const v = look.columns?.[key];
+  return v === undefined ? (key === "qty" ? true : look.layout !== "side") : v;
 }
 
 /** The words on an invoice the owner can rename, with what they say by default. */
@@ -103,6 +113,8 @@ export interface InvoiceRow {
   due_date: string | null;
   items: InvoiceItem[];
   discount: number;
+  /** above 0: take this % off the subtotal instead of the fixed `discount` */
+  discount_percent?: number;
   tax_percent: number;
   deposit_percent: number;
   note: string;
@@ -189,9 +201,10 @@ export function moneyCompact(currency: Currency, n: number) {
 
 export interface Totals { subtotal: number; discount: number; tax: number; total: number; deposit: number }
 
-export function totals(inv: Pick<InvoiceRow, "items" | "discount" | "tax_percent" | "deposit_percent">): Totals {
+export function totals(inv: Pick<InvoiceRow, "items" | "discount" | "tax_percent" | "deposit_percent"> & { discount_percent?: number }): Totals {
   const subtotal = round2(inv.items.reduce((s, i) => s + round2(i.qty) * round2(i.price), 0));
-  const discount = Math.min(subtotal, round2(inv.discount));
+  const pct = Math.min(100, Math.max(0, round2(inv.discount_percent ?? 0)));
+  const discount = pct > 0 ? round2((subtotal * pct) / 100) : Math.min(subtotal, round2(inv.discount));
   const tax = round2(((subtotal - discount) * round2(inv.tax_percent)) / 100);
   const total = round2(subtotal - discount + tax);
   const deposit = round2((total * round2(inv.deposit_percent)) / 100);
@@ -380,7 +393,8 @@ export function cleanItems(raw: unknown): InvoiceItem[] {
   if (!Array.isArray(raw)) return [];
   return raw.slice(0, INVOICE_LIMITS.itemsRead).map((r) => {
     const o = (r ?? {}) as Record<string, unknown>;
-    return { id: str(o.id, 20) || newId(), title: lines(str(o.title, INVOICE_LIMITS.title)), qty: num(o.qty, INVOICE_LIMITS.qty), price: num(o.price, INVOICE_LIMITS.total) };
+    const extra = cleanExtraValues(o.extra);
+    return { id: str(o.id, 20) || newId(), title: lines(str(o.title, INVOICE_LIMITS.title)), qty: num(o.qty, INVOICE_LIMITS.qty), price: num(o.price, INVOICE_LIMITS.total), ...(extra ? { extra } : {}) };
   });
 }
 
@@ -406,7 +420,39 @@ export function cleanLook(raw: unknown): InvoiceLook {
     stamp: o.stamp === undefined ? DEFAULT_LOOK.stamp : Boolean(o.stamp),
     pdf: o.pdf === undefined ? DEFAULT_LOOK.pdf : Boolean(o.pdf),
     ...cleanLabels(o.labels),
+    ...cleanColumns(o.columns),
   };
+}
+
+function cleanExtraValues(raw: unknown): Record<string, string> | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>).slice(0, 6)) {
+    const key = str(k, 20);
+    const val = str(v, COLUMN_LIMITS.value).replace(/\s+/g, " ");
+    if (key && val) out[key] = val;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+function cleanColumns(raw: unknown): { columns?: NonNullable<InvoiceLook["columns"]> } {
+  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const out: NonNullable<InvoiceLook["columns"]> = {};
+  if (typeof o.qty === "boolean") out.qty = o.qty;
+  if (typeof o.price === "boolean") out.price = o.price;
+  if (Array.isArray(o.extras)) {
+    const seen = new Set<string>();
+    const extras = o.extras.slice(0, 10).flatMap((e) => {
+      const x = (e ?? {}) as Record<string, unknown>;
+      const id = str(x.id, 20);
+      const name = str(x.name, COLUMN_LIMITS.name).replace(/\s+/g, " ");
+      if (!id || seen.has(id)) return [];
+      seen.add(id);
+      return [{ id, name }];
+    }).slice(0, COLUMN_LIMITS.extras);
+    if (extras.length) out.extras = extras;
+  }
+  return Object.keys(out).length ? { columns: out } : {};
 }
 
 function cleanLabels(raw: unknown): { labels?: Partial<Record<LabelKey, string>> } {
@@ -443,6 +489,7 @@ export function shapeInvoice(row: Record<string, unknown>): InvoiceRow {
     ...r,
     items: cleanItems(row.items),
     discount: Number(row.discount) || 0,
+    discount_percent: Number(row.discount_percent) || 0,
     tax_percent: Number(row.tax_percent) || 0,
     deposit_percent: Number(row.deposit_percent) || 0,
     pay_ids: Array.isArray(row.pay_ids) ? (row.pay_ids as unknown[]).map(String) : [],

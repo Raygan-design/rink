@@ -84,7 +84,7 @@ function PublicView({ inv, billing, owner, preview, autoPrint }: {
   return (
     <PublicInvoice
       slug={inv.slug}
-      inv={{ number: inv.number, currency: inv.currency, issue_date: inv.issue_date, due_date: inv.due_date, items: inv.items, discount: inv.discount, tax_percent: inv.tax_percent, deposit_percent: inv.deposit_percent, note: inv.note, status: inv.status }}
+      inv={{ number: inv.number, currency: inv.currency, issue_date: inv.issue_date, due_date: inv.due_date, items: inv.items, discount: inv.discount, discount_percent: inv.discount_percent, tax_percent: inv.tax_percent, deposit_percent: inv.deposit_percent, note: inv.note, status: inv.status }}
       status={shownStatus(inv)} client={inv.client ? { name: inv.client.name, email: inv.client.email, phone: inv.client.phone } : null} owner={owner}
       pay={payFor(inv, billing.pay)} look={billing.look} paid={paidSoFar(inv)} saidPaid={Boolean(inv.client_says_paid_at)}
       preview={preview} autoPrint={autoPrint} paidAt={inv.paid_at} cancelledAt={inv.cancelled_at}

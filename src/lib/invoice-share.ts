@@ -7,7 +7,7 @@ import { dueText, money, totals, type InvoiceRow } from "@/lib/invoices";
  * link with no preview looks like spam. It never names the client, so the
  * preview gives nothing away if the link is pasted somewhere else.
  */
-export function shareText(inv: Pick<InvoiceRow, "number" | "currency" | "items" | "discount" | "tax_percent" | "deposit_percent" | "status" | "due_date" | "paid_at" | "cancelled_at">, owner: string) {
+export function shareText(inv: Pick<InvoiceRow, "number" | "currency" | "items" | "discount" | "discount_percent" | "tax_percent" | "deposit_percent" | "status" | "due_date" | "paid_at" | "cancelled_at">, owner: string) {
   const amount = money(inv.currency, totals(inv).total);
   const lines = inv.items.filter((i) => i.title.trim());
   const what = lines.length

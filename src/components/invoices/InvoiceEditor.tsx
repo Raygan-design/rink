@@ -16,7 +16,7 @@ import { GrowBox, NumField } from "@/components/invoices/fields";
 import { CURRENCIES, CURRENCY_LIST, type Currency } from "@/lib/currency";
 import { FONTS } from "@/lib/font-stacks";
 import {
-  addDays, daysBetween, DUE_CHOICES, dueText, LOOK_COLOURS, LOOK_FONTS, money, newId, niceDate, INVOICE_LIMITS, LABEL_MAX, LABELS, LAYOUTS, overTotalLimit, PAY_KINDS, payFor, round2, shownStatus, TEMPLATES, totals,
+  addDays, daysBetween, DUE_CHOICES, dueText, LOOK_COLOURS, LOOK_FONTS, money, newId, niceDate, COLUMN_LIMITS, INVOICE_LIMITS, LABEL_MAX, LABELS, LAYOUTS, overTotalLimit, showsColumn, PAY_KINDS, payFor, round2, shownStatus, TEMPLATES, totals,
   type Billing, type InvoiceItem, type InvoiceLook, type InvoiceRow, type InvoiceStatus, type PayKind, type PayMethod,
 } from "@/lib/invoices";
 import { cx } from "@/lib/utils";
@@ -28,7 +28,7 @@ export interface ClientLite { id: string; name: string; email: string; phone: st
 
 type Step = 1 | 2 | 3 | 4;
 type Status = "idle" | "saving" | "saved" | "error";
-type Edit = Pick<InvoiceRow, "client_id" | "number" | "currency" | "issue_date" | "due_date" | "items" | "discount" | "tax_percent" | "deposit_percent" | "note" | "pay_ids">;
+type Edit = Pick<InvoiceRow, "client_id" | "number" | "currency" | "issue_date" | "due_date" | "items" | "discount" | "discount_percent" | "tax_percent" | "deposit_percent" | "note" | "pay_ids">;
 
 const STEPS: { n: Step; label: string; hint: string }[] = [
   { n: 1, label: "Who", hint: "Click any part of the invoice to change it" },
@@ -104,7 +104,7 @@ export function InvoiceEditor({
   const [inv, setInv] = useState<Edit>({
     client_id: initial.client_id, number: initial.number, currency: initial.currency, issue_date: initial.issue_date,
     due_date: initial.due_date, items: initial.items.length ? initial.items : [{ id: newId(), title: "", qty: 1, price: 0 }],
-    discount: initial.discount, tax_percent: initial.tax_percent, deposit_percent: initial.deposit_percent, note: initial.note, pay_ids: initial.pay_ids,
+    discount: initial.discount, discount_percent: initial.discount_percent ?? 0, tax_percent: initial.tax_percent, deposit_percent: initial.deposit_percent, note: initial.note, pay_ids: initial.pay_ids,
   });
   const [invStatus, setInvStatus] = useState<InvoiceStatus>(initial.status);
   const [pay, setPay] = useState<PayMethod[]>(billing.pay);
@@ -277,9 +277,13 @@ export function InvoiceEditor({
     <>
             {step === 1 && <WhoStep inv={inv} patch={patch} clients={clients} client={client} demo={demo} focus={focus}
               onClientAdded={(c) => { setClients((cs) => [...cs, c]); void pickClient(c.id); }} onPick={pickClient} />}
-            {step === 2 && <WhatStep inv={inv} patch={patch} total={t.total} deposit={t.deposit} />}
+            {step === 2 && <WhatStep inv={inv} look={look} patch={patch} total={t.total} deposit={t.deposit} />}
             {step === 3 && <PayStep inv={inv} patch={patch} pay={pay} setPay={(p) => patchBilling({ pay: p })} focus={focus} />}
-            {step === 4 && <LookStep look={look} setLook={(l, ms) => patchBilling({ look: l }, ms)} tagline={tagline} setTagline={(v) => patchBilling({ tagline: v }, 700)} avatar={owner.avatar} demo={demo} track={track} />}
+            {step === 4 && <LookStep look={look} setLook={(l, ms) => {
+              patchBilling({ look: l }, ms);
+              // without a Quantity column every line is "one", so the amounts on the page add up to what they see
+              if (!showsColumn(l, "qty") && invRef.current.items.some((i) => i.qty !== 1)) patch({ items: invRef.current.items.map((i) => ({ ...i, qty: 1 })) }, 0);
+            }} tagline={tagline} setTagline={(v) => patchBilling({ tagline: v }, 700)} avatar={owner.avatar} demo={demo} track={track} />}
     </>
   );
 
@@ -560,8 +564,18 @@ function WhoStep({ inv, patch, clients, client, onClientAdded, onPick, demo, foc
 }
 
 // ───────────────────────── 2 · what you did
-function WhatStep({ inv, patch, total, deposit }: { inv: Edit; patch: (p: Partial<Edit>, ms?: number) => void; total: number; deposit: number }) {
-  const [discountOn, setDiscountOn] = useState(inv.discount > 0);
+function WhatStep({ inv, look, patch, total, deposit }: { inv: Edit; look: InvoiceLook; patch: (p: Partial<Edit>, ms?: number) => void; total: number; deposit: number }) {
+  const showQty = showsColumn(look, "qty");
+  const extras = look.columns?.extras ?? [];
+  const [discountOn, setDiscountOn] = useState(inv.discount > 0 || (inv.discount_percent ?? 0) > 0);
+  const [byPercent, setByPercent] = useState((inv.discount_percent ?? 0) > 0);
+  // switching between an amount and a percentage keeps the same discount, just said the other way
+  const switchDiscount = (toPercent: boolean) => {
+    if (toPercent === byPercent) return;
+    setByPercent(toPercent);
+    if (toPercent) patch({ discount_percent: subtotal > 0 ? Math.min(100, round2((inv.discount / subtotal) * 100)) : 0, discount: 0 }, 0);
+    else patch({ discount: round2((subtotal * (inv.discount_percent ?? 0)) / 100), discount_percent: 0 }, 0);
+  };
   const [taxOn, setTaxOn] = useState(inv.tax_percent > 0);
   const sym = CURRENCIES[inv.currency].symbol;
   const setItems = (items: InvoiceItem[], ms?: number) => patch({ items }, ms);
@@ -615,6 +629,13 @@ function WhatStep({ inv, patch, total, deposit }: { inv: Edit; patch: (p: Partia
                 <GrowBox dataField={`line:${it.id}:title`} value={it.title} onChange={(v) => edit(it.id, { title: v })} placeholder="What did you do?" ariaLabel="What you did"
                   maxLength={INVOICE_LIMITS.title} multiline
                   className={cx(field, "w-full font-semibold placeholder:font-normal")} />
+              
+                {extras.length > 0 && <span className="mt-1.5 flex flex-wrap gap-1.5">
+                  {extras.map((x) => (
+                    <input key={x.id} value={it.extra?.[x.id] ?? ""} maxLength={COLUMN_LIMITS.value} data-field={`line:${it.id}:extra:${x.id}`} aria-label={x.name || "Column"} placeholder={x.name || "Column"}
+                      onChange={(e) => edit(it.id, { extra: { ...it.extra, [x.id]: e.target.value } })} className={cx(field, "min-w-0 flex-1 basis-28 py-2 text-xs")} />
+                  ))}
+                </span>}
               </span>
               <span className="flex shrink-0 self-end pb-1.5">
                 <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:opacity-25"><ArrowUp size={14} /></button>
@@ -624,10 +645,12 @@ function WhatStep({ inv, patch, total, deposit }: { inv: Edit; patch: (p: Partia
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+              {showQty && <>
               <NumField dataField={`line:${it.id}:qty`} value={it.qty} max={INVOICE_LIMITS.qty} onValue={(n) => edit(it.id, { qty: n })} ariaLabel="How many" placeholder="1"
-                onBlurValue={(n) => { if (n <= 0) edit(it.id, { qty: 1 }); }}
-                className={cx(field, "w-20 shrink-0 text-center")} />
-              <span className="text-[13px] text-muted">×</span>
+                  onBlurValue={(n) => { if (n <= 0) edit(it.id, { qty: 1 }); }}
+                  className={cx(field, "w-20 shrink-0 text-center")} />
+                <span className="text-[13px] text-muted">×</span>
+              </>}
               <span data-field={`line:${it.id}:price`} className="flex min-w-[120px] flex-1 items-center rounded-[11px] border border-line bg-surface px-3 py-2.5 text-[13px] focus-within:border-ink">
                 <span className="mr-1 text-muted">{sym}</span>
                 <NumField value={it.price} max={INVOICE_LIMITS.total} onValue={(n) => edit(it.id, { price: n })} ariaLabel="Price" placeholder="0"
@@ -650,12 +673,23 @@ function WhatStep({ inv, patch, total, deposit }: { inv: Edit; patch: (p: Partia
       )}
 
       <div className="space-y-3 pt-1">
-        <Switch title="Take something off" sub={discountOn ? "Discount, as an amount" : "Discount"} on={discountOn}
-          onChange={(v) => { setDiscountOn(v); if (!v) patch({ discount: 0 }, 0); }}>
-          {discountOn && <span className="flex items-center rounded-[11px] border border-line bg-surface px-3 py-2 text-[13px] focus-within:border-ink">
-            <span className="mr-1 text-muted">{sym}</span>
-            <NumField autoFocus value={inv.discount} max={subtotal} onValue={(n) => { if (n > subtotal) return false; patch({ discount: n }); }} ariaLabel="Discount" className="min-w-0 flex-1 bg-transparent outline-none" />
-          </span>}
+        <Switch title="Take something off" sub={discountOn ? (byPercent ? "Discount, as a percentage" : "Discount, as an amount") : "Discount"} on={discountOn}
+          onChange={(v) => { setDiscountOn(v); if (!v) patch({ discount: 0, discount_percent: 0 }, 0); }}>
+          {discountOn && <div className="space-y-2">
+            <div role="group" aria-label="Discount type" className="inline-flex rounded-full bg-subtle p-0.5 text-xs font-semibold">
+              {([["amount", sym], ["percent", "%"]] as const).map(([k, l]) => (
+                <button key={k} type="button" aria-pressed={(k === "percent") === byPercent} onClick={() => switchDiscount(k === "percent")}
+                  className={cx("min-w-11 rounded-full px-3 py-1.5", (k === "percent") === byPercent ? "bg-ink text-white" : "text-muted")}>{l}</button>
+              ))}
+            </div>
+            <span className="flex items-center rounded-[11px] border border-line bg-surface px-3 py-2 text-[13px] focus-within:border-ink">
+              {!byPercent && <span className="mr-1 text-muted">{sym}</span>}
+              {byPercent
+                ? <NumField key="pct" autoFocus value={inv.discount_percent ?? 0} max={100} onValue={(n) => { if (n > 100) return false; patch({ discount_percent: n, discount: 0 }); }} ariaLabel="Discount percent" className="min-w-0 flex-1 bg-transparent outline-none" />
+                : <NumField key="amt" autoFocus value={inv.discount} max={subtotal} onValue={(n) => { if (n > subtotal) return false; patch({ discount: n, discount_percent: 0 }); }} ariaLabel="Discount" className="min-w-0 flex-1 bg-transparent outline-none" />}
+              {byPercent && <span className="ml-1 text-muted">%</span>}
+            </span>
+          </div>}
         </Switch>
         <Switch title="Add tax or VAT" sub="A percentage on top" on={taxOn}
           onChange={(v) => { setTaxOn(v); patch({ tax_percent: v ? 15 : 0 }, 0); }}>
@@ -817,6 +851,32 @@ function LookStep({ look, setLook, tagline, setTagline, avatar, demo, track }: {
               <span className={cx("mt-1.5 block text-xs", look.template === tp.value ? "font-semibold" : "text-muted")}>{tp.label}</span>
             </button>
           ))}
+        </div>
+      </div>
+
+      <div>
+        <span className={label}>Columns</span>
+        <p className="-mt-1 mb-2 text-xs text-muted">Description and Amount always stay. Switch off the ones you do not need, or add your own, like a date or a unit.</p>
+        <div className="space-y-2">
+          {([["qty", "Quantity"], ["price", "Price each"]] as const).map(([k, l]) => (
+            <div key={k} className="flex items-center justify-between gap-3 rounded-[11px] border border-line bg-surface px-3 py-2.5">
+              <span className="text-[13px] font-medium">{l}</span>
+              <Toggle on={showsColumn(look, k)} onChange={(v) => set({ columns: { ...look.columns, [k]: v } }, 0)} label={`Show ${l}`} />
+            </div>
+          ))}
+          {(look.columns?.extras ?? []).map((x) => (
+            <div key={x.id} className="flex items-center gap-2">
+              <input value={x.name} maxLength={COLUMN_LIMITS.name} placeholder="Column name" aria-label="Column name" data-field={`column:${x.id}`}
+                onChange={(e) => set({ columns: { ...look.columns, extras: (look.columns?.extras ?? []).map((y) => (y.id === x.id ? { ...y, name: e.target.value } : y)) } })}
+                className={cx(input, "flex-1")} />
+              <button type="button" aria-label={`Remove ${x.name || "column"}`} onClick={() => set({ columns: { ...look.columns, extras: (look.columns?.extras ?? []).filter((y) => y.id !== x.id) } }, 0)}
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-muted hover:bg-subtle hover:text-danger"><Trash2 size={15} /></button>
+            </div>
+          ))}
+          {(look.columns?.extras ?? []).length < COLUMN_LIMITS.extras
+            ? <button type="button" onClick={() => set({ columns: { ...look.columns, extras: [...(look.columns?.extras ?? []), { id: newId(), name: "" }] } }, 0)}
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-line py-2.5 text-[13px] font-semibold hover:bg-app"><Plus size={15} /> Add a column</button>
+            : <p className="text-center text-xs text-muted">Up to {COLUMN_LIMITS.extras} extra columns.</p>}
         </div>
       </div>
 

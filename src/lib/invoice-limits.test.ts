@@ -61,3 +61,24 @@ describe("wording and line breaks", () => {
     expect(cleanLook({}).labels).toBeUndefined();
   });
 });
+
+import { showsColumn } from "./invoices";
+describe("discount as a percentage and columns", () => {
+  const items = [{ id: "a", title: "x", qty: 2, price: 100 }];
+  it("takes a percentage off the subtotal, else the fixed amount", () => {
+    expect(totals({ items, discount: 0, discount_percent: 10, tax_percent: 0, deposit_percent: 0 }).discount).toBe(20);
+    expect(totals({ items, discount: 30, discount_percent: 0, tax_percent: 0, deposit_percent: 0 }).total).toBe(170);
+    expect(totals({ items, discount: 0, discount_percent: 150, tax_percent: 0, deposit_percent: 0 }).total).toBe(0);
+  });
+  it("keeps each layout's usual columns unless the owner chose", () => {
+    expect(showsColumn(cleanLook({}), "price")).toBe(true);
+    expect(showsColumn(cleanLook({ layout: "side" }), "price")).toBe(false);
+    expect(showsColumn(cleanLook({ layout: "side", columns: { price: true } }), "price")).toBe(true);
+    expect(showsColumn(cleanLook({ columns: { qty: false } }), "qty")).toBe(false);
+  });
+  it("cleans extra columns and their values", () => {
+    const look = cleanLook({ columns: { extras: [{ id: "c1", name: " Date " }, { id: "c1", name: "dup" }, { id: "c2", name: "A" }, { id: "c3", name: "B" }] } });
+    expect(look.columns?.extras).toEqual([{ id: "c1", name: "Date" }, { id: "c2", name: "A" }]);
+    expect(cleanItems([{ id: "i", title: "t", qty: 1, price: 1, extra: { c1: "  4 May ", c2: "" } }])[0].extra).toEqual({ c1: "4 May" });
+  });
+});

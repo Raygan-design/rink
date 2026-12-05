@@ -126,6 +126,7 @@ export interface InvoicePatch {
   due_date?: string | null;
   items?: InvoiceItem[];
   discount?: number;
+  discount_percent?: number;
   tax_percent?: number;
   deposit_percent?: number;
   note?: string;
@@ -159,14 +160,21 @@ export async function saveInvoice(id: string, patch: InvoicePatch): Promise<Resu
     update.items = items;
   }
   if (patch.discount !== undefined) update.discount = Math.min(INVOICE_LIMITS.total, Math.max(0, round2(patch.discount)));
+  if (patch.discount_percent !== undefined) update.discount_percent = Math.min(100, Math.max(0, round2(patch.discount_percent)));
   if (patch.tax_percent !== undefined) update.tax_percent = Math.min(100, Math.max(0, round2(patch.tax_percent)));
   if (patch.deposit_percent !== undefined) update.deposit_percent = Math.min(100, Math.max(0, round2(patch.deposit_percent)));
   if (patch.note !== undefined) update.note = patch.note.slice(0, INVOICE_LIMITS.note);
   if (patch.pay_ids !== undefined) update.pay_ids = patch.pay_ids.map(String).slice(0, INVOICE_LIMITS.payMethods);
   if (!Object.keys(update).length) return { ok: true };
-  const { error } = await supabase.from("invoices").update(update).eq("id", id);
-  if (error) return fail(friendly(error.message));
-  if (update.items || "discount" in update || "tax_percent" in update) await settle(supabase, id);
+  let { error } = await supabase.from("invoices").update(update).eq("id", id);
+  // the database may not have the discount_percent column yet (migration 0023): a plain 0 can be left out, a real percentage cannot
+  if (error && /discount_percent/.test(error.message) && !update.discount_percent) {
+    delete update.discount_percent;
+    if (Object.keys(update).length) ({ error } = await supabase.from("invoices").update(update).eq("id", id));
+    else error = null;
+  }
+  if (error) return fail(/discount_percent/.test(error.message) ? "Percentage discounts need a database update first (migration 0023)." : friendly(error.message));
+  if (update.items || "discount" in update || "discount_percent" in update || "tax_percent" in update) await settle(supabase, id);
   touch();
   return { ok: true };
 }
@@ -248,7 +256,7 @@ export async function duplicateInvoice(formData: FormData) {
     owner: user.id, client_id: src.client_id, number: made.number, slug: privateSlug(),
     currency: src.currency, issue_date: today, due_date: addDays(today, billing.dueDays),
     items: cleanItems(src.items).map((i) => ({ ...i, id: randomSlug(8) })),
-    discount: src.discount, tax_percent: src.tax_percent, deposit_percent: src.deposit_percent,
+    discount: src.discount, ...(Number(src.discount_percent) > 0 ? { discount_percent: src.discount_percent } : {}), tax_percent: src.tax_percent, deposit_percent: src.deposit_percent,
     note: src.note, pay_ids: src.pay_ids,
   }).select("id").single();
   if (!data) redirect(`/dashboard/invoices?error=${encodeURIComponent(friendly(error?.message ?? "Couldn’t copy it."))}`);

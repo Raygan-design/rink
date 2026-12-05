@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { FONTS } from "@/lib/font-stacks";
-import { amountScale, money, word, niceDate, PAY_KINDS, totals, type InvoiceLook, type PayMethod } from "@/lib/invoices";
+import { amountScale, money, showsColumn, word, niceDate, PAY_KINDS, totals, type InvoiceLook, type PayMethod } from "@/lib/invoices";
 import { cx, readableOn } from "@/lib/utils";
 import type { PaperClient, PaperInvoice, PaperOwner, PaperPart } from "./InvoicePaper";
 
@@ -47,6 +47,11 @@ export function InvoicePaperSide({
     </div>
   ) : <div className={extra}>{children}</div>;
 
+  const showQty = showsColumn(look, "qty");
+  const showPrice = showsColumn(look, "price");
+  const extras = look.columns?.extras ?? [];
+  // columns: description, the owner's own extras, Qty, Price, Amount (cqw = % of the invoice's width, so this shrinks with it)
+  const gridCols = ["minmax(0,1fr)", ...extras.map(() => "minmax(0,0.6fr)"), showQty && "minmax(clamp(26px,5.3cqw,40px),auto)", showPrice && "auto", "auto"].filter(Boolean).join(" ");
   const amountText = m(left > 0 && paid > 0 ? left : t.total);
   // very long amounts (GH₵50,000,000,000) get smaller steps so they always fit: 0 = normal, 1 = long, 2 = very long
   const big = amountScale(amountText);
@@ -149,16 +154,18 @@ export function InvoicePaperSide({
         ))}
 
         {part("what", (
-          <div className="grid grid-cols-[minmax(0,1fr)_minmax(26px,auto)_auto] gap-x-2 @md:grid-cols-[minmax(0,1fr)_minmax(clamp(26px,5.3cqw,40px),auto)_auto] lg:grid-cols-[minmax(0,1fr)_minmax(clamp(26px,5.3cqw,40px),auto)_auto] @md:gap-x-[clamp(6px,1.58cqw,12px)] lg:gap-x-[clamp(6px,1.58cqw,12px)]">
+          <div className="grid gap-x-2 @md:gap-x-[clamp(6px,1.58cqw,12px)] lg:gap-x-[clamp(6px,1.58cqw,12px)]" style={{ gridTemplateColumns: gridCols }}>
             <div className="col-span-full grid grid-cols-subgrid border-b border-line pb-2 text-[10px] font-semibold text-muted @md:text-[clamp(9.5px,1.45cqw,11px)] lg:text-[clamp(9.5px,1.45cqw,11px)]">
-              <span>{word(look, "item")}</span><span className="text-right">{word(look, "qty")}</span><span className="min-w-[70px] text-right @md:min-w-[clamp(56px,10.5cqw,80px)] lg:min-w-[clamp(56px,10.5cqw,80px)]">{word(look, "amount")}</span>
+              <span>{word(look, "item")}</span>{extras.map((x) => <span key={x.id} className="min-w-0 [overflow-wrap:anywhere]">{x.name || "Column"}</span>)}{showQty && <span className="text-right">{word(look, "qty")}</span>}{showPrice && <span className="text-right">{word(look, "price")}</span>}<span className="min-w-[70px] text-right @md:min-w-[clamp(56px,10.5cqw,80px)] lg:min-w-[clamp(56px,10.5cqw,80px)]">{word(look, "amount")}</span>
             </div>
             {lines.length === 0 ? (
               <p className="col-span-full py-3 text-xs text-muted">{editing ? "Add what you did in step 2." : "No lines yet."}</p>
             ) : lines.map((i) => (
               <div key={i.id} className="print-keep col-span-full grid grid-cols-subgrid items-baseline border-b border-line py-2.5 text-xs @md:items-center lg:items-center @md:py-[clamp(7px,1.45cqw,11px)] lg:py-[clamp(7px,1.45cqw,11px)] @md:text-[clamp(11px,1.71cqw,13px)] lg:text-[clamp(11px,1.71cqw,13px)]">
-                <span data-target={tg(`line:${i.id}:title`)} className="min-w-0 whitespace-pre-line [overflow-wrap:anywhere]">{i.title || "Untitled"}<span className="block text-[10px] text-muted @md:hidden lg:hidden">{i.qty} × {m(i.price)}</span></span>
-                <span data-target={tg(`line:${i.id}:qty`)} className="text-right">{i.qty}</span>
+                <span data-target={tg(`line:${i.id}:title`)} className="min-w-0 whitespace-pre-line [overflow-wrap:anywhere]">{i.title || "Untitled"}{showQty && !showPrice && <span className="block text-[10px] text-muted @md:hidden lg:hidden">{i.qty} × {m(i.price)}</span>}</span>
+                {extras.map((x) => <span key={x.id} data-target={tg(`line:${i.id}:extra:${x.id}`)} className="min-w-0 text-muted [overflow-wrap:anywhere]">{i.extra?.[x.id] ?? ""}</span>)}
+                {showQty && <span data-target={tg(`line:${i.id}:qty`)} className="text-right">{i.qty}</span>}
+                {showPrice && <span data-target={tg(`line:${i.id}:price`)} className="whitespace-nowrap text-right">{m(i.price)}</span>}
                 <span data-target={tg(`line:${i.id}:price`)} className="whitespace-nowrap text-right font-semibold">{m(i.qty * i.price)}</span>
               </div>
             ))}
@@ -167,7 +174,7 @@ export function InvoicePaperSide({
 
         <div className="print-keep mt-1 flex w-full flex-col items-end gap-2 @md:mt-0 lg:mt-0 @md:gap-2 lg:gap-2">
           <Row label={word(look, "subtotal")} value={m(t.subtotal)} />
-          {t.discount > 0 && <Row label="Discount" value={`-${m(t.discount)}`} />}
+          {t.discount > 0 && <Row label={inv.discount_percent ? `Discount (${inv.discount_percent}%)` : "Discount"} value={`-${m(t.discount)}`} />}
           {t.tax > 0 && <Row label={`Tax (${inv.tax_percent}%)`} value={m(t.tax)} />}
           <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
             <span className="text-[13px] font-semibold">{look.labels?.total ? word(look, "total") : totalLabel}</span>
