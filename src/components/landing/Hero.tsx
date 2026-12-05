@@ -70,7 +70,7 @@ export function Hero({ sample }: { sample: { page: PageRow; blocks: BlockRow[]; 
           ))}
         </div>
 
-        <div className="relative h-[540px] w-[312px] min-[390px]:h-[560px] min-[390px]:w-[342px] xl:h-[640px] xl:w-[604px]">
+        <div className="relative h-[540px] w-[312px] max-[339px]:[zoom:0.75] min-[390px]:h-[560px] min-[390px]:w-[342px] xl:h-[640px] xl:w-[604px]">
           {/* invoice */}
           <div className={cx("absolute w-[290px] rounded-[18px] border border-line bg-surface shadow-[0_14px_36px_rgba(20,19,15,0.12)] transition-all duration-[400ms] ease-in-out",
             inv ? "left-[11px] top-[40px] z-30 rotate-0 min-[390px]:left-[26px] xl:left-[157px] xl:top-[60px]" : "left-[11px] top-[60px] z-0 -rotate-[5deg] opacity-0 min-[390px]:left-[40px] xl:left-[318px] xl:top-[70px] xl:opacity-100")}>
