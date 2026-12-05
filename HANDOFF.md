@@ -362,3 +362,9 @@ Goal: Rink ranks as a product, and every creator's page can be found in Google t
 - Privacy page lists the cookies and has a "Change your cookie choice" button that brings the bar back.
 - Figma: section Z · Shared parts, frame "F · Cookie notice" (desktop + phone).
 - Not decided: Paystack's own checkout will set its cookies on its page; mention in the privacy page when subscriptions ship.
+
+## Subscriptions: design stage (2026-12-05, not built yet)
+- Owner decisions: **default currency is US dollars**; the **country in Settings → Account** picks the currency (Ghana = cedis, everyone else = dollars for now; naira is open, because the Paystack account is Ghana-based). Plans also get a flag + code currency dropdown next to Monthly/Yearly (like Selar's pricing page). Build the screens first with **no payment connected**.
+- Figma (section D, V3 page): D6 Account has a **Country** row; D6b Plan and billing has buy buttons, currency dropdown, "Change country"; new frames at y 12900: Upgrade window (cedis, dollars), You are on Pro, Payment failed, Renew by mobile money, Cancel Pro window, Cancelled (ends 5 Dec). Not drawn yet: phone versions, the Plan card for Free users who already tried to pay.
+- Mobile money in Ghana is paid by hand each period (no auto-renew); cards renew by themselves. Paystack test keys come after the owner finishes the Paystack account; key goes into Vercel (staging only) typed by the owner.
+- "Show my page in Google" switch (default on) and the SEO basics (sitemap, robots, titles, share previews) are already live (migration 0022).
