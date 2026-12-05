@@ -6,11 +6,12 @@ import { changeUsername, saveName } from "@/app/dashboard/settings/actions";
 import type { NavUser } from "@/components/dashboard/DashNav";
 import { DashPage } from "@/components/dashboard/DashPage";
 import {
-  DeleteAccount, EmailField, FieldRow, GoogleField, LogOutItem, PasswordField, PlanCard, PlansGrid, SettingsList, SettingsNav, TwoStepField,
+  DeleteAccount, EmailField, FieldRow, GoogleField, LogOutItem, PasswordField, SettingsList, SettingsNav, TwoStepField,
   type FieldProps, type SettingsTab, type Usage,
 } from "@/components/settings/SettingsParts";
 import { cx } from "@/lib/utils";
-import { CURRENCIES } from "@/lib/currency";
+import { BillingScreen, type BillingProps } from "@/components/settings/BillingScreen";
+import { CountryRow } from "@/components/settings/CountryRow";
 import type { Currency } from "@/lib/currency";
 
 /** Settings (Figma D6 on a computer, Phone · Settings on a phone). */
@@ -41,6 +42,8 @@ export interface SettingsData {
   /** "ayorivers.com", made from the name, for the domain card */
   domainIdea: string;
   currency: Currency;
+  /** Plan and billing: country, plan, saved payment methods, receipts */
+  billing: Omit<BillingProps, "email">;
   /** where "Help and feedback" writes to (env SUPPORT_EMAIL); no row without one */
   support?: string | null;
 }
@@ -92,6 +95,7 @@ export function SettingsScreen({ d, tab = "account", phoneList, base = "/dashboa
                 <h2 className="text-base font-semibold leading-[19px]">Account</h2>
                 <FieldRow {...fields.name} />
                 <FieldRow {...fields.link} />
+                <CountryRow country={d.billing.country} demo={demo} />
                 <ChecklistRow />
               </section>
               <SearchableRow on={d.searchable !== false} address={link} demo={demo} />
@@ -121,26 +125,7 @@ export function SettingsScreen({ d, tab = "account", phoneList, base = "/dashboa
             </>
           )}
           {tab === "billing" && (
-            <>
-              <PlanCard plan={d.plan} usage={d.usage} />
-              <PlansGrid currency={d.currency} current={d.plan} />
-              <section className="flex flex-col gap-3.5 rounded-[20px] border border-line bg-surface p-5">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base font-semibold leading-[19px]">How you pay</h2>
-                  <span className="rounded-full bg-accent-soft px-2 py-[3px] text-xs font-semibold leading-[13px] text-[#FF5A36]">With paid plans</span>
-                </div>
-                {([["Mobile money", "MTN MoMo, Telecel Cash, AirtelTigo Money"], ["Card", "Visa and Mastercard"], ["Money", `${CURRENCIES[d.currency].symbol} ${CURRENCIES[d.currency].label.split(" ").pop()} · changes with your country`]] as const).map(([k, v]) => (
-                  <p key={k} className="flex items-center gap-3 py-1 text-[13px]"><span className="font-semibold">{k}</span><span className="ml-auto text-right text-muted">{v}</span></p>
-                ))}
-              </section>
-              <section className="flex flex-col gap-3.5 rounded-[20px] border border-line bg-surface p-5">
-                <h2 className="text-base font-semibold leading-[19px]">Receipts</h2>
-                <div className="flex flex-col items-center gap-1 rounded-[14px] bg-app px-4 py-[18px] text-center">
-                  <p className="text-[13px] font-semibold">No payments yet</p>
-                  <p className="text-xs text-muted">When you pay for a plan, each receipt shows here to download.</p>
-                </div>
-              </section>
-            </>
+            <BillingScreen b={{ ...d.billing, email: d.email }} demo={demo} />
           )}
           {tab === "domain" && (
             <section className="flex flex-col gap-3.5 rounded-[20px] border border-line bg-surface p-5">

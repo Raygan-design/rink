@@ -12,7 +12,7 @@ export default async function DemoSettings({ searchParams }: { searchParams: Pro
       usage: [
         { label: "Smart page rules", used: 1, of: 1 },
       ],
-      domainIdea: "zuribloom.com", currency: "GHS",
+      domainIdea: "zuribloom.com", currency: "GHS", billing: { country: "GH", sub: null, methods: [], receipts: [], testMode: true },
     }} />
   );
 }

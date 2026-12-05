@@ -39,3 +39,11 @@ export const PRICES: Record<Currency, Record<PaidPlan, [number, number]>> = {
 };
 
 export const money = (c: Currency, n: number) => `${CURRENCIES[c].symbol}${new Intl.NumberFormat("en-US").format(n)}`;
+
+/**
+ * What a person PAYS in (subscriptions). US dollars unless their country is Ghana, which pays in cedis.
+ * Naira stays out of billing: the payment account is Ghana-based and can charge cedis and dollars only.
+ * (currencyForCountry above is still used for invoices and the public price list.)
+ */
+export type BillingCurrency = "GHS" | "USD";
+export const billingCurrency = (country: string | null | undefined): BillingCurrency => ((country ?? "").toUpperCase() === "GH" ? "GHS" : "USD");

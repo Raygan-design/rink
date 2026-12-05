@@ -2,6 +2,8 @@ import { headers } from "next/headers";
 import { SettingsScreen } from "@/components/settings/SettingsScreen";
 import { BRAND } from "@/lib/brand";
 import { currencyForCountry } from "@/lib/currency";
+import { loadBilling, syncBilling, testPayments } from "@/lib/billing-server";
+import { hasAdmin } from "@/lib/supabase/admin";
 import { getPlan, PLAN_LIMITS, PLAN_NAME } from "@/lib/plan-limits";
 import { requirePage } from "@/lib/session";
 import { dayMonth, nextLinkChange } from "@/lib/link-rule";
@@ -17,7 +19,9 @@ const domainIdea = (name: string, username: string) => `${(name.toLowerCase().re
 export default async function Settings({ searchParams }: { searchParams: Promise<{ tab?: string; plans?: string; changed?: string }> }) {
   const sp = await searchParams;
   const { supabase, user, page } = await requirePage();
+  if (hasAdmin()) await syncBilling(user.id).catch(() => {});
   const plan = await getPlan(supabase, user.id);
+  const bill = hasAdmin() ? await loadBilling(user.id) : { country: null, sub: null, methods: [], receipts: [] };
   const limits = PLAN_LIMITS[plan];
   const meta = (user.user_metadata ?? {}) as { password_changed_at?: string };
   const providers = new Set((user.identities ?? []).map((i) => i.provider));
@@ -46,6 +50,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       domainIdea: domainIdea(page.display_name, page.username),
       support: process.env.SUPPORT_EMAIL || null,
       currency: currencyForCountry((await headers()).get("x-vercel-ip-country")),
+      billing: { ...bill, testMode: testPayments() },
     }} />
   );
 }

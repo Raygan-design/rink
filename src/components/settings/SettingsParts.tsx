@@ -433,7 +433,7 @@ export function SettingsNav({ tab, base, demo }: { tab: SettingsTab; base: strin
 }
 
 /** Plan and billing: the four plans, two by two, with Monthly / Yearly (Figma D6b). */
-const SHORT: Record<string, string[]> = {
+export const SHORT: Record<string, string[]> = {
   free: ["Unlimited links", "Short links and QR code", "1 Smart page rule", "Invoices and forms"],
   starter: ["3 Smart page rules", "30-day insights", "CSV download", "Password on short links"],
   pro: ["Unlimited Smart rules", "12-month insights", "Your own domain (soon)", "Remove the footer (soon)"],
