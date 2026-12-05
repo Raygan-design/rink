@@ -62,3 +62,7 @@ create policy "read own subscription" on public.subscriptions for select using (
 drop policy if exists "read own payments" on public.payments;
 create policy "read own payments" on public.payments for select using (user_id = auth.uid());
 -- No insert/update/delete policies: only the server (service role) changes these.
+
+-- Table permissions (new Supabase projects do not add these on their own).
+grant select on public.payment_methods, public.subscriptions, public.payments to authenticated;
+grant all on public.payment_methods, public.subscriptions, public.payments to service_role;
