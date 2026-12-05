@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
-  ArrowDown, ArrowRight, ArrowUp, Banknote, Check, Copy, Eye, ImageIcon, Landmark, Link2, Loader2, Pencil, Plus, Redo2, Search, Send, Smartphone, Trash2, Undo2, Wallet, X,
+  ArrowDown, ArrowRight, ArrowUp, Banknote, Bookmark, Check, Copy, Eye, ImageIcon, Landmark, Link2, Loader2, MoreHorizontal, Pencil, Plus, Redo2, Search, Send, Smartphone, Trash2, Undo2, Wallet, X,
 } from "lucide-react";
-import { addClient, saveBilling, saveInvoice, suggestInvoiceNumber, uploadInvoiceLogo, type InvoicePatch } from "@/app/dashboard/invoices/actions";
+import { addClient, saveBilling, saveBrand, saveInvoice, saveTemplate, suggestInvoiceNumber, uploadInvoiceLogo, type InvoicePatch } from "@/app/dashboard/invoices/actions";
 import { InvoicePaper, type PaperOwner, type PaperPart } from "@/components/invoices/InvoicePaper";
 import { useCrop } from "@/components/PhotoCrop";
 import { InvoiceSwitcher, type SwitchItem } from "@/components/invoices/InvoiceSwitcher";
@@ -16,13 +16,14 @@ import { GrowBox, NumField } from "@/components/invoices/fields";
 import { CURRENCIES, CURRENCY_LIST, type Currency } from "@/lib/currency";
 import { FONTS } from "@/lib/font-stacks";
 import {
-  addDays, daysBetween, DUE_CHOICES, dueText, LOOK_COLOURS, LOOK_FONTS, money, newId, niceDate, COLUMN_LIMITS, INVOICE_LIMITS, LABEL_MAX, LABELS, LAYOUTS, overTotalLimit, showsColumn, PAY_KINDS, payFor, round2, shownStatus, TEMPLATES, totals,
+  addDays, daysBetween, lookOf, DUE_CHOICES, dueText, LOOK_COLOURS, LOOK_FONTS, money, newId, niceDate, COLUMN_LIMITS, INVOICE_LIMITS, LABEL_MAX, LABELS, LAYOUTS, overTotalLimit, showsColumn, PAY_KINDS, payFor, round2, shownStatus, TEMPLATES, totals,
   type Billing, type InvoiceItem, type InvoiceLook, type InvoiceRow, type InvoiceStatus, type PayKind, type PayMethod,
 } from "@/lib/invoices";
 import { cx } from "@/lib/utils";
 import { ClientDot } from "@/components/invoices/ClientDot";
 import { DeleteInvoice } from "@/components/invoices/DeleteInvoice";
 import { useHistory, useUndoKeys } from "@/components/editor/useHistory";
+import { Dialog } from "@/components/Dialog";
 
 export interface ClientLite { id: string; name: string; email: string; phone: string; invoices: number }
 
@@ -108,8 +109,15 @@ export function InvoiceEditor({
   });
   const [invStatus, setInvStatus] = useState<InvoiceStatus>(initial.status);
   const [pay, setPay] = useState<PayMethod[]>(billing.pay);
-  const [look, setLook] = useState<InvoiceLook>(billing.look);
-  const [tagline, setTagline] = useState(billing.tagline);
+  // this invoice's own look: changing a word or a column here changes only this invoice
+  const [look, setLook] = useState<InvoiceLook>(() => lookOf(initial, billing));
+  const tagline = look.tagline ?? billing.tagline;
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const say = (t: string) => { setToast(t); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(null), 5000); };
   const [clients, setClients] = useState<ClientLite[]>(initialClients);
   const [step, setStep] = useState<Step>(startStep);
   const [status, setStatus] = useState<Status>("saved"); // a draft is saved from the start
@@ -146,6 +154,7 @@ export function InvoiceEditor({
   const inflight = useRef(0);
   const pending = useRef<InvoicePatch>({});
   const pendingBilling = useRef<Partial<Billing>>({});
+  const pendingBrand = useRef<InvoiceLook | null>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   const track = useCallback(async <T extends { ok: boolean; error?: string }>(p: Promise<T>) => {
@@ -174,7 +183,15 @@ export function InvoiceEditor({
     track(saveBilling(p));
   }, [demo, track]);
 
-  const later = (key: "inv" | "billing", fn: () => void, ms: number) => {
+  const flushBrand = useCallback(() => {
+    timers.current.delete("brand");
+    const l = pendingBrand.current;
+    pendingBrand.current = null;
+    if (demo || !l) return;
+    track(saveBrand(l));
+  }, [demo, track]);
+
+  const later = (key: "inv" | "billing" | "brand", fn: () => void, ms: number) => {
     const t = timers.current.get(key);
     if (t) clearTimeout(t);
     timers.current.set(key, setTimeout(fn, ms));
@@ -183,7 +200,7 @@ export function InvoiceEditor({
   // ───── undo and redo (⌘Z / ⇧⌘Z, and the ↶ ↷ buttons)
   const hist = useHistory();
   const invRef = useRef(inv);
-  const billRef = useRef({ pay, look, tagline });
+  const billRef = useRef({ pay, look });
 
   const patch = (p: Partial<Edit>, ms = 650) => {
     const before = Object.fromEntries(Object.keys(p).map((k) => [k, invRef.current[k as keyof Edit]])) as Partial<Edit>;
@@ -199,10 +216,15 @@ export function InvoiceEditor({
     hist.record({ label: "invoice look", key: `bl:${Object.keys(p).sort().join()}`, undo: () => patchBilling(before, 0), redo: () => patchBilling(p, 0) });
     billRef.current = { ...billRef.current, ...(p as object) } as typeof billRef.current;
     if (p.pay) setPay(p.pay);
-    if (p.look) setLook(p.look);
-    if (p.tagline !== undefined) setTagline(p.tagline);
-    pendingBilling.current = { ...pendingBilling.current, ...p };
-    later("billing", flushBilling, ms);
+    if (p.pay) { pendingBilling.current = { ...pendingBilling.current, pay: p.pay }; later("billing", flushBilling, ms); }
+    if (p.look) {
+      // the look belongs to this invoice; the colour, font, logo and line under the name are also remembered for the next one
+      setLook(p.look);
+      pending.current = { ...pending.current, look: p.look };
+      later("inv", flushInvoice, ms);
+      pendingBrand.current = p.look;
+      later("brand", flushBrand, ms + 300);
+    }
   };
 
   // never lose an edit when leaving
@@ -214,8 +236,9 @@ export function InvoiceEditor({
       window.removeEventListener("beforeunload", warn);
       if (map.has("inv")) { clearTimeout(map.get("inv")); flushInvoice(); }
       if (map.has("billing")) { clearTimeout(map.get("billing")); flushBilling(); }
+      if (map.has("brand")) { clearTimeout(map.get("brand")); flushBrand(); }
     };
-  }, [flushInvoice, flushBilling]);
+  }, [flushInvoice, flushBilling, flushBrand]);
 
   useUndoKeys(hist.undo, hist.redo, !sending);
   const undoBtns = (cls: string) => (
@@ -261,6 +284,13 @@ export function InvoiceEditor({
     />
   );
 
+  const extras = (
+    <>
+      {saveOpen && <SaveTemplateWindow look={look} demo={demo} onClose={() => setSaveOpen(false)} onSaved={(name) => { setSaveOpen(false); say(`Saved “${name}”. Pick it when you start a new invoice.`); }} />}
+      {toast && <div role="status" className="fixed left-1/2 top-[76px] z-[70] flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-ink px-4 py-3 text-[13.5px] font-medium text-white shadow-lg"><span className="font-bold text-[#17B26A]">✓</span>{toast}</div>}
+    </>
+  );
+
   const sendSheet = (
     <SendSheet demo={demo} onClose={() => setSending(false)} onSent={() => setInvStatus("sent")}
           info={{
@@ -283,7 +313,7 @@ export function InvoiceEditor({
               patchBilling({ look: l }, ms);
               // without a Quantity column every line is "one", so the amounts on the page add up to what they see
               if (!showsColumn(l, "qty") && invRef.current.items.some((i) => i.qty !== 1)) patch({ items: invRef.current.items.map((i) => ({ ...i, qty: 1 })) }, 0);
-            }} tagline={tagline} setTagline={(v) => patchBilling({ tagline: v }, 700)} avatar={owner.avatar} demo={demo} track={track} />}
+            }} tagline={tagline} setTagline={(v) => patchBilling({ look: { ...billRef.current.look, tagline: v } }, 700)} avatar={owner.avatar} demo={demo} track={track} />}
     </>
   );
 
@@ -308,10 +338,19 @@ export function InvoiceEditor({
                 : <span className="inline-flex items-center gap-1 font-medium text-ok-ink"><Check size={12} /> Saved</span>}
             </p>
           </div>
-          {invStatus === "draft" && (
-            <DeleteInvoice id={initial.id} number={inv.number} demo={demo} aria-label="Delete draft"
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted hover:bg-[#FEE4E2] hover:text-danger"><Trash2 size={18} /></DeleteInvoice>
-          )}
+          <div className="relative shrink-0">
+            <button type="button" aria-label="More" aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)} className="grid h-11 w-11 place-items-center rounded-xl border border-line bg-surface text-ink"><MoreHorizontal size={20} /></button>
+            {moreOpen && (
+              <>
+                <button type="button" aria-label="Close menu" className="fixed inset-0 z-10 cursor-default" onClick={() => setMoreOpen(false)} />
+                <div role="menu" className="absolute right-0 top-[calc(100%+4px)] z-20 flex min-w-[190px] flex-col rounded-[14px] border border-line bg-surface p-1.5 shadow-[0_8px_20px_-4px_rgba(24,29,39,0.16)]">
+                  <button role="menuitem" type="button" className="rounded-lg px-3 py-3 text-left text-sm font-medium hover:bg-subtle" onClick={() => { setMoreOpen(false); setSaveOpen(true); }}>Save as template</button>
+                  {invStatus === "draft" && <button role="menuitem" type="button" className="rounded-lg px-3 py-3 text-left text-sm font-medium text-danger hover:bg-subtle" onClick={() => { setMoreOpen(false); setDeleting(true); }}>Delete draft</button>}
+                </div>
+              </>
+            )}
+          </div>
+          {deleting && <DeleteInvoice open onClose={() => setDeleting(false)} id={initial.id} number={inv.number} demo={demo} />}
           <button type="button" onClick={() => setShowPaper((v) => !v)} aria-pressed={showPaper}
             className={cx("inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-sm font-semibold", showPaper ? "border-ink bg-ink text-white" : "border-line bg-surface")}>
             {showPaper ? <><Pencil size={15} /> Edit</> : <><Eye size={16} /> Preview</>}
@@ -357,6 +396,7 @@ export function InvoiceEditor({
         )}
 
         {sending && sendSheet}
+        {extras}
       </div>
     );
   }
@@ -370,6 +410,9 @@ export function InvoiceEditor({
         {undoBtns("hidden items-center gap-1.5 lg:flex")}
         <span className="flex-1" />
         <span className="hidden sm:flex"><StatusPill status={shown} /></span>
+        <button type="button" onClick={() => setSaveOpen(true)} aria-label="Save as template" title="Save as template" className="hidden shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold hover:bg-subtle md:inline-flex xl:px-3.5">
+          <Bookmark size={16} /> <span className="hidden xl:inline">Save as template</span>
+        </button>
         {invStatus === "draft" && (
           <DeleteInvoice id={initial.id} number={inv.number} demo={demo} aria-label="Delete draft"
             className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-line bg-surface text-muted transition hover:border-[#F4C7C3] hover:bg-[#FEE4E2] hover:text-danger active:scale-95">
@@ -419,6 +462,7 @@ export function InvoiceEditor({
       </div>
 
       {sending && sendSheet}
+      {extras}
     </div>
   );
 }
@@ -801,6 +845,53 @@ function PayStep({ inv, patch, pay, setPay, focus }: { inv: Edit; patch: (p: Par
 }
 
 // ───────────────────────── 4 · how it looks
+/** "Save as template" (Figma F26): keeps this invoice's whole look so the next invoice starts filled in. */
+function SaveTemplateWindow({ look, demo, onClose, onSaved }: { look: InvoiceLook; demo?: boolean; onClose: () => void; onSaved: (name: string) => void }) {
+  const [name, setName] = useState("");
+  const [makeDefault, setMakeDefault] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const save = async () => {
+    if (!name.trim()) { setErr("Give the template a name."); return; }
+    setBusy(true); setErr("");
+    if (demo) { onSaved(name.trim()); return; }
+    const r = await saveTemplate(name, look, makeDefault);
+    if (r.ok) onSaved(r.name); else { setErr(r.error); setBusy(false); }
+  };
+  const kept: [string, string][] = [
+    ["Your words", "“Quote” for “Invoice”, “Hours” for “Qty”"],
+    ["Your columns", "Which show, and your own extra columns"],
+    ["The line under your name", "For example “Photographer · Accra”"],
+    ["The look", "Band or Side panel, Clean, Bold or Classic"],
+    ["Your colour, font and logo", "Just as you set them, so nothing needs redoing"],
+  ];
+  return (
+    <Dialog open onClose={onClose} width={560} title="Save as template" sub="Next time, pick it and your invoice is already filled in.">
+      <label className="flex flex-col gap-1.5 text-[13px] font-semibold">Template name
+        <input value={name} onChange={(e) => { setName(e.target.value); setErr(""); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void save(); } }} maxLength={40} autoFocus placeholder="Photo shoot" aria-invalid={!!err}
+          className={cx("min-h-11 rounded-[11px] border px-3.5 text-base font-normal outline-none focus:border-ink sm:text-sm", err ? "border-2 border-danger" : "border-[#d5d7da]")} />
+        <span className="text-xs font-normal text-muted">Only you see this name. You pick it when you start a new invoice.</span>
+      </label>
+      <div className="flex flex-col gap-3 rounded-[14px] bg-app px-4 py-3.5">
+        <p className="text-[13px] font-semibold">What happens when you save</p>
+        {kept.map(([a, b]) => (
+          <p key={a} className="flex items-start gap-2.5"><span className="mt-px grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-ok-soft text-[11px] font-bold text-ok-ink" aria-hidden>✓</span>
+            <span><span className="block text-[13px] font-semibold">{a}</span><span className="block text-[12.5px] text-muted">{b}</span></span></p>
+        ))}
+        <hr className="border-line" />
+        <p className="flex items-start gap-2.5"><span className="mt-px grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full border border-[#d5d7da] bg-surface text-[11px] font-bold text-muted" aria-hidden>i</span>
+          <span><span className="block text-[13px] font-semibold">Not part of a template</span><span className="block text-[12.5px] text-muted">Clients and ways to pay are remembered on your account for every invoice. Items, amounts and dates are new each time.</span></span></p>
+      </div>
+      <label className="flex items-center gap-2.5 text-[13.5px]"><input type="checkbox" checked={makeDefault} onChange={(e) => setMakeDefault(e.target.checked)} className="h-[18px] w-[18px] accent-ink" />Start new invoices with this template</label>
+      {err && <p role="alert" className="rounded-lg bg-[#FEF3F2] px-3 py-2 text-[13px] text-danger">{err}</p>}
+      <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+        <button type="button" onClick={onClose} className="min-h-11 rounded-[11px] border border-line px-[18px] text-sm font-semibold hover:bg-app">Cancel</button>
+        <button type="button" onClick={save} disabled={busy} className="min-h-11 rounded-[11px] bg-accent px-[18px] text-sm font-semibold text-white hover:brightness-95 disabled:opacity-70">{busy ? "Saving…" : "Save template"}</button>
+      </div>
+    </Dialog>
+  );
+}
+
 function LookStep({ look, setLook, tagline, setTagline, avatar, demo, track }: {
   look: InvoiceLook; setLook: (l: InvoiceLook, ms?: number) => void; tagline: string; setTagline: (v: string) => void; avatar: string | null; demo?: boolean;
   track: <T extends { ok: boolean; error?: string }>(p: Promise<T>) => Promise<T>;

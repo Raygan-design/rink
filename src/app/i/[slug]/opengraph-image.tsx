@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { BRAND } from "@/lib/brand";
 import { shareText } from "@/lib/invoice-share";
-import { cleanBilling, shapeInvoice } from "@/lib/invoices";
+import { cleanBilling, lookOf, shapeInvoice } from "@/lib/invoices";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { readableOn } from "@/lib/utils";
 
@@ -27,7 +27,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
         const { data: page } = await admin.from("pages").select("username,display_name,billing").eq("owner", inv.owner).maybeSingle();
         const owner = page?.display_name || page?.username || BRAND.displayName;
         const share = shareText(inv, owner);
-        card = { title: `Invoice ${inv.number}`, amount: share.amount, what: share.what, when: share.when, owner, colour: cleanBilling(page?.billing).look.colour };
+        card = { title: `Invoice ${inv.number}`, amount: share.amount, what: share.what, when: share.when, owner, colour: lookOf(inv, cleanBilling(page?.billing)).colour };
       }
     }
   }

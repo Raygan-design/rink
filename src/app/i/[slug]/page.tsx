@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { BRAND } from "@/lib/brand";
 import { shareText } from "@/lib/invoice-share";
 import { PublicInvoice } from "@/components/invoices/PublicInvoice";
-import { cleanBilling, INVOICE_SELECT, paidSoFar, payFor, shapeInvoice, shownStatus, type InvoiceRow } from "@/lib/invoices";
+import { cleanBilling, INVOICE_SELECT, lookOf, paidSoFar, payFor, shapeInvoice, shownStatus, type InvoiceLook, type InvoiceRow } from "@/lib/invoices";
 import { countsAsVisit } from "@/lib/track";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { createClient, hasSupabase } from "@/lib/supabase/server";
@@ -75,18 +75,19 @@ export default async function InvoiceLink({ params, searchParams }: { params: Pr
   }
 
   const billing = cleanBilling(page.billing);
-  return <PublicView inv={inv} billing={billing} owner={{ name: page.display_name || page.username, tagline: billing.tagline, avatar: page.avatar_url }} preview={isOwner} autoPrint={print === "1"} />;
+  const look = lookOf(inv, billing);
+  return <PublicView inv={inv} billing={billing} look={look} owner={{ name: page.display_name || page.username, tagline: look.tagline ?? billing.tagline, avatar: page.avatar_url }} preview={isOwner} autoPrint={print === "1"} />;
 }
 
-function PublicView({ inv, billing, owner, preview, autoPrint }: {
-  inv: InvoiceRow; billing: ReturnType<typeof cleanBilling>; owner: { name: string; tagline: string; avatar: string | null }; preview: boolean; autoPrint: boolean;
+function PublicView({ inv, billing, look, owner, preview, autoPrint }: {
+  inv: InvoiceRow; billing: ReturnType<typeof cleanBilling>; look: InvoiceLook; owner: { name: string; tagline: string; avatar: string | null }; preview: boolean; autoPrint: boolean;
 }) {
   return (
     <PublicInvoice
       slug={inv.slug}
       inv={{ number: inv.number, currency: inv.currency, issue_date: inv.issue_date, due_date: inv.due_date, items: inv.items, discount: inv.discount, discount_percent: inv.discount_percent, tax_percent: inv.tax_percent, deposit_percent: inv.deposit_percent, note: inv.note, status: inv.status }}
       status={shownStatus(inv)} client={inv.client ? { name: inv.client.name, email: inv.client.email, phone: inv.client.phone } : null} owner={owner}
-      pay={payFor(inv, billing.pay)} look={billing.look} paid={paidSoFar(inv)} saidPaid={Boolean(inv.client_says_paid_at)}
+      pay={payFor(inv, billing.pay)} look={look} paid={paidSoFar(inv)} saidPaid={Boolean(inv.client_says_paid_at)}
       preview={preview} autoPrint={autoPrint} paidAt={inv.paid_at} cancelledAt={inv.cancelled_at}
     />
   );

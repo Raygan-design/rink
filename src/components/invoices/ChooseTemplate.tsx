@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Plus, X } from "lucide-react";
-import { createInvoice, currentInvoiceLayout } from "@/app/dashboard/invoices/actions";
+import { createInvoice, deleteTemplate, invoiceStartOptions, makeTemplateDefault, renameTemplate, type TemplateChoice } from "@/app/dashboard/invoices/actions";
 import { SubmitButton } from "@/components/forms/SubmitButton";
 import type { InvoiceLayout } from "@/lib/invoices";
 import { cx } from "@/lib/utils";
@@ -53,10 +53,22 @@ function Preview({ layout }: { layout: InvoiceLayout }) {
 
 /**
  * "Choose a template" (Figma F25): comes up first when someone starts an invoice. A window on a computer, a sheet from the bottom on a phone.
- * Picking sets the layout the invoice is drawn in (the look, colour, logo and font are then chosen in the editor's Look step).
+ * Picking a layout (or one of your saved templates) gives the invoice its own copy of that look; the editor's Look step then changes only that invoice.
  */
 function Chooser({ clientId, demo, onClose }: { clientId?: string; demo?: boolean; onClose: () => void }) {
-  const [layout, setLayout] = useState<InvoiceLayout>("band");
+  // "band", "side", or "t:<id>" for one of the owner's saved templates
+  const [layout, setLayout] = useState<string>("band");
+  const [saved, setSaved] = useState<TemplateChoice[]>(demo ? [{ id: "d1", name: "Photo shoot", isDefault: true, summary: "Quote, Hours · Band, Bold" }, { id: "d2", name: "Wedding quotes", isDefault: false, summary: "Quote, Deposit · Side panel, Clean" }] : []);
+  const [menu, setMenu] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<{ id: string; v: string } | null>(null);
+  const [sure, setSure] = useState<string | null>(null);
+  const [problem, setProblem] = useState("");
+  const run = async (fn: () => Promise<{ ok: boolean; error?: string }>, after: () => void) => {
+    setProblem("");
+    if (demo) { after(); return; }
+    const r = await fn();
+    if (r.ok) after(); else setProblem(r.error ?? "Something went wrong.");
+  };
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", esc);
@@ -66,7 +78,7 @@ function Chooser({ clientId, demo, onClose }: { clientId?: string; demo?: boolea
   useEffect(() => {
     if (demo) return;
     let live = true;
-    currentInvoiceLayout().then((l) => { if (live) setLayout(l); }).catch(() => {});
+    invoiceStartOptions().then((o) => { if (live) { setLayout(o.choice); setSaved(o.templates); } }).catch(() => {});
     return () => { live = false; };
   }, [demo]);
 
@@ -106,6 +118,46 @@ function Chooser({ clientId, demo, onClose }: { clientId?: string; demo?: boolea
             );
           })}
         </div>
+        {saved.length > 0 && (
+          <div className="flex flex-col gap-2.5">
+            <p className="flex items-baseline justify-between text-[13px] font-semibold">Your templates<span className="text-[12.5px] font-normal text-muted">Saved from the editor</span></p>
+            {saved.map((t) => {
+              const on = layout === `t:${t.id}`;
+              return (
+                <div key={t.id} className={cx("relative flex items-center gap-3 rounded-[14px] border bg-surface px-3.5 py-3", on ? "border-2 border-ink" : "border-2 border-line")}>
+                  <button type="button" role="radio" aria-checked={on} onClick={() => setLayout(`t:${t.id}`)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                    <span className="block h-[34px] w-11 shrink-0 overflow-hidden rounded-md bg-app"><i className="block h-2.5 bg-accent" /></span>
+                    <span className="min-w-0 flex-1">
+                      {renaming?.id === t.id ? (
+                        <input autoFocus value={renaming.v} maxLength={40} onChange={(e) => setRenaming({ id: t.id, v: e.target.value })} onClick={(e) => e.stopPropagation()}
+                          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const v = renaming.v; run(() => renameTemplate(t.id, v), () => { setSaved((l) => l.map((x) => (x.id === t.id ? { ...x, name: v.trim() || x.name } : x))); setRenaming(null); }); } if (e.key === "Escape") setRenaming(null); }}
+                          className="w-full rounded-lg border border-[#d5d7da] px-2 py-1 text-sm font-semibold outline-none focus:border-ink" aria-label="Template name" />
+                      ) : (
+                        <span className="flex items-center gap-2"><span className="truncate text-sm font-semibold">{t.name}</span>{t.isDefault && <span className="shrink-0 rounded-full bg-app px-2 py-0.5 text-[11.5px] font-semibold text-muted">Default</span>}</span>
+                      )}
+                      <span className="block truncate text-[12.5px] text-muted">{t.summary}</span>
+                    </span>
+                  </button>
+                  <button type="button" aria-label={`Actions for ${t.name}`} aria-expanded={menu === t.id} onClick={() => { setMenu(menu === t.id ? null : t.id); setSure(null); }} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-lg font-bold text-muted hover:bg-app">⋯</button>
+                  <span className={cx("grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full border-2", on ? "border-ink" : "border-[#d5d7da]")}>{on && <i className="block h-2 w-2 rounded-full bg-ink" />}</span>
+                  {menu === t.id && (
+                    <>
+                      <button type="button" aria-label="Close menu" className="fixed inset-0 z-10 cursor-default" onClick={() => setMenu(null)} />
+                      <div role="menu" className="absolute right-10 top-[calc(100%-6px)] z-20 flex min-w-[170px] flex-col rounded-xl border border-line bg-surface p-1.5 shadow-[0_8px_20px_-4px_rgba(24,29,39,0.16)]">
+                        <button role="menuitem" type="button" className="rounded-lg px-3 py-2 text-left text-[13px] font-medium hover:bg-subtle" onClick={() => { setMenu(null); setRenaming({ id: t.id, v: t.name }); }}>Rename</button>
+                        <button role="menuitem" type="button" className="rounded-lg px-3 py-2 text-left text-[13px] font-medium hover:bg-subtle" onClick={() => run(() => makeTemplateDefault(t.isDefault ? null : t.id), () => { setSaved((l) => l.map((x) => ({ ...x, isDefault: t.isDefault ? false : x.id === t.id }))); setMenu(null); })}>{t.isDefault ? "Not the default" : "Make default"}</button>
+                        {sure === t.id
+                          ? <button role="menuitem" type="button" className="rounded-lg bg-[#FEF3F2] px-3 py-2 text-left text-[13px] font-semibold text-danger" onClick={() => run(() => deleteTemplate(t.id), () => { setSaved((l) => l.filter((x) => x.id !== t.id)); if (layout === `t:${t.id}`) setLayout("band"); setMenu(null); setSure(null); })}>Yes, delete it</button>
+                          : <button role="menuitem" type="button" className="rounded-lg px-3 py-2 text-left text-[13px] font-medium text-danger hover:bg-subtle" onClick={() => setSure(t.id)}>Delete</button>}
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+            {problem && <p role="alert" className="rounded-lg bg-[#FEF3F2] px-3 py-2 text-[13px] text-danger">{problem}</p>}
+          </div>
+        )}
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-2.5">
           <p className="hidden flex-1 text-[12.5px] text-muted md:block">Not sure? Start with any and switch later</p>
           <button type="button" onClick={onClose} className="hit hidden h-[43px] items-center justify-center rounded-[11px] border border-line bg-surface px-[18px] text-sm font-semibold hover:bg-app md:inline-flex">Cancel</button>

@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 import { CURRENCY_LIST, currencyForCountry, type Currency } from "@/lib/currency";
 import {
   addDays, cleanBilling, cleanItems, cleanLook, cleanPay, INVOICE_LIMITS, isStandardNumber, missingTables, nextNumber, numberForClient, overTotalLimit, paidSoFar, PAID_BY,
-  round2, shapeInvoice, totals, type Billing, type ClientRow, type InvoiceItem, type InvoiceStatus, type PaidBy,
+  round2, shapeInvoice, startingLook, TEMPLATE_LIMIT, TEMPLATE_NAME_MAX, totals, type Billing, type InvoiceLook, type ClientRow, type InvoiceItem, type InvoiceStatus, type PaidBy,
 } from "@/lib/invoices";
 import { withDone } from "@/lib/done";
 import { isPrivateSlug, privateSlug } from "@/lib/invoice-link";
@@ -70,23 +70,29 @@ async function ownClient(supabase: Supa, id: string | null | undefined) {
 }
 
 // ───────────────────────── invoices
-/** The template (layout) the page uses now, so the "Choose a template" window can start on it. */
-export async function currentInvoiceLayout(): Promise<"band" | "side"> {
+export interface TemplateChoice { id: string; name: string; summary: string; isDefault: boolean }
+/** For the "Choose a template" window: which card starts selected, and the owner's saved templates. */
+export async function invoiceStartOptions(): Promise<{ choice: string; templates: TemplateChoice[] }> {
   const { page } = await requirePage();
-  return cleanBilling(page.billing).look.layout;
+  const billing = cleanBilling(page.billing);
+  const def = billing.templates.find((t) => t.isDefault);
+  return {
+    choice: def ? `t:${def.id}` : billing.look.layout,
+    templates: billing.templates.map((t) => ({ id: t.id, name: t.name, isDefault: Boolean(t.isDefault), summary: templateSummary(t.look) })),
+  };
+}
+
+function templateSummary(look: InvoiceLook): string {
+  const words = Object.values(look.labels ?? {}).slice(0, 2).join(", ");
+  return `${words ? `${words} · ` : ""}${look.layout === "side" ? "Side panel" : "Band"}, ${look.template[0].toUpperCase()}${look.template.slice(1)}`;
 }
 
 /** Makes a draft with your usual settings and opens it. Form fields: client_id (optional), layout ("band" or "side", optional: the template chosen in the window). */
 export async function createInvoice(formData: FormData) {
   const { supabase, user, page } = await requirePage();
-  let billing = cleanBilling(page.billing);
-  const chosen = String(formData.get("layout") ?? "");
-  if ((chosen === "band" || chosen === "side") && chosen !== billing.look.layout) {
-    // the look is saved on the page and shared by every invoice, so the template is too
-    billing = cleanBilling({ ...billing, look: { ...billing.look, layout: chosen } });
-    const { error: lookErr } = await supabase.from("pages").update({ billing }).eq("id", page.id);
-    if (lookErr) redirect(`/dashboard/invoices?error=${encodeURIComponent(friendly(lookErr.message))}`);
-  }
+  const billing = cleanBilling(page.billing);
+  // "band", "side" or "t:<id>" (a saved template): the invoice gets its own copy of that look
+  const look = startingLook(billing, String(formData.get("layout") ?? ""));
   const clientId = await ownClient(supabase, String(formData.get("client_id") ?? "") || null);
   const { data: rows, error: readErr } = await supabase.from("invoices").select("currency").eq("owner", user.id).order("created_at", { ascending: false }).limit(1);
   if (readErr) redirect(`/dashboard/invoices?error=${encodeURIComponent(friendly(readErr.message))}`);
@@ -100,12 +106,15 @@ export async function createInvoice(formData: FormData) {
   for (let i = 0; i < 6 && !id; i++) {
     const made = await numberFor(supabase, user.id, clientId, undefined, taken);
     if (made.error) { lastError = friendly(made.error); break; }
-    const { data, error } = await supabase.from("invoices").insert({
+    const row = {
       owner: user.id, client_id: clientId, number: made.number, slug: privateSlug(),
       currency, issue_date: today, due_date: addDays(today, billing.dueDays),
       items: [{ id: randomSlug(8), title: "", qty: 1, price: 0 }],
       pay_ids: billing.pay.map((m) => m.id),
-    }).select("id").single();
+    };
+    let { data, error } = await supabase.from("invoices").insert({ ...row, look }).select("id").single();
+    // an older database has no look column yet (migration 0025): make the invoice without it
+    if (error && /look/.test(error.message)) ({ data, error } = await supabase.from("invoices").insert(row).select("id").single());
     if (data) { id = data.id as string; break; }
     lastError = friendly(error?.message ?? lastError);
     if (error?.code !== "23505") break;
@@ -131,6 +140,8 @@ export interface InvoicePatch {
   deposit_percent?: number;
   note?: string;
   pay_ids?: string[];
+  /** this invoice's own look: words, columns, colour, font, logo, layout, the line under the name */
+  look?: InvoiceLook;
 }
 
 export async function saveInvoice(id: string, patch: InvoicePatch): Promise<Result> {
@@ -165,6 +176,7 @@ export async function saveInvoice(id: string, patch: InvoicePatch): Promise<Resu
   if (patch.deposit_percent !== undefined) update.deposit_percent = Math.min(100, Math.max(0, round2(patch.deposit_percent)));
   if (patch.note !== undefined) update.note = patch.note.slice(0, INVOICE_LIMITS.note);
   if (patch.pay_ids !== undefined) update.pay_ids = patch.pay_ids.map(String).slice(0, INVOICE_LIMITS.payMethods);
+  if (patch.look !== undefined) update.look = cleanLook(patch.look);
   if (!Object.keys(update).length) return { ok: true };
   let { error } = await supabase.from("invoices").update(update).eq("id", id);
   // the database may not have the discount_percent column yet (migration 0023): a plain 0 can be left out, a real percentage cannot
@@ -173,7 +185,7 @@ export async function saveInvoice(id: string, patch: InvoicePatch): Promise<Resu
     if (Object.keys(update).length) ({ error } = await supabase.from("invoices").update(update).eq("id", id));
     else error = null;
   }
-  if (error) return fail(/discount_percent/.test(error.message) ? "Percentage discounts need a database update first (migration 0023)." : friendly(error.message));
+  if (error) return fail(/discount_percent/.test(error.message) ? "Percentage discounts need a database update first (migration 0023)." : /look/.test(error.message) ? "Saving the look needs a database update first (migration 0025)." : friendly(error.message));
   if (update.items || "discount" in update || "discount_percent" in update || "tax_percent" in update) await settle(supabase, id);
   touch();
   return { ok: true };
@@ -257,7 +269,7 @@ export async function duplicateInvoice(formData: FormData) {
     currency: src.currency, issue_date: today, due_date: addDays(today, billing.dueDays),
     items: cleanItems(src.items).map((i) => ({ ...i, id: randomSlug(8) })),
     discount: src.discount, ...(Number(src.discount_percent) > 0 ? { discount_percent: src.discount_percent } : {}), tax_percent: src.tax_percent, deposit_percent: src.deposit_percent,
-    note: src.note, pay_ids: src.pay_ids,
+    note: src.note, pay_ids: src.pay_ids, ...(src.look ? { look: src.look } : {}),
   }).select("id").single();
   if (!data) redirect(`/dashboard/invoices?error=${encodeURIComponent(friendly(error?.message ?? "Couldn’t copy it."))}`);
   touch();
@@ -401,6 +413,61 @@ export async function saveBilling(patch: Partial<Billing>): Promise<Result> {
   if (error) return fail(friendly(error.message));
   touch();
   return { ok: true };
+}
+
+/** What the owner uses most (colour, font, logo, look, the line under the name) is remembered for the next invoice. Words and columns are not. */
+export async function saveBrand(look: InvoiceLook): Promise<Result> {
+  const { supabase, page } = await requirePage();
+  const current = cleanBilling(page.billing);
+  const l = cleanLook(look);
+  const next = cleanBilling({ ...current, tagline: l.tagline ?? current.tagline, look: { ...current.look, colour: l.colour, font: l.font, logo: l.logo, template: l.template } });
+  const { error } = await supabase.from("pages").update({ billing: next }).eq("id", page.id);
+  if (error) return fail(friendly(error.message));
+  return { ok: true };
+}
+
+async function writeTemplates(templates: ReturnType<typeof cleanBilling>["templates"]): Promise<Result> {
+  const { supabase, page } = await requirePage();
+  const current = cleanBilling(page.billing);
+  const { error } = await supabase.from("pages").update({ billing: cleanBilling({ ...current, templates }) }).eq("id", page.id);
+  if (error) return fail(friendly(error.message));
+  touch();
+  return { ok: true };
+}
+
+/** "Save as template": keeps this invoice's whole look (words, columns, line under the name, layout and look, colour, font, logo). */
+export async function saveTemplate(name: string, look: InvoiceLook, makeDefault: boolean): Promise<Result<{ id: string; name: string }>> {
+  const { page } = await requirePage();
+  const clean = name.replace(/\s+/g, " ").trim().slice(0, TEMPLATE_NAME_MAX);
+  if (!clean) return fail("Give the template a name.");
+  const current = cleanBilling(page.billing);
+  if (current.templates.some((t) => t.name.toLowerCase() === clean.toLowerCase())) return fail("You already have a template with that name.");
+  if (current.templates.length >= TEMPLATE_LIMIT) return fail(`You can keep ${TEMPLATE_LIMIT} templates. Delete one first.`);
+  const id = randomSlug(8);
+  const list = [...current.templates.map((t) => (makeDefault ? { ...t, isDefault: false } : t)), { id, name: clean, look: cleanLook(look), ...(makeDefault ? { isDefault: true } : {}) }];
+  const r = await writeTemplates(list);
+  return r.ok ? { ok: true, id, name: clean } : r;
+}
+
+export async function renameTemplate(id: string, name: string): Promise<Result> {
+  const { page } = await requirePage();
+  const clean = name.replace(/\s+/g, " ").trim().slice(0, TEMPLATE_NAME_MAX);
+  if (!clean) return fail("Give the template a name.");
+  const current = cleanBilling(page.billing);
+  if (current.templates.some((t) => t.id !== id && t.name.toLowerCase() === clean.toLowerCase())) return fail("You already have a template with that name.");
+  return writeTemplates(current.templates.map((t) => (t.id === id ? { ...t, name: clean } : t)));
+}
+
+export async function makeTemplateDefault(id: string | null): Promise<Result> {
+  const { page } = await requirePage();
+  const current = cleanBilling(page.billing);
+  return writeTemplates(current.templates.map((t) => ({ ...t, isDefault: t.id === id })));
+}
+
+export async function deleteTemplate(id: string): Promise<Result> {
+  const { page } = await requirePage();
+  const current = cleanBilling(page.billing);
+  return writeTemplates(current.templates.filter((t) => t.id !== id));
 }
 
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];

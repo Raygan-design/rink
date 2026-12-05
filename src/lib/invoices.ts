@@ -45,7 +45,13 @@ export interface InvoiceLook {
   labels?: Partial<Record<LabelKey, string>>;
   /** which of the optional columns show (missing = the layout's usual: Qty on both, Price only on Band) and the owner's own extra columns */
   columns?: { qty?: boolean; price?: boolean; extras?: ExtraColumn[] };
+  /** the line under the owner's name on this invoice ("Photographer · Accra"); missing = the one saved on the page */
+  tagline?: string;
 }
+/** A saved template: everything about how an invoice looks and reads, so a new invoice starts filled in. */
+export interface LookTemplate { id: string; name: string; look: InvoiceLook; isDefault?: boolean }
+export const TEMPLATE_LIMIT = 10;
+export const TEMPLATE_NAME_MAX = 40;
 export const COLUMN_LIMITS = { extras: 2, name: 24, value: 60 } as const;
 /** Is the Qty / Price column shown? Band shows both by default; the Side panel shows Qty and keeps Price under the description. */
 export function showsColumn(look: Pick<InvoiceLook, "columns" | "layout">, key: "qty" | "price"): boolean {
@@ -78,7 +84,9 @@ export interface Billing {
   currency?: Currency;
   dueDays?: number;
   pay?: PayMethod[];
+  /** the colour, font, logo and look the owner used last: new invoices start from it (the words and columns do not) */
   look?: InvoiceLook;
+  templates?: LookTemplate[];
 }
 
 export interface ClientRow {
@@ -126,6 +134,8 @@ export interface InvoiceRow {
   cancelled_at: string | null;
   client_says_paid_at: string | null;
   created_at: string;
+  /** this invoice's own look (migration 0025); missing on an older database = use the page's look */
+  look?: unknown;
   client?: Pick<ClientRow, "id" | "name" | "email" | "phone"> | null;
   payments?: PaymentRow[];
 }
@@ -421,7 +431,37 @@ export function cleanLook(raw: unknown): InvoiceLook {
     pdf: o.pdf === undefined ? DEFAULT_LOOK.pdf : Boolean(o.pdf),
     ...cleanLabels(o.labels),
     ...cleanColumns(o.columns),
+    ...(typeof o.tagline === "string" ? { tagline: str(o.tagline, 80) } : {}),
   };
+}
+
+export function cleanTemplates(raw: unknown): LookTemplate[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: LookTemplate[] = [];
+  for (const r of raw.slice(0, TEMPLATE_LIMIT)) {
+    const o = (r ?? {}) as Record<string, unknown>;
+    const name = str(o.name, TEMPLATE_NAME_MAX).replace(/\s+/g, " ").trim();
+    const id = str(o.id, 20) || newId();
+    if (!name || seen.has(id)) continue;
+    seen.add(id);
+    out.push({ id, name, look: cleanLook(o.look), ...(o.isDefault === true && !out.some((t) => t.isDefault) ? { isDefault: true } : {}) });
+  }
+  return out;
+}
+
+/** The look an invoice is drawn in: its own, or (an old invoice) the page's. The tagline falls back to the page's. */
+export function lookOf(inv: Pick<InvoiceRow, "look"> | null | undefined, billing: Pick<Required<Billing>, "look" | "tagline">): InvoiceLook {
+  const look = cleanLook(inv?.look ?? billing.look);
+  return look.tagline === undefined ? { ...look, tagline: billing.tagline } : look;
+}
+
+/** What a new invoice starts with: a saved template ("t:<id>"), or a layout ("band" / "side") with the owner's usual colour, font, logo and look. */
+export function startingLook(billing: Required<Billing>, choice: string): InvoiceLook {
+  const saved = choice.startsWith("t:") ? billing.templates.find((t) => t.id === choice.slice(2)) : undefined;
+  if (saved) return { ...saved.look, tagline: saved.look.tagline ?? billing.tagline };
+  const b = billing.look;
+  return { ...DEFAULT_LOOK, layout: choice === "side" ? "side" : choice === "band" ? "band" : b.layout, template: b.template, colour: b.colour, font: b.font, logo: b.logo, stamp: b.stamp, pdf: b.pdf, tagline: billing.tagline };
 }
 
 function cleanExtraValues(raw: unknown): Record<string, string> | undefined {
@@ -475,6 +515,7 @@ export function cleanBilling(raw: unknown): Required<Billing> {
     dueDays: Number.isFinite(due) ? Math.min(365, Math.max(0, Math.round(due))) : 14,
     pay: cleanPay(o.pay),
     look: cleanLook(o.look),
+    templates: cleanTemplates(o.templates),
   };
 }
 

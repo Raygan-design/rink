@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { InvoiceDetail } from "@/components/invoices/InvoiceDetail";
 import { invoiceUrl, loadInvoicing, ownerOf, switchItemsFor } from "@/lib/invoice-data";
 import { clientStats, mainCurrency, summarize } from "@/lib/invoice-summary";
-import { cleanBilling, payFor } from "@/lib/invoices";
+import { cleanBilling, lookOf, payFor } from "@/lib/invoices";
 import { viewerTimeZone } from "@/lib/stats-load";
 import { todayIn } from "@/lib/range";
 import { requirePage } from "@/lib/session";
@@ -23,7 +23,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const sum = summarize(data.invoices, mainCurrency(data.invoices, page.billing), today);
   return (
     <InvoiceDetail today={today} record={record === "1"} error={error} sums={{ currency: sum.currency, allTime: sum.allTime, paidThisMonth: sum.paidThisMonth }}
-      inv={inv} owner={ownerOf(page)} pay={payFor(inv, billing.pay)} look={billing.look}
+      inv={inv} owner={{ ...ownerOf(page), tagline: lookOf(inv, billing).tagline ?? billing.tagline }} pay={payFor(inv, billing.pay)} look={lookOf(inv, billing)}
       switchItems={switchItemsFor(data.invoices, undefined, today)} publicUrl={invoiceUrl(inv.slug)}
       clientStat={client ? clientStats([client], data.invoices, mainCurrency(data.invoices, page.billing), today)[0] : null}
     />
