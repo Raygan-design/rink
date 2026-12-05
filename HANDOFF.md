@@ -355,3 +355,10 @@ Goal: Rink ranks as a product, and every creator's page can be found in Google t
 - **Never listed**: dashboard, sign-in/sign-up (`(auth)`), onboarding, welcome, `/link`, `/auth`, `/demo` (layouts send `noindex`), unknown addresses (404).
 - **Not changed on purpose**: visible landing copy (the hero line does not say "Africa"; only the footer does). Changing it needs Figma first. Idea for later: "Built for creators, freelancers and small businesses across Africa." under the hero.
 - **Done 2026-12-03:** migration 0022 run on live and staging; rinkbio.com added to **Google Search Console** (Domain property, verified by a TXT record `google-site-verification=…` on `@` in Namecheap Advanced DNS) and **Bing Webmaster Tools** (verified by a CNAME `5c75438b0b40ef9d19fb1c4cbd6940d6` → `verify.bing.com` in Namecheap); `https://rinkbio.com/sitemap.xml` submitted in both. **Keep both DNS records**: removing them un-verifies the site. **Still to do:** after a few days check Search Console → Pages, inspect one creator page with URL inspection, and test a WhatsApp/X link preview.
+
+## Cookie notice (added 2026-12-05)
+- `src/components/CookieNotice.tsx` (in the root layout): bar at the bottom of public pages with **Only essential** / **Accept all** and a Privacy link; hidden in `/dashboard`, `/onboarding`, `/demo`. Choice is the cookie `rink_consent` (`all` | `essential`, 12 months); helpers and tests in `src/lib/consent.ts` / `consent.test.ts`.
+- The optional "seen this page" cookie (`rink_seen`, `SeenMarker`) is only set after **Accept all**; **Only essential** deletes it. Sign-in, time-zone and the choice cookie are essential and always set.
+- Privacy page lists the cookies and has a "Change your cookie choice" button that brings the bar back.
+- Figma: section Z · Shared parts, frame "F · Cookie notice" (desktop + phone).
+- Not decided: Paystack's own checkout will set its cookies on its page; mention in the privacy page when subscriptions ship.
