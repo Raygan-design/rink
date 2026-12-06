@@ -9,7 +9,7 @@ _Last updated: 2026-11-22._
 A link-in-bio product for creators and small businesses in Africa, at **rinkbio.com**. Four things in one:
 
 1. **A page that looks like you:** `rinkbio.com/username`, with one layout (List; Bento and Featured were removed on 2026-11-30, and older pages saved as those show as the list), themes, fonts, cards, social icons, YouTube and Spotify players, countdowns.
-2. **Short links that count:** `rinkbio.com/l/slug` logs country, device, source and time (no IP addresses stored). Password, end date and pause on paid plans. The landing page also makes **free short links with no account**.
+2. **Short links that count:** `rinkbio.com/l/slug` logs country, device, source and time (no IP addresses stored). Pause on every plan. (Password and end date on links were taken off the plans on 2026-12-06: not in the app, not sold; the database and `linkProtection` code stay dormant, set to false for every plan.) The landing page also makes **free short links with no account**.
 3. **Insights and Smart page:** plain-words analytics, "bio links" (a different link per place you share), and Smart rules (greet, pin or hide a card by source, country, returning visitor or date).
 4. **Invoices:** make an invoice in four steps, send the link (`rinkbio.com/i/slug`) on WhatsApp or email, tick it off when the money lands, and see what you have earned and who still owes you. Rink records payments; it never moves money.
 
@@ -126,7 +126,7 @@ A new migration must be a new numbered file, and the owner must run it before th
 ## QA by persona (2026-12-06)
 
 Five testers played real users against `/demo/*` (a fashion creator signing up, a photographer and a videographer billing many clients, a singer and a comedian using the page and short links, a salon owner with 12 staff and an agency with 30, and a keyboard / slow-phone / weird-input tester): about 330 scenarios. Small bugs were fixed in code (see the commit "QA fixes"). Big items waiting for the owner:
-- Short links: password and end date are sold on Starter and Pro but not in the app any more. Bring them back or take them off the plan lists.
+- Short links: password and end date taken off the plans (owner, 2026-12-06). Dormant code stays; bring it back only if creators ask.
 - Teams: no staff accounts or roles, no shared answers inbox, one page per account (no brands).
 - Alerts: no email or WhatsApp when a booking or form answer comes in. Bookings can double-book a slot.
 - Two-step login has no backup codes.
@@ -147,7 +147,6 @@ Five testers played real users against `/demo/*` (a fashion creator signing up, 
 |---|---|---|---|
 | Smart rules | 1 | 3 | Unlimited |
 | Insights history | 7 days | 30 days | All time |
-| Password / end date on links | no | yes | yes |
 
 Paid plans are **not on sale**: every paid button says "Coming soon" and everyone is on Free. No payment provider is wired up (Paystack is the plan). Prices (`src/lib/currency.ts`) follow the visitor's country — GH₵ Ghana, ₦ Nigeria, US$ elsewhere, whole numbers, **no currency switch** on the page. `?cur=` works only in local dev.
 

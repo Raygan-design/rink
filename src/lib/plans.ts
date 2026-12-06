@@ -29,7 +29,7 @@ export const PLANS: Plan[] = [
     key: "starter", name: "Starter", yearly: 35, monthly: 45, lead: "Everything in Free, plus",
     features: [
       { t: "3 Smart page rules" }, { t: "30-day analytics + CSV download" },
-      { t: "Password and expiry on short links" }, { t: "Schedule tiles", soon: true },
+      { t: "Schedule tiles", soon: true },
     ],
   },
   {

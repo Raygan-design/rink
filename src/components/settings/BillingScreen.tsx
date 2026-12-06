@@ -293,7 +293,7 @@ export function BillingScreen({ b, demo }: { b: BillingProps; demo?: boolean }) 
       {w?.t === "cancel" && sub && (
         <Dialog open onClose={close} width={460} title={`Cancel ${planName}?`} sub={`You keep ${planName} until ${dayLong(sub.period_end)}. After that your page moves to Free. Nothing is deleted.`}>
           <div className="flex flex-col gap-2 rounded-xl bg-app px-3.5 py-3"><p className="text-[13px] font-semibold">What changes on {dayLong(sub.period_end)}</p>
-            {["Smart rules: extra rules switch off (you keep them)", "Insights: the last 7 days", "Password and end date on short links stop"].map((t) => <p key={t} className="flex gap-2 text-[13px] text-muted"><span>•</span>{t}</p>)}</div>
+            {["Smart rules: extra rules switch off (you keep them)", "Insights: the last 7 days"].map((t) => <p key={t} className="flex gap-2 text-[13px] text-muted"><span>•</span>{t}</p>)}</div>
           <ErrorLine />
           <div className="flex gap-2.5"><button type="button" onClick={close} className={cx(dark, "min-h-11 flex-1 text-sm")}>Keep {planName}</button><button type="button" disabled={pending} onClick={() => act(cancelPlan, close)} className={cx(light, "min-h-11 flex-1 text-sm text-danger")}>{pending ? "Working…" : "Cancel plan"}</button></div>
         </Dialog>

@@ -436,7 +436,7 @@ export function SettingsNav({ tab, base, demo }: { tab: SettingsTab; base: strin
 /** Plan and billing: the three plans, with Monthly / Yearly (Figma D6b). */
 export const SHORT: Record<string, string[]> = {
   free: ["Unlimited links", "Short links and QR code", "1 Smart page rule", "Invoices and forms"],
-  starter: ["3 Smart page rules", "30-day insights", "CSV download", "Password on short links"],
+  starter: ["3 Smart page rules", "30-day insights", "CSV download"],
   pro: ["Unlimited Smart rules", "All-time insights", "Your own domain (soon)", "Remove the footer (soon)"],
 };
 export function PlansGrid({ currency, current }: { currency: Currency; current: string }) {

@@ -23,8 +23,8 @@ export interface Limits {
 
 export const PLAN_LIMITS: Record<PlanKey, Limits> = {
   free: { smartRules: 1, historyDays: 7, allTime: false, linkProtection: false, csvExport: false },
-  starter: { smartRules: 3, historyDays: 30, allTime: false, linkProtection: true, csvExport: true },
-  pro: { smartRules: null, historyDays: 3650, allTime: true, linkProtection: true, csvExport: true },
+  starter: { smartRules: 3, historyDays: 30, allTime: false, linkProtection: false, csvExport: true },
+  pro: { smartRules: null, historyDays: 3650, allTime: true, linkProtection: false, csvExport: true },
 };
 
 export const PLAN_NAME: Record<PlanKey, string> = { free: "Free", starter: "Starter", pro: "Pro" };
@@ -52,7 +52,7 @@ const upgradeLine = (plan: PlanKey) => {
 /** Turns a database limit error into words a person can act on. Returns null for other errors. */
 export function friendlyDbError(message: string, plan: PlanKey = "free"): string | null {
   if (message.includes("plan_limit:smart_rules")) return `Your ${PLAN_NAME[plan]} plan includes ${fmtLimit(PLAN_LIMITS[plan].smartRules)} Smart page ${PLAN_LIMITS[plan].smartRules === 1 ? "rule" : "rules"}.${upgradeLine(plan)}`;
-  if (message.includes("plan_feature:link_protection")) return "Passwords and expiry dates on short links are on the Starter plan and above.";
+  if (message.includes("plan_feature:link_protection")) return "Passwords and expiry dates on short links are not available.";
   if (message.includes("rate_limit:links")) return "You're creating links very quickly. Please wait a little and try again.";
   if (message.includes("link_locked")) return "This link was paused after reports and can't be turned back on. Write to support if you think that's a mistake.";
   return null;
