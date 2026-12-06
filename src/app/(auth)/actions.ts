@@ -5,6 +5,9 @@ import { redirect } from "next/navigation";
 import { makeTrust, TRUST_COOKIE, TRUST_DAYS } from "@/lib/trusted-device";
 import { BRAND } from "@/lib/brand";
 import { maskEmail } from "@/lib/mask";
+import { looksLikeBackupCode } from "@/lib/backup-codes";
+import { spendBackupCode } from "@/lib/backup-codes-store";
+import { sendSecurityAlert } from "@/lib/security-alert";
 import { accountExists } from "@/lib/account-exists";
 import { linkClient, linkTo } from "@/lib/supabase/links";
 import { createClient, hasSupabase } from "@/lib/supabase/server";
@@ -179,6 +182,28 @@ export async function verifyLoginCode(_: FormState, formData: FormData): Promise
     const value = user ? await makeTrust(user.id, factor.id) : "";
     if (value) (await cookies()).set(TRUST_COOKIE, value, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: TRUST_DAYS * 86400 });
   }
+  redirect(safeNext(formData.get("next")));
+}
+
+/**
+ * The way in when the phone is lost: one of the backup codes made when two-step login was turned on.
+ * Each works once. It lets this browser in for a day (the same signed cookie as "don't ask again"), and the
+ * owner gets a "was this you?" email. From Settings they can turn two-step login off and on again with a new phone.
+ */
+export async function verifyBackupLogin(_: FormState, formData: FormData): Promise<FormState> {
+  if (!hasSupabase()) return NOT_CONFIGURED;
+  const typed = String(formData.get("backup") ?? "");
+  if (!looksLikeBackupCode(typed)) return { error: "Type one of your backup codes. It looks like K7QX2-M9HPD." };
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const { data: factors } = await supabase.auth.mfa.listFactors();
+  const factor = factors?.totp?.[0];
+  if (!factor) redirect(safeNext(formData.get("next")));
+  if (!(await spendBackupCode(user.id, typed))) return { error: "That code isn't right, or it has already been used." };
+  const value = await makeTrust(user.id, factor.id, 1);
+  if (value) (await cookies()).set(TRUST_COOKIE, value, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 86400 });
+  sendSecurityAlert(user.email, "backup_code_used");
   redirect(safeNext(formData.get("next")));
 }
 

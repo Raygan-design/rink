@@ -36,6 +36,8 @@ export interface SettingsData {
   hasGoogle: boolean;
   /** an authenticator app is set up (two-step login) */
   twoStep: boolean;
+  /** unused two-step backup codes */
+  backupLeft?: number;
   plan: string;
   /** one line for the phone's plan card */
   usage: Usage[];
@@ -120,7 +122,7 @@ export function SettingsScreen({ d, tab = "account", phoneList, base = "/dashboa
                   <h2 className="text-base font-semibold leading-[19px]">Extra protection</h2>
                   <p className="mt-1 text-[13px] text-muted">Even if someone learns your password, they can&apos;t get in without the code from your phone.</p>
                 </div>
-                <TwoStepField on={d.twoStep} hasPassword={d.hasPassword} demo={demo} />
+                <TwoStepField on={d.twoStep} hasPassword={d.hasPassword} backupLeft={d.backupLeft} demo={demo} />
               </section>
             </>
           )}

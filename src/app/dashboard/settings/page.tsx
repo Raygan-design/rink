@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { SettingsScreen } from "@/components/settings/SettingsScreen";
 import { BRAND } from "@/lib/brand";
+import { backupCodesLeft } from "@/lib/backup-codes-store";
 import { currencyForCountry } from "@/lib/currency";
 import { loadBilling, syncBilling, testPayments } from "@/lib/billing-server";
 import { hasAdmin } from "@/lib/supabase/admin";
@@ -41,6 +42,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       hasPassword: providers.has("email"),
       hasGoogle: providers.has("google"),
       twoStep: (user.factors ?? []).some((f) => f.factor_type === "totp" && f.status === "verified"),
+      backupLeft: await backupCodesLeft(user.id),
       lastChanged: sinceWords(meta.password_changed_at ?? user.created_at),
       plan: PLAN_NAME[plan],
       // links and clicks are never counted against a plan, so the only thing to show is Smart rules

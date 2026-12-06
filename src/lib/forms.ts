@@ -115,6 +115,8 @@ export interface FormRow {
   /** stop taking answers on this day, "YYYY-MM-DD" (null = no end date) */
   close_on: string | null;
   one_per_person: boolean;
+  /** email the owner when someone sends an answer */
+  notify_email: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -130,7 +132,7 @@ export interface ResponseRow {
   created_at: string;
 }
 
-export const FORM_SELECT = "id,owner,slug,title,description,status,questions,look,button_label,thank_you,closed_message,template,max_answers,close_on,one_per_person,created_at,updated_at";
+export const FORM_SELECT = "id,owner,slug,title,description,status,questions,look,button_label,thank_you,closed_message,template,max_answers,close_on,one_per_person,notify_email,created_at,updated_at";
 
 export const NOT_SWITCHED_ON =
   "Forms aren’t switched on yet. Run supabase/migrations/0018_forms.sql in the Supabase SQL editor, then refresh this page.";
@@ -215,7 +217,7 @@ export const TEMPLATES: Template[] = [
       q("number", "How many?", { required: true }), q("date", "When do you need it?"), q("long", "Anything else we should know?")],
   },
   {
-    key: "booking", name: "Booking request", blurb: "Date, time and what they need.", includes: "name, phone, what they need, day, time, notes", title: "Book me",
+    key: "booking", name: "Booking request", blurb: "They ask for a day and time. You confirm it with them.", includes: "name, phone, what they need, day, time, notes", title: "Request a booking",
     questions: [q("short", "Your name", { required: true }), q("phone", "Phone number", { required: true }),
       q("choice", "What do you need?", { required: true, options: ["A call", "A session", "A quote"] }),
       q("date", "Day you prefer", { required: true }), q("time", "Time you prefer"), q("long", "Tell me a little more")],

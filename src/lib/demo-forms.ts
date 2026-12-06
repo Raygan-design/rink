@@ -28,8 +28,8 @@ export const DEMO_THEME = { ...DEFAULT_THEME, bg: "#FBF4EC", accent: "#FF5A36", 
 export const DEMO_FORM: FormRow = {
   id: "frm1", owner: "demo", slug: "contact", title: "Contact me", description: "Tell me what you need and I will reply within a day.",
   status: "open", questions: DEMO_QUESTIONS, look: { follow: true }, button_label: "Send my request",
-  thank_you: "Thank you. I will reply on WhatsApp within a day.", closed_message: "Bookings are closed for now. Check back next month.",
-  template: "contact", max_answers: null, close_on: null, one_per_person: false, created_at: ago(24 * 18), updated_at: ago(3),
+  thank_you: "Thank you. I will reply on WhatsApp within a day.", closed_message: "Requests are closed for now. Check back next month.",
+  template: "contact", max_answers: null, close_on: null, one_per_person: false, notify_email: true, created_at: ago(24 * 18), updated_at: ago(3),
 };
 
 export const demoForms = (): FormListItem[] => [

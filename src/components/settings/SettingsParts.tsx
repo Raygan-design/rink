@@ -4,11 +4,11 @@ import { useActionState, useEffect, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Check, ClipboardPaste, Copy, CreditCard, Eye, EyeOff, Globe, LogOut, Mail, ShieldCheck, User, X } from "lucide-react";
+import { Check, ClipboardPaste, Copy, Download, CreditCard, Eye, EyeOff, Globe, LogOut, Mail, ShieldCheck, User, X } from "lucide-react";
 import { connectGoogle } from "@/app/(auth)/actions";
 import { FeedbackDialog } from "@/components/FeedbackDialog";
 import { LogOutDialog } from "@/components/LogOutDialog";
-import { addPhone, cancelEmailChange, changeEmail, changePassword, deleteAccount, finishTwoStep, resendEmailChange, sendPasswordLink, startTwoStep, stopTwoStep, verifyEmailCode, verifyPhone, type SettingsState, type TwoStepStart } from "@/app/dashboard/settings/actions";
+import { addPhone, cancelEmailChange, changeEmail, changePassword, deleteAccount, finishTwoStep, newBackupCodes, resendEmailChange, sendPasswordLink, startTwoStep, stopTwoStep, verifyEmailCode, verifyPhone, type SettingsState, type TwoStepStart } from "@/app/dashboard/settings/actions";
 import { maskEmail, maskPhone } from "@/lib/mask";
 import { GoogleIcon } from "@/components/GoogleIcon";
 import type { Currency } from "@/lib/currency";
@@ -511,9 +511,9 @@ const codeBox = "h-14 w-full rounded-xl border border-line bg-surface text-cente
  * Microsoft Authenticator, Authy, 1Password) every time they log in. Set up by scanning a QR code, turned
  * off with the password and a code.
  */
-export function TwoStepField({ on, hasPassword, demo }: { on: boolean; hasPassword: boolean; demo?: boolean }) {
+export function TwoStepField({ on, hasPassword, backupLeft = 0, demo }: { on: boolean; hasPassword: boolean; /** unused backup codes this account still has */ backupLeft?: number; demo?: boolean }) {
   // which window is open is fixed when it opens: turning it on flips `on` behind the window, and the window must not change under the person
-  const [open, setOpen] = useState<null | "on" | "off">(null);
+  const [open, setOpen] = useState<null | "on" | "off" | "codes">(null);
   return (
     <div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-1 sm:flex-nowrap">
@@ -523,8 +523,18 @@ export function TwoStepField({ on, hasPassword, demo }: { on: boolean; hasPasswo
         </span>
         <button type="button" onClick={() => setOpen(on ? "off" : "on")} className={btn}>{on ? "Turn off" : "Set up"}</button>
       </div>
+      {on && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-1 sm:flex-nowrap">
+          <span className="w-full shrink-0 text-[13px] font-semibold sm:w-[120px]">Backup codes</span>
+          <span className="min-w-0 flex-1 text-[13px] text-muted">
+            <b className={cx("font-semibold", backupLeft > 2 ? "text-ink" : "text-danger")}>{backupLeft === 0 ? "None left" : `${backupLeft} left`}</b> · {backupLeft === 0 ? "Make new ones, so a lost phone can't lock you out" : "Each one gets you in once if you lose your phone"}
+          </span>
+          <button type="button" onClick={() => setOpen("codes")} className={btn}>New codes</button>
+        </div>
+      )}
       {open === "off" && <TwoStepOff hasPassword={hasPassword} demo={demo} onClose={() => setOpen(null)} />}
       {open === "on" && <TwoStepOn demo={demo} onClose={() => setOpen(null)} />}
+      {open === "codes" && <NewCodes hasPassword={hasPassword} demo={demo} onClose={() => setOpen(null)} />}
     </div>
   );
 }
@@ -535,6 +545,7 @@ function TwoStepOn({ demo, onClose }: { demo?: boolean; onClose: () => void }) {
   const router = useRouter();
   const [start, setStart] = useState<TwoStepStart | null>(null);
   const [step, setStep] = useState<"scan" | "done">("scan");
+  const [codes, setCodes] = useState<string[]>([]);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
@@ -547,8 +558,9 @@ function TwoStepOn({ demo, onClose }: { demo?: boolean; onClose: () => void }) {
   const confirm = () => run(async () => {
     if (!start?.ok) return;
     setError("");
-    const r = demo ? (/^\d{6}$/.test(code) ? { message: "ok" } : { error: "Type the 6 numbers from your authenticator app." }) : await finishTwoStep(start.factorId, code);
+    const r: SettingsState = demo ? (/^\d{6}$/.test(code) ? { message: "ok", codes: DEMO_CODES } : { error: "Type the 6 numbers from your authenticator app." }) : await finishTwoStep(start.factorId, code);
     if (r.error) { setError(r.error); return; }
+    setCodes(r.codes ?? []);
     setStep("done");
     router.refresh(); // the page behind says "On" straight away, no reload needed
   });
@@ -559,9 +571,10 @@ function TwoStepOn({ demo, onClose }: { demo?: boolean; onClose: () => void }) {
           <span className="grid h-12 w-12 place-items-center rounded-full bg-ok-soft text-ok-ink"><ShieldCheck size={22} /></span>
           <div>
             <h2 className="font-display text-[24px] font-bold leading-tight">Two-step login is on</h2>
-            <p className="mt-1 text-sm text-muted">From now on, logging in asks for a code from your app. Keep the app on your phone safe: if you lose it, you will need to contact us to get back in.</p>
+            <p className="mt-1 text-sm text-muted">From now on, logging in asks for a code from your app.{codes.length ? " Save your backup codes below: they are the only way in if you lose your phone." : " Keep the app on your phone safe."}</p>
           </div>
-          <button type="button" onClick={onClose} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white">Done</button>
+          {codes.length > 0 && <CodesList codes={codes} />}
+          <button type="button" onClick={onClose} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white">{codes.length ? "I have saved them" : "Done"}</button>
         </div>
       ) : (
         <div className="flex flex-col gap-4">
@@ -593,6 +606,79 @@ function TwoStepOn({ demo, onClose }: { demo?: boolean; onClose: () => void }) {
             </>
           )}
         </div>
+      )}
+    </Dialog>
+  );
+}
+
+const DEMO_CODES = ["K7QX2-M9HPD", "R4TNW-8CVBJ", "D3FHA-XK62E", "P9MZS-4GQYU", "W6BEN-T7JRA", "H2KCV-N5XPM", "Y8DQG-3ZSWF", "A5UJT-6BHKN", "E4RXP-9MCDV", "S7GNZ-2QWTH"];
+
+/** The ten backup codes, shown once, with a way to copy or save them. */
+function CodesList({ codes }: { codes: string[] }) {
+  const [copied, setCopied] = useState(false);
+  const text = `Rink backup codes\nEach one works once. Keep them somewhere safe.\n\n${codes.join("\n")}\n`;
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = "rink-backup-codes.txt"; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl bg-app p-4">
+      <ul className="grid grid-cols-2 gap-x-3 gap-y-2" aria-label="Your backup codes">
+        {codes.map((c) => <li key={c} className="rounded-lg bg-surface px-2 py-2 text-center font-mono text-[13px] font-semibold tracking-wider text-ink">{c}</li>)}
+      </ul>
+      <p className="text-[12.5px] leading-[17px] text-muted">We only show these once. Save them somewhere safe, like a password manager. If you lose your phone, type one when it asks for a code.</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={async () => { try { await copyOrThrow(codes.join("\n")); setCopied(true); } catch { /* blocked */ } }} className={btn}><Copy size={14} /> {copied ? "Copied" : "Copy"}</button>
+        <button type="button" onClick={download} className={btn}><Download size={14} /> Save as a file</button>
+      </div>
+    </div>
+  );
+}
+
+/** Make ten new backup codes (the old ones stop working). Asks for the password and a code from the app first. */
+function NewCodes({ hasPassword, demo, onClose }: { hasPassword: boolean; demo?: boolean; onClose: () => void }) {
+  const demoAct: Act = async (_, f) => (/^\d{6}$/.test(String(f.get("code") ?? "")) ? { message: "New codes made.", codes: DEMO_CODES } : { error: "Type the 6 numbers from your authenticator app." });
+  const [state, action, pending] = useActionState(demo ? demoAct : newBackupCodes, none);
+  const [code, setCode] = useState("");
+  const router = useRouter();
+  useEffect(() => { if (state.codes) router.refresh(); }, [state, router]);
+  const input = "h-12 w-full rounded-xl border border-line bg-surface px-3.5 text-[15px] outline-none focus:border-ink";
+  return (
+    <Dialog label="New backup codes" onClose={onClose}>
+      {state.codes ? (
+        <div className="flex flex-col gap-4">
+          <div>
+            <h2 className="font-display text-[24px] font-bold leading-tight">Your new backup codes</h2>
+            <p className="mt-1 text-sm text-muted">The old codes don&apos;t work any more.</p>
+          </div>
+          <CodesList codes={state.codes} />
+          <button type="button" onClick={onClose} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white">I have saved them</button>
+        </div>
+      ) : (
+        <form action={action} className="flex flex-col gap-4">
+          <div>
+            <h2 className="font-display text-[24px] font-bold leading-tight">Make new backup codes</h2>
+            <p className="mt-1 text-sm text-muted">You get 10 new codes. Any codes you have now stop working.</p>
+          </div>
+          {hasPassword && (
+            <label className="block">
+              <span className="mb-1.5 block text-[13px] font-semibold">Your password</span>
+              <PasswordInput name="password" required autoComplete="current-password" className={input} />
+            </label>
+          )}
+          <label className="block">
+            <span className="mb-1.5 block text-[13px] font-semibold">A code from your authenticator app</span>
+            <input name="code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" required
+              aria-label="6-digit code from your authenticator app" placeholder="••••••" className={codeBox} />
+          </label>
+          {state.error && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{state.error}</p>}
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button type="button" onClick={onClose} className="min-h-12 rounded-xl px-4 text-sm font-semibold text-muted hover:bg-app hover:text-ink">Cancel</button>
+            <button disabled={pending || code.length < 6} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white disabled:opacity-50">{pending ? "Making…" : "Make new codes"}</button>
+          </div>
+        </form>
       )}
     </Dialog>
   );

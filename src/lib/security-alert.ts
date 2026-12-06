@@ -8,7 +8,7 @@ import { maskEmail } from "@/lib/mask";
  * a screen down or break it. With no RESEND_API_KEY set (in Vercel) nothing is sent and the
  * screen works exactly the same. The owner adds that key; it is never kept in the code.
  */
-export type AlertKind = "email_changed" | "password_changed" | "two_step_on" | "two_step_off" | "account_deleted" | "phone_added";
+export type AlertKind = "email_changed" | "password_changed" | "two_step_on" | "two_step_off" | "account_deleted" | "phone_added" | "backup_code_used" | "backup_codes_made";
 
 const SUPPORT = process.env.SUPPORT_EMAIL ?? "dev@rinkbio.com";
 const FROM = process.env.ALERT_FROM_EMAIL ?? "Rink <dev@rinkbio.com>";
@@ -19,6 +19,8 @@ const WORDS: Record<AlertKind, { subject: string; line: (d: { newEmail?: string 
   two_step_on: { subject: "Two-step login is on for your Rink account", line: () => "Two-step login was turned on for your Rink account. From now on, logging in needs a code from your authenticator app." },
   two_step_off: { subject: "Two-step login was turned off on your Rink account", line: () => "Two-step login was turned off for your Rink account." },
   phone_added: { subject: "A phone number was added to your Rink account", line: () => "A phone number was added to your Rink account. It can now be used to get a code if you forget your password." },
+  backup_code_used: { subject: "A backup code was used to log in to your Rink account", line: () => "Someone logged in to your Rink account with a two-step backup code instead of your authenticator app. Each backup code works once." },
+  backup_codes_made: { subject: "New backup codes were made for your Rink account", line: () => "New two-step backup codes were made for your Rink account. The old ones no longer work." },
   account_deleted: { subject: "Your Rink account was deleted", line: () => "Your Rink account, with its page, links and history, was deleted." },
 };
 

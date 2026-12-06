@@ -7,6 +7,7 @@ import {
   type Answer, type FileAnswer,
 } from "@/lib/forms";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
+import { emailNewAnswer } from "@/lib/form-alert";
 
 export type SubmitResult =
   | { ok: true }
@@ -24,7 +25,7 @@ export async function submitForm(formData: FormData): Promise<SubmitResult> {
   if (String(formData.get("website") ?? "")) return { ok: true };
 
   const admin = createAdmin();
-  const { data: form } = await admin.from("forms").select("id,status,questions,max_answers,close_on,one_per_person").eq("slug", slug).maybeSingle();
+  const { data: form } = await admin.from("forms").select("id,owner,title,status,questions,max_answers,close_on,one_per_person,notify_email").eq("slug", slug).maybeSingle();
   if (!form) return { ok: false, error: "This form isn’t available right now." };
   if (form.status !== "open") return { ok: false, closed: true };
   // closes on a day, or after a number of answers
@@ -92,6 +93,26 @@ export async function submitForm(formData: FormData): Promise<SubmitResult> {
     if (error.message.includes("rate_limit")) return { ok: false, error: "Lots of answers are coming in at once. Please wait a moment and send again." };
     return { ok: false, error: "We couldn’t send that. Please try again." };
   }
+  if (form.notify_email !== false) await alertOwner(admin, form, questions, answers);
   if (form.one_per_person) (await cookies()).set(sentKey, "1", { maxAge: 60 * 60 * 24 * 365, httpOnly: true, sameSite: "lax", path: "/" });
   return { ok: true };
+}
+
+/**
+ * Emails the owner about a new answer. Never throws: the visitor's answer is already saved. To stop one busy form
+ * flooding an inbox, nothing is sent once 10 answers have come in within the last hour (the answers are all still in the dashboard).
+ */
+async function alertOwner(admin: ReturnType<typeof createAdmin>, form: { id: string; owner: string; title: string }, questions: ReturnType<typeof cleanQuestions>, answers: Record<string, Answer>) {
+  try {
+    const hourAgo = new Date(Date.now() - 3_600_000).toISOString();
+    const [{ count: recent }, { count: total }] = await Promise.all([
+      admin.from("form_responses").select("id", { count: "exact", head: true }).eq("form_id", form.id).gte("created_at", hourAgo),
+      admin.from("form_responses").select("id", { count: "exact", head: true }).eq("form_id", form.id),
+    ]);
+    if ((recent ?? 0) > 10) return;
+    const { data } = await admin.auth.admin.getUserById(form.owner);
+    emailNewAnswer({ to: data.user?.email, formId: form.id, title: form.title, questions, answers, total: total ?? 1 });
+  } catch (e) {
+    console.error("[form alert] skipped", e);
+  }
 }

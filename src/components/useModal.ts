@@ -5,6 +5,21 @@ import { useEffect, useRef, type RefObject } from "react";
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
+ * The phone's Back button closes the window on top instead of leaving the page. Each open window adds one
+ * history step; Back removes it and closes that window (the newest first). When a window is closed some other
+ * way (its button, Escape), its step is taken back out, but only if the address is still the one it opened on, so a
+ * window that closes because the page is moving on never undoes that move.
+ */
+type Open = { close: () => void; href: string };
+const openWindows: Open[] = [];
+let skipPops = 0;
+let listening = false;
+function onPop() {
+  if (skipPops > 0) { skipPops--; return; }
+  openWindows.pop()?.close();
+}
+
+/**
  * What every window does for people using a keyboard or a screen reader:
  * focus moves into the window when it opens, Tab stays inside it, Escape closes it,
  * and focus goes back to the button that opened it.
@@ -43,9 +58,24 @@ export function useModal(open: boolean, box: RefObject<HTMLElement | null>, onCl
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     };
     document.addEventListener("keydown", key);
+    const entry: Open = { close: () => close.current?.(), href: "" };
+    if (!listening) { window.addEventListener("popstate", onPop); listening = true; }
+    // one tick later, so a window that opens and closes in the same moment (React's dev double run) adds no step
+    const addStep = window.setTimeout(() => {
+      entry.href = window.location.href;
+      openWindows.push(entry);
+      window.history.pushState(window.history.state, "");
+    }, 0);
     return () => {
       window.clearTimeout(t);
+      window.clearTimeout(addStep);
       document.removeEventListener("keydown", key);
+      const at = openWindows.indexOf(entry);
+      if (at >= 0) {
+        // closed by its own button or Escape (not by Back): take its history step back out
+        openWindows.splice(at, 1);
+        if (window.location.href === entry.href) { skipPops++; window.history.back(); }
+      }
       // back to the button that opened it, if it is still on the page
       if (before && document.contains(before)) before.focus({ preventScroll: true });
     };

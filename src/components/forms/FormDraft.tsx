@@ -5,10 +5,10 @@ import { saveForm, type FormPatch } from "@/app/dashboard/forms/actions";
 import type { FormRow } from "@/lib/forms";
 
 /** What the builder edits. Everything that is saved to the form row lives here. */
-export type Draft = Pick<FormRow, "title" | "description" | "questions" | "look" | "button_label" | "thank_you" | "closed_message" | "status" | "max_answers" | "close_on" | "one_per_person">;
+export type Draft = Pick<FormRow, "title" | "description" | "questions" | "look" | "button_label" | "thank_you" | "closed_message" | "status" | "max_answers" | "close_on" | "one_per_person" | "notify_email">;
 const pick = (f: FormRow): Draft => ({
   title: f.title, description: f.description, questions: f.questions, look: f.look, button_label: f.button_label, thank_you: f.thank_you,
-  closed_message: f.closed_message, status: f.status, max_answers: f.max_answers, close_on: f.close_on, one_per_person: f.one_per_person,
+  closed_message: f.closed_message, status: f.status, max_answers: f.max_answers, close_on: f.close_on, one_per_person: f.one_per_person, notify_email: f.notify_email,
 });
 
 interface Ctx {

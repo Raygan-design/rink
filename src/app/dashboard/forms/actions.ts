@@ -62,6 +62,7 @@ export interface FormPatch {
   max_answers?: number | null;
   close_on?: string | null;
   one_per_person?: boolean;
+  notify_email?: boolean;
   questions?: Question[];
   look?: FormLook;
   button_label?: string;
@@ -82,6 +83,7 @@ export async function saveForm(id: string, patch: FormPatch): Promise<Result<{ s
   if (patch.max_answers !== undefined) row.max_answers = patch.max_answers === null ? null : Math.min(1_000_000, Math.max(1, Math.round(Number(patch.max_answers)) || 1));
   if (patch.close_on !== undefined) row.close_on = patch.close_on && /^\d{4}-\d{2}-\d{2}$/.test(patch.close_on) ? patch.close_on : null;
   if (patch.one_per_person !== undefined) row.one_per_person = patch.one_per_person === true;
+  if (patch.notify_email !== undefined) row.notify_email = patch.notify_email === true;
   if (patch.questions !== undefined) row.questions = cleanQuestions(patch.questions);
   if (patch.look !== undefined) row.look = cleanLook(patch.look);
   if (patch.slug !== undefined) {
@@ -110,7 +112,7 @@ export async function duplicateForm(id: string) {
   const copy = await insertWithLink(supabase, {
     owner: user.id, title: `${f.title} copy`.slice(0, 80), description: f.description,
     questions: f.questions, look: f.look, button_label: f.button_label, thank_you: f.thank_you, closed_message: f.closed_message, template: f.template,
-    max_answers: f.max_answers, close_on: f.close_on, one_per_person: f.one_per_person, status: "draft",
+    max_answers: f.max_answers, close_on: f.close_on, one_per_person: f.one_per_person, notify_email: f.notify_email, status: "draft",
   });
   if (!copy.id) redirect(`/dashboard/forms?error=${encodeURIComponent(friendly(copy.error?.message ?? "Couldn’t copy that form."))}`);
   touch();

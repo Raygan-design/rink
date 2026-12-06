@@ -145,6 +145,16 @@ export function FormShare({ siteUrl, ownerName, onPage, canQr = true, billing = 
           </span>
           <Switch on={draft.one_per_person} onChange={(v) => change("one_per_person", v)} label="One answer for each person" />
         </div>
+        <div className="flex items-center gap-3">
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold leading-[17px]">Email me new answers</span>
+            <span className="mt-0.5 block text-[12.5px] leading-[15px] text-muted">We email you each time someone sends this form.</span>
+          </span>
+          <Switch on={draft.notify_email} onChange={(v) => change("notify_email", v)} label="Email me new answers" />
+        </div>
+        {form.template === "booking" && (
+          <p className="rounded-[10px] bg-subtle px-3 py-2.5 text-[13px] leading-[18px] text-muted">This form takes booking requests. It does not check your calendar, so two people can ask for the same time. Reply to each person to confirm.</p>
+        )}
       </section>
 
       <section className={card}>

@@ -20,9 +20,9 @@ async function sign(text: string): Promise<string> {
 }
 
 /** The cookie value for this account and authenticator. Empty when the server has no key to sign with. */
-export async function makeTrust(userId: string, factorId: string): Promise<string> {
+export async function makeTrust(userId: string, factorId: string, days = TRUST_DAYS): Promise<string> {
   if (!secret()) return "";
-  const until = Date.now() + TRUST_DAYS * 86400_000;
+  const until = Date.now() + days * 86400_000;
   const body = `${userId}.${factorId}.${until}`;
   return `${body}.${await sign(body)}`;
 }

@@ -11,7 +11,7 @@ import { cx } from "@/lib/utils";
 
 /**
  * Forms (Figma L1 "Forms", L2 "Forms", and the yellow note beside it). Forms for gathering anything (contact me,
- * pre-orders, bookings, sign-ups, feedback), not only bookings. The builder is live: pick a start,
+ * pre-orders, booking requests, sign-ups, feedback), not only bookings. The builder is live: pick a start,
  * switch "must answer", remove or add questions, and the form on the right follows. "Send a test answer"
  * drops a new answer into the Answers card. Nothing here is saved.
  */
@@ -48,7 +48,7 @@ const STARTS: Start[] = [
     more: [{ name: "Kojo Asante", line: "3 × Meat pies · Sun 22 Dec" }, { name: "Ngozi Eze", line: "1 × Birthday cake · 23 Dec" }, { name: "Abena Owusu", line: "2 × Jollof tray · 24 Dec" }],
   },
   {
-    key: "booking", chip: "Booking", title: "Book me", line: "Pick a day and I’ll confirm on WhatsApp.", total: 9,
+    key: "booking", chip: "Booking request", title: "Request a booking", line: "Ask for a day and I’ll confirm on WhatsApp.", total: 9,
     qs: [
       { type: "short", label: "Your name", req: true }, { type: "phone", label: "Phone number", req: true },
       { type: "choice", label: "What do you need?", req: true, options: ["A call", "A session", "A quote"] },

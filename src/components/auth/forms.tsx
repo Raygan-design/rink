@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { ArrowLeft, Eye, EyeOff, Link2, Mail, MailCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { login, requestPhoneReset, requestReset, resendConfirmation, signInWithGoogle, signup, updatePassword, verifyLoginCode, verifyPhoneReset, verifySignupCode, type FormState } from "@/app/(auth)/actions";
+import { login, requestPhoneReset, requestReset, resendConfirmation, signInWithGoogle, signup, updatePassword, verifyBackupLogin, verifyLoginCode, verifyPhoneReset, verifySignupCode, type FormState } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui";
 import { GoogleIcon } from "@/components/GoogleIcon";
 import { maskEmail, maskPhone } from "@/lib/mask";
@@ -314,25 +314,44 @@ export function ResetForm() {
 /** The code from the authenticator app, after the password (or Google) has already been accepted. */
 export function TwoStepLoginForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState(verifyLoginCode, {});
+  const [backupState, backupAction, backupPending] = useActionState(verifyBackupLogin, {});
   const [code, setCode] = useState("");
+  const [backup, setBackup] = useState("");
+  // lost phone: type a backup code instead of the 6 numbers
+  const [useBackup, setUseBackup] = useState(false);
   return (
     <div className="space-y-4">
-      <form action={action} className="space-y-4">
-        <input type="hidden" name="next" value={next} />
-        <Notice state={state} />
-        <input name="code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} type="text" inputMode="numeric" pattern="[0-9]*"
-          autoComplete="one-time-code" autoFocus required aria-label="6-digit code from your authenticator app" placeholder="••••••"
-          className="h-14 w-full rounded-xl border border-line bg-surface text-center font-display text-[28px] font-bold tracking-[0.5em] outline-none placeholder:text-line focus:border-ink" />
-        <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-muted">
-          <input type="checkbox" name="trust" defaultChecked className="h-[18px] w-[18px] shrink-0 accent-[#181D27]" />
-          Don&apos;t ask again on this device for 30 days
-        </label>
-        <Button kind="accent" className="w-full" disabled={pending || code.length < 6}>{pending ? "Checking…" : "Continue"}</Button>
-      </form>
+      {useBackup ? (
+        <form action={backupAction} className="space-y-4">
+          <input type="hidden" name="next" value={next} />
+          <Notice state={backupState} />
+          <input name="backup" value={backup} onChange={(e) => setBackup(e.target.value.toUpperCase().replace(/[^A-Z0-9-\s]/g, "").slice(0, 12))} type="text" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false}
+            autoFocus required aria-label="One of your backup codes" placeholder="XXXXX-XXXXX"
+            className="h-14 w-full rounded-xl border border-line bg-surface text-center font-mono text-[22px] font-bold tracking-[0.18em] outline-none placeholder:text-line focus:border-ink" />
+          <p className="text-center text-[13px] leading-[18px] text-muted">Use one of the 10 backup codes you saved when you turned on two-step login. Each code works once.</p>
+          <Button kind="accent" className="w-full" disabled={backupPending || backup.replace(/[^A-Za-z0-9]/g, "").length < 10}>{backupPending ? "Checking…" : "Continue"}</Button>
+        </form>
+      ) : (
+        <form action={action} className="space-y-4">
+          <input type="hidden" name="next" value={next} />
+          <Notice state={state} />
+          <input name="code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} type="text" inputMode="numeric" pattern="[0-9]*"
+            autoComplete="one-time-code" autoFocus required aria-label="6-digit code from your authenticator app" placeholder="••••••"
+            className="h-14 w-full rounded-xl border border-line bg-surface text-center font-display text-[28px] font-bold tracking-[0.5em] outline-none placeholder:text-line focus:border-ink" />
+          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-muted">
+            <input type="checkbox" name="trust" defaultChecked className="h-[18px] w-[18px] shrink-0 accent-[#181D27]" />
+            Don&apos;t ask again on this device for 30 days
+          </label>
+          <Button kind="accent" className="w-full" disabled={pending || code.length < 6}>{pending ? "Checking…" : "Continue"}</Button>
+        </form>
+      )}
+      <button type="button" onClick={() => setUseBackup((v) => !v)} className="block min-h-11 w-full text-center text-sm font-semibold text-accent hover:underline">
+        {useBackup ? "Use my authenticator app instead" : "Lost your phone? Use a backup code"}
+      </button>
       <form action="/auth/signout" method="post" className="text-center">
         <button className="min-h-11 text-sm font-semibold text-muted hover:text-ink">Log out instead</button>
       </form>
-      <p className="text-center text-xs text-muted">Lost your phone? Contact us and we will help you back in.</p>
+      {!useBackup && <p className="text-center text-xs text-muted">No backup codes? Contact us and we will help you back in.</p>}
     </div>
   );
 }

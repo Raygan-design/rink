@@ -16,7 +16,7 @@ export default async function DemoSettings({ searchParams }: { searchParams: Pro
   return (
     <SettingsScreen demo phoneList={!plans && !tab && !bill} base="/demo/dash" tab={plans === "1" || tab === "billing" || !!bill ? "billing" : tab === "domain" ? "domain" : tab === "security" ? "security" : "account"} d={{
       user: DEMO_USER, name: "Zuri Bloom", email: "zuri@example.com", newEmail: null, linkLocked: null, username: "zuribloom", host: "rinkbio.com/",
-      lastChanged: "3 weeks ago", hasPassword: true, hasGoogle: false, twoStep: false,
+      lastChanged: "3 weeks ago", hasPassword: true, hasGoogle: false, twoStep: false, backupLeft: 0,
       plan: "Free",
       usage: [
         { label: "Smart page rules", used: 1, of: 1 },

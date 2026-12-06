@@ -6,6 +6,7 @@ import { checkUsername } from "@/app/onboarding/actions";
 import { emailChangeStartedHere, endEmailChange, startEmailChange } from "@/lib/email-change-flow";
 import { dayMonth, LINK_EVERY_DAYS, nextLinkChange } from "@/lib/link-rule";
 import { sendSecurityAlert } from "@/lib/security-alert";
+import { clearBackupCodes, replaceBackupCodes } from "@/lib/backup-codes-store";
 import { maskEmail } from "@/lib/mask";
 import { requirePage } from "@/lib/session";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
@@ -13,7 +14,7 @@ import { linkClient, linkTo } from "@/lib/supabase/links";
 import { createClient } from "@/lib/supabase/server";
 
 /** `sent`: the email a change link just went to */
-export interface SettingsState { error?: string; message?: string; sent?: string; /** the email that is now on the account */ changed?: string }
+export interface SettingsState { error?: string; message?: string; sent?: string; /** the email that is now on the account */ changed?: string; /** two-step backup codes, shown once */ codes?: string[] }
 
 export async function saveName(_: SettingsState, formData: FormData): Promise<SettingsState> {
   const { supabase, page } = await requirePage();
@@ -239,8 +240,9 @@ export async function finishTwoStep(factorId: string, codeText: string): Promise
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
   if (error) return { error: /rate|too many|seconds/i.test(error.message) ? "Too many tries. Please wait a minute and try again." : "That code isn't right. The numbers change every 30 seconds, so type the newest ones." };
   sendSecurityAlert(user.email, "two_step_on");
+  const codes = await replaceBackupCodes(user.id);
   revalidatePath("/dashboard/settings");
-  return { message: "Two-step login is on." };
+  return { message: "Two-step login is on.", codes: codes ?? undefined };
 }
 
 /** Turning it off needs the password (if there is one) and a code from the app. */
@@ -257,9 +259,29 @@ export async function stopTwoStep(_: SettingsState, formData: FormData): Promise
   if (bad) return { error: /rate|too many|seconds/i.test(bad.message) ? "Too many tries. Please wait a minute and try again." : "That code isn't right. The numbers change every 30 seconds, so type the newest ones." };
   const { error } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
   if (error) return { error: error.message };
+  await clearBackupCodes(user.id);
   sendSecurityAlert(user.email, "two_step_off");
   revalidatePath("/dashboard/settings");
   return { message: "Two-step login is off." };
+}
+
+/** Makes ten new backup codes. The old ones stop working. Needs the password (if there is one) and a code from the app. */
+export async function newBackupCodes(_: SettingsState, formData: FormData): Promise<SettingsState> {
+  const { user } = await requirePage();
+  const factor = (user.factors ?? []).find((f) => f.factor_type === "totp" && f.status === "verified");
+  if (!factor) return { error: "Turn on two-step login first." };
+  const wrong = await wrongPassword(user, String(formData.get("password") ?? ""));
+  if (wrong) return { error: wrong };
+  const code = String(formData.get("code") ?? "").replace(/\D/g, "");
+  if (code.length !== 6) return { error: "Type the 6 numbers from your authenticator app." };
+  const supabase = await createClient();
+  const { error: bad } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
+  if (bad) return { error: /rate|too many|seconds/i.test(bad.message) ? "Too many tries. Please wait a minute and try again." : "That code isn't right. The numbers change every 30 seconds, so type the newest ones." };
+  const codes = await replaceBackupCodes(user.id);
+  if (!codes) return { error: "We couldn't make new codes right now. Please try again." };
+  sendSecurityAlert(user.email, "backup_codes_made");
+  revalidatePath("/dashboard/settings");
+  return { message: "New codes made.", codes };
 }
 
 // ───────────────────────── phone number (a second way back into the account)
