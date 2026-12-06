@@ -337,6 +337,25 @@ export async function recordPayment(input: NewPayment): Promise<Result<{ status:
   return { ok: true, status: (after?.status ?? inv.status) as InvoiceStatus };
 }
 
+/**
+ * Switches automatic reminders on or off for one invoice. They need the client's email (they are emailed,
+ * with a link to the invoice), and only a sent invoice can have them. Nothing goes out until the next daily run.
+ */
+export async function setAutoRemind(id: string, on: boolean): Promise<Result> {
+  const { supabase } = await requirePage();
+  const { data } = await supabase.from("invoices").select("status, client:invoice_clients(email)").eq("id", id).maybeSingle();
+  if (!data) return fail("That invoice is gone. Refresh the page.");
+  if (on) {
+    const client = (Array.isArray(data.client) ? data.client[0] : data.client) as { email?: string } | null;
+    if (!client?.email?.trim()) return fail("Add your client’s email first, so we know where to send it.");
+    if (data.status !== "sent") return fail("Reminders start once the invoice is sent.");
+  }
+  const { error } = await supabase.from("invoices").update({ auto_remind: on }).eq("id", id);
+  if (error) return fail(/auto_remind/.test(error.message) ? "Automatic reminders need a database update first (migration 0028)." : friendly(error.message));
+  touch();
+  return { ok: true };
+}
+
 /** "They have not paid after all": clears the client's claim so the notice goes away. */
 export async function clearSaysPaid(formData: FormData) {
   const { supabase } = await requirePage();

@@ -6,17 +6,22 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([t
 
 /**
  * The phone's Back button closes the window on top instead of leaving the page. Each open window adds one
- * history step; Back removes it and closes that window (the newest first). When a window is closed some other
- * way (its button, Escape), its step is taken back out, but only if the address is still the one it opened on, so a
- * window that closes because the page is moving on never undoes that move.
+ * history step; Back removes it and closes that window (the newest first).
+ *
+ * When a window is closed some other way (its button, Escape, or a button that moves to another page), its step
+ * is NOT pulled back out: pulling it back at the same moment the page moves on would undo that move. The step is
+ * remembered as a spare one instead, and if Back ever lands on it (same address, no window open) it is skipped
+ * straight away, so Back never seems to do nothing.
  */
 type Open = { close: () => void; href: string };
 const openWindows: Open[] = [];
-let skipPops = 0;
+const spare: string[] = [];
 let listening = false;
 function onPop() {
-  if (skipPops > 0) { skipPops--; return; }
-  openWindows.pop()?.close();
+  const top = openWindows.pop();
+  if (top) { top.close(); return; }
+  const i = spare.lastIndexOf(window.location.href);
+  if (i >= 0) { spare.splice(i, 1); window.history.back(); }
 }
 
 /**
@@ -72,9 +77,9 @@ export function useModal(open: boolean, box: RefObject<HTMLElement | null>, onCl
       document.removeEventListener("keydown", key);
       const at = openWindows.indexOf(entry);
       if (at >= 0) {
-        // closed by its own button or Escape (not by Back): take its history step back out
+        // closed by its own button or Escape (not by Back): its history step stays behind as a spare
         openWindows.splice(at, 1);
-        if (window.location.href === entry.href) { skipPops++; window.history.back(); }
+        spare.push(entry.href);
       }
       // back to the button that opened it, if it is still on the page
       if (before && document.contains(before)) before.focus({ preventScroll: true });

@@ -33,7 +33,7 @@ export function NewInvoiceButton({ demo, clientId, label = "New invoice", classN
 }
 
 /** Invoices has two screens here: the list of every invoice (view "list"), and the Analytics tab with what you made and what is still owed (view "analytics"). */
-export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], error, demo, notice, askPay = true, period, hasAny, legacyLinks = 0 }: {
+export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], error, demo, notice, askPay = true, period, hasAny, legacyLinks = 0, lateElsewhere = 0 }: {
   /** which tab this is */ view?: "list" | "analytics";
   summary: Summary; rows: InvoiceListRow[]; saysPaid?: SaysPaid[]; error?: string; demo?: boolean; notice?: string;
   /** no mobile money number yet: the tip offers to add it */ askPay?: boolean;
@@ -43,6 +43,8 @@ export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], er
   hasAny?: boolean;
   /** invoices whose link can still be guessed (made before links got a random ending) */
   legacyLinks?: number;
+  /** late invoices in the list that were made in other periods: they show in every period, so the screen says so */
+  lateElsewhere?: number;
 }) {
   const m = (n: number) => money(summary.currency, n);
   const base = demo ? "/demo/dash/invoices" : "/dashboard/invoices";
@@ -151,6 +153,7 @@ export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], er
     <div className="flex flex-col gap-3 md:gap-4">
       {error && <PageAlert message={error} />}
       {periodBar}
+      {lateElsewhere > 0 && <p role="status" className="rounded-xl bg-[#FEF3F2] px-4 py-2.5 text-[13px] font-medium text-danger">{lateElsewhere === 1 ? "1 late invoice from another month is shown here too." : `${lateElsewhere} late invoices from other months are shown here too.`} Money you are still owed always shows.</p>}
       <PrivateLinksNotice count={legacyLinks} demo={demo} />
       <SaysPaidNotice rows={saysPaid} demo={demo} />
       <InvoicesTable fab={<NewInvoiceButton demo={demo} />} rows={rows} currency={summary.currency} base={base} demo={demo} allTime={summary.allTime}

@@ -3,9 +3,9 @@ import { BellRing } from "lucide-react";
 import { clearSaysPaid } from "@/app/dashboard/invoices/actions";
 import { MarkPaidButton } from "@/components/invoices/MarkPaid";
 import type { Currency } from "@/lib/currency";
-import { niceDate } from "@/lib/invoices";
+import { money, niceDate } from "@/lib/invoices";
 
-export interface SaysPaid { id: string; number: string; client: string; amount: string; at: string; left: number; currency: Currency; href: string }
+export interface SaysPaid { id: string; number: string; client: string; amount: string; at: string; left: number; currency: Currency; href: string; /** what the client said they sent, and their reference (both optional) */ claimAmount?: number | null; claimRef?: string }
 
 /**
  * Sits at the top of Invoices when a client has tapped "I have paid this".
@@ -26,10 +26,10 @@ export function SaysPaidNotice({ rows, demo, back }: { rows: SaysPaid[]; demo?: 
               <Link href={r.href} className="block text-sm font-semibold text-ink hover:underline">
                 {r.client || "Your client"} · {r.amount}
               </Link>
-              <span className="block text-xs text-ok-ink">{r.number} · your client says they paid on {niceDate(r.at)}. Check it landed, then record it.</span>
+              <span className="block text-xs text-ok-ink">{r.number} · your client says they paid{r.claimAmount ? ` ${money(r.currency, r.claimAmount)}` : ""} on {niceDate(r.at)}{r.claimRef ? ` · reference “${r.claimRef}”` : ""}. Check it landed, then record it.</span>
             </span>
             {r.left > 0 && (
-              <MarkPaidButton demo={demo} info={{ id: r.id, number: r.number, client: r.client, currency: r.currency, left: r.left }}
+              <MarkPaidButton demo={demo} info={{ id: r.id, number: r.number, client: r.client, currency: r.currency, left: r.left, claimAmount: r.claimAmount, claimRef: r.claimRef }}
                 className="hit inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-ok px-3 py-2 text-xs font-semibold text-white hover:brightness-95">
                 Record the payment
               </MarkPaidButton>

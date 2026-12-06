@@ -7,6 +7,7 @@ import { FloatingMenu } from "@/components/FloatingMenu";
 import { cancelInvoice, duplicateInvoice } from "@/app/dashboard/invoices/actions";
 import { DeleteInvoice } from "@/components/invoices/DeleteInvoice";
 import { DeleteMany } from "@/components/invoices/DeleteMany";
+import { EditInvoiceLink } from "@/components/invoices/EditInvoiceLink";
 import { ClientDot } from "@/components/invoices/ClientDot";
 import { MarkPaidButton } from "@/components/invoices/MarkPaid";
 import { StatusPill } from "@/components/invoices/StatusPill";
@@ -17,7 +18,7 @@ import { cx } from "@/lib/utils";
 import { copyOrThrow } from "@/lib/copy";
 
 type Filter = "all" | ShownStatus;
-const FILTERS: [Filter, string][] = [["all", "All"], ["draft", "Drafts"], ["sent", "Sent"], ["paid", "Paid"], ["overdue", "Overdue"], ["cancelled", "Cancelled"]];
+const FILTERS: [Filter, string][] = [["all", "All"], ["draft", "Drafts"], ["sent", "Sent"], ["part", "Part paid"], ["paid", "Paid"], ["overdue", "Overdue"], ["cancelled", "Cancelled"]];
 /** Invoice, Amount, Due, Status, buttons (Figma F2). */
 const COLS = "lg:grid-cols-[minmax(0,1fr)_112px_136px_96px_150px]";
 
@@ -49,9 +50,9 @@ function RowMenu({ r, base, demo }: { r: InvoiceListRow; base: string; demo?: bo
         <div>
           {/* the row itself opens the invoice; this copies the client's link (a draft has none yet) */}
           {r.url && <button type="button" onClick={copy} className={item}>{copied ? <Check size={15} className="text-ok-ink" /> : <Link2 size={15} className="text-muted" />} {copied ? "Copied" : "Copy link"}</button>}
-          {r.status !== "cancelled" && <Link href={`${base}/${r.id}/edit`} className={item}><Pencil size={15} className="text-muted" /> Edit</Link>}
+          {r.status !== "cancelled" && <EditInvoiceLink href={`${base}/${r.id}/edit`} number={r.number} paid={r.status === "paid"} className={item}><Pencil size={15} className="text-muted" /> Edit</EditInvoiceLink>}
           {act(duplicateInvoice, <><Copy size={15} className="text-muted" /> Make a copy</>)}
-          {(r.status === "sent" || r.status === "overdue") && act(cancelInvoice, <><Ban size={15} /> Cancel invoice</>, `Cancel ${r.number}? Your client will see it is cancelled.`, true)}
+          {(r.status === "sent" || r.status === "overdue" || r.status === "part") && act(cancelInvoice, <><Ban size={15} /> Cancel invoice</>, `Cancel ${r.number}? Your client will see it is cancelled.`, true)}
           {(r.status === "draft" || r.status === "cancelled") && (
             <button type="button" onClick={() => { setOpen(false); setDel(true); }} className={cx(item, "text-danger")}>
               <Trash2 size={15} /> {r.status === "draft" ? "Delete draft" : "Delete invoice"}
@@ -121,7 +122,7 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, e
       </div>
       {/* the filters: one line, swipe on a phone */}
       <div className="swipe-row gap-1.5 border-t border-line px-4 py-2.5 md:gap-2 md:border-t-0 md:px-[18px] md:pb-3.5 md:pt-0">
-        {FILTERS.filter(([f]) => f !== "cancelled" || count(f) > 0).map(([f, label]) => (
+        {FILTERS.filter(([f]) => (f !== "cancelled" && f !== "part") || count(f) > 0).map(([f, label]) => (
           <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f}
             className={cx("hit inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] md:h-[34px] md:px-3.5", filter === f ? "bg-ink text-white" : "text-muted hover:bg-app hover:text-ink")}>
             <span className="font-semibold">{label}</span><span className={filter === f ? "text-white/70" : "text-muted"}>{count(f)}</span>

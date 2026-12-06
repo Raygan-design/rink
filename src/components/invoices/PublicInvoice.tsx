@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { BellRing, Check, Download, Loader2, Lock } from "lucide-react";
 import { clientSaysPaid } from "@/app/i/[slug]/actions";
 import { InvoicePaper, type PaperClient, type PaperInvoice, type PaperOwner } from "@/components/invoices/InvoicePaper";
-import { dueText, money, totals, type InvoiceLook, type PayMethod, type ShownStatus } from "@/lib/invoices";
+import { cleanNumberText, dueText, money, totals, type InvoiceLook, type PayMethod, type ShownStatus } from "@/lib/invoices";
 import { BRAND } from "@/lib/brand";
 import { cx } from "@/lib/utils";
 
@@ -17,6 +17,10 @@ export function PublicInvoice({
 }) {
   const [said, setSaid] = useState(saidPaid);
   const [busy, setBusy] = useState(false);
+  // "I have paid this" opens two optional boxes first: how much, and a reference to look up
+  const [askDetails, setAskDetails] = useState(false);
+  const [sentAmount, setSentAmount] = useState("");
+  const [sentRef, setSentRef] = useState("");
 
   /* The browser's print box is what saves the PDF, and it names the file after
      the page title, so give it a proper name while printing. */
@@ -45,7 +49,7 @@ export function PublicInvoice({
   const tell = async () => {
     if (demo) { setSaid(true); return; }
     setBusy(true);
-    const r = await clientSaysPaid(slug);
+    const r = await clientSaysPaid(slug, { amount: sentAmount, ref: sentRef });
     setBusy(false);
     if (r.ok) setSaid(true);
   };
@@ -65,6 +69,8 @@ export function PublicInvoice({
           <p className="rounded-xl bg-subtle px-4 py-3 text-center text-sm font-semibold text-muted print:hidden">This invoice was cancelled. There’s nothing to pay.</p>
         ) : inv.status === "paid" ? (
           <p className="flex items-center justify-center gap-2 rounded-xl bg-ok-soft px-4 py-3 text-sm font-semibold text-ok-ink print:hidden"><Check size={16} /> Paid in full. Thank you!</p>
+        ) : inv.status === "sent" && paid > 0 && left > 0 ? (
+          <p className="rounded-xl bg-[#FFFAEB] px-4 py-3 text-center text-sm font-semibold text-[#B54708] print:hidden">Part paid. {money(inv.currency, left)} is left to pay.</p>
         ) : null}
 
         <InvoicePaper inv={inv} client={client} owner={owner} pay={pay} look={look} paid={paid} copyable className="print-sheet"
@@ -77,15 +83,35 @@ export function PublicInvoice({
           payTitle={`How to pay ${first}`}
           footer={
             <div className="space-y-3 pt-1">
-              <div className="flex flex-col gap-2.5 print:hidden sm:flex-row">
+              <div className={cx("flex flex-col gap-2.5 print:hidden", askDetails && !said ? "" : "sm:flex-row")}>
                 {canSay && (
                   said ? (
                     <p className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-ok-soft px-5 py-3 text-sm font-semibold text-ok-ink"><BellRing size={16} /> {first} has been told. Thank you!</p>
                   ) : (
-                    <button type="button" onClick={tell} disabled={busy}
-                      className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-60">
-                      {busy ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} I have paid this
-                    </button>
+                    askDetails ? (
+                      <div className="flex-1 space-y-2.5 rounded-xl border border-line p-3.5">
+                        <p className="text-[13px] font-semibold">Help {first} find your payment <span className="font-normal text-muted">(optional)</span></p>
+                        <label className="block">
+                          <span className="mb-1 block text-xs text-muted">How much did you send?</span>
+                          <input inputMode="decimal" value={sentAmount} onChange={(e) => setSentAmount(cleanNumberText(e.target.value))} placeholder={String(left || "")} aria-label="How much you sent"
+                            className="h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-sm focus:border-ink" />
+                        </label>
+                        <label className="block">
+                          <span className="mb-1 block text-xs text-muted">Reference, or the number you paid from</span>
+                          <input value={sentRef} onChange={(e) => setSentRef(e.target.value)} maxLength={60} placeholder="MTN 8841, or 024 123 4567" aria-label="Payment reference"
+                            className="h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-sm focus:border-ink" />
+                        </label>
+                        <button type="button" onClick={tell} disabled={busy}
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-60">
+                          {busy ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} Tell {first}
+                        </button>
+                      </div>
+                    ) : (
+                      <button type="button" onClick={() => setAskDetails(true)}
+                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-white hover:brightness-95">
+                        <Check size={16} /> I have paid this
+                      </button>
+                    )
                   )
                 )}
                 {look.pdf && (

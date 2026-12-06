@@ -13,7 +13,7 @@ export interface SwitchItem { id: string; number: string; client: string; amount
 
 const GROUPS: { title: string; has: ShownStatus[] }[] = [
   { title: "Drafts", has: ["draft"] },
-  { title: "Waiting to be paid", has: ["overdue", "sent"] },
+  { title: "Waiting to be paid", has: ["overdue", "part", "sent"] },
   { title: "Paid", has: ["paid"] },
   { title: "Cancelled", has: ["cancelled"] },
 ];

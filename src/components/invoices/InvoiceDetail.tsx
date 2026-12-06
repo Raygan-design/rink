@@ -6,14 +6,16 @@ import { cancelInvoice, deleteInvoice, deletePayment, reopenInvoice } from "@/ap
 import { DashPage } from "@/components/dashboard/DashPage";
 import { CopyButton } from "@/components/CopyButton";
 import { ConfirmButton } from "@/components/invoices/ConfirmButton";
+import { AutoRemind } from "@/components/invoices/AutoRemind";
 import { DeleteInvoice } from "@/components/invoices/DeleteInvoice";
+import { EditInvoiceLink } from "@/components/invoices/EditInvoiceLink";
 import type { PaperOwner } from "@/components/invoices/InvoicePaper";
 import { InvoiceSwitcher, type SwitchItem } from "@/components/invoices/InvoiceSwitcher";
 import { MarkPaidButton } from "@/components/invoices/MarkPaid";
 import { StatusPill } from "@/components/invoices/StatusPill";
 import type { ClientStat } from "@/lib/invoice-summary";
 import {
-  daysBetween, dueText, money, niceDate, PAID_BY, paidSoFar, round2, shownStatus, todayISO, totals,
+  daysBetween, dueText, isOpenStatus, money, niceDate, PAID_BY, paidSoFar, round2, shownStatus, todayISO, totals,
   type InvoiceLook, type InvoiceRow, type PayMethod,
   midSentence, whatsappDigits,
 } from "@/lib/invoices";
@@ -48,10 +50,10 @@ export function InvoiceDetail({
   const paid = paidSoFar(inv);
   const left = Math.max(0, round2(t.total - paid));
   const m = (n: number) => money(inv.currency, n);
-  const open = status === "sent" || status === "overdue";
+  const open = isOpenStatus(status);
   const month = today.slice(0, 7);
   const paidThisMonth = (inv.payments ?? []).filter((p) => p.paid_on.slice(0, 7) === month).reduce((s, p) => s + p.amount, 0);
-  const markInfo = { id: inv.id, number: inv.number, client: inv.client?.name ?? "", currency: inv.currency, left };
+  const markInfo = { id: inv.id, number: inv.number, client: inv.client?.name ?? "", currency: inv.currency, left, claimAmount: inv.client_paid_amount ? Number(inv.client_paid_amount) : null, claimRef: inv.client_paid_ref ?? "" };
   const name = inv.client?.name;
 
   // "7 Nov · 10:12" for moments, "14 Nov" for days (Figma F8)
@@ -62,7 +64,8 @@ export function InvoiceDetail({
   const events: Event[] = [{ at: inv.created_at, title: "Made", sub: stamp(inv.created_at), tone: "ok" }];
   if (inv.sent_at) events.push({ at: inv.sent_at, title: "Sent", sub: stamp(inv.sent_at), tone: "ok" });
   if (inv.first_seen_at) events.push({ at: inv.first_seen_at, title: `Opened${name ? ` by ${name}` : ""}`, sub: `${day(inv.first_seen_at)} · seen ${inv.views === 1 ? "once" : `${inv.views} times`}`, tone: "ok" });
-  if (inv.client_says_paid_at) events.push({ at: inv.client_says_paid_at, title: `${name ?? "Your client"} says they have paid`, sub: `${day(inv.client_says_paid_at)} · check, then record it`, tone: "info" });
+  if (inv.client_says_paid_at) events.push({ at: inv.client_says_paid_at, title: `${name ?? "Your client"} says they have paid`, sub: `${day(inv.client_says_paid_at)}${inv.client_paid_amount ? ` · ${m(Number(inv.client_paid_amount))}` : ""}${inv.client_paid_ref ? ` · reference “${inv.client_paid_ref}”` : ""} · check, then record it`, tone: "info" });
+  for (const e of inv.reminder_log ?? []) if (!e.skipped) events.push({ at: e.at, title: `Reminder emailed to ${name ?? "your client"}`, sub: `${day(e.at)} · automatic`, tone: "info" });
   for (const p of inv.payments ?? []) events.push({ at: `${p.paid_on}T12:00:00`, title: `${m(p.amount)} received`, sub: `${day(p.paid_on)} · ${PAID_BY.find((x) => x.value === p.method)?.label ?? "Other"}`, tone: "ok" });
   if (inv.status === "cancelled" && inv.cancelled_at) events.push({ at: inv.cancelled_at, title: "Cancelled", sub: stamp(inv.cancelled_at), tone: "bad" });
   if (open && inv.due_date) {
@@ -89,7 +92,7 @@ export function InvoiceDetail({
         <StatusPill status={status} />
       </span>}
       actions={<>
-        <Link href={`${base}/${inv.id}/edit`} aria-label="Edit" title="Edit" className={ghost}><Pencil size={15} /><span className="hidden xl:inline"> Edit</span></Link>
+        <EditInvoiceLink href={`${base}/${inv.id}/edit`} number={inv.number} paid={inv.status === "paid"} label="Edit" title="Edit" className={ghost}><Pencil size={15} /><span className="hidden xl:inline"> Edit</span></EditInvoiceLink>
         {open && <a href={wa} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp reminder" title="WhatsApp reminder" className={cx(ghost, "max-lg:hidden")}><BellRing size={15} /><span className="hidden xl:inline"> WhatsApp reminder</span></a>}
         {open && <a href={mail} aria-label="Email reminder" title="Email reminder" className={cx(ghost, "max-lg:hidden")}><Mail size={15} /><span className="hidden xl:inline"> Email reminder</span></a>}
         {open && left > 0 && (
@@ -104,7 +107,7 @@ export function InvoiceDetail({
             <Check size={15} /> Mark as paid
           </MarkPaidButton>
         )}
-        <Link href={`${base}/${inv.id}/edit`} className={ghost}><Pencil size={15} /> Edit</Link>
+        <EditInvoiceLink href={`${base}/${inv.id}/edit`} number={inv.number} paid={inv.status === "paid"} className={ghost}><Pencil size={15} /> Edit</EditInvoiceLink>
         {open && <a href={wa} target="_blank" rel="noopener noreferrer" className={ghost}><BellRing size={15} /> WhatsApp reminder</a>}
         {open && <a href={mail} className={ghost}><Mail size={15} /> Email reminder</a>}
       </>}
@@ -214,6 +217,8 @@ export function InvoiceDetail({
               <a href={`${publicUrl}?print=1`} target="_blank" rel="noopener noreferrer" className={cx(ghost, "flex-1")}><Download size={15} /> PDF</a>
             </div>
           </section>
+
+          {open && <AutoRemind id={inv.id} on={Boolean(inv.auto_remind)} name={name} email={inv.client?.email ?? ""} demo={demo} />}
 
           {clientStat && (
             <section className={cx(card, "space-y-3 p-[18px]")}>

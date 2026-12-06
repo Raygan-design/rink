@@ -22,7 +22,7 @@ export function DeleteMany({ rows, currency, allTime, back, demo, onClose, onDon
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const drafts = rows.filter((r) => r.status === "draft").length;
-  const sent = rows.filter((r) => r.status === "sent" || r.status === "overdue");
+  const sent = rows.filter((r) => r.status === "sent" || r.status === "overdue" || r.status === "part");
   const cancelled = rows.filter((r) => r.status === "cancelled").length;
   const withMoney = rows.filter((r) => r.paid > 0);
   const recorded = withMoney.filter((r) => r.currency === currency).reduce((s, r) => s + r.paid, 0);

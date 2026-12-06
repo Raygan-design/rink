@@ -58,7 +58,7 @@ export function invoiceNotes(invoices: InvoiceRow[], today = todayISO(), base = 
       });
       continue;
     }
-    if (status === "sent" && inv.due_date) {
+    if ((status === "sent" || status === "part") && inv.due_date) {
       const left = days(today, inv.due_date);
       if (left >= 0 && left <= 2) {
         out.push({

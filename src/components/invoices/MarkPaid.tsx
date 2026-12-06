@@ -9,18 +9,20 @@ import { cleanNumberText, money, niceDate, PAID_BY, round2, todayISO, type PaidB
 import { cx } from "@/lib/utils";
 import { useModal } from "@/components/useModal";
 
-export interface MarkPaidInfo { id: string; number: string; client: string; currency: Currency; left: number }
+export interface MarkPaidInfo { id: string; number: string; client: string; currency: Currency; left: number; /** what the client said they sent, and their reference: fill the boxes so the owner only checks */ claimAmount?: number | null; claimRef?: string }
 
 /** Record money that landed. All of it marks the invoice paid; part of it keeps it open. */
 export function MarkPaid({ info, onClose, demo }: { info: MarkPaidInfo; onClose: () => void; demo?: boolean }) {
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
   useModal(true, box, onClose);
-  const [amount, setAmount] = useState(String(info.left || ""));
-  const [all, setAll] = useState(true);
+  // the client said how much they sent (and a reference): start from that, and the owner checks it against the money
+  const claimed = info.claimAmount && info.claimAmount > 0 && info.claimAmount < info.left ? info.claimAmount : null;
+  const [amount, setAmount] = useState(String(claimed ?? info.left ?? ""));
+  const [all, setAll] = useState(claimed === null);
   const [date, setDate] = useState(todayISO());
   const [by, setBy] = useState<PaidBy>("mobile_money");
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(info.claimRef ? `Client’s reference: ${info.claimRef}` : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const n = round2(Number(amount));

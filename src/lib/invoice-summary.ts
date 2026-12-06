@@ -1,7 +1,7 @@
 import { BRAND } from "@/lib/brand";
 import { currencyForCountry, type Currency } from "@/lib/currency";
 import {
-  daysBetween, dueText, money, niceDate, paidSoFar, round2, shownStatus, todayISO, totals,
+  daysBetween, dueText, isOpenStatus, money, niceDate, paidSoFar, round2, shownStatus, todayISO, totals,
   type ClientRow, type InvoiceRow, type ShownStatus,
 } from "@/lib/invoices";
 
@@ -57,7 +57,7 @@ export function summarize(invoices: InvoiceRow[], currency: Currency, today = to
   const owedBy = new Map<string, number>();
   for (const inv of mine) {
     const st = shownStatus(inv, today);
-    if (st !== "sent" && st !== "overdue") continue;
+    if (!isOpenStatus(st)) continue;
     const k = monthKey(inv.issue_date);
     owedBy.set(k, round2((owedBy.get(k) ?? 0) + Math.max(0, totals(inv).total - paidSoFar(inv))));
   }
@@ -76,7 +76,7 @@ export function summarize(invoices: InvoiceRow[], currency: Currency, today = to
   const owingBy = new Map<string, Summary["owing"][number]>();
   for (const inv of mine) {
     const s = shownStatus(inv, today);
-    if (s !== "sent" && s !== "overdue") continue;
+    if (!isOpenStatus(s)) continue;
     const left = Math.max(0, round2(totals(inv).total - paidSoFar(inv)));
     if (!left) continue;
     waiting += left; waitingCount++;
@@ -146,10 +146,10 @@ export function listRows(invoices: InvoiceRow[], today = todayISO(), base?: stri
     return {
       id: inv.id, number: inv.number, client: inv.client?.name ?? "",
       what: lines.length ? `${lines[0].title}${lines.length > 1 ? ` · ${lines.length} things` : ""}` : "Nothing added yet",
-      amount: money(inv.currency, total), due: dueText(inv, today), status, href: invoiceHref(inv, base),
+      amount: money(inv.currency, total), due: isOpenStatus(status) && paidSoFar(inv) > 0 ? `${dueText(inv, today)} · ${money(inv.currency, Math.max(0, round2(total - paidSoFar(inv))))} left` : dueText(inv, today), status, href: invoiceHref(inv, base),
       url: inv.status === "draft" ? null : base?.startsWith("/demo") ? `${BRAND.siteUrl}/demo/i?id=${inv.id}` : `${BRAND.siteUrl}/i/${inv.slug}`,
       saysPaid: Boolean(inv.client_says_paid_at) && inv.status === "sent",
-      left: status === "sent" || status === "overdue" ? Math.max(0, round2(total - paidSoFar(inv))) : 0,
+      left: isOpenStatus(status) ? Math.max(0, round2(total - paidSoFar(inv))) : 0,
       paid: status === "cancelled" ? 0 : paidSoFar(inv),
       currency: inv.currency,
     };
@@ -166,6 +166,7 @@ export function saysPaidRows(invoices: InvoiceRow[], base = "/dashboard/invoices
       amount: money(i.currency, totals(i).total), at: i.client_says_paid_at!,
       left: Math.max(0, round2(totals(i).total - paidSoFar(i))), currency: i.currency,
       href: invoiceHref(i, base),
+      claimAmount: i.client_paid_amount ? Number(i.client_paid_amount) : null, claimRef: i.client_paid_ref ?? "",
     }));
 }
 
@@ -204,7 +205,7 @@ export function clientStats(clients: ClientRow[], invoices: InvoiceRow[], curren
     for (const inv of theirs) {
       paid.set(inv.currency, round2((paid.get(inv.currency) ?? 0) + paidSoFar(inv)));
       const s = shownStatus(inv, today);
-      if (s === "sent" || s === "overdue") owes.set(inv.currency, round2((owes.get(inv.currency) ?? 0) + Math.max(0, totals(inv).total - paidSoFar(inv))));
+      if (isOpenStatus(s)) owes.set(inv.currency, round2((owes.get(inv.currency) ?? 0) + Math.max(0, totals(inv).total - paidSoFar(inv))));
       if (s === "overdue") { late = true; lateCount++; }
       else if (inv.status === "paid" && inv.due_date && inv.paid_at && inv.paid_at.slice(0, 10) > inv.due_date) lateCount++;
       if (inv.status === "paid" && inv.sent_at && inv.paid_at) gaps.push(Math.max(0, daysBetween(inv.sent_at.slice(0, 10), inv.paid_at.slice(0, 10))));
@@ -310,11 +311,20 @@ export function summarizePeriod(invoices: InvoiceRow[], currency: Currency, key:
   let owed = 0, owedCount = 0, overdue = 0, overdueCount = 0, oldestLate = 0;
   for (const inv of sent) {
     const st = shownStatus(inv, today);
-    if (st !== "sent" && st !== "overdue") continue;
+    if (!isOpenStatus(st)) continue;
     const left = Math.max(0, round2(totals(inv).total - paidSoFar(inv)));
     if (!left) continue;
     owed += left; owedCount++;
     if (st === "overdue") { overdue += left; overdueCount++; oldestLate = Math.max(oldestLate, daysBetween(inv.due_date!, today)); }
+  }
+  // late invoices count and show in every period: money you are owed doesn't go away because the month changed
+  const inSent = new Set(sent.map((i) => i.id));
+  for (const inv of mine) {
+    if (inv.status === "draft" || inSent.has(inv.id) || shownStatus(inv, today) !== "overdue") continue;
+    const left = Math.max(0, round2(totals(inv).total - paidSoFar(inv)));
+    if (!left) continue;
+    owed += left; owedCount++; overdue += left; overdueCount++;
+    oldestLate = Math.max(oldestLate, daysBetween(inv.due_date!, today));
   }
   const hasPrev = p.prevFrom !== null;
   const prevSent = hasPrev ? sentIn(p.prevFrom, p.prevTo) : [];
@@ -322,7 +332,7 @@ export function summarizePeriod(invoices: InvoiceRow[], currency: Currency, key:
   const owedBy = new Map<string, number>();
   for (const inv of mine) {
     const st = shownStatus(inv, today);
-    if (st !== "sent" && st !== "overdue") continue;
+    if (!isOpenStatus(st)) continue;
     const k = monthKey(inv.issue_date);
     owedBy.set(k, round2((owedBy.get(k) ?? 0) + Math.max(0, totals(inv).total - paidSoFar(inv))));
   }
@@ -339,8 +349,20 @@ export function summarizePeriod(invoices: InvoiceRow[], currency: Currency, key:
   };
 }
 
-/** Invoices made in the period (by their date), for the list. */
+/**
+ * Invoices made in the period (by their date), for the list, plus every late one from other periods:
+ * an unpaid invoice from October still shows in December, so nothing owed is hidden by the month picker.
+ */
 export function inPeriod(invoices: InvoiceRow[], key: PeriodKey, today = todayISO()): InvoiceRow[] {
   const p = periodFor(key, today);
-  return invoices.filter((i) => inside(i.issue_date, p.from, p.to));
+  return invoices.filter((i) => inside(i.issue_date, p.from, p.to) || isLateOutside(i, today));
+}
+
+const isLateOutside = (i: InvoiceRow, today: string) =>
+  shownStatus(i, today) === "overdue" && Math.max(0, round2(totals(i).total - paidSoFar(i))) > 0;
+
+/** How many late invoices the list shows that were made outside the chosen period (for the note under the period bar). */
+export function lateFromOtherPeriods(invoices: InvoiceRow[], key: PeriodKey, today = todayISO()): number {
+  const p = periodFor(key, today);
+  return invoices.filter((i) => !inside(i.issue_date, p.from, p.to) && isLateOutside(i, today)).length;
 }

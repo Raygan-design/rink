@@ -13,7 +13,9 @@ import { compactNumber } from "@/lib/utils";
 
 export type InvoiceStatus = "draft" | "sent" | "paid" | "cancelled";
 /** What the owner sees: a sent invoice past its due date shows as overdue. */
-export type ShownStatus = InvoiceStatus | "overdue";
+export type ShownStatus = InvoiceStatus | "overdue" | "part";
+/** Sent and not fully paid yet: waiting (sent), late (overdue) or part paid. */
+export const isOpenStatus = (s: ShownStatus) => s === "sent" || s === "overdue" || s === "part";
 
 export type PayKind = "mobile_money" | "bank" | "link" | "cash" | "other";
 /** One way to pay the owner. Saved once, switched on per invoice. */
@@ -133,6 +135,13 @@ export interface InvoiceRow {
   paid_at: string | null;
   cancelled_at: string | null;
   client_says_paid_at: string | null;
+  /** what the client typed when they tapped "I have paid this" (migration 0028): both are optional */
+  client_paid_amount?: number | null;
+  client_paid_ref?: string;
+  /** email the client automatically before and after the due date (migration 0028) */
+  auto_remind?: boolean;
+  /** the automatic reminders already sent or skipped: [{ k: "before3", at: "2026-12-01T08:00:00Z", skipped?: true }] */
+  reminder_log?: ReminderLogEntry[];
   created_at: string;
   /** this invoice's own look (migration 0025); missing on an older database = use the page's look */
   look?: unknown;
@@ -141,6 +150,8 @@ export interface InvoiceRow {
 }
 
 /** What the database select for an invoice list should ask for. */
+export interface ReminderLogEntry { k: string; at: string; skipped?: boolean }
+
 export const INVOICE_SELECT = "*, client:invoice_clients(id,name,email,phone), payments:invoice_payments(*)";
 
 export const DEFAULT_LOOK: InvoiceLook = {
@@ -185,7 +196,7 @@ export const DUE_CHOICES: { days: number; label: string }[] = [
 ];
 
 export const STATUS_LABEL: Record<ShownStatus, string> = {
-  draft: "Draft", sent: "Sent", paid: "Paid", overdue: "Overdue", cancelled: "Cancelled",
+  draft: "Draft", sent: "Sent", part: "Part paid", paid: "Paid", overdue: "Overdue", cancelled: "Cancelled",
 };
 
 // ───────────────────────── money
@@ -247,9 +258,23 @@ export function niceDate(iso: string | null | undefined, withYear = true) {
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}) });
 }
 
-export function shownStatus(inv: Pick<InvoiceRow, "status" | "due_date">, today = todayISO()): ShownStatus {
-  if (inv.status === "sent" && inv.due_date && inv.due_date < today) return "overdue";
-  return inv.status;
+/**
+ * What the owner sees. A sent invoice past its due date is overdue (even if part of it was paid: the late part is
+ * what needs chasing). Otherwise a sent invoice with some money recorded, but not all, is "part paid".
+ * Pass `payments` and `items` for part paid to show; without them a sent invoice just stays "sent".
+ */
+export function shownStatus(
+  inv: Pick<InvoiceRow, "status" | "due_date"> & Partial<Pick<InvoiceRow, "payments" | "items" | "discount" | "discount_percent" | "tax_percent" | "deposit_percent">>,
+  today = todayISO(),
+): ShownStatus {
+  if (inv.status !== "sent") return inv.status;
+  if (inv.due_date && inv.due_date < today) return "overdue";
+  if (inv.payments?.length && inv.items) {
+    const paid = paidSoFar(inv);
+    const total = totals({ items: inv.items, discount: inv.discount ?? 0, discount_percent: inv.discount_percent, tax_percent: inv.tax_percent ?? 0, deposit_percent: inv.deposit_percent ?? 0 }).total;
+    if (paid > 0 && paid < total) return "part";
+  }
+  return "sent";
 }
 
 /** "Due in 6 days", "4 days late", "Paid 12 Nov", "Not sent yet". */
@@ -564,3 +589,11 @@ export function whatsappDigits(phone: string, currency?: string): string {
 /** "Due 20 Dec" in the middle of a sentence: "due 20 Dec" (the month keeps its capital). */
 export const midSentence = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
+
+/** What a client may type when they say they have paid: an amount and a reference, both optional and kept short. */
+export function cleanClaim(amount: unknown, ref: unknown): { amount: number | null; ref: string } {
+  const n = Number(String(amount ?? "").replace(/,/g, ""));
+  const a = Number.isFinite(n) && n > 0 && n <= INVOICE_LIMITS.total ? round2(n) : null;
+  const r = String(ref ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+  return { amount: a, ref: r };
+}
