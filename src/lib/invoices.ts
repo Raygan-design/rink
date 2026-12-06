@@ -371,6 +371,8 @@ export function overTotalLimit(items: Pick<InvoiceItem, "qty" | "price">[]) {
  * "1.2.3" becomes "1.23", "12abc" becomes "12", "-5" becomes "5", ".5" becomes "0.5".
  */
 export function cleanNumberText(v: string, decimals = 2): string {
+  // amounts written the French way, with dots or spaces for thousands and a comma for cents: "1.500,50", "1 500,50"
+  if (/^\s*\d{1,3}([.\s\u00a0]\d{3})*,\d{1,2}\s*$/.test(v)) v = v.replace(/[.\s\u00a0]/g, "").replace(",", ".");
   let out = "";
   let dot = false;
   let after = 0;
@@ -546,3 +548,19 @@ export const payFor = (inv: Pick<InvoiceRow, "pay_ids">, all: PayMethod[]) => al
 /** True when the error means migration 0006 hasn't been run yet. */
 export const missingTables = (message?: string | null) =>
   Boolean(message && /invoice|relation .* does not exist|schema cache|billing/i.test(message) && /does not exist|schema cache|could not find/i.test(message));
+
+/**
+ * The number for a wa.me link: digits with the country code. A local number ("024 123 4567", "0803 123 4567")
+ * gets the code of the invoice's country, from its currency. "" when it can't be a phone number.
+ */
+export function whatsappDigits(phone: string, currency?: string): string {
+  let d = (phone ?? "").replace(/\D/g, "");
+  const code = ({ GHS: "233", NGN: "234", KES: "254" } as Record<string, string>)[currency ?? ""];
+  if (d.startsWith("00")) d = d.slice(2);
+  else if (d.startsWith("0") && code) d = code + d.slice(1);
+  return d.length >= 11 && d.length <= 15 ? d : "";
+}
+
+/** "Due 20 Dec" in the middle of a sentence: "due 20 Dec" (the month keeps its capital). */
+export const midSentence = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+

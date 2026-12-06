@@ -112,7 +112,7 @@ export function InvoicePaper({
                 : <p className="mt-0.5 text-sm font-semibold text-muted">{editing ? "Pick who it is for" : "—"}</p>}
             </div>
             <div className="text-right">
-              <p className="text-[11px] text-muted">Sent {niceDate(inv.issue_date)}</p>
+              <p className="text-[11px] text-muted">{inv.status === "draft" ? "Date" : "Sent"} {niceDate(inv.issue_date)}</p>
               {inv.due_date && <p className="text-xs font-semibold">Due {niceDate(inv.due_date)}</p>}
             </div>
           </div>

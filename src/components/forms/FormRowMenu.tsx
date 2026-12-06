@@ -8,6 +8,8 @@ import { FloatingMenu } from "@/components/FloatingMenu";
 import { ShareModal } from "@/components/editor/extras";
 import type { FormStatus } from "@/lib/forms";
 import { cx } from "@/lib/utils";
+import { copyOrThrow } from "@/lib/copy";
+import { useModal } from "@/components/useModal";
 
 const item = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[9px] text-left text-[13px] font-medium hover:bg-app";
 const sheetItem = "flex min-h-[52px] w-full items-center gap-3.5 px-1.5 text-left text-[15px] font-medium";
@@ -22,7 +24,7 @@ export function FormRowMenu({ id, title, url, status, demo, className }: { id: s
   const [phone, setPhone] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const close = () => setOpen(false);
-  const copy = async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => { setCopied(false); close(); }, 900); } catch { close(); } };
+  const copy = async () => { try { await copyOrThrow(url); setCopied(true); setTimeout(() => { setCopied(false); close(); }, 900); } catch { close(); } };
   const flip = async () => { setBusy(true); await setFormStatus(id, status === "open" ? "closed" : "open"); setBusy(false); close(); location.reload(); };
   const closing = status === "open";
   const toggle = (e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); setPhone(window.matchMedia("(max-width: 767px)").matches); setOpen((v) => !v); };
@@ -59,9 +61,11 @@ export function FormRowMenu({ id, title, url, status, demo, className }: { id: s
 function PhoneSheet({ title, url, onClose, children }: { title: string; url: string; onClose: () => void; children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  const box = useRef<HTMLDivElement>(null);
+  useModal(mounted, box, onClose);
   if (!mounted) return null;
   return createPortal(
-    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={title}>
+    <div ref={box} className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={title}>
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink/40" />
       <div className="absolute inset-x-0 bottom-0 flex flex-col gap-0.5 rounded-t-3xl bg-surface px-4 pb-6 pt-2">
         <div className="flex justify-center pb-2"><span className="h-1 w-10 rounded-full bg-[#D5D7DA]" /></div>
@@ -80,14 +84,11 @@ function PhoneSheet({ title, url, onClose, children }: { title: string; url: str
 export function DeleteFormDialog({ id, title, demo, onClose }: { id: string; title: string; demo?: boolean; onClose: () => void }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [onClose]);
+  const box = useRef<HTMLDivElement>(null);
+  useModal(mounted, box, onClose);
   if (!mounted) return null;
   return createPortal(
-    <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={`Delete ${title}`}>
+    <div ref={box} className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={`Delete ${title}`}>
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink/35" />
       <form action={demo ? undefined : deleteForm.bind(null, id)} onSubmit={(e) => { if (demo) { e.preventDefault(); onClose(); } }}
         className="relative flex w-full max-w-[480px] flex-col gap-[18px] rounded-3xl bg-surface p-7 shadow-[0_16px_40px_rgba(0,0,0,0.14)]">

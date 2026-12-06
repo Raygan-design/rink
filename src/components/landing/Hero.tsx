@@ -46,7 +46,8 @@ export function Hero({ sample }: { sample: { page: PageRow; blocks: BlockRow[]; 
         <h1 className="font-display text-[42px] font-bold leading-[44px] tracking-[-0.02em] md:text-[58px] md:leading-[60px] xl:text-[72px] xl:leading-[74px]">
           {LINES.map(([line, accent]) => (
             <span key={line} className={cx("block", accent && "text-accent")}>
-              {line.split(" ").map((word) => <span key={word + w} className="rk-word mr-[0.24em]" style={{ ["--i" as string]: w++ }}>{word}</span>)}
+              {/* each word animates on its own; the hidden space keeps the words apart for screen readers, search and copy */}
+              {line.split(" ").map((word) => <span key={word + w}><span className="rk-word mr-[0.24em]" style={{ ["--i" as string]: w++ }}>{word}</span><span className="sr-only"> </span></span>)}
             </span>
           ))}
         </h1>

@@ -8,6 +8,7 @@ import { login, requestPhoneReset, requestReset, resendConfirmation, signInWithG
 import { Button } from "@/components/ui";
 import { GoogleIcon } from "@/components/GoogleIcon";
 import { maskEmail, maskPhone } from "@/lib/mask";
+import { copyOrThrow } from "@/lib/copy";
 
 // 48px tall, and 16px text on a phone so iPhones don't zoom in when you tap a box
 const input = "h-12 w-full rounded-xl border border-line bg-surface px-3.5 text-base placeholder:text-muted/70 focus:border-ink sm:text-sm";
@@ -18,12 +19,15 @@ function Notice({ state }: { state: FormState }) {
   return null;
 }
 
+// The boxes keep what was typed in their own state: React clears a form after its action runs,
+// and someone who gets "that password isn't right" shouldn't have to type their email again.
 function EmailField({ defaultValue }: { defaultValue?: string }) {
+  const [value, setValue] = useState(defaultValue ?? "");
   return (
     <label className="block">
       <span className="mb-1.5 block text-[13px] font-semibold">Email</span>
       <span className="relative block">
-        <input name="email" type="email" required autoComplete="email" placeholder="you@email.com" defaultValue={defaultValue} className={input} />
+        <input name="email" type="email" required autoComplete="email" placeholder="you@email.com" value={value} onChange={(e) => setValue(e.target.value)} className={input} />
       </span>
     </label>
   );
@@ -31,12 +35,14 @@ function EmailField({ defaultValue }: { defaultValue?: string }) {
 
 function PasswordField({ label = "Password", name = "password", autoComplete = "current-password", extra }: { label?: string; name?: string; autoComplete?: string; extra?: React.ReactNode }) {
   const [show, setShow] = useState(false);
+  const [value, setValue] = useState("");
   return (
     <label className="block">
       <span className="mb-1.5 flex items-center text-[13px] font-semibold">{label}<span className="ml-auto">{extra}</span></span>
       <span className="relative block">
         <input
-          name={name} type={show ? "text" : "password"} required minLength={8} autoComplete={autoComplete}
+          name={name} type={show ? "text" : "password"} required minLength={8} autoComplete={autoComplete} value={value} onChange={(e) => { setValue(e.target.value); e.currentTarget.setCustomValidity(""); }}
+          onInvalid={(e) => e.currentTarget.setCustomValidity(e.currentTarget.value ? "Use at least 8 characters." : "Type your password.")}
           placeholder="At least 8 characters" className={`${input} pr-12`}
         />
         <button type="button" aria-label={show ? "Hide password" : "Show password"} onClick={() => setShow(!show)}
@@ -59,7 +65,7 @@ export function GoogleButton({ claim }: { claim?: string }) {
     <div className="rounded-xl border border-line bg-surface p-3.5 text-[13px]">
       <p className="font-semibold">Google sign-in needs your phone&apos;s browser</p>
       <p className="mt-1 text-muted">This app&apos;s browser blocks it. Use your email below, or copy this page&apos;s link and open it in Chrome or Safari.</p>
-      <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(location.href); setCopied(true); } catch { /* blocked */ } }}
+      <button type="button" onClick={async () => { try { await copyOrThrow(location.href); setCopied(true); } catch { /* blocked */ } }}
         className="mt-2.5 inline-flex min-h-10 items-center gap-2 rounded-lg bg-subtle px-3 text-[13px] font-semibold">
         <Link2 size={14} /> {copied ? "Link copied" : "Copy link"}
       </button>

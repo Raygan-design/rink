@@ -4,6 +4,7 @@ import { BRAND } from "@/lib/brand";
 import { SITE_DESCRIPTION, SITE_TITLE } from "@/lib/seo";
 import { Feedback } from "@/components/Feedback";
 import { CookieNotice } from "@/components/CookieNotice";
+import { ScrollHints } from "@/components/ScrollHints";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <Feedback />
         <CookieNotice />
+        <ScrollHints />
         {/* iPhones only show pressed styles when the page listens for touches */}
         <script dangerouslySetInnerHTML={{ __html: "document.addEventListener('touchstart',function(){},{passive:true})" }} />
       </body>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Bell, Check, Clock, ClipboardList, Eye, Flag, TrendingUp, TriangleAlert, Zap } from "lucide-react";
 import { markNotificationsRead } from "@/app/dashboard/notifications-actions";
@@ -58,6 +58,12 @@ export function NotificationBell({ notes, newCount }: { notes: ShownNote[]; newC
   const fresh = shown.filter((n) => n.isNew);
   const older = shown.filter((n) => !n.isNew);
   const close = () => { setOpen(false); setAll(false); };
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); setAll(false); } };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [open]);
   const label = "bg-app px-4 py-[7px] text-xs font-bold text-muted";
 
   return (

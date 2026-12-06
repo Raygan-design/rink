@@ -9,7 +9,7 @@ import { FloatingMenu } from "@/components/FloatingMenu";
 import { checkEnding, createShortLink, deleteLink, renameLink, toggleLink, updateLink } from "@/app/dashboard/actions";
 import { BottomSheet } from "@/components/BottomSheet";
 import { ShareModal } from "@/components/editor/extras";
-import { copyText } from "@/lib/copy";
+import { copyText, copyOrThrow } from "@/lib/copy";
 import { cx, fmtNumber } from "@/lib/utils";
 
 /**
@@ -98,7 +98,7 @@ function EditLinkDialog({ l, demo, onClose }: { l: LinkItem; demo?: boolean; onC
   if (phone) return createPortal(<BottomSheet title="Edit link" sub={l.title} half={520} onClose={onClose}><div className="px-5 pb-6 pt-1">{form}</div></BottomSheet>, document.body);
   return createPortal(
     <div className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4" onMouseDown={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Edit link" onMouseDown={(e) => e.stopPropagation()} className="w-full max-w-md rounded-[20px] bg-surface p-6">
+      <div role="dialog" aria-modal="true" aria-label="Edit link" onMouseDown={(e) => e.stopPropagation()} className="max-h-[calc(100dvh-32px)] w-full max-w-md overflow-y-auto overscroll-contain rounded-[20px] bg-surface p-6">
         <div className="mb-4 flex items-center"><h2 className="font-display text-lg font-bold">Edit link</h2><button type="button" onClick={onClose} aria-label="Close" className="ml-auto rounded-lg px-2 py-1 text-xl leading-none text-muted hover:text-ink">×</button></div>
         {form}
       </div>
@@ -110,6 +110,7 @@ function EditLinkDialog({ l, demo, onClose }: { l: LinkItem; demo?: boolean; onC
 /** The shorten box: a long link, an optional ending of your own, and the Shorten button. */
 export function CreateLinkForm({ host, demo, sheet, formId }: { host: string; protection?: boolean; demo?: boolean; /** inside the phone sheet: no card, stacked, the button is in the sheet's footer (formId) */ sheet?: boolean; formId?: string }) {
   const [ending, setEnding] = useState("");
+  const [demoNote, setDemoNote] = useState(false);
   // phone sheet: is the ending free? (endings are shared by everyone, so the server checks)
   const [endState, setEndState] = useState<EndState>("idle");
   const slugInput = useRef<HTMLInputElement>(null);
@@ -126,10 +127,9 @@ export function CreateLinkForm({ host, demo, sheet, formId }: { host: string; pr
   useEffect(() => { slugInput.current?.setCustomValidity(endState === "taken" ? "That ending is taken. Try another." : ""); }, [endState]);
   return (
     <form id={formId} action={demo ? undefined : createShortLink}
-      onSubmit={sheet ? async (e) => {
-        if (demo) { e.preventDefault(); return; }
+      onSubmit={demo ? (e) => { e.preventDefault(); setDemoNote(true); } : sheet ? async (e) => {
         // copy the new link when you chose the ending (otherwise Rink picks one, and it is on the list after)
-        if (ending.trim()) { try { await navigator.clipboard.writeText(`https://${host}/l/${ending.trim()}`); } catch { /* blocked */ } }
+        if (ending.trim()) { try { await copyOrThrow(`https://${host}/l/${ending.trim()}`); } catch { /* blocked */ } }
       } : undefined}
       className={cx("flex flex-col gap-3", !sheet && "rounded-[20px] border border-line bg-surface p-5")}>
       {/* the long link and the Shorten button (on a phone the button is in the sheet's footer) */}
@@ -139,10 +139,11 @@ export function CreateLinkForm({ host, demo, sheet, formId }: { host: string; pr
           <input name="destination" required placeholder="Paste a long link to shorten it" aria-label="Long link"
             className={cx("min-w-0 flex-1 bg-transparent text-sm outline-none", sheet && "min-h-[22px] text-base", placeholder)} />
         </label>
-        <button type={demo ? "button" : "submit"} className={cx(sheet ? "hidden" : "inline-flex", "h-12 items-center justify-center gap-1.5 rounded-xl bg-accent px-5 text-sm font-semibold text-white hover:brightness-95")}>
+        <button type="submit" className={cx(sheet ? "hidden" : "inline-flex", "h-12 items-center justify-center gap-1.5 rounded-xl bg-accent px-5 text-sm font-semibold text-white hover:brightness-95")}>
           <Plus size={16} strokeWidth={2.4} /> Shorten
         </button>
       </div>
+      {demoNote && <p role="status" className="text-xs font-medium text-muted">This is a demo, so the link isn’t saved.</p>}
       {/* two optional extras: a name you will recognise, and an ending of your own */}
       <div className={cx("grid gap-2.5", !sheet && "md:grid-cols-2")}>
         <label className="block">
@@ -156,7 +157,7 @@ export function CreateLinkForm({ host, demo, sheet, formId }: { host: string; pr
           <span className="mb-1 block text-xs font-semibold">Custom ending <span className="font-normal text-muted">(optional)</span></span>
           <span className={cx("flex items-center gap-0.5 rounded-xl border border-line bg-app px-3.5 text-sm focus-within:border-ink", sheet ? "min-h-12" : "h-11")}>
             <span className="shrink-0 text-muted">{host}/l/</span>
-            <input ref={slugInput} name="slug" placeholder="december-show" pattern="[A-Za-z0-9_-]{1,40}" aria-label="Custom ending (optional)" autoComplete="off" autoCapitalize="none"
+            <input ref={slugInput} name="slug" placeholder="december-show" pattern="[A-Za-z0-9_\-]{1,40}" aria-label="Custom ending (optional)" autoComplete="off" autoCapitalize="none"
               value={sheet ? ending : undefined} onChange={sheet ? (e) => setEnding(e.target.value) : undefined}
               className={cx("min-w-0 flex-1 bg-transparent outline-none", sheet && "text-base", placeholder)} />
           </span>
@@ -255,7 +256,7 @@ function MoreMenu({ l, base, demo, onQr, onDelete }: { l: LinkItem; base: string
             <form action={demo ? undefined : renameLink} className="space-y-2 p-1.5">
               <input type="hidden" name="id" value={l.id} />
               <input name="title" defaultValue={l.title} autoFocus maxLength={80} aria-label="Name" className="w-full rounded-[9px] border border-line px-2.5 py-2 text-[13px]" />
-              <button type={demo ? "button" : "submit"} className="w-full rounded-[9px] bg-ink py-2 text-xs font-semibold text-white">Save name</button>
+              <button type={demo ? "button" : "submit"} onClick={demo ? () => { setRenaming(false); setOpen(false); } : undefined} className="w-full rounded-[9px] bg-ink py-2 text-xs font-semibold text-white">Save name</button>
             </form>
           ) : (<>
             <button type="button" className={item} onClick={async () => { await copyText(l.short); setOpen(false); }}><Copy size={15} className="text-muted" /> Copy link</button>

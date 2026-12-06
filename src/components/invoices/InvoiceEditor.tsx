@@ -18,12 +18,14 @@ import { FONTS } from "@/lib/font-stacks";
 import {
   addDays, daysBetween, lookOf, DUE_CHOICES, dueText, LOOK_COLOURS, LOOK_FONTS, money, newId, niceDate, COLUMN_LIMITS, INVOICE_LIMITS, LABEL_MAX, LABELS, LAYOUTS, overTotalLimit, showsColumn, PAY_KINDS, payFor, round2, shownStatus, TEMPLATES, totals,
   type Billing, type InvoiceItem, type InvoiceLook, type InvoiceRow, type InvoiceStatus, type PayKind, type PayMethod,
+  word,
 } from "@/lib/invoices";
 import { cx } from "@/lib/utils";
 import { ClientDot } from "@/components/invoices/ClientDot";
 import { DeleteInvoice } from "@/components/invoices/DeleteInvoice";
 import { useHistory, useUndoKeys } from "@/components/editor/useHistory";
 import { Dialog } from "@/components/Dialog";
+import { FloatingMenu } from "@/components/FloatingMenu";
 
 export interface ClientLite { id: string; name: string; email: string; phone: string; invoices: number }
 
@@ -114,6 +116,7 @@ export function InvoiceEditor({
   const tagline = look.tagline ?? billing.tagline;
   const [saveOpen, setSaveOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const moreBtn = useRef<HTMLButtonElement>(null);
   const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -299,7 +302,7 @@ export function InvoiceEditor({
             due: invStatus === "paid" || invStatus === "cancelled" || !inv.due_date
               ? dueText({ status: invStatus === "draft" ? "sent" : invStatus, due_date: inv.due_date, paid_at: initial.paid_at, cancelled_at: initial.cancelled_at })
               : `due ${new Date(`${inv.due_date}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`,
-            status: invStatus, ownerName: owner.name, client, warnings,
+            status: invStatus, ownerName: owner.name, client, warnings, docWord: word(look, "doc"), currency: inv.currency,
           }} />
   );
 
@@ -312,7 +315,10 @@ export function InvoiceEditor({
             {step === 4 && <LookStep look={look} setLook={(l, ms) => {
               patchBilling({ look: l }, ms);
               // without a Quantity column every line is "one", so the amounts on the page add up to what they see
-              if (!showsColumn(l, "qty") && invRef.current.items.some((i) => i.qty !== 1)) patch({ items: invRef.current.items.map((i) => ({ ...i, qty: 1 })) }, 0);
+              if (!showsColumn(l, "qty") && invRef.current.items.some((i) => i.qty !== 1)) {
+                patch({ items: invRef.current.items.map((i) => ({ ...i, qty: 1 })) }, 0);
+                say("Every line is now 1, so the total changed. Undo brings the quantities back.");
+              }
             }} tagline={tagline} setTagline={(v) => patchBilling({ look: { ...billRef.current.look, tagline: v } }, 700)} avatar={owner.avatar} demo={demo} track={track} />}
     </>
   );
@@ -339,21 +345,16 @@ export function InvoiceEditor({
             </p>
           </div>
           <div className="relative shrink-0">
-            <button type="button" aria-label="More" aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)} className="grid h-11 w-11 place-items-center rounded-xl border border-line bg-surface text-ink"><MoreHorizontal size={20} /></button>
-            {moreOpen && (
-              <>
-                <button type="button" aria-label="Close menu" className="fixed inset-0 z-10 cursor-default" onClick={() => setMoreOpen(false)} />
-                <div role="menu" className="absolute right-0 top-[calc(100%+4px)] z-20 flex min-w-[190px] flex-col rounded-[14px] border border-line bg-surface p-1.5 shadow-[0_8px_20px_-4px_rgba(24,29,39,0.16)]">
-                  <button role="menuitem" type="button" className="rounded-lg px-3 py-3 text-left text-sm font-medium hover:bg-subtle" onClick={() => { setMoreOpen(false); setSaveOpen(true); }}>Save as template</button>
-                  {invStatus === "draft" && <button role="menuitem" type="button" className="rounded-lg px-3 py-3 text-left text-sm font-medium text-danger hover:bg-subtle" onClick={() => { setMoreOpen(false); setDeleting(true); }}>Delete draft</button>}
-                </div>
-              </>
-            )}
+            <button ref={moreBtn} type="button" aria-label="More" aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)} className="grid h-11 w-11 place-items-center rounded-xl border border-line bg-surface text-ink"><MoreHorizontal size={20} /></button>
+            <FloatingMenu anchorRef={moreBtn} open={moreOpen} onClose={() => setMoreOpen(false)} width={200}>
+              <button role="menuitem" type="button" className="w-full rounded-lg px-3 py-3 text-left text-sm font-medium hover:bg-subtle" onClick={() => { setMoreOpen(false); setSaveOpen(true); }}>Save as template</button>
+              {invStatus === "draft" && <button role="menuitem" type="button" className="w-full rounded-lg px-3 py-3 text-left text-sm font-medium text-danger hover:bg-subtle" onClick={() => { setMoreOpen(false); setDeleting(true); }}>Delete draft</button>}
+            </FloatingMenu>
           </div>
           {deleting && <DeleteInvoice open onClose={() => setDeleting(false)} id={initial.id} number={inv.number} demo={demo} />}
-          <button type="button" onClick={() => setShowPaper((v) => !v)} aria-pressed={showPaper}
-            className={cx("inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-sm font-semibold", showPaper ? "border-ink bg-ink text-white" : "border-line bg-surface")}>
-            {showPaper ? <><Pencil size={15} /> Edit</> : <><Eye size={16} /> Preview</>}
+          <button type="button" onClick={() => setShowPaper((v) => !v)} aria-pressed={showPaper} aria-label={showPaper ? "Back to editing" : "Preview the invoice"}
+            className={cx("inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-sm font-semibold max-[379px]:w-11 max-[379px]:px-0", showPaper ? "border-ink bg-ink text-white" : "border-line bg-surface")}>
+            {showPaper ? <><Pencil size={15} /> <span className="max-[379px]:sr-only">Edit</span></> : <><Eye size={16} /> <span className="max-[379px]:sr-only">Preview</span></>}
           </button>
           <button type="button" onClick={() => setSending(true)} aria-label="Send" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent text-white"><Send size={17} /></button>
         </header>
@@ -730,7 +731,7 @@ function WhatStep({ inv, look, patch, total, deposit }: { inv: Edit; look: Invoi
               {!byPercent && <span className="mr-1 text-muted">{sym}</span>}
               {byPercent
                 ? <NumField key="pct" autoFocus value={inv.discount_percent ?? 0} max={100} onValue={(n) => { if (n > 100) return false; patch({ discount_percent: n, discount: 0 }); }} ariaLabel="Discount percent" className="min-w-0 flex-1 bg-transparent outline-none" />
-                : <NumField key="amt" autoFocus value={inv.discount} max={subtotal} onValue={(n) => { if (n > subtotal) return false; patch({ discount: n, discount_percent: 0 }); }} ariaLabel="Discount" className="min-w-0 flex-1 bg-transparent outline-none" />}
+                : <NumField key="amt" autoFocus value={inv.discount} max={subtotal} tooBig="A discount can't be more than the subtotal." onValue={(n) => { if (n > subtotal) return false; patch({ discount: n, discount_percent: 0 }); }} ariaLabel="Discount" className="min-w-0 flex-1 bg-transparent outline-none" />}
               {byPercent && <span className="ml-1 text-muted">%</span>}
             </span>
           </div>}
@@ -1039,7 +1040,7 @@ function LookStep({ look, setLook, tagline, setTagline, avatar, demo, track }: {
         <div className="flex items-center gap-2.5"><span className="flex-1 text-[13px] font-semibold">Show a PAID stamp once it is paid</span><Toggle on={look.stamp} onChange={(v) => set({ stamp: v }, 0)} label="Show a paid stamp" /></div>
         <div className="flex items-center gap-2.5"><span className="flex-1 text-[13px] font-semibold">Let them download a PDF</span><Toggle on={look.pdf} onChange={(v) => set({ pdf: v }, 0)} label="Let them download a PDF" /></div>
       </div>
-      <p className="text-xs text-muted">This look is kept for every invoice you make.</p>
+      <p className="text-xs text-muted">This look is kept for this invoice. Save it as a template to use it again.</p>
     </>
   );
 }
@@ -1051,9 +1052,11 @@ function Avatar({ name, size = 34 }: { name: string; size?: number }) {
 /** A date that reads "18 Nov 2026" (Figma F3) and opens the calendar when tapped. */
 function DateBox({ value, min, onChange }: { value: string; min?: string; onChange: (v: string) => void }) {
   return (
-    <span className={cx(input, "relative flex items-center")}>
+    <span className={cx(input, "relative flex items-center focus-within:border-ink focus-within:ring-2 focus-within:ring-ink/15")}>
       <span className={value ? "" : "text-muted"}>{value ? niceDate(value) : "No date"}</span>
-      <input type="date" value={value} min={min} onChange={(e) => onChange(e.target.value)}
+      {/* typed dates count only when they are real: from the year 2000 to 2100, and not before \`min\` */}
+      <input type="date" value={value} min={min ?? "2000-01-01"} max="2100-12-31"
+        onChange={(e) => { const v = e.target.value; if (!v || (v >= (min ?? "2000-01-01") && v <= "2100-12-31")) onChange(v); }}
         onClick={(e) => { try { e.currentTarget.showPicker(); } catch { /* older browsers open it themselves */ } }}
         className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
     </span>

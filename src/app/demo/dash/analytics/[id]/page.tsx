@@ -7,10 +7,10 @@ export default async function DemoLinkData({ searchParams }: { searchParams: Pro
   const { empty } = await searchParams;
   const base = {
     id: "dec", title: "Flyer · December show", tile: null, short: "https://rinkbio.com/l/dec-show", slug: "dec-show",
-    line: "Goes to tickets.example.com/dec-show · Made 12 Nov", status: "Active" as const, range: 14, maxDays: 90,
+    line: "Goes to tickets.example.com/dec-show · Made 12 Nov", status: "Active" as const, range: 7, maxDays: 90,
   };
-  const vals = [11, 17, 8, 24, 30, 20, 14, 28, 36, 22, 12, 31, 42, 18];
-  const labels = ["10 Nov", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "Today"];
+  const vals = [8, 12, 6, 10, 9, 13, 5]; // adds up to the 63 clicks below; the last is today
+  const labels = ["16 Nov", "17", "18", "19", "20", "21", "Today"];
   const d: LinkData = empty ? {
     ...base, clicks: 0, change: null, today: 0, todayChange: null, topSource: null, topDevice: null,
     days: labels.map((label) => ({ label, visits: 0, taps: 0 })), where: [], how: [], devices: [], recent: [],
@@ -26,7 +26,7 @@ export default async function DemoLinkData({ searchParams }: { searchParams: Pro
       canExport: true, exportHref: "#", tz: "Africa/Accra",
       weekdays: [6, 8, 5, 12, 14, 11, 7], bestDay: { label: "Friday", n: 14, index: 4 },
       hours: [1, 0, 0, 0, 0, 1, 2, 3, 4, 5, 4, 5, 6, 5, 4, 4, 5, 7, 9, 11, 8, 6, 3, 1], bestHour: { label: "7 pm", n: 11, index: 19 },
-      cities: [], via: [{ label: "Link", n: 41, pct: 82 }, { label: "QR code", n: 22, pct: 18 }],
+      cities: [], via: [{ label: "Link", n: 41, pct: 65 }, { label: "QR code", n: 22, pct: 35 }],
       browsers: [{ label: "Safari", n: 30, pct: 48 }, { label: "Chrome", n: 23, pct: 37 }, { label: "Instagram app", n: 6, pct: 10 }, { label: "Other", n: 4, pct: 5 }],
       systems: [{ label: "iOS", n: 35, pct: 55 }, { label: "Android", n: 24, pct: 38 }, { label: "Windows", n: 3, pct: 5 }, { label: "macOS", n: 1, pct: 2 }],
     },

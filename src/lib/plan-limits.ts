@@ -7,7 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * and with src/lib/plans.ts, which is what the pricing page shows.
  * null means no limit.
  */
-export type PlanKey = "free" | "starter" | "pro" | "studio";
+export type PlanKey = "free" | "starter" | "pro";
 
 export interface Limits {
   smartRules: number | null;
@@ -24,21 +24,22 @@ export interface Limits {
 export const PLAN_LIMITS: Record<PlanKey, Limits> = {
   free: { smartRules: 1, historyDays: 7, allTime: false, linkProtection: false, csvExport: false },
   starter: { smartRules: 3, historyDays: 30, allTime: false, linkProtection: true, csvExport: true },
-  pro: { smartRules: null, historyDays: 400, allTime: false, linkProtection: true, csvExport: true },
-  studio: { smartRules: null, historyDays: 3650, allTime: true, linkProtection: true, csvExport: true },
+  pro: { smartRules: null, historyDays: 3650, allTime: true, linkProtection: true, csvExport: true },
 };
 
-export const PLAN_NAME: Record<PlanKey, string> = { free: "Free", starter: "Starter", pro: "Pro", studio: "Studio" };
+export const PLAN_NAME: Record<PlanKey, string> = { free: "Free", starter: "Starter", pro: "Pro" };
 
 /** The plan to suggest when someone hits a limit. */
-export const NEXT_PLAN: Record<PlanKey, PlanKey | null> = { free: "starter", starter: "pro", pro: "studio", studio: null };
+export const NEXT_PLAN: Record<PlanKey, PlanKey | null> = { free: "starter", starter: "pro", pro: null };
 
-export const isPlan = (v: unknown): v is PlanKey => v === "free" || v === "starter" || v === "pro" || v === "studio";
+export const isPlan = (v: unknown): v is PlanKey => v === "free" || v === "starter" || v === "pro";
+/** Three plans: Free, Starter and Pro. Anyone still saved as the old "studio" plan counts as Pro. */
+export const asPlan = (v: unknown): PlanKey => (v === "studio" ? "pro" : isPlan(v) ? v : "free");
 
 /** The signed-in user's plan. Falls back to Free if anything is missing. */
 export async function getPlan(supabase: SupabaseClient, userId: string): Promise<PlanKey> {
   const { data } = await supabase.from("accounts").select("plan").eq("user_id", userId).maybeSingle();
-  return isPlan(data?.plan) ? data.plan : "free";
+  return asPlan(data?.plan);
 }
 
 export const fmtLimit = (n: number | null) => (n === null ? "unlimited" : new Intl.NumberFormat("en-GH").format(n));

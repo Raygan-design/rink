@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
 import {
   applyRules, blockLabel, COUNTRIES, countryLabel, newRuleId, SOURCES,
@@ -10,6 +10,7 @@ import { SmartMessage } from "@/components/public/SmartMessage";
 import { FONTS } from "@/lib/font-stacks";
 import type { BlockRow, PageRow } from "@/lib/types";
 import { cx } from "@/lib/utils";
+import { useModal } from "@/components/useModal";
 
 const fmtWhen = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
@@ -125,11 +126,11 @@ export function SmartPanel({
       {rules.length > 0 && (
         <div className="rounded-2xl border border-line bg-app p-3.5">
           <p className="text-[12px] font-semibold">Test a rule</p>
-          <p className="mt-1 text-xs leading-relaxed text-muted">Use <b>Viewing as</b> above to preview any visitor. To try it for real, open your page with <b>?ref=tiktok</b> on the end, or share the matching link under <b>Links → Link tracking</b>. Country and “been here before” rules fire on their own.</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted">Use <b>Viewing as</b> above to preview any visitor. To try it for real, open your page with <b>?ref=tiktok</b> on the end. Country and “been here before” rules fire on their own.</p>
         </div>
       )}
 
-      <p className="text-xs leading-relaxed text-muted">We work out where visitors come from using the link they tapped, the app they opened it in, and where they clicked from. Some apps (like WhatsApp on iPhone) hide this, so for those share your tagged link under <b>Links → Link tracking</b>. We never store anyone’s IP address.</p>
+      <p className="text-xs leading-relaxed text-muted">We work out where visitors come from using the link they tapped, the app they opened it in, and where they clicked from. Some apps (like WhatsApp on iPhone) hide this, so for those share your page link with <b>?ref=whatsapp</b> on the end. We never store anyone’s IP address.</p>
 
       {editing && <RuleModal rule={editing} blocks={blocks} theme={theme} onClose={() => setEditing(null)} onSave={save} />}
     </div>
@@ -168,6 +169,8 @@ function RuleModal({ rule, blocks, theme, onClose, onSave }: { rule: SmartRule; 
   const [then, setThen] = useState<Action[]>(rule.then.length ? rule.then : [{ t: "greeting", v: "" }]);
   const [err, setErr] = useState("");
   const first = blocks[0]?.id ?? "";
+  const box = useRef<HTMLDivElement>(null);
+  useModal(true, box, onClose);
 
   const addCond = (t: Cond["t"]) => {
     const soon = new Date(Date.now() + 7 * 86_400_000).toISOString();
@@ -183,8 +186,8 @@ function RuleModal({ rule, blocks, theme, onClose, onSave }: { rule: SmartRule; 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/45 p-4 pt-[6vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-label="Smart page rule" className="w-full max-w-[640px] rounded-[24px] bg-surface p-6 shadow-2xl sm:p-7">
+    <div data-scroll-hint className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/45 p-4 pt-[6vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div ref={box} role="dialog" aria-modal="true" aria-label="Smart page rule" className="w-full max-w-[640px] rounded-[24px] bg-surface p-6 shadow-2xl sm:p-7">
         <div className="mb-4 flex items-center"><h2 className="flex-1 font-display text-xl font-bold">{rule.then.length ? "Edit rule" : "New rule"}</h2>
           <button type="button" aria-label="Close" onClick={onClose} className="rounded-lg p-1.5 hover:bg-app"><X size={20} /></button></div>
 

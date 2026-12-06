@@ -11,6 +11,7 @@ import { useFormDraft } from "@/components/forms/FormDraft";
 import { AutoText, Switch } from "@/components/forms/ui";
 import { slugify, slugProblem } from "@/lib/forms";
 import { cx } from "@/lib/utils";
+import { copyOrThrow } from "@/lib/copy";
 
 const card = "flex flex-col gap-4 rounded-[20px] border border-line bg-surface px-[22px] pb-[22px] pt-5";
 const label = "text-[13px] font-semibold leading-4";
@@ -51,7 +52,7 @@ export function FormShare({ siteUrl, ownerName, onPage, canQr = true, billing = 
   // the link changed (a new ending): an old code would point at the old link, so it goes away
   useEffect(() => { setQr(""); }, [url]);
 
-  const copy = async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1400); } catch { /* blocked */ } };
+  const copy = async () => { try { await copyOrThrow(url); setCopied(true); setTimeout(() => setCopied(false), 1400); } catch { /* blocked */ } };
   const open = draft.status === "open";
   const pill = "hit inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-app px-3 text-[13px] font-medium hover:bg-subtle";
   const text = encodeURIComponent(`${draft.title}: ${url}`);
@@ -134,6 +135,9 @@ export function FormShare({ siteUrl, ownerName, onPage, canQr = true, billing = 
             </span>
           </label>
         </div>
+        {draft.close_on && draft.close_on < new Date().toLocaleDateString("en-CA") && (
+          <p role="status" className="rounded-[10px] bg-[#FFFAEB] px-3 py-2.5 text-[13px] leading-[18px] text-[#B54708]">That date has passed, so nobody can send this form. Pick a later date, or clear it.</p>
+        )}
         <div className="flex items-center gap-3">
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold leading-[17px]">One answer for each person</span>

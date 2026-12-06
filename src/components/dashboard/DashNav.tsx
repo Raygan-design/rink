@@ -9,6 +9,7 @@ import { LogOutDialog } from "@/components/LogOutDialog";
 import { Logo } from "@/components/Logo";
 import { ShareModal } from "@/components/editor/extras";
 import { cx } from "@/lib/utils";
+import { copyOrThrow } from "@/lib/copy";
 
 /**
  * The places, as in the Figma sidebar (Forms sits after Invoices). Smart page lives inside Page; bio
@@ -105,7 +106,7 @@ function LiveCard({ pageUrl, display, name }: { pageUrl: string; display: string
       <a href={pageUrl} target="_blank" rel="noopener noreferrer" className="truncate text-[13px] font-semibold hover:underline">{display}</a>
       <div className="flex gap-1.5">
         <button type="button" className={cx(btn, "flex-1")}
-          onClick={async () => { try { await navigator.clipboard.writeText(pageUrl); setCopied(true); setTimeout(() => setCopied(false), 1400); } catch { /* blocked */ } }}>
+          onClick={async () => { try { await copyOrThrow(pageUrl); setCopied(true); setTimeout(() => setCopied(false), 1400); } catch { /* blocked */ } }}>
           {copied ? <Check size={15} className="text-ok-ink" /> : <Copy size={15} />} {copied ? "Copied" : "Copy"}
         </button>
         <button type="button" onClick={() => setQr(true)} className={cx(btn, "w-[45px]")} aria-label="Show the QR code">QR</button>

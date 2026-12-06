@@ -216,6 +216,9 @@ export function FormQuestions() {
                         className="grid h-8 w-8 shrink-0 place-items-center text-ink disabled:opacity-30"><X size={16} /></button>
                     </div>
                   ))}
+                  {q.options.some((o, i) => o.trim() && q.options.findIndex((x) => x.trim() === o.trim()) !== i) && (
+                    <p role="status" className="px-1 text-[12.5px] text-[#B54708]">Two choices say the same thing. Only one of them will be kept.</p>
+                  )}
                   {q.options.length < MAX_OPTIONS && (
                     <div className={row}>
                       <i className="block h-[18px] w-[18px] shrink-0 rounded-full border-[1.5px] border-dashed border-[#D5D7DA]" />

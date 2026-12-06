@@ -13,6 +13,7 @@ import { HandleInput } from "@/components/HandleInput";
 import { MAX_SOCIALS } from "@/lib/socials";
 import type { Social } from "@/lib/types";
 import { cx } from "@/lib/utils";
+import { useModal } from "@/components/useModal";
 
 /**
  * "Icons under your name" (Figma B · Icons · editing one / adding).
@@ -163,6 +164,8 @@ export function ShareModal({ url, name, onClose, title = "Share your page", qr: 
   const [qr, setQr] = useState("");
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  const box = useRef<HTMLDivElement>(null);
+  useModal(mounted, box, onClose);
   // what the printed code holds: the same address plus s=qr, so a scan counts as a QR scan and not a link click
   const qrUrl = url + (url.includes("?") ? "&" : "?") + "s=qr";
   useEffect(() => {
@@ -209,7 +212,7 @@ export function ShareModal({ url, name, onClose, title = "Share your page", qr: 
   if (!mounted) return null;
   return createPortal(
     // its own text colour and font: opened from a dark page it used to inherit white text, so words vanished
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/60 p-4 font-sans leading-normal text-ink" onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
+    <div ref={box} className="fixed inset-0 z-50 grid place-items-center bg-ink/60 p-4 font-sans leading-normal text-ink" onClick={onClose} role="dialog" aria-modal="true" aria-label={title}>
       <div className="max-h-[92dvh] w-full max-w-[600px] space-y-5 overflow-y-auto rounded-3xl bg-surface p-6 text-ink shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center">
           <h2 className="font-display text-[22px] font-bold">{title}</h2>
@@ -227,10 +230,10 @@ export function ShareModal({ url, name, onClose, title = "Share your page", qr: 
           <div className="min-w-0">
             <p className="truncate font-display text-[22px] font-bold">{shown}</p>
             <div className="mt-2.5 flex flex-wrap gap-2">
-              <CopyButton text={url} label="Copy link" className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-white" />
+              <CopyButton text={url} label="Copy link" className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-accent px-3.5 text-[13px] font-semibold leading-none text-white" />
               {withQr && (
                 <a href={qr || undefined} download={`${file}-qr.png`} aria-disabled={!qr}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3.5 py-2 text-[13px] font-semibold hover:bg-app aria-disabled:opacity-50">
+                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-line px-3.5 text-[13px] font-semibold leading-none hover:bg-app aria-disabled:opacity-50">
                   <Download size={15} /> Download QR
                 </a>
               )}
@@ -255,7 +258,7 @@ export function ShareModal({ url, name, onClose, title = "Share your page", qr: 
                 : <button key={k} type="button" onClick={go} className={tile}>{icon}{label}</button>;
             })}
           </div>
-          <span aria-hidden className="pointer-events-none absolute inset-y-0 -right-6 w-12 bg-gradient-to-l from-surface to-transparent sm:hidden" />
+          <span aria-hidden className="pointer-events-none absolute inset-y-0 -right-6 w-12 bg-gradient-to-l from-surface to-transparent" />
           </div>
         </div>
       </div>

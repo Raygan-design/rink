@@ -13,3 +13,8 @@ export async function copyText(text: string): Promise<boolean> {
     return ok;
   } catch { return false; }
 }
+
+/** Like copyText, but throws when nothing could be copied, so callers can keep their try/catch. */
+export async function copyOrThrow(text: string): Promise<void> {
+  if (!(await copyText(text))) throw new Error("Couldn't copy");
+}

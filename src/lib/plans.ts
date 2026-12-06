@@ -5,7 +5,7 @@
  */
 export interface Feature { t: string; soon?: boolean }
 export interface Plan {
-  key: "free" | "starter" | "pro" | "studio";
+  key: "free" | "starter" | "pro";
   name: string;
   /** per month, billed yearly */
   yearly: number;
@@ -36,15 +36,8 @@ export const PLANS: Plan[] = [
     key: "pro", name: "Pro", yearly: 70, monthly: 85, hot: true, lead: "Everything in Starter, plus",
     features: [
       { t: "Remove the footer", soon: true }, { t: "Your own domain", soon: true },
-      { t: "Unlimited Smart page rules" }, { t: "12-month analytics" },
+      { t: "Unlimited Smart page rules" }, { t: "All-time analytics" },
       { t: "Email sign-up block", soon: true }, { t: "Upload your own fonts", soon: true },
-    ],
-  },
-  {
-    key: "studio", name: "Studio", yearly: 175, monthly: 200, lead: "Everything in Pro, plus",
-    features: [
-      { t: "5 pages for clients", soon: true }, { t: "Team seats", soon: true },
-      { t: "All-time analytics" }, { t: "Priority support on WhatsApp" }, { t: "QR with your logo", soon: true },
     ],
   },
 ];

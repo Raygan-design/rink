@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Download, Mail, MessageCircle, X } from "lucide-react";
 import { markSent } from "@/app/dashboard/invoices/actions";
 import { CopyButton } from "@/components/CopyButton";
 import { cx } from "@/lib/utils";
+import { useModal } from "@/components/useModal";
+import { midSentence, whatsappDigits } from "@/lib/invoices";
 
 export interface SendInfo {
   id: string;
@@ -17,11 +19,17 @@ export interface SendInfo {
   client: { name: string; email: string; phone: string } | null;
   /** things to fix first, in plain words */
   warnings: string[];
+  /** what the owner calls it ("Invoice", "Quote"); missing means "Invoice" */
+  docWord?: string;
+  /** "GHS", "NGN"…: gives a local phone number its country code */
+  currency?: string;
 }
 
 /** Send the invoice link: copy it, WhatsApp, email or PDF. Sending marks a draft as sent unless that's switched off. */
 export function SendSheet({ info, onClose, onSent, demo }: { info: SendInfo; onClose: () => void; onSent?: () => void; demo?: boolean }) {
   const draft = info.status === "draft";
+  const box = useRef<HTMLDivElement>(null);
+  useModal(true, box, onClose);
   const [mark, setMark] = useState(draft);
   const [done, setDone] = useState(false);
 
@@ -32,20 +40,20 @@ export function SendSheet({ info, onClose, onSent, demo }: { info: SendInfo; onC
     if (r.ok) onSent?.();
   };
 
+  const doc = info.docWord?.trim() || "Invoice";
   const who = info.client?.name ? `Hi ${info.client.name}, h` : "H";
-  const text = `${who}ere is invoice ${info.number} for ${info.total}${info.due ? `, ${info.due.toLowerCase()}` : ""}. You can see it and how to pay here: ${info.url}\n\nThank you,\n${info.ownerName}`;
-  const digits = (info.client?.phone ?? "").replace(/\D/g, "");
-  const wa = `https://wa.me/${digits.length >= 11 ? digits : ""}?text=${encodeURIComponent(text)}`;
-  const mail = `mailto:${encodeURIComponent(info.client?.email ?? "")}?subject=${encodeURIComponent(`Invoice ${info.number} from ${info.ownerName}`)}&body=${encodeURIComponent(text)}`;
+  const text = `${who}ere is ${doc.toLowerCase()} ${info.number} for ${info.total}${info.due ? `, ${midSentence(info.due)}` : ""}. You can see it and how to pay here: ${info.url}\n\nThank you,\n${info.ownerName}`;
+  const wa = `https://wa.me/${whatsappDigits(info.client?.phone ?? "", info.currency)}?text=${encodeURIComponent(text)}`;
+  const mail = `mailto:${encodeURIComponent(info.client?.email ?? "")}?subject=${encodeURIComponent(`${doc} ${info.number} from ${info.ownerName}`)}&body=${encodeURIComponent(text)}`;
   const tile = "flex flex-1 flex-col items-center justify-center gap-2 rounded-[14px] px-3 py-4 text-[13px] font-semibold";
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={`Send invoice ${info.number}`}>
+    <div ref={box} className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={`Send ${doc.toLowerCase()} ${info.number}`}>
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink/35" />
-      <div className="relative w-full max-w-[640px] space-y-[18px] rounded-[22px] bg-surface p-6 shadow-2xl md:p-7">
+      <div className="relative max-h-[calc(100dvh-32px)] w-full max-w-[640px] space-y-[18px] overflow-y-auto overscroll-contain rounded-[22px] bg-surface p-6 shadow-2xl md:p-7">
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
-            <h2 className="font-display text-[22px] font-bold">Send invoice {info.number}</h2>
+            <h2 className="font-display text-[22px] font-bold">Send {doc.toLowerCase()} {info.number}</h2>
             <p className="mt-0.5 text-[13px] text-muted">{[info.client?.name, info.total, info.due].filter(Boolean).join(" · ")}</p>
           </div>
           <button type="button" aria-label="Close" onClick={onClose} className="rounded-[10px] bg-app p-2 hover:bg-subtle"><X size={16} /></button>

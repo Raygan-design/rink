@@ -293,3 +293,17 @@ button[data-working]:has(> svg:only-child)::before { margin-right: 0; }
 .field-flash { animation: rink-flash 1.6s ease-out; }
 article [data-target] { cursor: pointer; border-radius: 4px; transition: background-color 0.12s; }
 article [data-target]:hover { background-color: rgb(255 90 54 / 0.12); }
+
+/* ───────────────────────── windows never run off a short screen
+   (a laptop at 125% zoom shows about 730px; a phone held sideways about 375px)
+   Every full-screen window's panel is at most the screen's height and scrolls inside;
+   ScrollHints then fades the bottom and shows "More below". In the base layer, so a window
+   that sets its own max-h-… or overflow still wins. Bottom sheets size themselves. */
+@layer base {
+  .fixed[role="dialog"][aria-modal="true"] > :is(div, form):not([data-sheet]) {
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+

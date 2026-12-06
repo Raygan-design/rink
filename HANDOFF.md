@@ -115,19 +115,39 @@ Migrations in `supabase/migrations/` are run by hand in the Supabase SQL editor,
 
 A new migration must be a new numbered file, and the owner must run it before the code that needs it ships.
 
+## Windows on small and short screens (2026-12-06)
+
+- Every full-screen window's panel is capped to the screen height and scrolls inside (a base-layer rule at the end of `globals.css`; a window's own `max-h-…` still wins). A laptop at 125% zoom shows only about 730px, a phone held sideways about 375px.
+- `src/components/ScrollHints.tsx` (mounted once in the root layout) finds any window, menu or bottom panel with more below: it fades the bottom edge and shows a "More below" pill that scrolls on tap. The editors' inline bottom panels get the fade only. While a window is open, only what is inside it gets a hint.
+- Menus that open from a button use `FloatingMenu`, which keeps them on screen.
+- The screen-size testers live outside the repo (they drove `/demo/*` with headless Chrome: every page, every button, every window and the buttons inside it, at 280px to 1920px, both ways up). Each test tab needs its own browser: a background tab never runs the fade-in animations, so its content stays invisible.
+- Every window uses `src/components/useModal.ts` (Dialog, BottomSheet and the hand-built ones: Send, Mark as paid, Delete, Choose a template, Share/QR, Smart rule, the forms row sheet, the landing menu): focus goes in, Tab stays in, Escape closes, focus returns to the button. A new window should call it too. Row menus (`FloatingMenu`) move with the arrow keys. The phone Back button still leaves the page instead of closing a window (owner to decide).
+
+## QA by persona (2026-12-06)
+
+Five testers played real users against `/demo/*` (a fashion creator signing up, a photographer and a videographer billing many clients, a singer and a comedian using the page and short links, a salon owner with 12 staff and an agency with 30, and a keyboard / slow-phone / weird-input tester): about 330 scenarios. Small bugs were fixed in code (see the commit "QA fixes"). Big items waiting for the owner:
+- Short links: password and end date are sold on Starter and Pro but not in the app any more. Bring them back or take them off the plan lists.
+- Teams: no staff accounts or roles, no shared answers inbox, one page per account (no brands).
+- Alerts: no email or WhatsApp when a booking or form answer comes in. Bookings can double-book a slot.
+- Two-step login has no backup codes.
+- Billing: Nigerians can only pay by US$ card; receipts have no business name; mobile money doesn't renew by itself.
+- Invoices: should overdue ones always show whatever the period; lock paid invoices or ask before editing; block, warn or keep credit for overpayment (now it warns); a "part paid" status; a country per client for phone numbers; quotes as their own type with "Turn into invoice"; automatic reminders; tax presets (Ghana VAT and levies, Nigeria VAT).
+- /zuribloom sends people home after 5 seconds; the 404 page has no "Go home"; the phone Back button and windows; a size budget for slow phones (measure a production build first).
+- Figma to bring in line with code from this round: the "save N%" tag is now worked out per plan and currency; the forms Summary shows "CSV" on phones; Answers says "CSV" below 340px; the editor's Share button is icon-only below 360px; the landing "Not yet" pill is a button ("Waiting for the money · Undo"); drafts say "Date" instead of "Sent"; the past close-date warning on a form's Settings; the repeated-choice warning in the form builder; the "ended" plan card.
+
 ## Plans and limits
 
 `src/lib/plan-limits.ts` (enforced again in the database by migrations 0004 and 0020), shown by `src/lib/plans.ts`:
 
 **Links and clicks are never a plan limit (owner, 2026-12-02).** Every plan has unlimited links, short links, tagged bio links and clicks, and every click is counted. Don't show them as a count ("312 of 1,000"), a usage bar, a warning or a selling point anywhere. Removed from code: the monthly click cap in `logClick`, the bio link cap, Settings usage rows, the Home plan chip, the Link shortener "clicks used up" notice, the "80% of free clicks" alert and `PlanNotice`. Figma: the same removed from D1, D1b, D1d, E4, the first-time Home frames, D6b and L1/L2; the notice example went to "Archive · not in code". **Owner: run `supabase/migrations/0020_no_link_limits.sql`**: it drops the database's bio link cap, and until then a Free page can't get a 4th tagged link.
 
-| | Free | Starter | Pro | Studio |
-|---|---|---|---|---|
-| Smart rules | 1 | 3 | Unlimited | Unlimited |
-| Insights history (code) | 7 days | 30 days | 90 days | 90 days |
-| Password / end date on links | no | yes | yes | yes |
+**Three plans: Free, Starter and Pro (owner, 2026-12-06).** Studio is gone everywhere (code, landing, plan window, Figma D6b/L1/L2). Pro is the top plan and opens all-time insights. Anyone still saved as "studio" in the database counts as Pro (`asPlan` in `plan-limits.ts`); the database checks still allow the word, so no migration is needed.
 
-**Known mismatch:** the landing page promises Pro "12 months" and Studio "All time" insights, but `historyDays` caps both at 90. Either raise the limits or change the wording.
+| | Free | Starter | Pro |
+|---|---|---|---|
+| Smart rules | 1 | 3 | Unlimited |
+| Insights history | 7 days | 30 days | All time |
+| Password / end date on links | no | yes | yes |
 
 Paid plans are **not on sale**: every paid button says "Coming soon" and everyone is on Free. No payment provider is wired up (Paystack is the plan). Prices (`src/lib/currency.ts`) follow the visitor's country — GH₵ Ghana, ₦ Nigeria, US$ elsewhere, whole numbers, **no currency switch** on the page. `?cur=` works only in local dev.
 
@@ -260,7 +280,7 @@ Still open: (4) past card taps change when a card is removed; (8)–(9); (12)–
 Share window: the hardcoded 'A link for each place you share' (Instagram / TikTok links shown to everyone, with nothing to track them) was removed (code and Figma E5). Tagged links like rinkbio.com/you/ig still work and are counted; the welcome steps still hand them out when someone chooses to add their link to a bio.
 
 ## Periods, filters and plan locks (2026-11-23)
-Insights and a link's page open on the last 7 days. Quick chips 7 / 14 / 30 days; More: 90 days, 12 months, this month, last month, this year, all time; Custom (two dates). Filters: where from, country, device (every number and chart follows). Weekly bars over 93 days, monthly over 400. Rules live in `src/lib/range.ts` (tests in `range.test.ts`): **Free 7 days, Starter 30 (+ custom inside 30), Pro 12 months (90 days, this year, last month), Studio all time**, matching the pricing page (`PLAN_LIMITS.historyDays` / `allTime`). Open question: the pricing page lists CSV under Pro (marked soon) but the code allows Starter and up. A period the plan cannot open shows a lock and the plan that has it; asking for it anyway in the address falls back to 7 days with a note. The Home chart's 14 and 30 day tabs are locked the same way and Home only loads what the plan allows. The database side is `link_stats_range` / `page_stats_range` (0014, tested in `ranges.sql.test.ts`); until 0014 is run the screens fall back to the 7/30/90-day functions (no filters, no custom). CSV follows the same period and filters and says when it stops at 50,000 rows.
+Insights and a link's page open on the last 7 days. Quick chips 7 / 14 / 30 days; More: 90 days, 12 months, this month, last month, this year, all time; Custom (two dates). Filters: where from, country, device (every number and chart follows). Weekly bars over 93 days, monthly over 400. Rules live in `src/lib/range.ts` (tests in `range.test.ts`): **Free 7 days, Starter 30 (+ custom inside 30), Pro everything, all time included**, matching the pricing page (`PLAN_LIMITS.historyDays` / `allTime`). Open question: the pricing page lists CSV under Pro (marked soon) but the code allows Starter and up. A period the plan cannot open shows a lock and the plan that has it; asking for it anyway in the address falls back to 7 days with a note. The Home chart's 14 and 30 day tabs are locked the same way and Home only loads what the plan allows. The database side is `link_stats_range` / `page_stats_range` (0014, tested in `ranges.sql.test.ts`); until 0014 is run the screens fall back to the 7/30/90-day functions (no filters, no custom). CSV follows the same period and filters and says when it stops at 50,000 rows.
 Modelled on YouTube Studio (chips + "More", Advanced mode with a date picker and filters) and Linktree (one "Last 7 days" menu, deeper analytics on paid plans).
 
 ## Analytics hardening (0015) and the rest of the audit (2026-11-24)

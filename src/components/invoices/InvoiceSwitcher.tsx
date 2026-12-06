@@ -63,7 +63,7 @@ export function InvoiceSwitcher({ current, items, demo }: { current: string; ite
         <div className="absolute left-0 top-full z-50 mt-2 w-[min(400px,calc(100vw-32px))] rounded-2xl border border-line bg-surface p-2 shadow-2xl">
           <label className="flex items-center gap-2 rounded-[11px] bg-app px-3 py-2">
             <Search size={15} className="text-muted" />
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find an invoice or a client"
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search invoices"
               className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted" />
           </label>
           <div className="mt-1 max-h-[55dvh] overflow-y-auto" role="listbox">

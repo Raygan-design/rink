@@ -20,11 +20,11 @@ const NOT_READY = "Free short links aren't switched on yet. Try again soon.";
 export async function shortenPublic(raw: string): Promise<ShortenResult> {
   const input = String(raw ?? "").trim();
   if (!input) return { ok: false, error: "Paste a link first." };
-  if (!hasAdmin()) return { ok: false, error: NOT_READY };
-
+  // check the link itself first, so a bad link gets the right message even when shortening is off
   const destination = normaliseUrl(input);
   const unsafe = await assertDestination(destination);
   if (unsafe) return { ok: false, error: unsafe };
+  if (!hasAdmin()) return { ok: false, error: NOT_READY };
 
   const h = await headers();
   const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "0.0.0.0";

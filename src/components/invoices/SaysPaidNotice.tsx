@@ -26,7 +26,7 @@ export function SaysPaidNotice({ rows, demo, back }: { rows: SaysPaid[]; demo?: 
               <Link href={r.href} className="block text-sm font-semibold text-ink hover:underline">
                 {r.client || "Your client"} · {r.amount}
               </Link>
-              <span className="block text-xs text-ok-ink">{r.number} · marked paid on {niceDate(r.at)}. Check it landed, then record it.</span>
+              <span className="block text-xs text-ok-ink">{r.number} · your client says they paid on {niceDate(r.at)}. Check it landed, then record it.</span>
             </span>
             {r.left > 0 && (
               <MarkPaidButton demo={demo} info={{ id: r.id, number: r.number, client: r.client, currency: r.currency, left: r.left }}

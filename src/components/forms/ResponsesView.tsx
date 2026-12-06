@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Calendar, Check, ChevronDown, ChevronUp, Copy, Download, ImageIcon, Inbox, List, Lock, Mail, MailOpen, Search, Star, Trash2 } from "lucide-react";
 import { deleteResponses, markResponses } from "@/app/dashboard/forms/actions";
@@ -8,6 +9,7 @@ import { TYPE_ICON } from "@/components/forms/ui";
 import { lastAnswerLabel, sentLabel } from "@/lib/form-labels";
 import { dayIn, isEmpty, QTYPE_LABEL, shownAnswer, SUMMARY_PERIODS, summaryFor, type Answer, type FileAnswer, type FormRow, type Question, type ResponseRow, type SummaryPeriod } from "@/lib/forms";
 import { cx, plural } from "@/lib/utils";
+import { copyOrThrow } from "@/lib/copy";
 
 const card = "rounded-2xl border border-line bg-surface";
 const AVATARS = ["#8A5CF6", "#FF5A36", "#1F9D6B", "#2563EB", "#D92D20", "#D97F14"];
@@ -49,8 +51,8 @@ const line = "hit inline-flex h-9 items-center whitespace-nowrap justify-center 
 
 export function CsvButton({ csv, href, demo, billing, className }: { csv: boolean; href: string; demo?: boolean; billing: string; className?: string }) {
   return csv
-    ? <a href={demo ? "#" : href} className={cx(line, className)}><Download size={16} /> Download CSV</a>
-    : <Link href={billing} className={cx(line, className)}>Download CSV <Lock size={14} /></Link>;
+    ? <a href={demo ? "#" : href} aria-label="Download CSV" className={cx(line, className)}><Download size={16} /> <span><span className="max-[339px]:hidden">Download </span>CSV</span></a>
+    : <Link href={billing} aria-label="Download CSV (on Starter)" className={cx(line, className)}><span><span className="max-[339px]:hidden">Download </span>CSV</span> <Lock size={14} /></Link>;
 }
 
 /** The answers (Figma G11 inbox, G11b picking several, G11c none yet, G12 summary): an inbox with one answer open, or charts. */
@@ -78,6 +80,7 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
   const here = `${base}/${form.id}/responses`;
   const [rows, setRows] = useState(initial);
   const [openId, setOpenId] = useState<string | null>(null);
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -94,12 +97,20 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
   const count = { all: rows.length, new: rows.filter(isNew).length, done: rows.filter((r) => !isNew(r)).length };
   const list = useMemo(() => rows.filter((r) => (filter === "all" || (filter === "new") === isNew(r)) &&
     (!q.trim() || Object.values(r.answers).map((a) => (isFile(a) ? a.name : Array.isArray(a) ? a.join(" ") : String(a))).join(" ").toLowerCase().includes(q.trim().toLowerCase()))), [rows, filter, q]);
-  const open = rows.find((r) => r.id === openId) ?? list[0] ?? null;
+  // the open answer is always one in the list as filtered, so the pane never shows "Answer 0 of N"
+  const open = list.find((r) => r.id === openId) ?? list[0] ?? null;
   const at = open ? list.findIndex((r) => r.id === open.id) : -1;
 
   const setRead = (ids: string[], read: boolean) => {
+    // the open answer is leaving the list (marked done under New, or new under Done): open the next one
+    if (open && ids.includes(open.id) && filter !== "all") {
+      const rest = list.filter((r) => !ids.includes(r.id));
+      setOpenId((rest[at] ?? rest[at - 1] ?? null)?.id ?? null);
+      if (!rest.length) setMobileOpen(false);
+    }
     setRows((rs) => rs.map((r) => (ids.includes(r.id) ? { ...r, read_at: read ? r.read_at ?? new Date().toISOString() : null } : r)));
-    if (!demo) start(async () => { const r = await markResponses(ids, read); if (!r.ok) setErr(r.error); });
+    // refresh after saving, so the "Responses" count in the top bar and the sidebar goes down too
+    if (!demo) start(async () => { const r = await markResponses(ids, read); if (!r.ok) setErr(r.error); else router.refresh(); });
   };
   const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const remove = () => {
@@ -241,9 +252,9 @@ function Detail({ form, r, demo, tz, copied, onCopy }: { form: FormRow; r: Respo
   const email = form.questions.find((x) => x.type === "email" && !isEmpty(r.answers[x.id]));
   const copy = async () => {
     const text = form.questions.filter((x) => !isEmpty(r.answers[x.id])).map((x) => `${x.label}: ${isFile(r.answers[x.id]) ? (r.answers[x.id] as FileAnswer).name : shownAnswer(x, r.answers[x.id])}`).join("\n");
-    try { await navigator.clipboard.writeText(text); onCopy(); } catch { /* blocked */ }
+    try { await copyOrThrow(text); onCopy(); } catch { /* blocked */ }
   };
-  const copyOne = async (t: string) => { try { await navigator.clipboard.writeText(t); } catch { /* blocked */ } };
+  const copyOne = async (t: string) => { try { await copyOrThrow(t); } catch { /* blocked */ } };
   return (
     <section className="overflow-hidden rounded-2xl border border-line bg-surface">
       <div className="flex items-center gap-3 border-b border-line px-6 pb-4 pt-5">
@@ -396,8 +407,8 @@ function SummaryView({ form, rows: allRows, view, base, csv, demo, tz = "UTC" }:
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
           <div className="min-w-0 flex-1"><h2 className="font-display text-xl font-bold leading-[26px]">Summary</h2><p className="text-[13px] leading-4 text-muted">{plural(total, "answer")} · {periodWords}</p></div>
           {allRows.length > 0 && <PeriodMenu period={period} onPick={setPeriod} />}
-          <span className="hidden items-center gap-2 md:flex">
-            <button type="button" disabled title="Coming soon" className={cx(line, "h-[36px] opacity-100")}><List size={16} /> Google Sheets <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">Soon</span></button>
+          <span className="flex items-center gap-2">
+            <span className="hidden md:contents"><button type="button" disabled title="Coming soon" className={cx(line, "h-[36px] opacity-100")}><List size={16} /> Google Sheets <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">Soon</span></button></span>
             <CsvButton csv={csv} href={`${here}/export`} demo={demo} billing={billing} className="h-[36px]" />
           </span>
         </div>

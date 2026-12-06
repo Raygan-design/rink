@@ -9,3 +9,7 @@ out
 next-env.d.ts
 .DS_Store
 .claude/
+
+# screen-size tester screenshots
+scripts/screen-test/shots/
+*.screen.json

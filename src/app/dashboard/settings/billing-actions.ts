@@ -10,7 +10,7 @@ import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 export interface BillingResult { error?: string; message?: string }
 const OFF = "Paid plans open soon. Nothing was charged.";
 const MISSING = "Billing isn't switched on here yet. Try again soon.";
-const PLANS = ["starter", "pro", "studio"] as const;
+const PLANS = ["starter", "pro"] as const;
 
 async function start() {
   const { user } = await requirePage();

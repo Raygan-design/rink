@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useModal } from "@/components/useModal";
 
 /** A window in the middle of the screen on a computer, a sheet from the bottom on a phone (Figma: Plan and billing windows). */
 export function Dialog({ open, onClose, title, sub, width = 480, back, children }: {
@@ -9,17 +10,13 @@ export function Dialog({ open, onClose, title, sub, width = 480, back, children 
 }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  useEffect(() => {
-    if (!open) return;
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [open, onClose]);
+  const box = useRef<HTMLDivElement>(null);
+  useModal(open && mounted, box, onClose);
   if (!open || !mounted) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center font-sans text-ink sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined}>
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink/45" />
-      <div style={{ ["--w" as string]: `${width}px` }} className="rise relative flex max-h-[92dvh] w-full flex-col gap-4 overflow-y-auto rounded-t-[24px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_20px_40px_-8px_rgba(24,29,39,0.3)] sm:max-w-[var(--w)] sm:rounded-[20px] sm:p-6">
+      <div ref={box} style={{ ["--w" as string]: `${width}px` }} className="rise relative flex max-h-[92dvh] w-full flex-col gap-4 overflow-y-auto rounded-t-[24px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_20px_40px_-8px_rgba(24,29,39,0.3)] sm:max-w-[var(--w)] sm:rounded-[20px] sm:p-6">
         <span className="mx-auto -mb-1 block h-1 w-10 rounded-full bg-line sm:hidden" />
         {back && <button type="button" onClick={back.onClick} className="-mb-2 self-start text-[13px] font-semibold text-muted">‹ {back.label}</button>}
         {title && (

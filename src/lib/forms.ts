@@ -157,7 +157,7 @@ export function cleanQuestions(raw: unknown): Question[] {
     if (seen.has(id)) id = newId();
     seen.add(id);
     const options = hasOptions(type) && Array.isArray(q.options)
-      ? q.options.filter((o): o is string => typeof o === "string").map((o) => o.trim().slice(0, 80)).filter(Boolean).slice(0, MAX_OPTIONS)
+      ? q.options.filter((o): o is string => typeof o === "string").map((o) => o.trim().slice(0, 80)).filter((o, i, all) => o && all.indexOf(o) === i).slice(0, MAX_OPTIONS)
       : [];
     out.push({
       id, type,
@@ -249,8 +249,16 @@ export function problemWith(q: Question, a: unknown): string | null {
     case "short": return typeof a === "string" && a.length > 200 ? "That is too long. Use 200 letters or fewer." : null;
     case "long": return typeof a === "string" && a.length > 3000 ? "That is too long. Use 3,000 letters or fewer." : null;
     case "email": return typeof a === "string" && EMAIL.test(a.trim()) && a.length <= 120 ? null : "Enter an email like name@example.com.";
-    case "phone": return typeof a === "string" && PHONE.test(a.trim()) ? null : "Enter a phone number, with the country code if you can.";
-    case "number": return typeof a === "string" && a.trim() !== "" && Number.isFinite(Number(a)) && Math.abs(Number(a)) < 1e12 ? null : "Enter a number.";
+    case "phone": {
+      // 9 to 15 digits in all, counting the country code: "+233 12" is too short to be a number
+      const digits = typeof a === "string" ? a.replace(/\D/g, "").length : 0;
+      return typeof a === "string" && PHONE.test(a.trim()) && digits >= 9 && digits <= 15 ? null : "Enter a phone number, with the country code if you can.";
+    }
+    case "number": {
+      // plain numbers only: "1,000" and "1 000" are fine, "0x10" and "1e9" are not
+      const t = typeof a === "string" ? a.trim().replace(/(?<=\d)[,\s](?=\d{3}\b)/g, "") : "";
+      return /^-?\d+(\.\d+)?$/.test(t) && Math.abs(Number(t)) < 1e12 ? null : "Enter a number, like 12 or 1,500.";
+    }
     case "choice": case "dropdown": return typeof a === "string" && q.options.includes(a) ? null : "Pick one of the choices.";
     case "ticks": return Array.isArray(a) && a.every((x) => typeof x === "string" && q.options.includes(x)) ? null : "Pick from the choices.";
     case "yesno": return a === "Yes" || a === "No" ? null : "Pick yes or no.";
@@ -395,4 +403,16 @@ export function summaryFor(rows: ResponseRow[], period: SummaryPeriod, today: st
     return { start, end, count: inside.filter((r) => { const d = day.get(r.id)!; return d >= start && d <= end; }).length };
   });
   return { rows: inside, from, before, bars, step };
+}
+
+/**
+ * The phone answer from the country code and the number box. A number typed with its own
+ * country code ("+233 24 123 4567") is kept as typed; a leading 0 ("024…") is dropped, because
+ * the country code takes its place.
+ */
+export function phoneAnswer(code: string, local: string): string {
+  const t = local.trim();
+  if (!t) return "";
+  if (t.startsWith("+")) return t;
+  return `${code} ${t.replace(/^0+\s*/, "")}`;
 }

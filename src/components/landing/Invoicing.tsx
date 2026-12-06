@@ -57,6 +57,7 @@ export function Invoicing() {
   const [sheet, setSheet] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
   const [paid, setPaid] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const c = CUR[cur];
   const toCur = (base: number) => (cur === "USD" ? Math.round(base * RATE.USD * 100) / 100 : Math.round(base * RATE[cur]));
   const lines = items.map((l) => { const price = toCur(l.base); return { ...l, price, amount: l.q * price }; });
@@ -240,7 +241,7 @@ export function Invoicing() {
             <div role="tablist" aria-label="Invoice steps" className="flex gap-0.5 rounded-xl bg-subtle p-1">
               {STEPS.map((s, i) => (
                 <button key={s} type="button" role="tab" aria-selected={step === i} onClick={() => setStep(i)}
-                  className={cx("flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[9px] text-xs transition-colors xl:min-h-0 xl:py-[7px]", step === i ? "bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>
+                  className={cx("flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[9px] px-1 text-xs transition-colors max-[379px]:flex-col max-[379px]:gap-0.5 max-[379px]:py-1.5 xl:min-h-0 xl:py-[7px]", step === i ? "bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>
                   <span className={cx("grid h-4 w-4 place-items-center rounded-full text-[9px] font-bold transition-colors", i < step ? "bg-ok text-white" : i === step ? "bg-ink text-white" : "bg-line text-muted")}>{i < step ? "✓" : i + 1}</span>{s}
                 </button>
               ))}
@@ -281,8 +282,10 @@ export function Invoicing() {
               <p className="text-[13px] font-semibold">Kwame Studios says they’ve paid</p>
               <p className="text-[11px] text-ok-ink">INV-0012 · GH₵1,800</p>
               {paid
-                ? <span className="rk-pop mt-1.5 w-fit rounded-full bg-surface px-2.5 py-[5px] text-[11px] font-semibold text-ok-ink">Paid ✓</span>
-                : <div className="mt-1.5 flex gap-1.5"><button type="button" onClick={(e) => { setPaid(true); spring(e.currentTarget); }} className="min-h-11 rounded-full bg-ok px-3.5 text-[11px] font-semibold text-white xl:min-h-0 xl:px-2.5 xl:py-[5px]">Mark as paid</button><span className="rounded-full bg-surface px-2.5 py-[5px] text-[11px] font-semibold text-ok-ink">Not yet</span></div>}
+                ? <span className="rk-pop mt-1.5 inline-flex h-[30px] w-fit items-center rounded-full bg-surface px-3 text-[11px] font-semibold leading-none text-ok-ink xl:h-[26px] xl:px-2.5">Paid ✓</span>
+                : waiting
+                ? <button type="button" onClick={() => setWaiting(false)} className="rk-pop hit mt-1.5 inline-flex h-[30px] w-fit items-center rounded-full bg-surface px-3 text-[11px] font-semibold leading-none text-ok-ink xl:h-[26px] xl:px-2.5">Waiting for the money · Undo</button>
+                : <div className="mt-1.5 flex items-center gap-1.5"><button type="button" onClick={(e) => { setPaid(true); spring(e.currentTarget); }} className="hit inline-flex h-[30px] items-center justify-center rounded-full bg-ok px-3.5 text-[11px] font-semibold leading-none text-white xl:h-[26px] xl:px-2.5">Mark as paid</button><button type="button" onClick={() => setWaiting(true)} className="hit inline-flex h-[30px] items-center justify-center rounded-full bg-surface px-3 text-[11px] font-semibold leading-none text-ok-ink xl:h-[26px] xl:px-2.5">Not yet</button></div>}
             </div>
           </div>
         </div>

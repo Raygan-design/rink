@@ -5,7 +5,7 @@ import { PLAN_LIMITS, PLAN_NAME, type PlanKey } from "@/lib/plan-limits";
  *
  * The quick chips are 7, 14 and 30 days; "More" adds 90 days, 12 months, this month, last month, this year and all
  * time; "Custom" is two dates. The period the screen opens on is always the last 7 days. How far back a plan may
- * look: Free 7 days, Starter 30, Pro 90, Studio 12 months and all time (see PLAN_LIMITS).
+ * look: Free 7 days, Starter 30, Pro all time (see PLAN_LIMITS).
  */
 export type RangeKey = "7" | "14" | "30" | "90" | "365" | "month" | "lastmonth" | "year" | "all" | "custom";
 export const QUICK: RangeKey[] = ["7", "14", "30"];
@@ -72,18 +72,18 @@ export function resolve(key: RangeKey, today: string, custom?: { from: string; t
   return null;
 }
 
-const ORDER: PlanKey[] = ["free", "starter", "pro", "studio"];
+const ORDER: PlanKey[] = ["free", "starter", "pro"];
 
 /** The lowest plan that may look at this period. */
 export function planFor(sel: Selection, today: string): PlanKey {
   if (sel.key === "custom") {
     // two dates of your own: from Starter up, and as far back as the plan allows
     const back = sel.from ? daysBetween(sel.from, today) + 1 : Infinity;
-    return ORDER.find((p) => p !== "free" && PLAN_LIMITS[p].historyDays >= back) ?? "studio";
+    return ORDER.find((p) => p !== "free" && PLAN_LIMITS[p].historyDays >= back) ?? "pro";
   }
-  if (sel.from === null) return "studio"; // all time
+  if (sel.from === null) return "pro"; // all time
   const back = daysBetween(sel.from, today) + 1;
-  return ORDER.find((p) => PLAN_LIMITS[p].historyDays >= back) ?? "studio";
+  return ORDER.find((p) => PLAN_LIMITS[p].historyDays >= back) ?? "pro";
 }
 
 export function allowed(sel: Selection, plan: PlanKey, today: string) {

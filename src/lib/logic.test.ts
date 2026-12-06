@@ -65,7 +65,7 @@ describe("link safety", () => {
 describe("plans", () => {
   it("free is the smallest; links and clicks are never a plan limit", () => {
     expect(PLAN_LIMITS.free.smartRules).toBeLessThan(PLAN_LIMITS.starter.smartRules!);
-    expect(PLAN_LIMITS.studio.smartRules).toBeNull();
+    expect(PLAN_LIMITS.pro.smartRules).toBeNull();
     expect(Object.keys(PLAN_LIMITS.free)).not.toContain("clicks");
     expect(Object.keys(PLAN_LIMITS.free)).not.toContain("bioLinks");
     expect(PLAN_LIMITS.free.linkProtection).toBe(false);

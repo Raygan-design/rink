@@ -37,7 +37,7 @@ export function BillingPlans({ mode = "settings", currency = "GHS", narrow }: { 
         )}
       </div>
 
-      <div className={cx("grid gap-4", narrow ? "sm:grid-cols-2" : "md:grid-cols-2 xl:grid-cols-4 xl:items-stretch")}>
+      <div className={cx("grid gap-4", narrow ? "sm:grid-cols-2" : "md:grid-cols-3 xl:items-stretch")}>
         {PLANS.map((p) => {
                     const dark = p.hot && !pub;
           return (

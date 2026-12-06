@@ -6,6 +6,10 @@ import { Check, ChevronDown, Lock } from "lucide-react";
 import { RANGES } from "@/lib/analytics";
 import { BottomSheet } from "@/components/BottomSheet";
 import { cx } from "@/lib/utils";
+import { PLAN_LIMITS, PLAN_NAME, type PlanKey } from "@/lib/plan-limits";
+
+/** The smallest paid plan that keeps this many days of history. */
+const planWith = (days: number) => PLAN_NAME[(["starter", "pro"] as PlanKey[]).find((p) => PLAN_LIMITS[p].historyDays >= days) ?? "pro"];
 
 /**
  * 7 / 30 / 90 days (Figma D4 top bar). Ranges longer than `maxDays` are shown
@@ -29,9 +33,9 @@ export function RangeTabs({ base, current, maxDays = 90, short }: { base: string
                 const row = "flex min-h-[52px] items-center gap-3 rounded-xl px-3 text-left text-[15px]";
                 const label = `Last ${r} days`;
                 return locked ? (
-                  <span key={r} title="Longer history is on a bigger plan" className={cx(row, "font-medium text-[#717680]")}>
+                  <span key={r} title={`On ${planWith(r)}`} className={cx(row, "font-medium text-[#717680]")}>
                     <span className="flex-1">{label}</span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-subtle px-2 py-[3px] text-xs font-semibold"><Lock size={11} strokeWidth={2.2} /> Bigger plan</span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-subtle px-2 py-[3px] text-xs font-semibold"><Lock size={11} strokeWidth={2.2} /> {planWith(r)}</span>
                   </span>
                 ) : (
                   <Link key={r} href={`${base}?range=${r}`} onClick={() => setOpen(false)} aria-current={current === r ? "true" : undefined}
@@ -52,7 +56,7 @@ export function RangeTabs({ base, current, maxDays = 90, short }: { base: string
     <div className="inline-flex gap-0.5 rounded-xl bg-subtle p-1">
       {RANGES.map((r) =>
         r > maxDays ? (
-          <span key={r} title="Longer history is on a bigger plan" className={cx(item, "font-medium text-[#717680]")}>
+          <span key={r} title={`On ${planWith(r)}`} className={cx(item, "font-medium text-[#717680]")}>
             <Lock size={11} strokeWidth={2.2} /> {r} days
           </span>
         ) : (

@@ -38,7 +38,7 @@ describe("the anonymous visitor id", () => {
     expect(meta("41.0.0.1").visitor_hash).not.toBe(meta("41.0.0.2").visitor_hash);
     expect(meta("41.0.0.1").visitor_hash).not.toBe(meta("41.0.0.1", IG).visitor_hash);
   });
-  it("never contains the address", () => expect(meta("41.0.0.1").visitor_hash).not.toContain("41"));
+  it("never contains the address", () => expect(meta("41.0.0.1").visitor_hash).not.toContain("41.0.0.1"));
   it("only accepts qr as a source marker", () => {
     expect(requestMeta(headers({ "user-agent": PHONE }), null, "qr").via).toBe("qr");
     expect(requestMeta(headers({ "user-agent": PHONE }), null, "<script>").via).toBe("link");

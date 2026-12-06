@@ -115,7 +115,7 @@ export function InvoicePaperSide({
             <p className={cx("mt-0.5", phoneAmountSize)}>{amount}</p>
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] @md:block lg:block @md:mt-[clamp(14px,3.16cqw,24px)] lg:mt-[clamp(14px,3.16cqw,24px)] @md:space-y-[clamp(14px,3.16cqw,24px)] lg:space-y-[clamp(14px,3.16cqw,24px)]">
-            <p className="hidden @md:block lg:block"><span className="block text-[11px] font-medium @md:text-[clamp(9.5px,1.45cqw,11px)] lg:text-[clamp(9.5px,1.45cqw,11px)]" style={{ color: label }}>Sent</span><span className="mt-0.5 block text-xs font-semibold @md:text-[clamp(11px,1.84cqw,14px)] lg:text-[clamp(11px,1.84cqw,14px)]">{niceDate(inv.issue_date)}</span></p>
+            <p className="hidden @md:block lg:block"><span className="block text-[11px] font-medium @md:text-[clamp(9.5px,1.45cqw,11px)] lg:text-[clamp(9.5px,1.45cqw,11px)]" style={{ color: label }}>{inv.status === "draft" ? "Date" : "Sent"}</span><span className="mt-0.5 block text-xs font-semibold @md:text-[clamp(11px,1.84cqw,14px)] lg:text-[clamp(11px,1.84cqw,14px)]">{niceDate(inv.issue_date)}</span></p>
             {inv.due_date && <p><span className="hidden text-[11px] font-medium @md:block lg:block @md:text-[clamp(9.5px,1.45cqw,11px)] lg:text-[clamp(9.5px,1.45cqw,11px)]" style={{ color: label }}>Due</span><span className="text-xs font-semibold @md:mt-0.5 lg:mt-0.5 @md:block lg:block @md:text-[clamp(11px,1.84cqw,14px)] lg:text-[clamp(11px,1.84cqw,14px)]"><span className="@md:hidden lg:hidden">Due </span>{niceDate(inv.due_date)}</span></p>}
           </div>
           {badge && <div className="mt-3 @md:mt-[clamp(14px,3.16cqw,24px)] lg:mt-[clamp(14px,3.16cqw,24px)] [&>span]:!mt-0 [&>span]:!bg-[var(--pill-bg)] [&>span]:!text-[var(--pill-fg)]" style={pillVars}>{badge}</div>}
@@ -147,7 +147,7 @@ export function InvoicePaperSide({
               <p className={cx("mt-0.5 @md:leading-[1.12] lg:leading-[1.12]", sideAmountSize)}>{amount}</p>
             </div>
             <div className="text-right @md:hidden lg:hidden">
-              <p className="text-[11px] text-muted">Sent</p>
+              <p className="text-[11px] text-muted">{inv.status === "draft" ? "Date" : "Sent"}</p>
               <p className="text-xs font-semibold">{niceDate(inv.issue_date)}</p>
             </div>
           </div>

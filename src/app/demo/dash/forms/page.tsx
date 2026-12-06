@@ -6,5 +6,5 @@ import { demoForms } from "@/lib/demo-forms";
 export default async function DemoForms({ searchParams }: { searchParams: Promise<{ empty?: string; error?: string }> }) {
   if (process.env.NODE_ENV === "production") notFound();
   const { empty, error } = await searchParams;
-  return <FormsScreen demo forms={empty ? [] : demoForms()} error={error} />;
+  return <FormsScreen demo forms={empty ? [] : demoForms()} error={error ? "Couldn’t load your forms. Check your connection and try again." : undefined} />;
 }

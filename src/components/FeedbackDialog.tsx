@@ -31,6 +31,11 @@ async function shrink(file: Blob): Promise<Blob | null> {
 
 /** "Send feedback": what kind, what to say, up to 3 screenshots, send. Opens from the account menu, Settings and the sidebar. */
 export function FeedbackDialog({ open, onClose, demo }: { open: boolean; onClose: () => void; demo?: boolean }) {
+  // only there while open, so each time it opens it starts empty (not on the last "Thank you")
+  return open ? <FeedbackWindow open onClose={onClose} demo={demo} /> : null;
+}
+
+function FeedbackWindow({ open, onClose, demo }: { open: boolean; onClose: () => void; demo?: boolean }) {
   const [shots, setShots] = useState<Shot[]>([]);
   const shotsRef = useRef<Shot[]>([]);
   shotsRef.current = shots;

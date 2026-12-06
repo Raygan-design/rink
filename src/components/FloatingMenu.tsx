@@ -42,12 +42,24 @@ export function FloatingMenu({ anchorRef, open, onClose, width = 208, children }
       if (box.current?.contains(t) || anchorRef.current?.contains(t)) return;
       onClose();
     };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    // keys: Escape closes (back on the button), arrows move between the items, Tab leaves and closes
+    const items = () => [...(box.current?.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), input:not([disabled])") ?? [])];
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { onClose(); anchorRef.current?.focus(); return; }
+      if (!box.current?.contains(document.activeElement)) return;
+      if (e.key === "Tab") { onClose(); anchorRef.current?.focus(); return; }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      const list = items(); const at = list.indexOf(document.activeElement as HTMLElement);
+      list[(at + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length]?.focus();
+    };
+    // opened from the keyboard: start on the first item
+    const t = window.setTimeout(() => { if (document.activeElement === anchorRef.current) items()[0]?.focus({ preventScroll: true }); }, 30);
     const scroll = (e: Event) => { if (box.current?.contains(e.target as Node)) return; onClose(); };
     document.addEventListener("mousedown", away);
     document.addEventListener("keydown", esc);
     window.addEventListener("scroll", scroll, true);
-    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); window.removeEventListener("scroll", scroll, true); };
+    return () => { window.clearTimeout(t); document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); window.removeEventListener("scroll", scroll, true); };
   }, [open, onClose, anchorRef]);
 
   if (!open || typeof document === "undefined") return null;

@@ -14,6 +14,7 @@ import { GoogleIcon } from "@/components/GoogleIcon";
 import type { Currency } from "@/lib/currency";
 import { bestSavingFor, PLANS, priceLabel } from "@/lib/plans";
 import { cx } from "@/lib/utils";
+import { copyOrThrow } from "@/lib/copy";
 
 /**
  * The moving parts of Settings (Figma D6 on a computer, Phone · Settings on a
@@ -432,12 +433,11 @@ export function SettingsNav({ tab, base, demo }: { tab: SettingsTab; base: strin
   );
 }
 
-/** Plan and billing: the four plans, two by two, with Monthly / Yearly (Figma D6b). */
+/** Plan and billing: the three plans, with Monthly / Yearly (Figma D6b). */
 export const SHORT: Record<string, string[]> = {
   free: ["Unlimited links", "Short links and QR code", "1 Smart page rule", "Invoices and forms"],
   starter: ["3 Smart page rules", "30-day insights", "CSV download", "Password on short links"],
-  pro: ["Unlimited Smart rules", "12-month insights", "Your own domain (soon)", "Remove the footer (soon)"],
-  studio: ["All-time insights", "5 pages for clients (soon)", "Team seats (soon)", "Priority WhatsApp support"],
+  pro: ["Unlimited Smart rules", "All-time insights", "Your own domain (soon)", "Remove the footer (soon)"],
 };
 export function PlansGrid({ currency, current }: { currency: Currency; current: string }) {
   const [yearly, setYearly] = useState(true);
@@ -453,7 +453,7 @@ export function PlansGrid({ currency, current }: { currency: Currency; current: 
           </button>
         </div>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         {PLANS.map((p) => {
           const you = p.name === current, hot = !!p.hot;
           return (
@@ -579,7 +579,7 @@ function TwoStepOn({ demo, onClose }: { demo?: boolean; onClose: () => void }) {
                 <div className="flex w-full flex-wrap items-center justify-center gap-2 text-xs text-muted">
                   <span>Can&apos;t scan? Type this key:</span>
                   <code className="rounded-lg bg-surface px-2 py-1 font-mono text-[12px] font-semibold tracking-wider text-ink">{start.secret}</code>
-                  <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(start.secret); setCopied(true); } catch { /* blocked */ } }}
+                  <button type="button" onClick={async () => { try { await copyOrThrow(start.secret); setCopied(true); } catch { /* blocked */ } }}
                     className="inline-flex min-h-9 items-center gap-1 font-semibold text-accent hover:underline"><Copy size={13} /> {copied ? "Copied" : "Copy"}</button>
                 </div>
               </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useModal } from "@/components/useModal";
 import { X } from "lucide-react";
 import { cx } from "@/lib/utils";
 
@@ -106,13 +107,9 @@ export function BottomSheet({
   // when this panel goes, forget it (unless another panel has already taken its place)
   useEffect(() => () => { if (handle && handle.current === mine.current) handle.current = null; }, [handle]);
 
-  // Escape closes an overlay sheet
-  useEffect(() => {
-    if (!open || inline) return;
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  });
+  // an overlay sheet: Escape closes it, and keyboard focus goes in, stays in, and comes back after
+  const wrap = useRef<HTMLDivElement>(null);
+  useModal(open && !inline, wrap, close);
 
   // the page behind an inline panel follows it: gliding with it, or step by step while a finger drags
   useLayoutEffect(() => { if (open && live.current === null) onHeight?.(settled, true); }, [open, settled, onHeight]);  
@@ -239,7 +236,7 @@ export function BottomSheet({
 
   if (inline) return panel;
   return (
-    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true">
+    <div ref={wrap} className="fixed inset-0 z-50" role="dialog" aria-modal="true">
       <button type="button" aria-label="Close" tabIndex={-1} onClick={close}
         className="absolute inset-0 bg-ink/45 transition-opacity duration-300" style={{ opacity: entered && !closing ? 1 : 0 }} />
       {panel}

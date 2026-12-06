@@ -14,6 +14,7 @@ import type { Currency } from "@/lib/currency";
 import type { InvoiceListRow } from "@/lib/invoice-summary";
 import { money, type ShownStatus } from "@/lib/invoices";
 import { cx } from "@/lib/utils";
+import { copyOrThrow } from "@/lib/copy";
 
 type Filter = "all" | ShownStatus;
 const FILTERS: [Filter, string][] = [["all", "All"], ["draft", "Drafts"], ["sent", "Sent"], ["paid", "Paid"], ["overdue", "Overdue"], ["cancelled", "Cancelled"]];
@@ -29,7 +30,7 @@ function RowMenu({ r, base, demo }: { r: InvoiceListRow; base: string; demo?: bo
   const closeMenu = useCallback(() => setOpen(false), []);
   const copy = async () => {
     if (!r.url) return;
-    try { await navigator.clipboard.writeText(r.url); setCopied(true); setTimeout(() => { setCopied(false); setOpen(false); }, 900); } catch { setOpen(false); }
+    try { await copyOrThrow(r.url); setCopied(true); setTimeout(() => { setCopied(false); setOpen(false); }, 900); } catch { setOpen(false); }
   };
   const item = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium hover:bg-app";
   const act = (action: (fd: FormData) => Promise<void>, children: ReactNode, ask?: string, danger?: boolean) => (
@@ -137,7 +138,7 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, e
             : <span>Invoice</span>}
           <span>Amount</span><span>Due</span><span>Status</span><span />
         </div>
-        {shown.length === 0 && (rows.length ? <p className="border-t border-line px-5 py-10 text-center text-sm text-muted">No invoices match.</p> : (
+        {shown.length === 0 && (rows.length ? <p className="border-t border-line px-5 py-10 text-center text-sm text-muted">No invoices match.{q && <> <button type="button" onClick={() => setQ("")} className="font-semibold text-accent underline-offset-2 hover:underline">Clear the search</button></>}</p> : (
           // nothing in this period (Figma F2 · empty month)
           <div className="flex flex-col items-center gap-2 border-t border-line px-6 py-12 text-center">
             <span className="grid h-12 w-12 place-items-center rounded-full bg-accent-soft text-accent"><ReceiptText size={22} /></span>
@@ -186,12 +187,12 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, e
           // phones: the selection bar sits above the tab bar (a computer uses the card's header)
           <div className="fixed left-1/2 z-40 flex md:hidden w-[min(560px,calc(100vw-24px))] -translate-x-1/2 items-center gap-2 rounded-2xl bg-ink p-2 pl-4 text-white shadow-2xl"
             style={{ bottom: "calc(var(--tabbar-h, 0px) + 12px)" }}>
-            <span className="whitespace-nowrap text-sm font-semibold">{picked.size} selected</span>
-            <button type="button" onClick={() => setPicked(new Set(shown.map((r) => r.id)))} className="min-h-10 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-semibold text-white/80 hover:bg-white/10">Select all {shown.length}</button>
+            <span className="min-w-0 truncate whitespace-nowrap text-sm font-semibold">{picked.size} selected</span>
+            <button type="button" onClick={() => setPicked(new Set(shown.map((r) => r.id)))} className="min-h-10 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-semibold text-white/80 hover:bg-white/10"><span className="max-[359px]:hidden">Select all</span><span className="min-[360px]:hidden">All</span> {shown.length}</button>
             <span className="flex-1" />
             <button type="button" onClick={() => setPicked(new Set())} disabled={!picked.size} className="min-h-10 rounded-lg px-2.5 text-[13px] font-semibold text-white/80 hover:bg-white/10 disabled:opacity-40">Clear</button>
             <button type="button" disabled={!picked.size} onClick={() => setAsking(true)}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-danger px-3.5 text-[13px] font-semibold disabled:opacity-40"><Trash2 size={15} /> Delete</button>
+              aria-label="Delete" className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-danger px-3.5 text-[13px] font-semibold disabled:opacity-40 max-[359px]:w-10 max-[359px]:px-0"><Trash2 size={15} aria-hidden /> <span className="max-[359px]:sr-only">Delete</span></button>
           </div>
         )}
         {fab && !selecting && (

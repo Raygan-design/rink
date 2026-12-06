@@ -69,7 +69,7 @@ function suggestions(name: string, wanted: string) {
   return [...new Set([base, `${base}hq`, `its${base}`, `${base}.official`, `the${base}`])].filter((x) => x !== wanted).slice(0, 4);
 }
 
-export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName: string; defaultClaim?: string }) {
+export function OnboardingFlow({ defaultName, defaultClaim = "", demo }: { defaultName: string; defaultClaim?: string; /** /demo/onboarding: Finish explains instead of publishing */ demo?: boolean }) {
   const [step, setStep] = useState(0);
   const [name, setName] = useState(defaultName);
   const [username, setUsername] = useState(defaultClaim);
@@ -102,7 +102,15 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
     const t = setTimeout(async () => {
       const r = await checkUsername(v);
       setAvail(r.ok ? { state: "ok" } : { state: "bad", reason: r.reason });
-      // a few other free names, shown either way ("Also free:" in Figma E1)
+    }, 350);
+    return () => clearTimeout(t);
+  }, [username]);
+  // a few other free names, shown either way ("Also free:" in Figma E1); typing the name only changes these,
+  // so the link is not checked again (and "Continue" is not blocked) while the name is typed
+  useEffect(() => {
+    const v = username.trim().toLowerCase();
+    if (!v) return;
+    const t = setTimeout(async () => {
       const ideas = suggestions(name, v);
       const ok: string[] = [];
       for (const s of ideas) { if ((await checkUsername(s)).ok) ok.push(s); if (ok.length === 3) break; }
@@ -141,10 +149,12 @@ export function OnboardingFlow({ defaultName, defaultClaim = "" }: { defaultName
   function next() {
     setError("");
     if (step === 0) {
-      if (avail.state !== "ok") return setError(avail.reason ?? "Pick a link name that's available.");
       if (!name.trim()) return setError("Add your name or brand.");
+      if (avail.state === "checking") return setError("Checking that link name. Try again in a second.");
+      if (avail.state !== "ok") return setError(avail.reason ?? "Pick a link name that's available.");
     }
     if (step < STEPS.length - 1) return setStep(step + 1);
+    if (demo) return setError("This is a demo, so nothing is published. Sign up to make your page.");
     start(async () => {
       const socials = iconsOf(icons);
       const links = cards.map((c) => ({ title: c.shownTitle, url: c.url }));

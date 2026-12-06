@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { makeTrust, TRUST_COOKIE, TRUST_DAYS } from "@/lib/trusted-device";
 import { BRAND } from "@/lib/brand";
+import { maskEmail } from "@/lib/mask";
 import { accountExists } from "@/lib/account-exists";
 import { linkClient, linkTo } from "@/lib/supabase/links";
 import { createClient, hasSupabase } from "@/lib/supabase/server";
@@ -80,6 +81,8 @@ export async function signup(_: FormState, formData: FormData): Promise<FormStat
   const password = String(formData.get("password") ?? "");
   if (password.length < 8) return { error: "Use at least 8 characters for your password." };
   const email = String(formData.get("email") ?? "").trim();
+  // "ama@gmail" (no .com) would never get the confirm email
+  if (!/^\S+@\S+\.\S+$/.test(email)) return { error: "Check your email. It should look like name@gmail.com." };
   const claim = cleanClaim(formData.get("claim"));
   // the confirm link works in any browser or app (see lib/supabase/links)
   const { data, error } = await linkClient().auth.signUp({
@@ -112,7 +115,7 @@ export async function requestReset(_: FormState, formData: FormData): Promise<Fo
   // the reset link works in any browser or app (see lib/supabase/links)
   const { error } = await linkClient().auth.resetPasswordForEmail(email, { redirectTo: linkTo("/reset-password") });
   if (error) return { error: /rate|seconds|too many/i.test(error.message) ? "A reset link was just sent. Wait a minute, then ask again." : error.message, email };
-  return { message: `A reset link is on its way to ${email}. It works for 10 minutes. Check your spam folder too.`, email };
+  return { message: `A reset link is on its way to ${maskEmail(email)}. It works for 10 minutes. Check your spam folder too.`, email };
 }
 
 export async function updatePassword(_: FormState, formData: FormData): Promise<FormState> {
@@ -128,7 +131,7 @@ export async function updatePassword(_: FormState, formData: FormData): Promise<
 }
 
 export async function signInWithGoogle(formData: FormData) {
-  if (!hasSupabase()) redirect("/login");
+  if (!hasSupabase()) redirect("/login?error=google");
   const supabase = await createClient();
   // new accounts go to setup with the picked name; existing ones are sent on to the dashboard from there
   const claim = cleanClaim(formData.get("claim"));

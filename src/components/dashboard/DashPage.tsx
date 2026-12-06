@@ -61,7 +61,7 @@ export function DashPage({
       {(centre || (actions && actionsOnPhone)) && (
         <div className={cx("swipe-row items-center gap-2", centre ? "md:px-7 lg:hidden" : "md:hidden", tight ? "px-4 pt-3.5" : "px-5 pt-3")}>
           {centre}
-          {actionsOnPhone && (phoneActions ?? actions) ? <span className="contents md:hidden">{phoneActions ?? actions}</span> : null}
+          {actionsOnPhone && (phoneActions ?? actions) ? <span className="contents md:hidden [&>*]:shrink-0 [&>*]:whitespace-nowrap">{phoneActions ?? actions}</span> : null}
         </div>
       )}
       <div className={cx("pb-12 md:px-7", tight ? "px-4 pt-3 md:pt-[22px]" : cx("md:pt-7", snug ? "px-4 pt-3.5" : "px-5 pt-5"))}>

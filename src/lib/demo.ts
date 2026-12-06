@@ -18,7 +18,9 @@ export function demoPage(layout: Layout): PageRow {
 let n = 0;
 const block = (kind: BlockRow["kind"], size: BlockRow["size"], data: Record<string, string>): BlockRow => ({
   id: `demo-${++n}`, page_id: "demo", kind, size, position: n, data, link_id: null, visible: true,
-  starts_at: null, ends_at: null, link: null,
+  starts_at: null, ends_at: null,
+  // a link card keeps its address on its short link, as in the real editor
+  link: kind === "link" ? { slug: `demo${n}`, destination: data.url ?? "", title: data.title ?? null } : null,
 });
 
 export function demoBlocks(): BlockRow[] {

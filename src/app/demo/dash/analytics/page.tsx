@@ -1,15 +1,15 @@
 import { InsightsScreen } from "@/components/insights/InsightsScreen";
 import { DEMO_BASE } from "@/lib/demo-dash";
 import { DIRECT, DIRECT_NOTE } from "@/lib/insights";
-import { buildControls, parseFilters, parseSelection, todayIn, type Params } from "@/lib/range";
+import { buildControls, parseFilters, parseSelection, spanLabel, todayIn, type Params } from "@/lib/range";
 import type { PlanKey } from "@/lib/plan-limits";
 
 /** Local only: Insights with the numbers from Figma D4. */
 export default async function DemoInsights({ searchParams }: { searchParams: Promise<Params & { show?: string; plan?: string; warning?: string }> }) {
   const sp = await searchParams;
   const { show } = sp;
-  // ?plan=free|starter|pro|studio shows what each plan can open; ?range=30&country=GH shows a period and a filter
-  const plan = (["free", "starter", "pro", "studio"].includes(sp.plan ?? "") ? sp.plan : "starter") as PlanKey;
+  // ?plan=free|starter|pro shows what each plan can open; ?range=30&country=GH shows a period and a filter
+  const plan = (["free", "starter", "pro"].includes(sp.plan ?? "") ? sp.plan : "starter") as PlanKey;
   const today = todayIn("UTC");
   const { sel } = parseSelection(sp, plan, today);
   const filters = parseFilters(sp);
@@ -23,7 +23,7 @@ export default async function DemoInsights({ searchParams }: { searchParams: Pro
       summary: "Up 18% on last week. Most came from Instagram, most are in Ghana, and your new video is the most tapped.",
       views: 1284, taps: 312, people: 903, tappers: 217, rate: 24,
       change: { views: 18, taps: 9, rate: 2 },
-      days: ["Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Mon"].map((label, i) => ({ label, visits: visits[i], taps: Math.round(visits[i] / 4), people: Math.round(visits[i] * 0.7), tappers: [8, 12, 11, 17, 16, 21, 23][i] })),
+      days: Array.from({ length: 7 }, (_, i) => new Date(Date.parse(today) - (6 - i) * 86_400_000).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" })).map((label, i) => ({ label, visits: visits[i], taps: Math.round(visits[i] / 4), people: Math.round(visits[i] * 0.7), tappers: [8, 12, 11, 17, 16, 21, 23][i] })),
       top: [
         { id: "l1", title: "Watch the new video", tile: "youtube", taps: 128 },
         { id: "l2", title: "Listen on Spotify", tile: "spotify", taps: 96 },
@@ -44,19 +44,26 @@ export default async function DemoInsights({ searchParams }: { searchParams: Pro
       ],
       ruleTip: { label: "Instagram", href: "/demo/dash/editor?mode=smart" },
       ideas: [
-        { id: "direct", title: "48% of your visits are \"Direct\"", body: "We can't tell where they came from. Put your tagged link in each bio (rinkbio.com/you/ig for Instagram, /tt for TikTok), so each place is counted on its own and you see which one works." },
+        { id: "direct", title: "12% of your visits are \"Direct\"", body: "We can't tell where they came from. Put your tagged link in each bio (rinkbio.com/you/ig for Instagram, /tt for TikTok), so each place is counted on its own and you see which one works." },
         { id: "cold", title: "A card nobody tapped", body: "“Old merch drop” had no taps in this period. Try moving it higher or changing the words.", cta: { label: "Edit page", href: "/demo/dash/editor" } },
         { id: "hour", title: "Most people visit around 8 pm", body: "Share your link a little before then, in your story or a post, so it is fresh when they look." },
       ],
-      period: { key: sel.key, label: sel.label, sub: sel.from ? `${sel.from} – ${sel.to}` : "", now: "This week", before: sel.key === "all" ? null : "last week", gran: (sel.days ?? 0) > 93 ? "week" : "day", days: sel.days, endsToday: true },
+      period: { key: sel.key, label: sel.label, sub: sel.from ? spanLabel(sel.from, sel.to) : "", now: "This week", before: sel.key === "all" ? null : "last week", gran: (sel.days ?? 0) > 93 ? "week" : "day", days: sel.days, endsToday: true },
       filtering: {
-        active: [...(filters.country ? [{ key: "country" as const, label: "Country: Ghana" }] : []), ...(filters.device ? [{ key: "device" as const, label: "Device: Phone" }] : [])],
+        active: [
+          ...(sp.src ? [{ key: "src" as const, label: `Source: ${({ "tag:ig": "Instagram bio", "tag:tt": "TikTok bio", qr: "QR code", direct: "Direct or unknown" } as Record<string, string>)[sp.src] ?? sp.src}` }] : []),
+          ...(filters.country ? [{ key: "country" as const, label: `Country: ${({ GH: "Ghana", NG: "Nigeria" } as Record<string, string>)[filters.country] ?? filters.country}` }] : []),
+          ...(filters.device ? [{ key: "device" as const, label: `Device: ${filters.device === "mobile" ? "Phone" : filters.device === "desktop" ? "Computer" : "Tablet"}` }] : []),
+          ...(filters.city ? [{ key: "city" as const, label: `City: ${filters.city}` }] : []),
+          ...(filters.browser ? [{ key: "browser" as const, label: `Browser: ${filters.browser}` }] : []),
+          ...(filters.os ? [{ key: "os" as const, label: `System: ${filters.os}` }] : []),
+        ],
         options: { sources: [{ value: "tag:ig", label: "Instagram bio", n: 600 }, { value: "tag:tt", label: "TikTok bio", n: 300 }, { value: "qr", label: "QR code", n: 62 }, { value: "direct", label: "Direct or unknown", n: 120 }], countries: [{ value: "GH", label: "Ghana", n: 780 }, { value: "NG", label: "Nigeria", n: 282 }], devices: [{ value: "mobile", label: "Phone", n: 1050 }, { value: "desktop", label: "Computer", n: 190 }], cities: [{ value: "Accra", label: "Accra, Ghana", n: 540 }, { value: "Lagos", label: "Lagos, Nigeria", n: 244 }], browsers: [{ value: "Safari", label: "Safari", n: 616 }, { value: "Chrome", label: "Chrome", n: 475 }], systems: [{ value: "iOS", label: "iOS", n: 706 }, { value: "Android", label: "Android", n: 488 }] },
         shown: on ? 412 : 1284, of: 1284,
       },
       extra: {
         lifetime: { total: 12480, views: 12480, taps: 3120, rate: 25, qr: 214 }, qr: 62, via: [], people: 903,
-        line: "Most came from Instagram, in Ghana, on phones.", canExport: false, exportHref: "#", tz: "Africa/Accra",
+        line: "Most came from Instagram, in Ghana, on phones.", canExport: plan !== "free", exportHref: "#", tz: "Africa/Accra",
         weekdays: [120, 150, 140, 210, 260, 310, 180], bestDay: { label: "Saturday", n: 310, index: 5 },
         hours: [8, 5, 3, 2, 2, 4, 9, 18, 25, 31, 28, 30, 36, 34, 30, 27, 31, 38, 52, 61, 70, 58, 32, 16], bestHour: { label: "8 pm", n: 70, index: 20 },
         cities: [{ label: "Accra, Ghana", n: 540, pct: 42 }, { label: "Lagos, Nigeria", n: 244, pct: 19 }, { label: "Kumasi, Ghana", n: 141, pct: 11 }, { label: "London, UK", n: 103, pct: 8 }],

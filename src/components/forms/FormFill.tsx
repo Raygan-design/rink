@@ -5,7 +5,7 @@ import { AlertCircle, Calendar, Check, ChevronDown, Clock, ImageIcon, Loader2, L
 import { submitForm } from "@/app/f/[slug]/actions";
 import { LogoMark } from "@/components/LogoMark";
 import { FONTS } from "@/lib/font-stacks";
-import { fileProblem, FILE_ACCEPT, MAX_FILE_BYTES, problemsFor, type FormLook, type FormStatus, type Question } from "@/lib/forms";
+import { fileProblem, phoneAnswer, FILE_ACCEPT, MAX_FILE_BYTES, problemsFor, type FormLook, type FormStatus, type Question } from "@/lib/forms";
 import type { Theme } from "@/lib/types";
 import { cx, mixHex, readableOn } from "@/lib/utils";
 
@@ -86,7 +86,9 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
   const top = useRef<HTMLFormElement>(null);
 
   const set = (id: string, v: string | string[]) => { setValues((s) => ({ ...s, [id]: v })); setErrors((e) => { if (!e[id]) return e; const { [id]: _gone, ...rest } = e; return rest; }); };
-  const setPhone = (id: string, code: string, local: string) => { setCodes((c) => ({ ...c, [id]: code })); set(id, local.trim() ? `${code} ${local}` : ""); };
+  // what was typed in the number box, shown as typed; the answer saved is tidied (see phoneAnswer)
+  const [locals, setLocals] = useState<Record<string, string>>({});
+  const setPhone = (id: string, code: string, local: string) => { setCodes((c) => ({ ...c, [id]: code })); setLocals((l) => ({ ...l, [id]: local })); set(id, phoneAnswer(code, local)); };
   const pickFile = (id: string, f: File | undefined) => {
     if (!f) return;
     const p = fileProblem(f);
@@ -107,6 +109,8 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
       setFormError(`Please fix ${Object.keys(found).length === 1 ? "1 thing" : `${Object.keys(found).length} things`} before you send.`);
       const first = form.questions.find((q) => found[q.id]);
       if (first) top.current?.querySelector<HTMLElement>(`[data-q="${first.id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+      // and move the keyboard there, so the problem is what is read out next
+      if (first) top.current?.querySelector<HTMLElement>(`[data-q="${first.id}"] input:not([type=hidden]), [data-q="${first.id}"] textarea, [data-q="${first.id}"] select, [data-q="${first.id}"] button`)?.focus({ preventScroll: true });
       return;
     }
     setState("sending");
@@ -181,10 +185,12 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
             const v = values[q.id];
             const id = `q-${q.id}`;
             const bad = err ? { borderColor: RED } : undefined;
-            const inputProps = { id, "aria-invalid": err ? true : undefined, disabled: sending } as const;
+            const inputProps = { id, "aria-invalid": err ? true : undefined, "aria-describedby": err ? `${id}-err` : undefined, disabled: sending } as const;
+            // choice, ticks, yes/no and stars are groups of buttons: they take their name from the label by its id
+            const groupProps = { "aria-labelledby": `${id}-label`, "aria-invalid": err ? true : undefined, "aria-describedby": err ? `${id}-err` : undefined } as const;
             return (
               <div key={q.id} data-q={q.id} className="flex flex-col gap-2">
-                <label htmlFor={id} className="flex gap-1 text-[15px] font-semibold leading-[18px] text-[#181D27]">
+                <label id={`${id}-label`} htmlFor={id} className="flex gap-1 text-[15px] font-semibold leading-[18px] text-[#181D27]">
                   {q.label || "Untitled question"}{q.required && <span aria-label="required" style={{ color: RED }}>*</span>}
                 </label>
                 {q.help && <p className="-mt-1 text-[13px] leading-4 text-[#535862]">{q.help}</p>}
@@ -195,7 +201,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                     case "email": return <span className={cx(fieldCls, dim)} style={{ ...fieldR, ...bad }}><Mail size={17} className="shrink-0 text-[#535862]" /><input {...inputProps} type="email" inputMode="email" autoComplete="email" placeholder="name@example.com" value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className="h-11 min-w-0 flex-1 bg-transparent" /></span>;
                     case "phone": {
                       const code = codes[q.id] ?? "+233";
-                      const local = typeof v === "string" ? v.replace(/^\+\d+\s?/, "") : "";
+                      const local = locals[q.id] ?? (typeof v === "string" ? v.replace(/^\+\d+\s?/, "") : "");
                       return (
                         <span className={cx(fieldCls, dim)} style={{ ...fieldR, ...bad }}>
                           <span className="relative flex shrink-0 items-center gap-1.5 border-r border-[#E9EAEB] pr-2.5">
@@ -223,7 +229,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                       );
                     case "choice":
                       return (
-                        <div role="radiogroup" aria-labelledby={id} className="flex flex-col gap-2.5 pointer-coarse:gap-0">
+                        <div role="radiogroup" {...groupProps} className="flex flex-col gap-2.5 pointer-coarse:gap-0">
                           {q.options.map((o) => {
                             const on = v === o;
                             return (
@@ -239,7 +245,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                       return (
                         <>
                           <p className="-mt-1 text-[13px] leading-4 text-[#535862]">Pick all that apply.</p>
-                          <div role="group" aria-labelledby={id} className="flex flex-col gap-2.5 pointer-coarse:gap-0">
+                          <div role="group" {...groupProps} className="flex flex-col gap-2.5 pointer-coarse:gap-0">
                             {q.options.map((o) => {
                               const list = Array.isArray(v) ? v : [];
                               const on = list.includes(o);
@@ -255,7 +261,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                       );
                     case "yesno":
                       return (
-                        <div role="radiogroup" aria-labelledby={id} className="flex gap-2.5">
+                        <div role="radiogroup" {...groupProps} className="flex gap-2.5">
                           {["Yes", "No"].map((o) => {
                             const on = v === o;
                             return (
@@ -268,7 +274,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                     case "rating":
                       return (
                         <div>
-                          <div role="radiogroup" aria-labelledby={id} className="flex gap-2">
+                          <div role="radiogroup" {...groupProps} className="flex gap-2">
                             {[1, 2, 3, 4, 5].map((n) => {
                               const on = Number(v ?? 0) >= n;
                               return (
@@ -304,7 +310,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                     }
                   }
                 })()}
-                {err && <p role="alert" className="flex items-center gap-1.5 text-xs leading-4" style={{ color: RED }}><AlertCircle size={13} className="shrink-0" /> {err}</p>}
+                {err && <p id={`${id}-err`} className="flex items-center gap-1.5 text-xs leading-4" style={{ color: RED }}><AlertCircle size={13} className="shrink-0" /> {err}</p>}
               </div>
             );
           })}
@@ -328,7 +334,9 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
           <Owner owner={owner} accent={L.accent} />
           {shown === "fill" && (
             <>
-              <h1 className="font-[family-name:var(--fh)] text-[26px] font-bold leading-[33px] @md:text-[30px] @md:leading-[38px]">{form.title}</h1>
+              {preview
+                ? <p className="font-[family-name:var(--fh)] text-[26px] font-bold leading-[33px] @md:text-[30px] @md:leading-[38px]">{form.title}</p>
+                : <h1 className="font-[family-name:var(--fh)] text-[26px] font-bold leading-[33px] @md:text-[30px] @md:leading-[38px]">{form.title}</h1>}
               {form.description && <p className="whitespace-pre-line text-[15px] leading-[18px] text-[#535862]">{form.description}</p>}
               {form.questions.some((q) => q.required) && <p className="text-xs leading-[15px] text-[#717680]">* Required</p>}
             </>
@@ -345,3 +353,4 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
     </div>
   );
 }
+

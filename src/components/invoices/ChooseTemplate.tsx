@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Plus, X } from "lucide-react";
 import { createInvoice, deleteTemplate, invoiceStartOptions, makeTemplateDefault, renameTemplate, type TemplateChoice } from "@/app/dashboard/invoices/actions";
 import { SubmitButton } from "@/components/forms/SubmitButton";
 import type { InvoiceLayout } from "@/lib/invoices";
 import { cx } from "@/lib/utils";
+import { useModal } from "@/components/useModal";
 
 const line = "block h-[3px] rounded-sm bg-[#D5D7DA]";
 const OPTIONS: { value: InvoiceLayout; name: string; blurb: string }[] = [
@@ -69,11 +71,8 @@ function Chooser({ clientId, demo, onClose }: { clientId?: string; demo?: boolea
     const r = await fn();
     if (r.ok) after(); else setProblem(r.error ?? "Something went wrong.");
   };
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [onClose]);
+  const box = useRef<HTMLDivElement>(null);
+  useModal(true, box, onClose);
   // start on the one they used last
   useEffect(() => {
     if (demo) return;
@@ -86,10 +85,10 @@ function Chooser({ clientId, demo, onClose }: { clientId?: string; demo?: boolea
   const go = "hit inline-flex h-[42px] items-center justify-center rounded-[11px] bg-accent px-[18px] text-sm font-semibold text-white hover:brightness-95 disabled:opacity-70";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6" role="dialog" aria-modal="true" aria-label="Choose a template">
+    <div ref={box} className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6" role="dialog" aria-modal="true" aria-label="Choose a template">
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 cursor-default bg-ink/35" />
       <form action={demo ? undefined : createInvoice} onSubmit={(e) => { if (demo) e.preventDefault(); }}
-        className="relative flex max-h-[calc(100dvh-24px)] w-full flex-col gap-3.5 overflow-y-auto rounded-t-3xl bg-surface px-4 pb-6 pt-2 shadow-[0_14px_40px_rgba(0,0,0,0.16)] md:max-w-[820px] md:gap-5 md:rounded-[22px] md:p-7 md:px-8">
+        className="relative flex max-h-[calc(100dvh-24px)] w-full flex-col gap-3.5 overflow-y-auto overscroll-contain [&>*]:shrink-0 rounded-t-3xl bg-surface px-4 pb-6 pt-2 shadow-[0_14px_40px_rgba(0,0,0,0.16)] md:max-w-[820px] md:gap-5 md:rounded-[22px] md:p-7 md:px-8">
         <input type="hidden" name="layout" value={layout} />
         {clientId && <input type="hidden" name="client_id" value={clientId} />}
         <div className="flex justify-center md:hidden"><span className="h-1 w-10 rounded-full bg-[#D5D7DA]" /></div>
@@ -176,12 +175,13 @@ export function NewInvoiceChooser({ demo, clientId, label = "New invoice", class
   return (
     <div className={className?.includes("w-full") ? "w-full" : undefined}>
       <button type="button" onClick={() => setOpen(true)} className={buttonClass}><Plus size={16} /> {label}</button>
-      {open && <Chooser clientId={clientId} demo={demo} onClose={() => setOpen(false)} />}
+      {/* drawn on the page itself, not inside the sticky header, so the phone's tab bar never covers it */}
+      {open && createPortal(<Chooser clientId={clientId} demo={demo} onClose={() => setOpen(false)} />, document.body)}
     </div>
   );
 }
 
 /** A menu item or any custom trigger: same window, opened from outside. */
 export function TemplateWindow({ clientId, demo, onClose }: { clientId?: string; demo?: boolean; onClose: () => void }) {
-  return <Chooser clientId={clientId} demo={demo} onClose={onClose} />;
+  return createPortal(<Chooser clientId={clientId} demo={demo} onClose={onClose} />, document.body);
 }

@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { cx } from "@/lib/utils";
 import { scrollToSection } from "@/components/landing/motion";
+import { useModal } from "@/components/useModal";
 
 /**
  * The nav on every marketing page (Figma "Nav · marketing"): Link in bio, Invoices, Forms,
@@ -65,6 +66,8 @@ export function MarketingNav({ page }: { page: "landing" | "shorten" }) {
     return () => document.removeEventListener("click", onClick);
   }, [page]);
 
+  const menu = useRef<HTMLDivElement>(null);
+  useModal(open, menu, () => setOpen(false));
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
@@ -111,12 +114,12 @@ export function MarketingNav({ page }: { page: "landing" | "shorten" }) {
 
       {/* phone: full-screen menu (Figma "Phone · menu open") */}
       {open && (
-        <div role="dialog" aria-modal="true" aria-label="Menu" className="rk-fade fixed inset-0 z-50 flex flex-col overflow-y-auto bg-surface lg:hidden">
-          <div className="flex h-16 items-center px-5">
+        <div ref={menu} role="dialog" aria-modal="true" aria-label="Menu" className="rk-fade fixed inset-0 z-50 flex flex-col overflow-y-auto bg-surface lg:hidden">
+          <div className="flex h-16 shrink-0 items-center px-5">
             <Logo />
             <button type="button" onClick={() => setOpen(false)} aria-label="Close the menu" className="ml-auto grid h-11 w-11 place-items-center rounded-xl bg-app"><X size={16} /></button>
           </div>
-          <nav aria-label="Main" className="flex flex-col px-6 pt-4">
+          <nav aria-label="Main" className="flex shrink-0 flex-col px-6 pt-4">
             {ITEMS.map((i, n) => (
               <Link key={i.id} href={hrefFor(i)} onClick={(e) => { if ("href" in i) setOpen(false); else go(e, i.id); if (page !== "landing") setOpen(false); }}
                 className={cx("flex items-center py-4 font-display text-2xl tracking-[-0.02em]", n > 0 && "border-t border-line", active === i.id ? "font-bold text-ink" : "font-medium text-ink/80")}>
@@ -124,7 +127,7 @@ export function MarketingNav({ page }: { page: "landing" | "shorten" }) {
               </Link>
             ))}
           </nav>
-          <div className="mt-auto flex flex-col gap-2.5 px-6 pb-8 pt-4">
+          <div className="mt-auto flex shrink-0 flex-col gap-2.5 px-6 pb-8 pt-4">
             <Link href="/signup" className="rounded-[14px] bg-accent py-[15px] text-center text-[15px] font-semibold text-white">Get started free</Link>
             <Link href="/login" className="rounded-[14px] border border-line py-[15px] text-center text-[15px] font-semibold">Log in</Link>
           </div>

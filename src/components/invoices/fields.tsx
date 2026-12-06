@@ -50,8 +50,10 @@ export function GrowBox({
  * number up. `onValue` may answer false to refuse a number (too big), and then the box keeps what it had.
  */
 export function NumField({
-  value, onValue, max, decimals = 2, className, ariaLabel, placeholder, dataField, autoFocus, onBlurValue,
+  value, onValue, max, decimals = 2, className, ariaLabel, placeholder, dataField, autoFocus, onBlurValue, tooBig,
 }: {
+  /** said when a number is refused, e.g. "A discount can't be more than the subtotal." */
+  tooBig?: string;
   value: number; onValue: (n: number) => boolean | void; max?: number; decimals?: number; className?: string; ariaLabel?: string; placeholder?: string;
   dataField?: string; autoFocus?: boolean; onBlurValue?: (n: number) => void;
 }) {
@@ -62,10 +64,14 @@ export function NumField({
   return (
     <input inputMode="decimal" autoComplete="off" value={text} placeholder={placeholder} aria-label={ariaLabel} data-field={dataField} autoFocus={autoFocus}
       onChange={(e) => {
-        const t = cleanNumberText(e.target.value, decimals);
+        const box = e.currentTarget;
+        const t = cleanNumberText(box.value, decimals);
         const n = Number(t) || 0;
-        if (max !== undefined && n > max) { onValue(n); return; }
-        if (onValue(n) === false) return;
+        // a refused number: say why, next to the box, instead of quietly ignoring the key
+        const refuse = () => { box.setCustomValidity(tooBig ?? (max !== undefined ? `That is more than ${max.toLocaleString("en-GB")}.` : "That number is too big.")); box.reportValidity(); };
+        if (max !== undefined && n > max) { onValue(n); refuse(); return; }
+        if (onValue(n) === false) { refuse(); return; }
+        box.setCustomValidity("");
         setText(t);
       }}
       onBlur={() => { setText(show(value)); onBlurValue?.(value); }}

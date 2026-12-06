@@ -515,6 +515,11 @@ export function PageEditor({
     },
     addIcon: async (platform: string, url: string) => {
       const socials = pageRef.current.socials;
+      if (socials.some((s) => s.platform === platform)) {
+        setSocials(socials.map((s) => (s.platform === platform ? { platform, url } : s)));
+        say(`${platformByKey(platform).label} under your name now uses this link`);
+        return null;
+      }
       if (socials.length >= 10) return "You can show up to 10 icons.";
       setSocials([...socials, { platform, url }]);
       say("Added under your name");
@@ -717,7 +722,7 @@ export function PageEditor({
       {/* top bar */}
       <header className="z-30 flex shrink-0 items-center gap-1 border-b border-line bg-surface py-1.5 pl-1.5 pr-3 md:gap-2 md:px-6 md:py-3 lg:h-16 lg:gap-3 lg:py-0">
         <Link href={backHref} aria-label="Back to Page" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-ink active:bg-subtle md:hidden"><ChevronLeft size={26} /></Link>
-        <div className="flex min-w-0 flex-col md:flex-row md:items-center md:gap-3">
+        <div className="flex min-w-0 flex-col overflow-hidden whitespace-nowrap md:flex-row md:items-center md:gap-3">
           <h1 className="truncate font-display text-[15px] font-bold leading-tight md:shrink-0 md:text-xl"><span className="md:hidden">Your page</span><span className="hidden md:inline">Page</span></h1>
           <SaveStatus status={status} error={error} />
         </div>
@@ -729,8 +734,8 @@ export function PageEditor({
           className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-sm font-semibold hover:bg-subtle md:h-auto md:w-auto md:gap-2 md:px-3 md:py-2 lg:px-4">
           <Eye size={18} className="md:hidden" /><ExternalLink size={16} className="hidden md:block" /> <span className="hidden sm:inline md:hidden lg:inline">View page</span>
         </a>
-        <button onClick={() => setSharing(true)} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-accent px-3 text-sm font-semibold text-white hover:brightness-95 md:h-auto md:gap-2 md:px-4 md:py-2">
-          <Share2 size={16} /> Share
+        <button onClick={() => setSharing(true)} aria-label="Share" className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-accent px-3 text-sm font-semibold text-white hover:brightness-95 max-[359px]:w-10 max-[359px]:px-0 md:h-auto md:gap-2 md:px-4 md:py-2">
+          <Share2 size={16} /> <span className="max-[359px]:sr-only">Share</span>
         </button>
         <div className="hidden md:contents">{barEnd}</div>
       </header>

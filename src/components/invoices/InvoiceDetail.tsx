@@ -15,6 +15,7 @@ import type { ClientStat } from "@/lib/invoice-summary";
 import {
   daysBetween, dueText, money, niceDate, PAID_BY, paidSoFar, round2, shownStatus, todayISO, totals,
   type InvoiceLook, type InvoiceRow, type PayMethod,
+  midSentence, whatsappDigits,
 } from "@/lib/invoices";
 import { cx } from "@/lib/utils";
 import { ClientDot } from "@/components/invoices/ClientDot";
@@ -41,6 +42,8 @@ export function InvoiceDetail({
 }) {
   const today = todayProp ?? todayISO();
   const status = shownStatus(inv, today);
+  // "late before" means other times: this invoice being late now is shown at the top already
+  const lateBefore = Math.max(0, (clientStat?.lateCount ?? 0) - (status === "overdue" ? 1 : 0));
   const t = totals(inv);
   const paid = paidSoFar(inv);
   const left = Math.max(0, round2(t.total - paid));
@@ -70,9 +73,8 @@ export function InvoiceDetail({
   if (inv.status === "paid") events.push({ at: inv.paid_at ?? "", title: "Paid in full", sub: inv.paid_at ? day(inv.paid_at) : "", tone: "ok" });
   else if (open) events.push({ at: "", title: "Paid", sub: "not yet", tone: "todo" });
 
-  const reminder = `Hi${name ? ` ${name}` : ""}, a friendly reminder about invoice ${inv.number} for ${m(left)}${inv.due_date ? `, ${dueText(inv, today).toLowerCase()}` : ""}. You can see it and pay here: ${publicUrl}\n\nThank you,\n${owner.name}`;
-  const digits = (inv.client?.phone ?? "").replace(/\D/g, "");
-  const wa = `https://wa.me/${digits.length >= 11 ? digits : ""}?text=${encodeURIComponent(reminder)}`;
+  const reminder = `Hi${name ? ` ${name}` : ""}, a friendly reminder about invoice ${inv.number} for ${m(left)}${inv.due_date ? `, ${midSentence(dueText(inv, today))}` : ""}. You can see it and pay here: ${publicUrl}\n\nThank you,\n${owner.name}`;
+  const wa = `https://wa.me/${whatsappDigits(inv.client?.phone ?? "", inv.currency)}?text=${encodeURIComponent(reminder)}`;
   const mail = `mailto:${encodeURIComponent(inv.client?.email ?? "")}?subject=${encodeURIComponent(`Reminder: invoice ${inv.number}`)}&body=${encodeURIComponent(reminder)}`;
 
   const act = (action: (fd: FormData) => Promise<void>, children: ReactNode, cls: string, ask?: string) => demo
@@ -222,7 +224,7 @@ export function InvoiceDetail({
                   <span className="block truncate text-xs text-muted">{clientStat.email || clientStat.phone || "No email or phone yet"}</span>
                 </span>
               </Link>
-              {([["Invoices", String(clientStat.invoices)], ["Paid all time", clientStat.paid], ["Late before", clientStat.lateCount === 0 ? "Never" : clientStat.lateCount === 1 ? "1 time" : `${clientStat.lateCount} times`], ["Usually pays in", clientStat.paysIn === null ? "—" : `${clientStat.paysIn} ${clientStat.paysIn === 1 ? "day" : "days"}`]] as const).map(([k, v]) => (
+              {([["Invoices", String(clientStat.invoices)], ["Paid all time", clientStat.paid], ["Late before", lateBefore === 0 ? "Never" : lateBefore === 1 ? "1 time" : `${lateBefore} times`], ["Usually pays in", clientStat.paysIn === null ? "—" : `${clientStat.paysIn} ${clientStat.paysIn === 1 ? "day" : "days"}`]] as const).map(([k, v]) => (
                 <p key={k} className="flex items-center gap-2 text-xs"><span className="text-muted">{k}</span><span className="ml-auto font-semibold">{v}</span></p>
               ))}
             </section>

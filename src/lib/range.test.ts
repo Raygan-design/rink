@@ -55,20 +55,19 @@ describe("what each plan may open", () => {
     expect(allowed(sel("custom", { from: "2026-10-25", to: TODAY }), "starter", TODAY)).toBe(true);
     expect(allowed(sel("custom", { from: "2026-10-24", to: TODAY }), "starter", TODAY)).toBe(false);
   });
-  it("Pro: 12 months (as the pricing page says); Studio: all time", () => {
+  it("Pro (the top plan): everything, all time included", () => {
     expect(allowed(sel("90"), "pro", TODAY)).toBe(true);
     expect(allowed(sel("lastmonth"), "pro", TODAY)).toBe(true);
     expect(allowed(sel("365"), "pro", TODAY)).toBe(true);
     expect(allowed(sel("year"), "pro", TODAY)).toBe(true);
-    expect(allowed(sel("all"), "pro", TODAY)).toBe(false);
-    expect(allowed(sel("all"), "studio", TODAY)).toBe(true);
-    expect(allowed(sel("custom", { from: "2025-12-01", to: TODAY }), "studio", TODAY)).toBe(true);
+    expect(allowed(sel("all"), "pro", TODAY)).toBe(true);
+    expect(allowed(sel("custom", { from: "2025-12-01", to: TODAY }), "pro", TODAY)).toBe(true);
   });
   it("names the plan that unlocks a period", () => {
     expect(planFor(sel("14"), TODAY)).toBe("starter");
     expect(planFor(sel("90"), TODAY)).toBe("pro");
     expect(planFor(sel("365"), TODAY)).toBe("pro");
-    expect(planFor(sel("all"), TODAY)).toBe("studio");
+    expect(planFor(sel("all"), TODAY)).toBe("pro");
     expect(planFor(sel("custom", { from: "2026-11-20", to: TODAY }), TODAY)).toBe("starter");
   });
 });
@@ -76,8 +75,8 @@ describe("what each plan may open", () => {
 describe("reading the address", () => {
   it("opens on 7 days when nothing or nonsense is asked", () => {
     expect(parseSelection({}, "free", TODAY).sel.key).toBe("7");
-    expect(parseSelection({ range: "banana" }, "studio", TODAY).sel.key).toBe("7");
-    expect(parseSelection({ range: "custom" }, "studio", TODAY).sel.key).toBe("7");
+    expect(parseSelection({ range: "banana" }, "pro", TODAY).sel.key).toBe("7");
+    expect(parseSelection({ range: "custom" }, "pro", TODAY).sel.key).toBe("7");
   });
   it("a period the plan cannot open falls back to 7 days and says which one was refused", () => {
     const r = parseSelection({ range: "90" }, "starter", TODAY);
@@ -118,7 +117,7 @@ describe("the menu", () => {
     const c = buildControls("/dashboard/analytics", {}, sel7, "free", TODAY);
     expect(c.quick.map((i) => [i.key, i.lock, i.current])).toEqual([["7", null, true], ["14", "Starter", false], ["30", "Starter", false]]);
     const more = Object.fromEntries(c.more.map((i) => [i.key, i.lock]));
-    expect(more).toMatchObject({ "90": "Pro", "365": "Pro", year: "Pro", all: "Studio", lastmonth: "Pro" });
+    expect(more).toMatchObject({ "90": "Pro", "365": "Pro", year: "Pro", all: "Pro", lastmonth: "Pro" });
     expect(c.custom.lock).toBe("Starter");
   });
   it("Starter opens 14 and 30 days, this month and a custom period inside 30 days", () => {
@@ -128,8 +127,8 @@ describe("the menu", () => {
     expect(c.more.find((i) => i.key === "90")!.lock).toBe("Pro");
     expect(c.custom).toMatchObject({ lock: null, min: "2026-10-25", max: TODAY });
   });
-  it("Studio opens everything", () => {
-    const c = buildControls("/dashboard/analytics", {}, sel7, "studio", TODAY);
+  it("Pro opens everything", () => {
+    const c = buildControls("/dashboard/analytics", {}, sel7, "pro", TODAY);
     expect([...c.quick, ...c.more].every((i) => i.lock === null)).toBe(true);
   });
   it("addresses keep the filters, drop the dates, and 7 days is the plain address", () => {

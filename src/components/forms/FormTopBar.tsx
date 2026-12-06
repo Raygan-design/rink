@@ -29,7 +29,7 @@ export function FormTopBar({ on, unread, demo, bell }: { on: FormTab; unread: nu
     <nav aria-label="This form" className="flex gap-0.5 rounded-xl bg-subtle p-1">
       {tabs.map((t) => (
         <Link key={t.href} href={t.href} aria-current={t.on ? "page" : undefined}
-          className={cx("flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[9px] px-1.5 text-[13px] max-[339px]:gap-1 max-[339px]:px-0.5 max-[339px]:text-xs xl:flex-none xl:px-4", t.on ? "bg-surface font-semibold text-ink" : "font-medium text-muted hover:text-ink")}>
+          className={cx("flex h-8 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px] px-2 text-[13px] max-[339px]:gap-1 max-[339px]:px-0.5 max-[339px]:text-xs max-[299px]:text-[11px] xl:flex-none xl:px-4", t.on ? "bg-surface font-semibold text-ink" : "font-medium text-muted hover:text-ink")}>
           {t.label}
         </Link>
       ))}

@@ -412,6 +412,8 @@ export function pageBackground(t: PageRow["theme"]) {
 }
 
 export function PublicPage({ page, blocks, tag, visit, preview, greeting, greetingStyle, edit }: Props) {
+  // a preview (the editor, the landing page phones) sits inside another page that has its own main heading
+  const Heading = preview ? "p" : "h1";
   const t = page.theme;
   // the editor shows every card (hidden ones dimmed) in the order it holds them
   const live = edit ? blocks : blocks.filter((b) => isLive(b) && (preview || b.kind !== "form" || b.form)).sort((a, b) => a.position - b.position);
@@ -477,7 +479,7 @@ export function PublicPage({ page, blocks, tag, visit, preview, greeting, greeti
           ))}
           <div className="min-w-0">
             {/* the name and bio can have their own colours (Figma B · Header colours), e.g. over a photo */}
-            <h1 className={`text-[22px] font-bold leading-tight ${headStyle === "row" ? "truncate" : ""}`} style={{ letterSpacing: "-0.03em", color: safeColour(t.nameColor) }}>{page.display_name || `@${page.username}`}</h1>
+            <Heading className={`text-[22px] font-bold leading-tight ${headStyle === "row" ? "truncate" : ""}`} style={{ letterSpacing: "-0.03em", color: safeColour(t.nameColor) }}>{page.display_name || `@${page.username}`}</Heading>
             {page.bio && <p className={`mt-1 text-[13px] leading-snug ${safeColour(t.bioColor) ? "" : "opacity-70"}`} style={{ color: safeColour(t.bioColor) }}>{page.bio}</p>}
           </div>
         </header>

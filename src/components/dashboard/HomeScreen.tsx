@@ -164,7 +164,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
               ))}
             </div>
             <div className="mt-auto flex gap-2">
-              <Link href={`${base}/editor`} className="inline-flex h-[34px] flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-ink px-3 text-[13px] font-semibold text-white hover:bg-ink/90"><Palette size={15} /> Edit page</Link>
+              <Link href={`${base}/editor`} className="inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] bg-ink px-3 text-[13px] font-semibold text-white hover:bg-ink/90 md:h-[34px]"><Palette size={15} className="shrink-0 max-[359px]:hidden" /> Edit page</Link>
               <CopyBtn text={d.url} icon={false} className={ghostBtn} />
               <ShareButton url={d.url} name={d.name} kind="ghost" label="QR" qr />
             </div>

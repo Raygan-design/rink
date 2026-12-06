@@ -106,7 +106,7 @@ export function LinkInBio({ sample }: { sample: { page: PageRow; blocks: BlockRo
     <div key="2" className="flex flex-col gap-[18px]">
       <p className="font-display text-2xl font-bold leading-7 tracking-[-0.01em]">Who is visiting?</p>
       <p className="text-sm text-muted">Your page says the right thing to people from each app.</p>
-      <div className="flex w-fit gap-0.5 rounded-[10px] bg-subtle p-[3px]">{Object.keys(GREET).map((v) => <button key={v} type="button" onClick={() => setVisitor(v)} className={cx("rounded-lg px-3 py-1.5 text-xs", visitor === v ? "bg-surface font-semibold" : "font-medium text-muted")}>{v}</button>)}</div>
+      <div className="flex w-fit gap-0.5 rounded-[10px] bg-subtle p-[3px]">{Object.keys(GREET).map((v) => <button key={v} type="button" aria-pressed={visitor === v} onClick={() => setVisitor(v)} className={cx("hit rounded-lg px-3 py-1.5 text-xs", visitor === v ? "bg-surface font-semibold" : "font-medium text-muted")}>{v}</button>)}</div>
     </div>,
     <div key="3" className="flex flex-col gap-[18px]">
       <p className="font-display text-2xl font-bold leading-7 tracking-[-0.01em]">Share it everywhere</p>
@@ -191,7 +191,7 @@ export function LinkInBio({ sample }: { sample: { page: PageRow; blocks: BlockRo
           <div className="flex flex-col gap-3.5 rounded-[22px] bg-app p-6">
             <p className="text-lg font-semibold">Smart greetings</p>
             <p className="text-sm leading-[21px] text-muted">Your page knows where people came from and says the right thing.</p>
-            <div className="flex w-fit gap-0.5 rounded-[10px] bg-subtle p-[3px]">{Object.keys(GREET).map((v) => <button key={v} type="button" onClick={() => setVisitor(v)} className={cx("rounded-lg px-3 py-1.5 text-xs", visitor === v ? "bg-surface font-semibold" : "font-medium text-muted")}>{v}</button>)}</div>
+            <div className="flex w-fit gap-0.5 rounded-[10px] bg-subtle p-[3px]">{Object.keys(GREET).map((v) => <button key={v} type="button" aria-pressed={visitor === v} onClick={() => setVisitor(v)} className={cx("hit rounded-lg px-3 py-1.5 text-xs", visitor === v ? "bg-surface font-semibold" : "font-medium text-muted")}>{v}</button>)}</div>
             <p key={visitor} className="rk-pop rounded-xl bg-accent-soft px-3.5 py-3 text-[13px] font-semibold">{GREET[visitor]}</p>
           </div>
           <div className="flex flex-col gap-3.5 rounded-[22px] bg-app p-6">

@@ -29,13 +29,13 @@ export const parseCurrency = (v: unknown): Currency | null => {
   return (CURRENCY_LIST as string[]).includes(s) ? (s as Currency) : null;
 };
 
-export type PaidPlan = "starter" | "pro" | "studio";
+export type PaidPlan = "starter" | "pro";
 
 /** [billed yearly, billed monthly], both per month */
 export const PRICES: Record<Currency, Record<PaidPlan, [number, number]>> = {
-  GHS: { starter: [35, 45], pro: [70, 85], studio: [175, 200] },
-  NGN: { starter: [4200, 5400], pro: [8400, 10300], studio: [21100, 24100] },
-  USD: { starter: [3, 4], pro: [6, 7], studio: [15, 17] },
+  GHS: { starter: [35, 45], pro: [70, 85] },
+  NGN: { starter: [4200, 5400], pro: [8400, 10300] },
+  USD: { starter: [3, 4], pro: [6, 7] },
 };
 
 export const money = (c: Currency, n: number) => `${CURRENCIES[c].symbol}${new Intl.NumberFormat("en-US").format(n)}`;

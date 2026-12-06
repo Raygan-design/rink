@@ -26,7 +26,7 @@ export default async function ShortenPage({ searchParams }: { searchParams: Prom
         </span>
         <h1 className="font-display text-[38px] font-bold leading-[41px] tracking-[-0.02em] lg:text-[68px] lg:leading-[70px]">
           {["Shorten any link.", "Share it anywhere."].map((line, l) => (
-            <span key={line} className="block">{line.split(" ").map((w, i) => <span key={w} className="rk-word mr-[0.24em]" style={{ ["--i" as string]: l * 3 + i }}>{w}</span>)}</span>
+            <span key={line} className="block">{line.split(" ").map((w, i) => <span key={w}><span className="rk-word mr-[0.24em]" style={{ ["--i" as string]: l * 3 + i }}>{w}</span><span className="sr-only"> </span></span>)}</span>
           ))}
         </h1>
         <p className="rk-after text-base leading-6 text-muted lg:max-w-[620px] lg:text-lg lg:leading-7" style={{ ["--d" as string]: "420ms" }}>Paste a long link and get a short {BRAND.host} link in one tap.</p>

@@ -10,7 +10,13 @@ import {
   canRemove, chargeFor, countryLine, countryName, dayLong, expiryState, fmtMoney, methodTitle, NETWORKS, perMonth, subView,
   type Method, type Period, type Receipt, type Sub,
 } from "@/lib/billing";
-import { billingCurrency, type BillingCurrency, type PaidPlan } from "@/lib/currency";
+import { billingCurrency, PRICES, type BillingCurrency, type PaidPlan } from "@/lib/currency";
+
+/** "save 18%": what paying yearly saves on this plan in this currency ("save up to 25%" for several plans). */
+function saveTag(plans: PaidPlan[], c: BillingCurrency): string | undefined {
+  const best = Math.max(...plans.map((k) => { const [y, m] = PRICES[c][k]; return Math.round((1 - y / m) * 100); }));
+  return best > 0 ? `save ${plans.length > 1 ? "up to " : ""}${best}%` : undefined;
+}
 import { PLANS } from "@/lib/plans";
 import { cx } from "@/lib/utils";
 
@@ -27,7 +33,7 @@ type Win =
   | { t: "manage" } | { t: "cancel" } | { t: "another" } | { t: "remove"; id: string } | { t: "blockDefault"; id: string }
   | { t: "blockOnly"; id: string } | { t: "rename"; id: string };
 
-const PLAN_NAME: Record<string, string> = { starter: "Starter", pro: "Pro", studio: "Studio" };
+const PLAN_NAME: Record<string, string> = { starter: "Starter", pro: "Pro", studio: "Pro" };
 const btn = "rounded-[10px] px-4 py-2.5 text-[13px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50";
 const dark = `${btn} bg-ink text-white hover:opacity-90`;
 const light = `${btn} border border-[#d5d7da] bg-surface text-ink hover:bg-subtle`;
@@ -104,34 +110,38 @@ export function BillingScreen({ b, demo }: { b: BillingProps; demo?: boolean }) 
   const defaultId = methods.find((m) => m.is_default)?.id;
   const methodOf = (id: string | null | undefined) => methods.find((m) => m.id === id);
   const graceEnd = sub?.last_failed_at ? dayLong(new Date(new Date(sub.last_failed_at).getTime() + 7 * 86400_000)) : "";
+  const ended = !!sub && new Date(sub.period_end).getTime() <= now.getTime();
   const daysLeft = sub ? Math.max(0, Math.ceil((new Date(sub.period_end).getTime() - now.getTime()) / 86400_000)) : 0;
   const expired = methods.filter((m) => expiryState(m) === "expired"), soon = methods.filter((m) => expiryState(m) === "soon");
 
   /* ───────────── the page ───────────── */
-  const per = sub ? perMonth(sub.plan, sub.currency, sub.period) : 0;
+  // what this plan really costs a month: its own amount (a price change later doesn't change what someone pays)
+  const per = sub ? (sub.amount ? (sub.period === "yearly" ? Math.round(sub.amount / 12) : sub.amount) : perMonth(sub.plan, sub.currency, sub.period)) : 0;
   const planCard = (
     <section className={card} aria-label="Plan">
       <div className="flex flex-wrap items-center gap-2.5">
         <h2 className="font-display text-[28px] font-bold leading-9">{planName}</h2>
-        {view === "failed" ? <Pill tone="bad">Payment failed</Pill> : view === "ends_soon" ? <Pill tone="warn">Ends in {daysLeft} {daysLeft === 1 ? "day" : "days"}</Pill>
+        {view === "failed" ? <Pill tone="bad">Payment failed</Pill> : view === "ends_soon" ? <Pill tone="warn">{ended ? `Ended ${dayLong(sub!.period_end)}` : `Ends in ${daysLeft} ${daysLeft === 1 ? "day" : "days"}`}</Pill>
           : view === "ending" && sub ? <Pill>Ends {dayLong(sub.period_end)}</Pill> : <Pill>Your plan</Pill>}
       </div>
       {view === "free" && <Note tone="info" title="Paid plans unlock more">More Smart rules, longer insights and CSV download.</Note>}
       {view === "active" && sub && <Note tone="info" title={`Your next bill of ${fmtMoney(sub.currency, sub.amount)} will be charged on ${dayLong(sub.period_end)}`} action={<button type="button" onClick={() => open({ t: "manage" })} className={light}>See billing details</button>}>To {methodOf(sub.method_id) ? methodTitle(methodOf(sub.method_id)!) : "your payment method"}.</Note>}
       {view === "ending" && sub && <Note tone="info" title="Your plan is cancelled" action={<button type="button" disabled={pending} onClick={() => act(resumePlan)} className={dark}>Keep {planName}</button>}>You keep {planName} until {dayLong(sub.period_end)}. After that your page moves to Free. Nothing is deleted.</Note>}
-      {view === "ends_soon" && sub && <Note tone="warn" title={`${planName} ends on ${dayLong(sub.period_end)}`} action={<button type="button" onClick={() => open({ t: "another" })} className={dark}>Renew now</button>}>Mobile money does not renew by itself. Pay again before then to keep {planName}. We also email you 3 days before.</Note>}
+      {view === "ends_soon" && sub && (ended
+        ? <Note tone="warn" title={`${planName} ended on ${dayLong(sub.period_end)}`} action={<button type="button" onClick={() => open({ t: "another" })} className={dark}>Renew now</button>}>Mobile money does not renew by itself. Pay again to get {planName} back. Nothing on your page was deleted.</Note>
+        : <Note tone="warn" title={`${planName} ends on ${dayLong(sub.period_end)}`} action={<button type="button" onClick={() => open({ t: "another" })} className={dark}>Renew now</button>}>Mobile money does not renew by itself. Pay again before then to keep {planName}. We also email you 3 days before.</Note>)}
       {view === "failed" && <Note tone="bad" title="Your payment did not go through" action={<button type="button" onClick={() => open({ t: "another" })} className={dark}>Try again</button>}>You keep {planName} until {graceEnd}. Try again or pay another way and nothing changes.</Note>}
       {sub && <p className="flex items-baseline gap-1.5"><span className="font-display text-2xl font-bold">{fmtMoney(sub.currency, per)}</span><span className="text-[13px] text-muted">a month{sub.period === "yearly" ? ", billed yearly" : ""}{view === "ending" ? " · will not be charged again" : ""}</span></p>}
       {!sub && <p className="flex items-baseline gap-1.5"><span className="font-display text-2xl font-bold">{fmtMoney(cur, 0)}</span><span className="text-[13px] text-muted">forever</span></p>}
       <div className="flex flex-wrap gap-2">
         {!sub && <button type="button" onClick={() => open({ t: "plans" })} className={dark}>Upgrade</button>}
-        {sub && view !== "ending" && sub.plan !== "studio" && <button type="button" onClick={() => open({ t: "plans" })} className={dark}>Upgrade</button>}
+        {sub && view !== "ending" && sub.plan !== "pro" && (sub.plan as string) !== "studio" && <button type="button" onClick={() => open({ t: "plans" })} className={dark}>Upgrade</button>}
         {sub && <button type="button" onClick={() => open({ t: "manage" })} className={light}>Manage billing</button>}
         {sub && view !== "ending" && <button type="button" onClick={() => open({ t: "cancel" })} className={light}>Cancel plan</button>}
       </div>
       <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
         <span>{countryLine(country)}</span>
-        <Link href="/dashboard/settings?tab=account#country" className="font-semibold text-accent">Change country</Link>
+        <Link href={`${demo ? "/demo/dash" : "/dashboard"}/settings?tab=account#country`} className="font-semibold text-accent">Change country</Link>
       </p>
       <button type="button" onClick={() => open({ t: "plans" })} className="self-start text-[13px] text-muted underline">View all plans and features</button>
     </section>
@@ -231,8 +241,8 @@ export function BillingScreen({ b, demo }: { b: BillingProps; demo?: boolean }) 
         const p = w; const amt = chargeFor(p.plan, cur, p.period); const sel = p.method ?? (usable.find((m) => m.id === defaultId) ?? usable[0])?.id;
         return (
           <Dialog open onClose={close} title={`${sub?.plan === p.plan ? "Pay for" : "Upgrade to"} ${PLAN_NAME[p.plan]}`} sub={SHORT[p.plan].slice(0, 2).join(", ") + " and more."} back={{ label: "Back to plans", onClick: () => open({ t: "plans" }) }}>
-            <Seg value={p.period} onChange={(v) => setW({ ...p, period: v as Period })} options={[{ v: "monthly", label: "Monthly" }, { v: "yearly", label: "Yearly", tag: "save 22%" }]} />
-            <div className="flex items-center gap-2 rounded-[10px] bg-app px-3 py-2.5"><div className="flex-1"><p className="text-[13px] font-semibold">Country: {countryName(country)}</p><p className="text-xs text-muted">Prices in {cur === "GHS" ? "cedis (GH₵)" : "US dollars (US$)"}</p></div><Link href="/dashboard/settings?tab=account#country" onClick={close} className="text-[13px] font-semibold text-accent">Change</Link></div>
+            <Seg value={p.period} onChange={(v) => setW({ ...p, period: v as Period })} options={[{ v: "monthly", label: "Monthly" }, { v: "yearly", label: "Yearly", tag: saveTag([p.plan], cur) }]} />
+            <div className="flex items-center gap-2 rounded-[10px] bg-app px-3 py-2.5"><div className="flex-1"><p className="text-[13px] font-semibold">Country: {countryName(country)}</p><p className="text-xs text-muted">Prices in {cur === "GHS" ? "cedis (GH₵)" : "US dollars (US$)"}</p></div><Link href={`${demo ? "/demo/dash" : "/dashboard"}/settings?tab=account#country`} onClick={close} className="text-[13px] font-semibold text-accent">Change</Link></div>
             <div className="flex flex-col gap-2"><p className="text-[13px] font-semibold">Pay with</p>
               {usable.map((m) => <Radio key={m.id} on={sel === m.id} onClick={() => setW({ ...p, method: m.id })} title={methodTitle(m)} sub={m.kind === "momo" ? "You approve on your phone and renew by hand" : "Renews by itself"} />)}
               <button type="button" onClick={() => open({ t: "add", then: { plan: p.plan, period: p.period } })} className="rounded-xl border border-[#d5d7da] px-3.5 py-3 text-left text-[13px] font-semibold hover:bg-app">+ Add a payment method</button>
@@ -273,7 +283,7 @@ export function BillingScreen({ b, demo }: { b: BillingProps; demo?: boolean }) 
           ] as [string, string, string, string, () => void][]).map(([l, main, subt, a, fn]) => (
             <div key={l} className="flex items-center gap-3 rounded-xl bg-app px-3.5 py-3"><div className="flex-1"><p className="text-xs text-muted">{l}</p><p className="text-sm font-semibold">{main}</p><p className="text-xs text-muted">{subt}</p></div><button type="button" disabled={pending} onClick={fn} className="text-[13px] font-semibold text-accent">{a}</button></div>
           ))}
-          <div className="flex items-center gap-3 rounded-xl bg-app px-3.5 py-3"><div className="flex-1"><p className="text-xs text-muted">Country and prices</p><p className="text-sm font-semibold">{countryName(country)} · {cur === "GHS" ? "cedis (GH₵)" : "US dollars (US$)"}</p><p className="text-xs text-muted">Changes the prices you see and pay</p></div><Link href="/dashboard/settings?tab=account#country" onClick={close} className="text-[13px] font-semibold text-accent">Change</Link></div>
+          <div className="flex items-center gap-3 rounded-xl bg-app px-3.5 py-3"><div className="flex-1"><p className="text-xs text-muted">Country and prices</p><p className="text-sm font-semibold">{countryName(country)} · {cur === "GHS" ? "cedis (GH₵)" : "US dollars (US$)"}</p><p className="text-xs text-muted">Changes the prices you see and pay</p></div><Link href={`${demo ? "/demo/dash" : "/dashboard"}/settings?tab=account#country`} onClick={close} className="text-[13px] font-semibold text-accent">Change</Link></div>
           <div className="flex items-center gap-3 rounded-xl bg-app px-3.5 py-3"><div className="flex-1"><p className="text-xs text-muted">Receipts go to</p><p className="text-sm font-semibold">{b.email}</p></div></div>
           <ErrorLine />
           <button type="button" onClick={close} className={cx(dark, wide)}>Done</button>
@@ -318,22 +328,22 @@ function PlansWindow({ cur, country, sub, testMode, pending, onClose, onPick, on
   const [view, setView] = useState<BillingCurrency>(cur);
   const [period, setPeriod] = useState<Period>("yearly");
   return (
-    <Dialog open onClose={onClose} width={760} title="Choose a plan" sub="Pick the plan that fits. You can change or cancel any time.">
+    <Dialog open onClose={onClose} width={880} title="Choose a plan" sub="Pick the plan that fits. You can change or cancel any time.">
       <div className="flex flex-wrap items-center gap-2.5">
         <label className="sr-only" htmlFor="plan-currency">Currency</label>
         <select id="plan-currency" value={view} onChange={(e) => setView(e.target.value as BillingCurrency)} className="min-h-[39px] rounded-[10px] border border-[#d5d7da] bg-surface px-3 text-[13px] font-semibold outline-none">
           <option value="GHS">GHS · Ghana cedis</option><option value="USD">USD · US dollars</option>
         </select>
-        <span className="ml-auto"><Seg value={period} onChange={(v) => setPeriod(v as Period)} options={[{ v: "monthly", label: "Monthly" }, { v: "yearly", label: "Yearly", tag: "save 22%" }]} /></span>
+        <span className="ml-auto"><Seg value={period} onChange={(v) => setPeriod(v as Period)} options={[{ v: "monthly", label: "Monthly" }, { v: "yearly", label: "Yearly", tag: saveTag(["starter", "pro"], view) }]} /></span>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         {PLANS.map((p) => {
           const current = (sub?.plan ?? "free") === p.key;
           const price = p.key === "free" ? 0 : perMonth(p.key as PaidPlan, view, period);
           return (
             <div key={p.key} className={cx("flex flex-col gap-2 rounded-2xl bg-surface p-4", current ? "border-2 border-ink" : p.hot ? "border-2 border-accent" : "border border-line")}>
               <p className="flex items-center gap-1.5 text-[15px] font-semibold">{p.name}{current && <Pill>Your plan</Pill>}{p.hot && !current && <span className="rounded-full bg-accent px-2 py-[3px] text-xs font-semibold text-white">Most picked</span>}</p>
-              <p className="flex items-baseline gap-1.5"><span className="font-display text-[26px] font-bold leading-8">{fmtMoney(view, price)}</span><span className="text-xs text-muted">{p.key === "free" ? "forever" : `a month, billed ${period}`}</span></p>
+              <p className="flex flex-wrap items-baseline gap-x-1.5"><span className="font-display text-[26px] font-bold leading-8">{fmtMoney(view, price)}</span><span className="text-xs text-muted">{p.key === "free" ? "forever" : `a month, billed ${period}`}</span></p>
               <ul className="flex flex-1 flex-col gap-1.5">{SHORT[p.key].map((f) => <li key={f} className="flex gap-2 text-[13px]"><span className="font-bold text-ok">✓</span>{f}</li>)}</ul>
               {p.key === "free"
                 ? <button type="button" disabled={!sub} onClick={onFree} className={cx(light, "min-h-11 text-sm")}>{sub ? "Switch to Free" : "Current plan"}</button>
@@ -370,7 +380,7 @@ function AddWindow({ testMode, demo, first, then, onClose, onAdded }: {
     if (tab === "momo" && number.replace(/\D/g, "").length < 9) { setFieldErr("Type a Ghana mobile money number, like 024 123 4567."); return; }
     setLeft(45); setStep(tab === "momo" ? "wait" : "form"); setWorking(true);
     const pause = new Promise((r) => setTimeout(r, tab === "momo" ? 1800 : 400));
-    const res = demo ? { message: "demo", id: "demo" } : await addMethod(tab === "momo" ? { kind: "momo", network, number, makeDefault: mk } : { kind: "card", card, makeDefault: mk });
+    const res = demo ? { message: tab === "momo" ? `Mobile money ending ${number.replace(/\D/g, "").slice(-4)}` : "Card", id: "demo" } : await addMethod(tab === "momo" ? { kind: "momo", network, number, makeDefault: mk } : { kind: "card", card, makeDefault: mk });
     await pause; setWorking(false);
     if (res.error) { if (/already saved/.test(res.error) || /Type a Ghana/.test(res.error)) { setFieldErr(res.error); setStep("form"); } else { setErr(res.error); setStep("fail"); } return; }
     const label = (res.message ?? "").replace(/ added\.$/, "") || "Payment method";
