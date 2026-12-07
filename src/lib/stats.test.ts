@@ -216,7 +216,7 @@ describe("spreadsheet download is safe", () => {
   it("stops formulas from running", () => {
     expect(csvCell("=HYPERLINK(\"http://evil\")")).toBe("\"'=HYPERLINK(\"\"http://evil\"\")\"");
     expect(csvCell("+1+1")).toBe("'+1+1");
-    expect(csvCell("-2")).toBe("'-2");
+    expect(csvCell("-2")).toBe("-2"); // a plain negative number stays a number
     expect(csvCell("@SUM(A1)")).toBe("'@SUM(A1)");
   });
   it("quotes commas, quotes and new lines, and leaves plain text alone", () => {
@@ -303,5 +303,14 @@ describe("one day's tap rate", () => {
   it("is 0 for an empty day, and never goes over 100", () => {
     expect(dayRate({ visits: 0, taps: 0, people: 0, tappers: 0 })).toBe(0);
     expect(dayRate({ visits: 5, taps: 9 })).toBe(100);
+  });
+});
+
+describe("csvCell keeps phones and negatives readable", () => {
+  it("leaves +233 phones and -5 alone but still guards formulas", () => {
+    expect(csvCell("+233 24 123 4567")).toBe("+233 24 123 4567");
+    expect(csvCell("-5")).toBe("-5");
+    expect(csvCell("+1+1")).toBe("'+1+1");
+    expect(csvCell("-1+cmd")).toBe("'-1+cmd");
   });
 });

@@ -117,7 +117,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
     const fd = new FormData();
     fd.set("slug", slug);
     fd.set("answers", JSON.stringify(values));
-    fd.set("website", (top.current?.elements.namedItem("website") as HTMLInputElement | null)?.value ?? "");
+    fd.set("contact_pref", (top.current?.elements.namedItem("contact_pref") as HTMLInputElement | null)?.value ?? "");
     for (const [id, f] of Object.entries(files)) if (f) fd.set(`file:${id}`, f);
     let r;
     try { r = await submitForm(fd); } catch { r = { ok: false as const, error: "Something went wrong. Check your connection and try again." }; }
@@ -126,6 +126,8 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
     setState("fill");
     if (r.errors) { setErrors(r.errors); setFormError(`Please fix ${Object.keys(r.errors).length === 1 ? "1 thing" : `${Object.keys(r.errors).length} things`} before you send.`); }
     else setFormError(r.error ?? "");
+    // the message is at the top of the form: on a phone the person is looking at the Send button, so bring it into view
+    setTimeout(() => { const el = document.getElementById("form-error"); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.focus({ preventScroll: true }); }, 50);
   };
 
   const shown = forceState ?? (state === "closed" ? "closed" : state === "done" ? "done" : form.status !== "open" && !preview ? "closed" : "fill");
@@ -137,7 +139,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
   const btnStyle = L.style === "outline"
     ? { background: "#fff", color: L.button, border: `1.5px solid ${L.button}` }
     : L.style === "soft" ? { background: mixHex(L.button, "#FFFFFF", 0.86), color: L.button } : { background: L.button, color: L.buttonText };
-  const mainBtn = "inline-flex min-h-[41px] items-center justify-center gap-[7px] px-[18px] text-sm font-semibold";
+  const mainBtn = "inline-flex min-h-[44px] items-center justify-center gap-[7px] px-[18px] py-2 text-center text-sm font-semibold [overflow-wrap:anywhere]";
 
   const thanks = (() => {
     const t = form.thank_you.trim() || "Thank you. Your answers are in.";
@@ -165,7 +167,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
           {thanks.body && <p className="whitespace-pre-line text-[15px] leading-[18px] text-[#535862]">{thanks.body}</p>}
           <div className="mt-1 flex flex-wrap gap-2.5">
             {L.thanksButton && <a href={preview ? undefined : `/${owner.username}`} className={mainBtn} style={{ ...btnStyle, borderRadius: L.radius }}>Back to {first}’s page</a>}
-            <button type="button" onClick={() => { setValues({}); setFiles({}); setErrors({}); setState("fill"); }} disabled={preview}
+            <button type="button" onClick={() => { setValues({}); setFiles({}); setErrors({}); setCodes({}); setLocals({}); setFormError(""); setState("fill"); }} disabled={preview}
               className={cx(mainBtn, "border border-[#E9EAEB] bg-white text-[#181D27] hover:bg-[#F9FAFB]")} style={{ borderRadius: L.radius }}>Send another answer</button>
           </div>
         </div>
@@ -174,10 +176,10 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
     return (
       <form ref={top} onSubmit={send} noValidate style={{ ["--fa" as string]: L.accent }}>
         {/* a box only a bot would fill in */}
-        <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
+        <input type="text" name="contact_pref" tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
         <div className="flex flex-col gap-[26px] px-5 pb-5 pt-[26px] @md:px-8 @md:pb-8">
           {formError && (
-            <p role="alert" className="-mb-1 flex items-center gap-2.5 rounded-xl bg-[#FEF3F2] px-3.5 py-3 text-sm font-semibold leading-[17px] text-[#D92D20]"><AlertCircle size={18} className="shrink-0" /> {formError}</p>
+            <p id="form-error" tabIndex={-1} role="alert" className="-mb-1 flex items-center gap-2.5 outline-none rounded-xl bg-[#FEF3F2] px-3.5 py-3 text-sm font-semibold leading-[17px] text-[#D92D20]"><AlertCircle size={18} className="shrink-0" /> {formError}</p>
           )}
           {form.questions.length === 0 && <p className="rounded-xl bg-[#F9FAFB] p-4 text-sm text-[#535862]">No questions yet. Add one in the builder.</p>}
           {form.questions.map((q) => {
@@ -203,14 +205,14 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                       const code = codes[q.id] ?? "+233";
                       const local = locals[q.id] ?? (typeof v === "string" ? v.replace(/^\+\d+\s?/, "") : "");
                       return (
-                        <span className={cx(fieldCls, dim)} style={{ ...fieldR, ...bad }}>
+                        <span className={cx(fieldCls, dim, "flex-wrap")} style={{ ...fieldR, ...bad }}>
                           <span className="relative flex shrink-0 items-center gap-1.5 border-r border-[#E9EAEB] pr-2.5">
                             <select aria-label="Country code" value={code} disabled={sending} onChange={(e) => setPhone(q.id, e.target.value, local)} className="-my-3 appearance-none bg-transparent py-3 pr-4">
                               {CODES.map((c) => <option key={c} value={c}>{c}</option>)}
                             </select>
                             <ChevronDown size={14} className="pointer-events-none absolute right-2.5 text-[#535862]" />
                           </span>
-                          <input {...inputProps} type="tel" inputMode="tel" autoComplete="tel-national" placeholder="24 123 4567" value={local} onChange={(e) => setPhone(q.id, code, e.target.value)} className="h-11 min-w-0 flex-1 bg-transparent" />
+                          <input {...inputProps} type="tel" inputMode="tel" autoComplete="tel-national" placeholder="24 123 4567" value={local} onChange={(e) => setPhone(q.id, code, e.target.value)} className="h-11 min-w-[9ch] flex-1 bg-transparent" />
                         </span>
                       );
                     }

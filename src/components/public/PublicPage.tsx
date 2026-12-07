@@ -54,6 +54,9 @@ export function isLive(b: BlockRow, now = Date.now()) {
   return true;
 }
 
+/** Cards that do nothing without an address: an unfinished one stays off the live page instead of showing as a dead card. */
+const NEEDS_ADDRESS = new Set<string>(["tip", "video", "music", "whatsapp", "map"]);
+
 function hrefFor(b: BlockRow, tag?: string, visit?: Props["visit"]): string | null {
   if (b.link) {
     const q = new URLSearchParams();
@@ -73,7 +76,8 @@ function hrefFor(b: BlockRow, tag?: string, visit?: Props["visit"]): string | nu
   if (b.kind === "map" && b.data.address) {
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.data.address)}`;
   }
-  return b.data.url || null;
+  // never put anything but a web address in a link (an old or hand-edited card could hold javascript:)
+  return b.data.url && /^https?:\/\//i.test(b.data.url.trim()) ? b.data.url.trim() : null;
 }
 
 function remaining(iso?: string) {
@@ -416,7 +420,7 @@ export function PublicPage({ page, blocks, tag, visit, preview, greeting, greeti
   const Heading = preview ? "p" : "h1";
   const t = page.theme;
   // the editor shows every card (hidden ones dimmed) in the order it holds them
-  const live = edit ? blocks : blocks.filter((b) => isLive(b) && (preview || b.kind !== "form" || b.form)).sort((a, b) => a.position - b.position);
+  const live = edit ? blocks : blocks.filter((b) => isLive(b) && (preview || b.kind !== "form" || b.form) && (preview || (b.kind === "photo" ? !!b.data.image : !NEEDS_ADDRESS.has(b.kind) || !!b.link || !!hrefFor(b)))).sort((a, b) => a.position - b.position);
   const textOnBg = t.text || readableOn(t.bg);
   const initial = (page.display_name || page.username || "?").slice(0, 1).toUpperCase();
   // How the name shows at the top. Unset keeps the original: a row, round picture, left.

@@ -66,22 +66,23 @@ export function FormShare({ siteUrl, ownerName, onPage, canQr = true, billing = 
             {edit ? (
               <>
                 <span className="select-none text-sm text-[#717680]">rinkbio.com/f/</span>
-                <input value={want} maxLength={40} autoFocus aria-label="Link name" onChange={(e) => { setWant(slugify(e.target.value)); setMsg(null); }} className="min-w-0 flex-1 bg-transparent text-sm font-semibold" />
+                <input value={want} maxLength={40} autoFocus aria-label="Link name" onChange={(e) => { setWant(e.target.value.toLowerCase().replace(/[\s_]+/g, "-").replace(/[^a-z0-9-]/g, "").replace(/-{2,}/g, "-").slice(0, 40)); setMsg(null); }} className="min-w-0 flex-1 bg-transparent text-sm font-semibold" />
                 <button type="button" onClick={() => { setEdit(false); setMsg(null); }} className="text-[13px] font-semibold text-muted hover:text-ink">Cancel</button>
-                <button type="button" disabled={busy || !want || want === slug || !!slugProblem(want)} className="text-[13px] font-semibold text-accent disabled:opacity-50"
+                <button type="button" disabled={busy || !want || slugify(want) === slug || !!slugProblem(slugify(want))} className="text-[13px] font-semibold text-accent disabled:opacity-50"
                   onClick={async () => {
-                    if (demo) { setSlug(want); setEdit(false); return; }
+                    const finalSlug = slugify(want);
+                    if (demo) { setSlug(finalSlug); setEdit(false); return; }
                     setBusy(true);
-                    const r = await saveForm(form.id, { slug: want });
+                    const r = await saveForm(form.id, { slug: finalSlug });
                     setBusy(false);
-                    if (r.ok) { setSlug(want); setEdit(false); setMsg({ ok: true, text: "Link changed. The old link stops working." }); } else setMsg({ ok: false, text: r.error });
+                    if (r.ok) { setSlug(finalSlug); setEdit(false); setMsg({ ok: true, text: "Link changed. The old link stops working." }); } else setMsg({ ok: false, text: r.error });
                   }}>{busy ? "Saving" : "Save"}</button>
               </>
             ) : (
               <>
                 <span className="truncate text-sm text-[#717680]">rinkbio.com/f/<span className="font-semibold text-ink">{slug}</span></span>
                 <span className="flex-1" />
-                <button type="button" onClick={() => { setWant(slug); setEdit(true); }} className="text-[13px] font-semibold text-accent">Shorten</button>
+                <button type="button" onClick={() => { setWant(slug); setEdit(true); }} className="text-[13px] font-semibold text-accent">Change</button>
               </>
             )}
           </div>
@@ -89,7 +90,7 @@ export function FormShare({ siteUrl, ownerName, onPage, canQr = true, billing = 
             {copied ? <Check size={18} /> : <Copy size={18} />} {copied ? "Copied" : "Copy link"}
           </button>
         </div>
-        {edit && <p className={cx("-mt-2 text-xs", want && slugProblem(want) ? "font-medium text-danger" : "text-muted")}>{want && slugProblem(want) ? slugProblem(want) : "Letters, numbers and dashes, 3 to 40. The old link stops working."}</p>}
+        {edit && <p className={cx("-mt-2 text-xs", want && slugProblem(slugify(want)) ? "font-medium text-danger" : "text-muted")}>{want && slugProblem(slugify(want)) ? slugProblem(slugify(want)) : "Letters, numbers and dashes, 3 to 40. The old link stops working."}</p>}
         {msg && <p role="status" className={cx("-mt-2 text-xs font-medium", msg.ok ? "text-ok-ink" : "text-danger")}>{msg.text}</p>}
         <div className="flex flex-wrap items-center gap-2">
           <span className="mr-0.5 text-[13px] text-muted">Share on</span>
@@ -125,7 +126,7 @@ export function FormShare({ siteUrl, ownerName, onPage, canQr = true, billing = 
         <div className="grid gap-3 md:grid-cols-2">
           <label className="flex flex-col gap-2">
             <span className={label}>Stop after this many answers <span className="ml-1 text-xs font-normal text-[#717680]">optional</span></span>
-            <input type="number" min={1} inputMode="numeric" value={draft.max_answers ?? ""} placeholder="No limit" onChange={(e) => change("max_answers", e.target.value === "" ? null : Math.max(1, Math.round(Number(e.target.value))))} className={input} />
+            <input type="number" min={1} inputMode="numeric" value={draft.max_answers ?? ""} placeholder="No limit" onChange={(e) => { const n = Math.floor(Number(e.target.value)); change("max_answers", e.target.value === "" || !(n >= 1) ? null : Math.min(n, 100000)); }} className={input} />
           </label>
           <label className="flex flex-col gap-2">
             <span className={label}>Close on this date <span className="ml-1 text-xs font-normal text-[#717680]">optional</span></span>
@@ -148,7 +149,7 @@ export function FormShare({ siteUrl, ownerName, onPage, canQr = true, billing = 
         <div className="flex items-center gap-3">
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold leading-[17px]">Email me new answers</span>
-            <span className="mt-0.5 block text-[12.5px] leading-[15px] text-muted">We email you each time someone sends this form.</span>
+            <span className="mt-0.5 block text-[12.5px] leading-[15px] text-muted">We email you when someone sends this form. To keep your inbox calm we send at most 10 an hour, and every answer is still in your Answers.</span>
           </span>
           <Switch on={draft.notify_email} onChange={(v) => change("notify_email", v)} label="Email me new answers" />
         </div>

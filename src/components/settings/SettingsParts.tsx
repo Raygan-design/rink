@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useState, useTransition } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useModal } from "@/components/useModal";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -482,21 +483,20 @@ export function PlansGrid({ currency, current }: { currency: Currency; current: 
 }
 
 /** The small window the two-step windows sit in (a sheet on a phone). */
-function Dialog({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
+function Dialog({ label, onClose, locked, children }: { label: string; onClose: () => void; /** true: only the window's own button closes it (backup codes shown once, so a stray tap can't throw them away) */ locked?: boolean; children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [onClose]);
+  const box = useRef<HTMLDivElement>(null);
+  const close = locked ? () => {} : onClose;
+  // focus moves in, Tab stays inside, Escape and the phone's Back button close it, focus returns to the button that opened it
+  useModal(mounted, box, close);
   if (!mounted) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center font-sans text-ink sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={label}>
-      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink/40" />
-      <div className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(24,29,39,0.25)] sm:max-w-[520px] sm:rounded-3xl sm:p-7">
+      <button type="button" aria-label="Close" tabIndex={-1} onClick={close} className="absolute inset-0 bg-ink/40" />
+      <div ref={box} className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(24,29,39,0.25)] sm:max-w-[520px] sm:rounded-3xl sm:p-7">
         <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-line sm:hidden" />
-        <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-app hover:text-ink"><X size={20} /></button>
+        {!locked && <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-app hover:text-ink"><X size={20} /></button>}
         {children}
       </div>
     </div>,
@@ -565,7 +565,7 @@ function TwoStepOn({ demo, onClose }: { demo?: boolean; onClose: () => void }) {
     router.refresh(); // the page behind says "On" straight away, no reload needed
   });
   return (
-    <Dialog label="Set up two-step login" onClose={onClose}>
+    <Dialog label="Set up two-step login" onClose={onClose} locked={step === "done" && codes.length > 0}>
       {step === "done" ? (
         <div className="flex flex-col gap-4">
           <span className="grid h-12 w-12 place-items-center rounded-full bg-ok-soft text-ok-ink"><ShieldCheck size={22} /></span>
@@ -646,7 +646,7 @@ function NewCodes({ hasPassword, demo, onClose }: { hasPassword: boolean; demo?:
   useEffect(() => { if (state.codes) router.refresh(); }, [state, router]);
   const input = "h-12 w-full rounded-xl border border-line bg-surface px-3.5 text-[15px] outline-none focus:border-ink";
   return (
-    <Dialog label="New backup codes" onClose={onClose}>
+    <Dialog label="New backup codes" onClose={onClose} locked={!!state.codes}>
       {state.codes ? (
         <div className="flex flex-col gap-4">
           <div>

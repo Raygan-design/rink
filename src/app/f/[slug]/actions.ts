@@ -15,14 +15,14 @@ export type SubmitResult =
 
 /**
  * A visitor sends a form. Nothing here trusts the browser: the form is read again, it must be open, every answer is
- * checked against its question, and only answers to real questions are kept. A hidden "website" box catches simple
- * bots. Fields: slug, answers (JSON), website (must be empty), and one file field per file question: "file:<question id>".
+ * checked against its question, and only answers to real questions are kept. A hidden "contact_pref" box catches simple
+ * bots. Fields: slug, answers (JSON), contact_pref (must be empty), and one file field per file question: "file:<question id>".
  */
 export async function submitForm(formData: FormData): Promise<SubmitResult> {
   const slug = String(formData.get("slug") ?? "");
   if (!hasAdmin() || !SLUG_OK.test(slug)) return { ok: false, error: "This form isn’t available right now." };
   // a bot filled the hidden box: say thanks and keep nothing
-  if (String(formData.get("website") ?? "")) return { ok: true };
+  if (String(formData.get("contact_pref") ?? "")) return { ok: true };
 
   const admin = createAdmin();
   const { data: form } = await admin.from("forms").select("id,owner,title,status,questions,max_answers,close_on,one_per_person,notify_email").eq("slug", slug).maybeSingle();

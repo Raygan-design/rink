@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { safeNext } from "@/lib/safe-next";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -13,7 +14,7 @@ export async function GET(request: NextRequest) {
   const { searchParams, origin, search } = new URL(request.url);
   const code = searchParams.get("code");
   const raw = searchParams.get("next") ?? "/dashboard";
-  const next = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/dashboard";
+  const next = safeNext(raw);
 
   if (code) {
     const supabase = await createClient();

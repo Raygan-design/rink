@@ -14,7 +14,7 @@ export function ReportForm({ initial }: { initial?: string }) {
   return (
     <form action={action} className="space-y-4 rounded-[20px] border border-line bg-surface p-5 md:p-6">
       {/* bots fill this in, people never see it */}
-      <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
+      <input name="contact_pref" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
       <label className="block">
         <span className="mb-1.5 block text-[13px] font-semibold">Short link</span>
         <input name="link" required defaultValue={initial} placeholder="rinkbio.com/l/abc123" className={input} />

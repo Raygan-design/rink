@@ -143,9 +143,25 @@ function weekFromNow() {
   return d.toISOString();
 }
 
+/** A card's own address (Tip, Video, Music, Photo): web links only, https:// added when missing, same blocked-address checks as a Link card. */
+async function checkCardUrl(raw: string | undefined): Promise<{ url: string } | { error: string }> {
+  const v = (raw ?? "").trim();
+  if (!v) return { url: "" };
+  const dest = normaliseUrl(v);
+  if (!isLinkUrl(dest) || /^mailto:/i.test(dest)) return { error: "That link isn't valid." };
+  const unsafe = await assertDestination(dest);
+  if (unsafe) return { error: unsafe };
+  return { url: dest };
+}
+
 export async function addBlock(kind: BlockKind, extra?: Record<string, string>): Promise<Result<{ block: BlockRow }>> {
   const { supabase, page } = await requirePage();
   if (kind === "link") return fail("Paste a link to add one.");
+  if (extra && typeof extra.url === "string") {
+    const c = await checkCardUrl(extra.url);
+    if ("error" in c) return fail(c.error);
+    extra = { ...extra, url: c.url };
+  }
   const { data, error } = await supabase.from("blocks").insert({
     page_id: page.id, kind, size: DEFAULT_SIZE[kind],
     position: await nextPosition(supabase, page.id), data: { ...(DEFAULT_DATA[kind] ?? {}), ...(kind === "countdown" ? { at: weekFromNow() } : {}), ...(extra ?? {}) },
@@ -169,6 +185,11 @@ export async function updateBlock(id: string, patch: BlockPatch): Promise<Result
   if (!block) return fail("That block is gone. Refresh the page.");
 
   const data: Record<string, string> = { ...(block.data as Record<string, string>), ...(patch.data ?? {}) };
+  if (patch.data && typeof patch.data.url === "string" && block.kind !== "link") {
+    const c = await checkCardUrl(patch.data.url);
+    if ("error" in c) return fail(c.error);
+    data.url = c.url;
+  }
   if (patch.title !== undefined) data.title = patch.title.slice(0, 80);
   // a card's own style: only known values get saved, anything else falls back to the theme
   const pick = (k: string, ok: (v: string) => boolean) => { if (k in data && data[k] !== "" && !ok(data[k])) data[k] = ""; };

@@ -236,9 +236,17 @@ export function questionsFromTemplate(key: string): Question[] {
 }
 
 // ───────────────────────── checking an answer (on the phone, and again on the server)
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+// one @, a domain with dots that are not doubled, and no comma or full stop at the end ("ama@x.com," is a typo)
+const EMAIL = /^[^\s@,]+@[^\s@,.]+(\.[^\s@,.]+)*\.[^\s@,.]{2,}$/;
 const PHONE = /^\+?[0-9][0-9\s().-]{5,18}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** A day that exists on the calendar ("2026-02-31" does not) and has a sensible year. */
+function realDay(a: string) {
+  if (!DAY.test(a)) return false;
+  const d = new Date(`${a}T00:00:00Z`);
+  const y = Number(a.slice(0, 4));
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === a && y >= 1900 && y <= 2100;
+}
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export const isEmpty = (a: unknown) =>
@@ -262,10 +270,10 @@ export function problemWith(q: Question, a: unknown): string | null {
       return /^-?\d+(\.\d+)?$/.test(t) && Math.abs(Number(t)) < 1e12 ? null : "Enter a number, like 12 or 1,500.";
     }
     case "choice": case "dropdown": return typeof a === "string" && q.options.includes(a) ? null : "Pick one of the choices.";
-    case "ticks": return Array.isArray(a) && a.every((x) => typeof x === "string" && q.options.includes(x)) ? null : "Pick from the choices.";
+    case "ticks": return Array.isArray(a) && a.length <= q.options.length && new Set(a).size === a.length && a.every((x) => typeof x === "string" && q.options.includes(x)) ? null : "Pick from the choices.";
     case "yesno": return a === "Yes" || a === "No" ? null : "Pick yes or no.";
     case "rating": return typeof a === "string" && /^[1-5]$/.test(a) ? null : "Pick a rating from 1 to 5.";
-    case "date": return typeof a === "string" && DAY.test(a) && !Number.isNaN(Date.parse(a)) ? null : "Pick a date.";
+    case "date": return typeof a === "string" && realDay(a) ? null : "Pick a date.";
     case "time": return typeof a === "string" && CLOCK.test(a) ? null : "Pick a time.";
     case "file": return typeof a === "object" && a !== null && !Array.isArray(a) ? null : "Add a file.";
   }
@@ -415,6 +423,11 @@ export function summaryFor(rows: ResponseRow[], period: SummaryPeriod, today: st
 export function phoneAnswer(code: string, local: string): string {
   const t = local.trim();
   if (!t) return "";
-  if (t.startsWith("+")) return t;
+  // a "0" typed after the country code is the trunk zero ("+233 (0)24…", "+2330241234567"): it does not belong in an international number
+  if (t.startsWith("+")) return t.replace(/^(\+(?:233|234))[\s.-]*\(?0+\)?(?=[\s().-]*[1-9])/, "$1 ").replace(/\s{2,}/g, " ");
+  // "00233241234567" and "233241234567" already carry their country code
+  if (/^00\d{10,}$/.test(t.replace(/[\s().-]/g, ""))) return `+${t.replace(/[\s().-]/g, "").slice(2)}`;
+  const plain = t.replace(/[\s().-]/g, "");
+  if (/^(233|234)\d{9,10}$/.test(plain) && plain.length >= 12) return `+${plain}`;
   return `${code} ${t.replace(/^0+\s*/, "")}`;
 }

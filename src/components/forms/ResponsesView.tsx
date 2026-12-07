@@ -10,6 +10,7 @@ import { lastAnswerLabel, sentLabel } from "@/lib/form-labels";
 import { dayIn, isEmpty, QTYPE_LABEL, shownAnswer, SUMMARY_PERIODS, summaryFor, type Answer, type FileAnswer, type FormRow, type Question, type ResponseRow, type SummaryPeriod } from "@/lib/forms";
 import { cx, plural } from "@/lib/utils";
 import { copyOrThrow } from "@/lib/copy";
+import { useModal } from "@/components/useModal";
 
 const card = "rounded-2xl border border-line bg-surface";
 const AVATARS = ["#8A5CF6", "#FF5A36", "#1F9D6B", "#2563EB", "#D92D20", "#D97F14"];
@@ -84,6 +85,7 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
   const [mobileOpen, setMobileOpen] = useState(false);
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const askBox = useRef<HTMLDivElement>(null);
   const [ask, setAsk] = useState(false);
   const [err, setErr] = useState("");
   const [q, setQ] = useState("");
@@ -98,6 +100,7 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
   const list = useMemo(() => rows.filter((r) => (filter === "all" || (filter === "new") === isNew(r)) &&
     (!q.trim() || Object.values(r.answers).map((a) => (isFile(a) ? a.name : Array.isArray(a) ? a.join(" ") : String(a))).join(" ").toLowerCase().includes(q.trim().toLowerCase()))), [rows, filter, q]);
   // the open answer is always one in the list as filtered, so the pane never shows "Answer 0 of N"
+  useModal(ask, askBox, () => { setAsk(false); if (!picking) setPicked(new Set()); });
   const open = list.find((r) => r.id === openId) ?? list[0] ?? null;
   const at = open ? list.findIndex((r) => r.id === open.id) : -1;
 
@@ -155,13 +158,13 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
       <div className="flex items-center gap-2 px-4 pb-3 md:px-[18px]">
         <label className="relative block min-w-0 flex-1">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search answers" aria-label="Search answers" className="h-[34px] w-full rounded-full border border-line bg-surface pl-9 pr-3.5 text-[13px] placeholder:text-muted focus:border-ink" />
+          <input value={q} onChange={(e) => { setQ(e.target.value); setPicked(new Set()); }} placeholder="Search answers" aria-label="Search answers" className="h-[34px] w-full rounded-full border border-line bg-surface pl-9 pr-3.5 text-[13px] placeholder:text-muted focus:border-ink" />
         </label>
         <button type="button" aria-pressed={picking} onClick={() => { setPicking((v) => !v); setPicked(new Set()); }} className={cx(line, picking && "border-ink bg-ink text-white hover:bg-ink")}>{picking ? "Done" : "Select"}</button>
       </div>
       <div className="swipe-row gap-2 px-4 pb-3.5 md:px-[18px]">
         {([["all", "All"], ["new", "New"], ["done", "Done"]] as const).map(([k, label]) => (
-          <button key={k} type="button" aria-pressed={filter === k} onClick={() => { setFilter(k); setShown(8); }}
+          <button key={k} type="button" aria-pressed={filter === k} onClick={() => { setFilter(k); setShown(8); setPicked(new Set()); }}
             className={cx("hit inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px]", filter === k ? "border-ink bg-ink text-white" : "border-line bg-surface hover:bg-app")}>
             <span className="font-semibold">{label}</span><span className={filter === k ? "text-white" : "text-muted"}>{count[k]}</span>
           </button>
@@ -224,13 +227,13 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
     <div className="flex min-h-[calc(100dvh-112px)] flex-col md:min-h-[calc(100dvh-120px)] xl:min-h-[calc(100dvh-64px)]">
      {tabBand(here, view, mobileOpen)}
      <div className="flex flex-1 flex-col lg:flex-row">
-      {err && <p role="alert" className="m-4 rounded-xl bg-[#FEF3F2] p-3 text-sm font-medium text-danger lg:hidden">{err}</p>}
+      {err && <p role="alert" className="m-4 rounded-xl bg-[#FEF3F2] p-3 text-sm font-medium text-danger">{err}</p>}
       {head}
       {pane}
       {ask && (
         <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label="Delete answers">
           <button type="button" aria-label="Close" onClick={() => setAsk(false)} className="absolute inset-0 bg-ink/35" />
-          <div className="relative flex w-full max-w-[440px] flex-col gap-[18px] rounded-3xl bg-surface p-7 shadow-[0_16px_40px_rgba(0,0,0,0.14)]">
+          <div ref={askBox} className="relative flex w-full max-w-[440px] flex-col gap-[18px] rounded-3xl bg-surface p-7 shadow-[0_16px_40px_rgba(0,0,0,0.14)]">
             <span className="grid h-11 w-11 place-items-center rounded-full bg-[#FEF3F2] text-danger"><Trash2 size={20} /></span>
             <div><h2 className="font-display text-[22px] font-bold">Delete {picked.size === 1 ? "this answer" : `${picked.size} answers`}?</h2>
               <p className="mt-1.5 text-sm text-muted">They are removed for good, with any files people attached. It can’t be undone.</p></div>

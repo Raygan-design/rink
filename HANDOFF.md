@@ -402,3 +402,7 @@ Goal: Rink ranks as a product, and every creator's page can be found in Google t
 - **Choose a template window (F25, 780:2342 and phone 780:2683)** now also lists **Your templates** (name, "Default" pill, ⋯ menu for Rename / Make default / Delete, radio) under Band and Side panel.
 - **Build plan:** each invoice keeps its own copy of the look (new `look` jsonb on `invoices`, old invoices get the page's look copied once so they never change); editing words/columns changes only that invoice; saved templates are a list on the page (`billing.templates`, max ~10; name, words, columns, tagline, layout/template look, `isDefault`); a new invoice starts from the picked template or the default; colour, font and logo stay the account brand default. Clients and pay methods are already saved on the account (client picker, `billing.pay`): keep them. Needs a migration (run it myself in Chrome per the rule).
 - **Not drawn yet:** Rename/Delete windows for a saved template; the phone step frames 2–4 have a different top bar (Close / Preview) with no ⋯.
+
+
+## QA round (Forms, link in bio, short links, Settings, payments, landing + sign in)
+Ten tester agents ran about 300 scenarios. All findings, what is fixed, and what still needs the owner's decision are in `QA-ROUND.md` at the repo root. Read that first before continuing the round. First batch of small fixes is in `staging`; the BIG list has not been built and goes to the owner as questions.

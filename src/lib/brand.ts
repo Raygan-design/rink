@@ -21,6 +21,7 @@ export const RESERVED_USERNAMES = new Set([
   "dashboard", "onboarding", "login", "signup", "forgot-password", "reset-password",
   "auth", "api", "l", "link", "i", "f", "form", "forms", "invoice", "invoices", "demo", "settings", "admin", "static", "_next",
   "help", "support", "terms", "privacy", "about", "pricing", "blog", "app",
+  "report", "shorten", "welcome", "rink", "rinkbio", "www", "robots.txt", "sitemap.xml", "favicon.ico", "sitemap", "robots", "favicon", "icon", "opengraph-image", "manifest", "manifest.webmanifest",
   // the made-up person in every example on the site (src/app/zuribloom)
   "zuribloom",
 ]);

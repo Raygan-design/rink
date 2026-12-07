@@ -20,7 +20,7 @@ function slugFrom(input: string) {
 }
 
 export async function reportLink(_: ReportState, formData: FormData): Promise<ReportState> {
-  if (String(formData.get("website") ?? "")) return { ok: true }; // hidden field only bots fill in
+  if (String(formData.get("contact_pref") ?? "")) return { ok: true }; // hidden field only bots fill in
   if (!hasAdmin()) return { error: "Reports aren't switched on yet. Please email support instead." };
 
   const slug = slugFrom(String(formData.get("link") ?? ""));

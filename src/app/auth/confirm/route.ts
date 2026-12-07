@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { safeNext } from "@/lib/safe-next";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest) {
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
   const raw = searchParams.get("next") ?? "";
-  const safe = raw.startsWith("/") && !raw.startsWith("//") ? raw : "";
+  const safe = safeNext(raw, "");
   const next = safe || (type === "recovery" ? "/reset-password" : type === "email_change" ? "/dashboard/settings?changed=email" : "/dashboard");
 
   if (tokenHash && type && TYPES.includes(type)) {

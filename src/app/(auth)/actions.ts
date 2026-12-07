@@ -1,5 +1,6 @@
 "use server";
 
+import { safeNext as safeNextPath } from "@/lib/safe-next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { makeTrust, TRUST_COOKIE, TRUST_DAYS } from "@/lib/trusted-device";
@@ -26,8 +27,7 @@ const NOT_CONFIGURED: FormState = {
 };
 
 const safeNext = (v: FormDataEntryValue | null) => {
-  const s = String(v ?? "");
-  return s.startsWith("/") && !s.startsWith("//") ? s : "/dashboard";
+  return safeNextPath(String(v ?? ""));
 };
 
 export async function login(_: FormState, formData: FormData): Promise<FormState> {

@@ -5,7 +5,9 @@
  */
 export function csvCell(v: unknown): string {
   let s = v === null || v === undefined ? "" : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  // a phone number ("+233 24 123 4567") or a plain negative number ("-5") is kept as it is; anything else that starts like a formula is not
+  const plain = /^\+\d[\d\s().-]*$/.test(s) || /^-\d+(\.\d+)?$/.test(s);
+  if (!plain && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

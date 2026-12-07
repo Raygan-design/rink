@@ -8,10 +8,14 @@ export async function replaceBackupCodes(userId: string): Promise<string[] | nul
   if (!hasAdmin()) return null;
   const admin = createAdmin();
   const codes = makeCodes(CODE_COUNT);
-  const del = await admin.from("backup_codes").delete().eq("user_id", userId);
-  if (del.error) return null;
+  // add the new codes first and only then remove the old ones, so a failed save never leaves someone with none
+  const old = await admin.from("backup_codes").select("id").eq("user_id", userId);
+  if (old.error) return null;
   const { error } = await admin.from("backup_codes").insert(codes.map((c) => ({ user_id: userId, code_hash: hashCode(userId, c) })));
-  return error ? null : codes;
+  if (error) return null;
+  const ids = (old.data ?? []).map((r) => r.id);
+  if (ids.length) await admin.from("backup_codes").delete().in("id", ids);
+  return codes;
 }
 
 export async function clearBackupCodes(userId: string) {

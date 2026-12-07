@@ -1,4 +1,5 @@
 import { AuthShell } from "@/components/auth/AuthShell";
+import { safeNext } from "@/lib/safe-next";
 import { LinkDone } from "@/components/auth/LinkDone";
 
 export const metadata = { title: "One moment" };
@@ -11,7 +12,7 @@ export const metadata = { title: "One moment" };
 export default async function LinkDonePage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string; error_description?: string; message?: string }> }) {
   const q = await searchParams;
   const raw = q.next ?? "/dashboard";
-  const next = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/dashboard";
+  const next = safeNext(raw);
   return (
     <AuthShell>
       <LinkDone next={next} queryError={q.error_description ?? q.error} queryMessage={q.message} />

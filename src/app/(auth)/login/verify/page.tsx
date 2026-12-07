@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { safeNext } from "@/lib/safe-next";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { TwoStepLoginForm } from "@/components/auth/forms";
 import { createClient, hasSupabase } from "@/lib/supabase/server";
@@ -8,7 +9,7 @@ export const metadata = { title: "Your code" };
 /** Step two of logging in, only for accounts with two-step login on. */
 export default async function VerifyPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const raw = (await searchParams).next ?? "";
-  const next = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/dashboard";
+  const next = safeNext(raw);
   if (!hasSupabase()) redirect("/login");
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
