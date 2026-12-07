@@ -81,3 +81,7 @@ Open (decisions or bigger work):
 - Countdown: time zone not shown, date cannot be cleared, past dates not warned about.
 - Links inside notes are not clickable. WhatsApp, map and tip taps are not counted in Insights.
 - No card limit exists on any plan (check if Free should have one).
+
+## Round 2 fixes (not yet checked in a browser)
+Device Smart rule; saves retry in order and a lapsed session says so; photo alt text; lazy images; keyboard reorder on the grip; countdown time-zone note and clearable date; web addresses in notes are links; WhatsApp, map and tip taps counted (own short link); phone panel lifts above the keyboard.
+Still open: landscape phone preview is small; tablets (768–1023) use the phone layout; card limit for Free (owner will decide).

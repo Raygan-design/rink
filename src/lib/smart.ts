@@ -6,7 +6,8 @@ export type Cond =
   | { t: "country"; v: string }
   | { t: "before"; v: string }
   | { t: "after"; v: string }
-  | { t: "returning"; v: "yes" | "no" };
+  | { t: "returning"; v: "yes" | "no" }
+  | { t: "device"; v: "phone" | "computer" };
 
 /**
  * How a Smart message looks (Figma "Smart message · looks"). Every part is
@@ -47,7 +48,7 @@ export type Action =
 
 export interface SmartRule { id: string; enabled: boolean; when: Cond[]; then: Action[] }
 
-export interface Visitor { source: string | null; country: string | null; returning: boolean; now: number }
+export interface Visitor { source: string | null; country: string | null; returning: boolean; now: number; /** the kind of device, from the browser name; unknown counts as a computer */ device?: "phone" | "computer" | null }
 
 export const SOURCES = ["TikTok", "Instagram", "YouTube", "X", "Facebook", "WhatsApp", "LinkedIn", "Snapchat", "Telegram", "Google"];
 
@@ -67,6 +68,7 @@ const matches = (c: Cond, v: Visitor) => {
     case "before": { const t = new Date(c.v).getTime(); return !Number.isNaN(t) && v.now < t; }
     case "after": { const t = new Date(c.v).getTime(); return !Number.isNaN(t) && v.now >= t; }
     case "returning": return c.v === "yes" ? v.returning : !v.returning;
+    case "device": return (v.device ?? "computer") === c.v;
   }
 };
 
@@ -134,7 +136,7 @@ export function blockLabel(b: Pick<BlockRow, "data" | "link" | "kind">) {
 
 /** A rule in plain words for a list: "TikTok visitors · “Hey TikTok fam”". */
 export function ruleLabel(r: SmartRule): string {
-  const parts = r.when.map((c) => c.t === "source" ? `${c.v} visitors` : c.t === "country" ? `Visitors in ${countryLabel(c.v)}` : c.t === "returning" ? (c.v === "yes" ? "Returning visitors" : "New visitors") : c.t === "before" ? `Before ${c.v}` : `After ${c.v}`);
+  const parts = r.when.map((c) => c.t === "source" ? `${c.v} visitors` : c.t === "country" ? `Visitors in ${countryLabel(c.v)}` : c.t === "returning" ? (c.v === "yes" ? "Returning visitors" : "New visitors") : c.t === "device" ? (c.v === "phone" ? "People on a phone" : "People on a computer") : c.t === "before" ? `Before ${c.v}` : `After ${c.v}`);
   const g = r.then.find((a): a is Extract<Action, { t: "greeting" }> => a.t === "greeting" && !!a.v.trim());
   const base = parts.join(" · ") || "Everyone";
   return g ? `${base} · “${g.v.trim().length > 28 ? g.v.trim().slice(0, 27) + "…" : g.v.trim()}”` : base;

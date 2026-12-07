@@ -2,7 +2,7 @@
 
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
-import { DEFAULT_DATA, DEFAULT_SIZE, guessTitle } from "@/lib/blocks";
+import { DEFAULT_DATA, DEFAULT_SIZE, guessTitle, cardDestination } from "@/lib/blocks";
 import { embedFor } from "@/lib/embeds";
 import { FONTS } from "@/lib/font-stacks";
 import { insertShortLink } from "@/lib/links";
@@ -183,7 +183,7 @@ export interface BlockPatch {
 const DIAL: Record<string, string> = { GH: "233", NG: "234", KE: "254", ZA: "27", UG: "256", TZ: "255", RW: "250", CM: "237", CI: "225", SN: "221", ET: "251", EG: "20", GB: "44", US: "1", CA: "1" };
 
 export async function updateBlock(id: string, patch: BlockPatch): Promise<Result> {
-  const { supabase } = await requirePage();
+  const { supabase, user } = await requirePage();
   const { data: block } = await supabase.from("blocks").select("id,kind,link_id,data").eq("id", id).maybeSingle();
   if (!block) return fail("That card is gone. Refresh the page.");
 
@@ -215,7 +215,7 @@ export async function updateBlock(id: string, patch: BlockPatch): Promise<Result
   for (const k of ["show_icon", "show_line", "show_button"]) pick(k, (v) => v === "0");
   if (typeof data.button === "string") data.button = data.button.slice(0, 40);
   // the same limits the editor boxes have, kept on the server too
-  for (const [k, n] of [["address", 300], ["message", 300], ["text", 300], ["phone", 30], ["label", 80], ["title", 80]] as const) {
+  for (const [k, n] of [["address", 300], ["message", 300], ["text", 300], ["phone", 30], ["label", 80], ["title", 80], ["alt", 200]] as const) {
     if (typeof data[k] === "string") data[k] = data[k].slice(0, n);
   }
   // a WhatsApp number written the local way (0801…) needs the owner's country code: take it from their account once
@@ -247,6 +247,18 @@ export async function updateBlock(id: string, patch: BlockPatch): Promise<Result
   }
 
   const update: Record<string, unknown> = { data };
+  // WhatsApp, map and tip taps go through a short link of their own so Insights can count them
+  if (["whatsapp", "map", "tip"].includes(block.kind)) {
+    const dest = cardDestination(block.kind as BlockKind, data);
+    if (dest) {
+      if (block.link_id) {
+        await supabase.from("links").update({ destination: dest }).eq("id", block.link_id);
+      } else {
+        const made = await insertShortLink(supabase, user.id, { title: data.title || block.kind, destination: dest });
+        if (made.link) update.link_id = made.link.id;
+      }
+    }
+  }
   if (patch.size) update.size = patch.size;
   if (patch.visible !== undefined) update.visible = patch.visible;
   const { error } = await supabase.from("blocks").update(update).eq("id", id);

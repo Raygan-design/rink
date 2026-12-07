@@ -113,6 +113,15 @@ export function PageEditor({
   // phones: the design tool that is open (each opens a panel from the bottom), the panel's height, and how much the page is shrunk to fit above it
   const [tool, setTool] = useState<ToolKey | null>(initialMode === "smart" ? "smart" : initialMode === "design" ? "theme" : null);
   const [snap, setSnap] = useState<Snap>("half");
+  // phone keyboard: iPhone keeps the page the same size and covers the bottom, so lift the panel above the keyboard
+  const [kb, setKb] = useState(0);
+  useEffect(() => {
+    const v = window.visualViewport;
+    if (!v) return;
+    const on = () => setKb(Math.max(0, Math.round(window.innerHeight - v.height - v.offsetTop)));
+    v.addEventListener("resize", on); v.addEventListener("scroll", on);
+    return () => { v.removeEventListener("resize", on); v.removeEventListener("scroll", on); };
+  }, []);
   const fitBox = useRef<HTMLDivElement>(null);
   const fitInner = useRef<HTMLDivElement>(null);
   const dockBox = useRef<HTMLDivElement>(null);
@@ -137,9 +146,15 @@ export function PageEditor({
   const inflight = useRef(0);
   const timers = useRef(new Map<string, { t: ReturnType<typeof setTimeout>; fn: () => void }>());
   const pending = useRef(new Map<string, BlockPatch>());
+  // one save at a time per card, in the order they were made; a save that could not reach the server is kept and tried again
+  const chains = useRef(new Map<string, Promise<unknown>>());
+  const retryQ = useRef(new Map<string, BlockPatch>());
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   /** Runs a server call and keeps the "Saving… / Saved" indicator honest. */
   const failed = useRef(false);
+  /** read out by screen readers: what just happened to the cards */
+  const [live, setLive] = useState("");
   const track = useCallback<Track>(async (p) => {
     inflight.current++;
     setStatus("saving");
@@ -156,6 +171,31 @@ export function PageEditor({
     return res;
   }, []);
 
+  const saveBlock = useCallback((id: string, p: BlockPatch) => {
+    const run = async () => {
+      const queued = retryQ.current.get(id);
+      const merged: BlockPatch = queued ? { ...queued, ...p, data: { ...(queued.data ?? {}), ...(p.data ?? {}) } } : p;
+      retryQ.current.delete(id);
+      try {
+        return await updateBlock(id, merged);
+      } catch {
+        retryQ.current.set(id, merged);
+        if (!retryTimer.current) retryTimer.current = setTimeout(() => { retryTimer.current = null; retryQ.current.forEach((q, k) => { retryQ.current.delete(k); saveBlock(k, q); }); }, 5000);
+        throw new Error("offline");
+      }
+    };
+    const next = (chains.current.get(id) ?? Promise.resolve()).catch(() => {}).then(run);
+    chains.current.set(id, next);
+    return track(next);
+  }, [track]);
+
+  // the connection came back: send what could not be sent
+  useEffect(() => {
+    const back = () => { retryQ.current.forEach((q, k) => { retryQ.current.delete(k); saveBlock(k, q); }); };
+    window.addEventListener("online", back);
+    return () => window.removeEventListener("online", back);
+  }, [saveBlock]);
+
   /** Waits a moment before saving, so typing doesn't send a request per letter. */
   const later = useCallback((key: string, fn: () => void, ms = 600) => {
     const prev = timers.current.get(key);
@@ -170,7 +210,7 @@ export function PageEditor({
   // Never lose an edit: leaving the editor saves whatever is still waiting.
   useEffect(() => {
     const map = timers.current;
-    const warn = (e: BeforeUnloadEvent) => { if (map.size || inflight.current || failed.current) e.preventDefault(); };
+    const warn = (e: BeforeUnloadEvent) => { if (map.size || inflight.current || failed.current || retryQ.current.size) e.preventDefault(); };
     window.addEventListener("beforeunload", warn);
     return () => {
       window.removeEventListener("beforeunload", warn);
@@ -269,7 +309,7 @@ export function PageEditor({
     later(`b:${id}`, () => {
       const p = pending.current.get(id);
       pending.current.delete(id);
-      if (p) track(updateBlock(id, p));
+      if (p) saveBlock(id, p);
     }, instant ? 0 : 650);
   };
 
@@ -339,6 +379,7 @@ export function PageEditor({
     blocksRef.current = next;
     setBlocks(next);
     persistOrder(next);
+    setLive(`${titleOf(list[i])} moved to position ${j + 1} of ${list.length}`);
   };
 
   const duplicate = async (id: string) => {
@@ -596,11 +637,11 @@ export function PageEditor({
     const btn = "grid h-7 w-7 place-items-center rounded-md text-white hover:bg-white/15 disabled:opacity-30";
     return (
       <div className="flex items-center rounded-[10px] bg-ink p-0.5 shadow-lg">
-        <button type="button" title="Move up" aria-label="Move up" disabled={i === 0} onClick={() => move(b.id, -1)} className={btn}><ArrowUp size={14} /></button>
-        <button type="button" title="Move down" aria-label="Move down" disabled={i === blocks.length - 1} onClick={() => move(b.id, 1)} className={btn}><ArrowDown size={14} /></button>
-        <button type="button" title="Duplicate" aria-label="Duplicate" onClick={() => duplicate(b.id)} className={btn}><Copy size={15} /></button>
+        <button type="button" title="Move up" aria-label={`Move ${titleOf(b)} up`} disabled={i === 0} onClick={() => move(b.id, -1)} className={btn}><ArrowUp size={14} /></button>
+        <button type="button" title="Move down" aria-label={`Move ${titleOf(b)} down`} disabled={i === blocks.length - 1} onClick={() => move(b.id, 1)} className={btn}><ArrowDown size={14} /></button>
+        <button type="button" title="Duplicate" aria-label={`Duplicate ${titleOf(b)}`} onClick={() => duplicate(b.id)} className={btn}><Copy size={15} /></button>
         <button type="button" title={b.visible ? "Hide" : "Show"} aria-label={b.visible ? "Hide" : "Show"} onClick={() => patchBlock(b.id, { visible: !b.visible })} className={btn}>{b.visible ? <Eye size={15} /> : <EyeOff size={15} />}</button>
-        <button type="button" title="Delete" aria-label="Delete" onClick={() => removeBlock(b.id)} className={btn}><Trash2 size={15} /></button>
+        <button type="button" title="Delete" aria-label={`Delete ${titleOf(b)}`} onClick={() => removeBlock(b.id)} className={btn}><Trash2 size={15} /></button>
       </div>
     );
   };
@@ -690,7 +731,7 @@ export function PageEditor({
       onMakeCard={(x) => { pickerApi.addLink(x.url, titleFor(platformByKey(x.platform), x.url)); }}
       editIcon={iconToEdit}
       onTheme={patchTheme}
-      onSelect={(id) => setSelected(id)} onAdd={() => setPicking(true)} onToggle={(id, v) => patchBlock(id, { visible: v })}
+      onSelect={(id) => setSelected(id)} onAdd={() => setPicking(true)} onToggle={(id, v) => { patchBlock(id, { visible: v }); const c = blocksRef.current.find((x) => x.id === id); setLive(`${c ? titleOf(c) : "Card"} is now ${v ? "showing" : "hidden"}`); }} onMove={move}
       armed={armed} onArm={setArmed} onDragStart={(id) => { dragId.current = id; dragFrom.current = blocksRef.current.map((b) => b.id); }} onDragEnter={onDragEnter}
       onDragEnd={() => {
         dragId.current = null; setArmed(null);
@@ -810,7 +851,7 @@ export function PageEditor({
 
       {/* phones: a bar to paste a link and pick a design tool; a card, your profile or a tool opens a panel from the bottom.
           Drag the panel's bar to make it bigger or smaller. The page above it shrinks and stays in view. */}
-      <div className="absolute inset-x-0 bottom-0 z-20 lg:hidden">
+      <div className="absolute inset-x-0 bottom-0 z-20 lg:hidden" style={kb > 80 ? { bottom: kb } : undefined}>
         {sel ? (
           <BottomSheet key={`c:${sel.id}`} inline bare closedTo={dockH.current} handle={sheetHandle} snap={snap} onSnap={setSnap} onHeight={applyFit} onClose={() => setSelected(null)}>
             {cardInspector}
@@ -828,6 +869,7 @@ export function PageEditor({
         )}
       </div>
 
+      <p className="sr-only" role="status" aria-live="polite">{live}</p>
       {toast && (
         <div role="status" className="toast-above-bar fixed left-1/2 z-50 flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-4 rounded-2xl bg-ink py-3 pl-4 pr-3 text-sm font-medium text-white shadow-2xl">
           <Check size={16} className="text-[#7CE3A9]" /> {toast.text}
@@ -972,7 +1014,7 @@ const inputCls = "min-h-11 w-full rounded-xl border border-line bg-app px-3.5 py
 
 /** Nothing selected: the page's own details and the list of cards. */
 function PagePanel({
-  page, blocks, onPatchPage, onAvatar, onSocials, onMakeCard, editIcon, onTheme, onSelect, onAdd, onToggle, armed, onArm, onDragStart, onDragEnter, onDragEnd, track,
+  page, blocks, onPatchPage, onAvatar, onSocials, onMakeCard, editIcon, onTheme, onSelect, onAdd, onToggle, onMove, armed, onArm, onDragStart, onDragEnter, onDragEnd, track,
 }: {
   page: PageState; blocks: BlockRow[]; onPatchPage: (p: Partial<PageState>) => void; onAvatar: (u: string) => void; onSocials: (s: Social[]) => void;
   /** an icon under the name becomes a card on the page */
@@ -982,7 +1024,7 @@ function PagePanel({
   /** the name and bio colours live in the theme */
   onTheme?: (t: Partial<Theme>) => void;
   onSelect: (id: string) => void; onAdd: () => void; onToggle: (id: string, v: boolean) => void;
-  armed: string | null; onArm: (id: string | null) => void; onDragStart: (id: string) => void; onDragEnter: (id: string) => void; onDragEnd: () => void; track: Track;
+  onMove: (id: string, dir: -1 | 1) => void; armed: string | null; onArm: (id: string | null) => void; onDragStart: (id: string) => void; onDragEnter: (id: string) => void; onDragEnd: () => void; track: Track;
 }) {
   return (
     <div className="space-y-7">
@@ -1016,7 +1058,7 @@ function PagePanel({
                 onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; onDragStart(b.id); }}
                 onDragEnter={() => onDragEnter(b.id)} onDragOver={(e) => e.preventDefault()} onDragEnd={onDragEnd}
                 className="row-tap flex items-center gap-2.5 rounded-xl border border-line bg-surface py-2 pl-1.5 pr-2.5">
-                <button type="button" aria-label="Drag to reorder" onMouseDown={() => onArm(b.id)} onMouseUp={() => onArm(null)} onTouchStart={() => onArm(null)}
+                <button type="button" aria-label={`Move ${titleOf(b)}. Use the up and down arrow keys, or drag.`} onKeyDown={(e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); onMove(b.id, e.key === "ArrowUp" ? -1 : 1); } }} onMouseDown={() => onArm(b.id)} onMouseUp={() => onArm(null)} onTouchStart={() => onArm(null)}
                   className="cursor-grab rounded-md p-1 text-muted/60 hover:text-ink active:cursor-grabbing"><GripVertical size={16} /></button>
                 <button type="button" onClick={() => onSelect(b.id)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
                   <CardIcon b={b} />
@@ -1025,7 +1067,7 @@ function PagePanel({
                     <span className={cx("block truncate text-xs", b.visible ? "text-muted" : "font-semibold text-[#FF5A36]")}>{metaOf(b)}</span>
                   </span>
                 </button>
-                <button type="button" aria-label={b.visible ? "Hide card" : "Show card"} onClick={() => onToggle(b.id, !b.visible)} className="rounded-lg p-1.5 text-muted hover:bg-app hover:text-ink">
+                <button type="button" aria-label={`${b.visible ? "Hide" : "Show"} ${titleOf(b)}`} aria-pressed={!b.visible} onClick={() => onToggle(b.id, !b.visible)} className="rounded-lg p-1.5 text-muted hover:bg-app hover:text-ink">
                   {b.visible ? <Eye size={16} /> : <EyeOff size={16} />}
                 </button>
               </li>
@@ -1467,6 +1509,21 @@ function HeadingStyle({ b, onPatch }: { b: BlockRow; onPatch: (p: BlockPatch) =>
   );
 }
 
+/** Under a date box: which time zone the time is in, and a warning when it has already passed. */
+function TimeZoneNote({ value }: { value: string }) {
+  const [zone, setZone] = useState("");
+  useEffect(() => setZone(Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g, " ")), []);
+  const t = new Date(value).getTime();
+  const passed = !Number.isNaN(t) && t < Date.now();
+  return (
+    <span className="mt-1.5 block text-xs text-muted">
+      {zone ? `The time is in this phone's time zone (${zone}). Everyone sees the same moment, wherever they are.` : ""}
+      {!value && <span className="mt-1 block font-semibold text-[#B54708]">Pick a date and time, or this card stays off your page.</span>}
+      {passed && <span className="mt-1 block font-semibold text-[#B54708]">That time has already passed, so people will see &ldquo;{Date.now() - t > 86_400_000 ? "Ended" : "Live now"}&rdquo;.</span>}
+    </span>
+  );
+}
+
 function FieldInput({
   def, value, onChange, track, cropAs,
 }: {
@@ -1488,8 +1545,11 @@ function FieldInput({
           {def.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       ) : def.type === "datetime" ? (
-        <input type="datetime-local" value={toLocalInput(value)} className={cls}
-          onChange={(e) => { const d = new Date(e.target.value); if (!Number.isNaN(d.getTime())) onChange(d.toISOString()); }} />
+        <>
+          <input type="datetime-local" value={toLocalInput(value)} className={cls}
+            onChange={(e) => { const d = new Date(e.target.value); onChange(Number.isNaN(d.getTime()) ? "" : d.toISOString()); }} />
+          <TimeZoneNote value={value} />
+        </>
       ) : def.type === "image" ? (
         <span className="flex items-center gap-3">
           {value

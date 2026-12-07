@@ -127,7 +127,7 @@ export function Tile({ b, page, tag, visit, preview, edit }: {
           style={{ borderRadius: Math.min(t.radius, 20), aspectRatio: embed.ratio ?? "16/9", maxHeight: embed.ratio === "9/16" ? 520 : undefined }}>
           {poster && (
              
-            <img src={poster} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            <img src={poster} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
           )}
           <span aria-hidden className="relative grid h-12 w-12 place-items-center rounded-full bg-black/60 pl-0.5 text-lg">▶</span>
         </div>
@@ -243,7 +243,7 @@ export function Tile({ b, page, tag, visit, preview, edit }: {
     case "photo":
       bg = "#14130F"; fg = "#FFFFFF";
       if (b.data.image) extra = { backgroundImage: `url(${b.data.image})`, backgroundSize: "cover", backgroundPosition: "center" };
-      body = <Stack icon={<ImageIcon size={22} />} title={title} sub={sub} compact={compact} half={half} />;
+      body = <><Stack icon={<ImageIcon size={22} />} title={title} sub={sub} compact={compact} half={half} />{b.data.alt && <span className="sr-only">{b.data.alt}</span>}</>;
       break;
     case "now":
       bg = "#FFFFFF"; fg = "#14130F";
@@ -276,7 +276,7 @@ export function Tile({ b, page, tag, visit, preview, edit }: {
         <div className={["flex h-full flex-col justify-center gap-1", align === "centre" ? "items-center text-center" : align === "right" ? "items-end text-right" : "items-start text-left"].join(" ")}>
           {quoteMark && <span className="font-bold leading-none" style={{ color: t.accent, opacity: 0.32, fontSize: Math.round(sizePx * 2.2) }}>&ldquo;</span>}
           <p className={["whitespace-pre-line break-words leading-snug", bold ? "font-bold" : "font-medium", b.data.italic === "1" ? "italic" : ""].join(" ")}
-            style={{ fontSize: sizePx, letterSpacing: sizePx >= 22 ? "-0.02em" : undefined }}>{b.data.text || title}</p>
+            style={{ fontSize: sizePx, letterSpacing: sizePx >= 22 ? "-0.02em" : undefined }}>{linkify(b.data.text || title)}</p>
           {b.data.subtitle && <p className="text-xs opacity-65">{b.data.subtitle}</p>}
         </div>
       );
@@ -314,7 +314,7 @@ export function Tile({ b, page, tag, visit, preview, edit }: {
       body = (
         <div className="flex items-center gap-3 text-left">
           { }
-          <img src={picture} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
+          <img src={picture} alt="" loading="lazy" decoding="async" width={48} height={48} className="h-12 w-12 shrink-0 rounded-xl object-cover" />
           <div className="min-w-0"><p className="truncate text-[15px] font-semibold">{title}</p>{sub && <p className="truncate text-xs opacity-60">{sub}</p>}</div>
         </div>
       );
@@ -416,6 +416,15 @@ export function pageBackground(t: PageRow["theme"]) {
     : t.bg;
 }
 
+/** Web addresses typed in a note become links (web addresses only: https://… or www.…). */
+function linkify(text: string): ReactNode {
+  const parts = text.split(/((?:https?:\/\/|www\.)[^\s<>"]+[^\s<>".,;:!?)\]])/gi);
+  if (parts.length === 1) return text;
+  return parts.map((p, i) => i % 2 === 1
+    ? <a key={i} href={/^https?:\/\//i.test(p) ? p : `https://${p}`} target="_blank" rel="noopener noreferrer nofollow ugc" className="underline underline-offset-2">{p}</a>
+    : p);
+}
+
 export function PublicPage({ page, blocks, tag, visit, preview, greeting, greetingStyle, edit }: Props) {
   // a preview (the editor, the landing page phones) sits inside another page that has its own main heading
   const Heading = preview ? "p" : "h1";
@@ -478,7 +487,7 @@ export function PublicPage({ page, blocks, tag, visit, preview, greeting, greeti
         >
           {showPicture && (page.avatar_url ? (
              
-            <img src={page.avatar_url} alt="" className={`h-16 w-16 shrink-0 object-cover ${pictureCls}`} />
+            <img src={page.avatar_url} alt="" width={64} height={64} decoding="async" className={`h-16 w-16 shrink-0 object-cover ${pictureCls}`} />
           ) : (
             <div className={`grid h-16 w-16 shrink-0 place-items-center text-2xl font-bold ${pictureCls}`} style={{ background: t.accent, color: readableOn(t.accent) }}>{initial}</div>
           ))}

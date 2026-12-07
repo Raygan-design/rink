@@ -48,6 +48,7 @@ export const FIELDS: Record<BlockKind, FieldDef[]> = {
   photo: [
     { key: "title", label: "Caption", placeholder: "Studio, Surulere" },
     { key: "image", label: "Photo", type: "image" },
+    { key: "alt", label: "Describe the photo", placeholder: "For people who cannot see it, like “Bride and groom laughing”" },
   ],
   // which form it opens is chosen in the editor (data.form_id); the card's words are here
   form: [
@@ -159,6 +160,7 @@ export const TRACKED_KINDS: BlockKind[] = ["tip", "video", "music", "whatsapp", 
 /** A card with nothing to open yet: the editor warns about it and the live page leaves it out. */
 export function isUnfinished(b: { kind: BlockKind; data: Record<string, string>; link?: unknown }): boolean {
   if (b.kind === "photo") return !b.data.image;
+  if (b.kind === "countdown") return Number.isNaN(new Date(b.data.at ?? "").getTime());
   if (!TRACKED_KINDS.includes(b.kind)) return false;
   return !b.link && !cardDestination(b.kind, b.data);
 }

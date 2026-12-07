@@ -23,7 +23,7 @@ async function currentUser(supabase: Awaited<ReturnType<typeof createClient>>): 
 export const requirePage = cache(async () => {
   const supabase = await createClient();
   const user = await currentUser(supabase);
-  if (!user) redirect("/login");
+  if (!user) redirect("/login?error=expired");
   const { data: page } = await supabase.from("pages").select("*").eq("owner", user.id).maybeSingle();
   if (!page) redirect("/onboarding");
   return { supabase, user, page: page as PageRow };

@@ -19,7 +19,7 @@ export async function saveRules(rules: SmartRule[]): Promise<{ ok: true } | { ok
   for (const r of rules.slice(0, 20)) {
     const when: Cond[] = r.when.slice(0, 5).filter((c) =>
       (c.t === "source" && SOURCES.includes(c.v)) || (c.t === "country" && codes.has(c.v)) ||
-      ((c.t === "before" || c.t === "after") && iso(c.v)) || (c.t === "returning" && (c.v === "yes" || c.v === "no")));
+      ((c.t === "before" || c.t === "after") && iso(c.v)) || (c.t === "returning" && (c.v === "yes" || c.v === "no")) || (c.t === "device" && (c.v === "phone" || c.v === "computer")));
     const then: Action[] = r.then.slice(0, 6).filter((a) =>
       (a.t === "greeting" && a.v.trim().length > 0) || ((a.t === "pin" || a.t === "hide") && ids.has(a.v)))
       .map((a) => (a.t === "greeting" ? { t: "greeting" as const, v: a.v.trim().slice(0, 140), ...(cleanMsgStyle(a.s, Object.keys(FONTS)) ? { s: cleanMsgStyle(a.s, Object.keys(FONTS)) } : {}) } : a));

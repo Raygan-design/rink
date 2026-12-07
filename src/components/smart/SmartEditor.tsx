@@ -21,16 +21,17 @@ export function condText(c: Cond) {
     case "before": return `Before ${fmtWhen(c.v)}`;
     case "after": return `After ${fmtWhen(c.v)}`;
     case "returning": return c.v === "yes" ? "Has visited before" : "First visit";
+    case "device": return c.v === "phone" ? "Is on a phone" : "Is on a computer";
   }
 }
 
 const input = "w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm focus:border-ink";
 
 /** Who to preview the page as, shown above the phone while the Smart tab is open. */
-export interface Visitor { source: string; country: string; returning: boolean }
+export interface Visitor { source: string; country: string; returning: boolean; device?: "phone" | "computer" }
 
 export function previewFor(rules: SmartRule[], v: Visitor, blocks: BlockRow[]) {
-  return applyRules(rules, { source: v.source || null, country: v.country || null, returning: v.returning, now: Date.now() }, blocks);
+  return applyRules(rules, { source: v.source || null, country: v.country || null, returning: v.returning, device: v.device ?? "phone", now: Date.now() }, blocks);
 }
 
 export function PreviewAs({ v, onChange, matched }: { v: Visitor; onChange: (v: Visitor) => void; matched: number }) {
@@ -43,6 +44,9 @@ export function PreviewAs({ v, onChange, matched }: { v: Visitor; onChange: (v: 
       </select>
       <select value={v.country} onChange={(e) => onChange({ ...v, country: e.target.value })} aria-label="Visitor is in" className={pill}>
         <option value="">Anywhere</option>{COUNTRIES.map(([c, n]) => <option key={c} value={c}>In {n}</option>)}
+      </select>
+      <select value={v.device ?? "phone"} onChange={(e) => onChange({ ...v, device: e.target.value as "phone" | "computer" })} aria-label="Visitor is using" className={pill}>
+        <option value="phone">On a phone</option><option value="computer">On a computer</option>
       </select>
       <label className={cx(pill, "inline-flex cursor-pointer items-center gap-1.5")}>
         <input type="checkbox" checked={v.returning} onChange={(e) => onChange({ ...v, returning: e.target.checked })} className="accent-[#FF5A36]" /> Been here before
@@ -151,7 +155,7 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
 }
 
 const COND_KINDS: { key: Cond["t"]; label: string }[] = [
-  { key: "source", label: "Comes from…" }, { key: "country", label: "Is in…" }, { key: "returning", label: "Has visited before" },
+  { key: "source", label: "Comes from…" }, { key: "country", label: "Is in…" }, { key: "returning", label: "Has visited before" }, { key: "device", label: "Is on a phone or computer" },
   { key: "before", label: "Before a date" }, { key: "after", label: "After a date" },
 ];
 const ACTION_KINDS: { key: Action["t"]; label: string }[] = [
@@ -174,7 +178,7 @@ function RuleModal({ rule, blocks, theme, onClose, onSave }: { rule: SmartRule; 
 
   const addCond = (t: Cond["t"]) => {
     const soon = new Date(Date.now() + 7 * 86_400_000).toISOString();
-    const c: Cond = t === "source" ? { t, v: SOURCES[0] } : t === "country" ? { t, v: "NG" } : t === "returning" ? { t, v: "yes" } : { t, v: soon };
+    const c: Cond = t === "source" ? { t, v: SOURCES[0] } : t === "country" ? { t, v: "NG" } : t === "returning" ? { t, v: "yes" } : t === "device" ? { t, v: "phone" } : { t, v: soon };
     setWhen([...when, c]);
   };
   const addAction = (t: Action["t"]) => setThen([...then, t === "greeting" ? { t, v: "" } : { t, v: first }]);
@@ -197,11 +201,12 @@ function RuleModal({ rule, blocks, theme, onClose, onSave }: { rule: SmartRule; 
             {when.length === 0 && <p className="text-[13px] text-muted">Any visitor. Add a condition to narrow it down.</p>}
             {when.map((c, i) => (
               <div key={i} className="flex items-center gap-2">
-                <span className="w-28 shrink-0 text-[13px] font-semibold">{c.t === "source" ? "Comes from" : c.t === "country" ? "Is in" : c.t === "returning" ? "" : c.t === "before" ? "Before" : "After"}</span>
+                <span className="w-28 shrink-0 text-[13px] font-semibold">{c.t === "source" ? "Comes from" : c.t === "country" ? "Is in" : c.t === "returning" || c.t === "device" ? "" : c.t === "before" ? "Before" : "After"}</span>
                 <div className="min-w-0 flex-1">
                   {c.t === "source" && <select className={input} value={c.v} onChange={(e) => setWhen(when.map((x, j) => (j === i ? { t: "source", v: e.target.value } : x)))}>{SOURCES.map((s) => <option key={s}>{s}</option>)}</select>}
                   {c.t === "country" && <select className={input} value={c.v} onChange={(e) => setWhen(when.map((x, j) => (j === i ? { t: "country", v: e.target.value } : x)))}>{COUNTRIES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>}
                   {c.t === "returning" && <select className={input} value={c.v} onChange={(e) => setWhen(when.map((x, j) => (j === i ? { t: "returning", v: e.target.value as "yes" | "no" } : x)))}><option value="yes">Has visited before</option><option value="no">Is here for the first time</option></select>}
+                  {c.t === "device" && <select className={input} value={c.v} onChange={(e) => setWhen(when.map((x, j) => (j === i ? { t: "device", v: e.target.value as "phone" | "computer" } : x)))}><option value="phone">Is on a phone</option><option value="computer">Is on a computer</option></select>}
                   {(c.t === "before" || c.t === "after") && <input type="datetime-local" className={input} value={toLocal(c.v)} onChange={(e) => { const d = new Date(e.target.value); if (!Number.isNaN(d.getTime())) setWhen(when.map((x, j) => (j === i ? { t: c.t, v: d.toISOString() } as Cond : x))); }} />}
                 </div>
                 <button type="button" aria-label="Remove condition" onClick={() => setWhen(when.filter((_, j) => j !== i))} className="rounded-lg p-1.5 text-muted hover:text-ink"><X size={16} /></button>

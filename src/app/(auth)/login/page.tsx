@@ -8,6 +8,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const claim = /^[a-z0-9._-]{3,30}$/.test(raw ?? "") ? raw : undefined;
   return (
     <AuthShell mode="login" claim={claim} title="Welcome back" sub="Log in to see how your links are doing.">
+      {error === "expired" && <p role="status" className="mb-4 rounded-xl bg-accent-soft px-3.5 py-2.5 text-sm font-medium text-ink">Please log in again to carry on. If you were editing, the last change you made may not have saved.</p>}
       {error === "link" && <p role="alert" className="mb-4 rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">That link has expired. Please try again.</p>}
       {error === "cancelled" && <p role="alert" className="mb-4 rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">Google sign-in was cancelled. You can try again whenever you like.</p>}
       {error === "google" && <p role="alert" className="mb-4 rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">Google sign-in didn&apos;t work. Try again, or use your email and password.</p>}

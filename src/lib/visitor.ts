@@ -13,6 +13,7 @@ export async function currentVisitor(pageId: string, opts: { tag?: string | null
     source: detectSource({ ref: opts.ref, tag: opts.tag, referrer: sourceFromReferrer(h.get("referer")), ua: h.get("user-agent") }),
     country: h.get("x-vercel-ip-country"),
     returning: seen,
+    device: /Mobi|iPhone|iPod|Android.+Mobile/i.test(h.get("user-agent") ?? "") ? "phone" : "computer",
     now: Date.now(),
   };
 }
