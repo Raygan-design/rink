@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useInertBehind } from "@/components/Dialog";
 import { useModal } from "@/components/useModal";
 import { X } from "lucide-react";
 import { cx } from "@/lib/utils";
@@ -110,6 +111,11 @@ export function BottomSheet({
   // an overlay sheet: Escape closes it, and keyboard focus goes in, stays in, and comes back after
   const wrap = useRef<HTMLDivElement>(null);
   useModal(open && !inline, wrap, close);
+  useInertBehind(open && !inline, wrap);
+  // reading starts at the title: it gets focus when the sheet opens (the sheet's own focus step then leaves it alone)
+  const titleId = useId();
+  const heading = useRef<HTMLSpanElement>(null);
+  useEffect(() => { if (open && !inline) heading.current?.focus({ preventScroll: true }); }, [open, inline]);
 
   // the page behind an inline panel follows it: gliding with it, or step by step while a finger drags
   useLayoutEffect(() => { if (open && live.current === null) onHeight?.(settled, true); }, [open, settled, onHeight]);  
@@ -214,7 +220,7 @@ export function BottomSheet({
       {!bare && (
         <span className="flex items-center gap-3 px-5 pb-2.5 pt-0.5">
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[17px] font-semibold leading-tight">{title}</span>
+            <span ref={heading} id={titleId} tabIndex={-1} className="block truncate text-[17px] font-semibold leading-tight outline-none">{title}</span>
             {sub && <span className="mt-0.5 block truncate text-xs text-muted">{sub}</span>}
           </span>
           <button type="button" aria-label="Close" onPointerDown={(e) => e.stopPropagation()} onClick={close}
@@ -236,7 +242,7 @@ export function BottomSheet({
 
   if (inline) return panel;
   return (
-    <div ref={wrap} className="fixed inset-0 z-50" role="dialog" aria-modal="true">
+    <div ref={wrap} className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby={bare ? undefined : titleId}>
       <button type="button" aria-label="Close" tabIndex={-1} onClick={close}
         className="absolute inset-0 bg-ink/45 transition-opacity duration-300" style={{ opacity: entered && !closing ? 1 : 0 }} />
       {panel}

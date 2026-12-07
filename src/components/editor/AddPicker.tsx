@@ -251,7 +251,7 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open:
               <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
               <input ref={input} value={query} onChange={(e) => { setQuery(e.target.value); setError(""); }} autoComplete="off"
                 placeholder={linksOnly ? "Paste a link or search" : "Paste a link or search"} aria-label="Paste a link or search"
-                className="h-12 w-full rounded-[14px] border-2 border-line bg-surface pl-[42px] pr-3.5 text-[15px] outline-none placeholder:text-[#717680] focus:border-ink" />
+                className="h-12 w-full rounded-[14px] border-2 border-line bg-surface pl-[42px] pr-3.5 text-[15px] outline-none placeholder:text-[#666C77] focus:border-ink" />
             </form>
             {error && <p role="alert" className="-mt-2.5 mb-2 text-xs font-medium text-danger">{error}</p>}
 

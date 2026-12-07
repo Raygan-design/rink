@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { useFormStatus } from "react-dom";
 import { ArrowLeft, Eye, EyeOff, Link2, Mail, MailCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { login, requestPhoneReset, requestReset, resendConfirmation, signInWithGoogle, signup, updatePassword, verifyBackupLogin, verifyLoginCode, verifyPhoneReset, verifySignupCode, type FormState } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui";
 import { GoogleIcon } from "@/components/GoogleIcon";
 import { maskEmail, maskPhone } from "@/lib/mask";
+import { weakPassword } from "@/lib/password-strength";
+import { suggestEmail } from "@/lib/email-typo";
 import { copyOrThrow } from "@/lib/copy";
 
 // 48px tall, and 16px text on a phone so iPhones don't zoom in when you tap a box
@@ -21,35 +24,45 @@ function Notice({ state }: { state: FormState }) {
 
 // The boxes keep what was typed in their own state: React clears a form after its action runs,
 // and someone who gets "that password isn't right" shouldn't have to type their email again.
-function EmailField({ defaultValue }: { defaultValue?: string }) {
+function EmailField({ defaultValue, onValue, suggest }: { defaultValue?: string; onValue?: (v: string) => void; suggest?: boolean }) {
   const [value, setValue] = useState(defaultValue ?? "");
+  const [dismissed, setDismissed] = useState("");
+  const fix = suggest ? suggestEmail(value) : null;
   return (
     <label className="block">
       <span className="mb-1.5 block text-[13px] font-semibold">Email</span>
       <span className="relative block">
-        <input name="email" type="email" required autoComplete="email" placeholder="you@email.com" value={value} onChange={(e) => setValue(e.target.value)} className={input} />
+        <input name="email" type="email" required autoComplete="email" placeholder="you@email.com" value={value} onChange={(e) => { setValue(e.target.value); onValue?.(e.target.value); }} className={input} />
       </span>
+      {fix && dismissed !== value && (
+        <span role="status" className="mt-1.5 block text-xs text-muted">Did you mean <button type="button" onClick={() => { setValue(fix); onValue?.(fix); }} className="font-semibold text-ink underline">{fix}</button>? <button type="button" onClick={() => setDismissed(value)} className="underline">No, it is right</button></span>
+      )}
     </label>
   );
 }
 
-function PasswordField({ label = "Password", name = "password", autoComplete = "current-password", extra }: { label?: string; name?: string; autoComplete?: string; extra?: React.ReactNode }) {
+function PasswordField({ label = "Password", name = "password", autoComplete = "current-password", extra, email }: { label?: string; name?: string; autoComplete?: string; extra?: React.ReactNode; email?: string }) {
   const [show, setShow] = useState(false);
   const [value, setValue] = useState("");
+  // a NEW password has rules; the box for an existing one only asks for what was typed (it must not tell anyone the rules)
+  const isNew = autoComplete === "new-password";
+  const weak = isNew && value.length >= 8 && name === "password" ? weakPassword(value, email) : null;
   return (
     <label className="block">
       <span className="mb-1.5 flex items-center text-[13px] font-semibold">{label}<span className="ml-auto">{extra}</span></span>
       <span className="relative block">
         <input
-          name={name} type={show ? "text" : "password"} required minLength={8} autoComplete={autoComplete} value={value} onChange={(e) => { setValue(e.target.value); e.currentTarget.setCustomValidity(""); }}
+          name={name} type={show ? "text" : "password"} required minLength={isNew ? 8 : undefined} autoComplete={autoComplete} value={value} onChange={(e) => { setValue(e.target.value); e.currentTarget.setCustomValidity(""); }}
           onInvalid={(e) => e.currentTarget.setCustomValidity(e.currentTarget.value ? "Use at least 8 characters." : "Type your password.")}
-          placeholder="At least 8 characters" className={`${input} pr-12`}
+          aria-describedby={weak ? `${name}-weak` : undefined}
+          placeholder={isNew ? "At least 8 characters" : "Your password"} className={`${input} pr-12`}
         />
-        <button type="button" aria-label={show ? "Hide password" : "Show password"} onClick={() => setShow(!show)}
+        <button type="button" aria-label={show ? "Hide password" : "Show password"} aria-pressed={show} onClick={() => setShow(!show)}
           className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-xl text-muted hover:text-ink">
           {show ? <EyeOff size={18} /> : <Eye size={18} />}
         </button>
       </span>
+      {weak && <span id={`${name}-weak`} role="status" className="mt-1.5 block text-xs font-medium text-danger">{weak}</span>}
     </label>
   );
 }
@@ -57,7 +70,7 @@ function PasswordField({ label = "Password", name = "password", autoComplete = "
 /** Instagram, TikTok, Facebook, Snapchat and similar apps open links in their own browser, where Google blocks sign-in. */
 const IN_APP = /Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|BytedanceWebview|Snapchat|Line\/|Twitter|LinkedInApp/i;
 
-export function GoogleButton({ claim }: { claim?: string }) {
+export function GoogleButton({ claim, next }: { claim?: string; next?: string }) {
   const [inApp, setInApp] = useState(false);
   const [copied, setCopied] = useState(false);
   useEffect(() => { setInApp(IN_APP.test(navigator.userAgent)); }, []);
@@ -74,10 +87,18 @@ export function GoogleButton({ claim }: { claim?: string }) {
   return (
     <form action={signInWithGoogle}>
       {claim && <input type="hidden" name="claim" value={claim} />}
-      <button className="flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-line bg-surface px-5 text-[15px] font-semibold hover:bg-subtle sm:text-sm">
-        <GoogleIcon /> Continue with Google
-      </button>
+      {next && <input type="hidden" name="next" value={next} />}
+      <GoogleSubmit />
     </form>
+  );
+}
+
+function GoogleSubmit() {
+  const { pending } = useFormStatus();
+  return (
+      <button disabled={pending} className="flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-line bg-surface px-5 text-[15px] font-semibold hover:bg-subtle sm:text-sm">
+        <GoogleIcon /> {pending ? "Opening Google…" : "Continue with Google"}
+      </button>
   );
 }
 
@@ -216,6 +237,7 @@ export function SignupPanel({ claim, host, children }: { claim?: string; host: s
 
 function SignupInner({ claim, host, onReset, children }: { claim?: string; host: string; onReset: () => void; children?: React.ReactNode }) {
   const [state, action, pending] = useActionState(signup, {});
+  const [typedEmail, setTypedEmail] = useState("");
   if (state.sent) return <CheckEmail email={state.sent} onBack={onReset} />;
   return (
     <>
@@ -223,10 +245,10 @@ function SignupInner({ claim, host, onReset, children }: { claim?: string; host:
       <p className="mb-7 mt-2 text-[15px] text-muted">{claim ? "Create your account to lock it in." : "One tool for everything you do."}</p>
       <div className="space-y-4">
         {claim && (
-          <p className="flex items-center gap-2 rounded-xl bg-accent-soft px-4 py-3 text-sm">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-accent-soft px-4 py-3 text-sm">
             <Link2 size={14} className="shrink-0 text-muted" />
-            <b className="min-w-0 flex-1 truncate font-semibold">{host}/{claim}</b>
-            <span className="shrink-0 text-xs font-semibold text-ok-ink">free right now</span>
+            <b className="min-w-0 flex-1 break-all font-semibold">{host}/{claim}</b>
+            <span className="text-xs font-semibold text-ok-ink">free right now</span>
           </p>
         )}
         {children}
@@ -238,8 +260,8 @@ function SignupInner({ claim, host, onReset, children }: { claim?: string; host:
           {state.error?.startsWith("There is already an account") && (
             <Link href={`/login${claim ? `?claim=${claim}` : ""}`} className="block text-center text-sm font-semibold text-accent">Log in instead</Link>
           )}
-          <EmailField />
-          <PasswordField autoComplete="new-password" />
+          <EmailField suggest onValue={setTypedEmail} />
+          <PasswordField autoComplete="new-password" email={typedEmail} />
           <Button kind="accent" className="w-full" disabled={pending}>{pending ? "Creating…" : "Create my page"}</Button>
           <p className="text-center text-xs text-muted">By continuing you agree to our <Link href="/terms" className="-my-3.5 inline-block py-3.5 underline underline-offset-2">Terms</Link> and <Link href="/privacy" className="-my-3.5 inline-block py-3.5 underline underline-offset-2">Privacy Policy</Link>.</p>
         </form>
@@ -339,7 +361,7 @@ export function TwoStepLoginForm({ next }: { next: string }) {
             autoComplete="one-time-code" autoFocus required aria-label="6-digit code from your authenticator app" placeholder="••••••"
             className="h-14 w-full rounded-xl border border-line bg-surface text-center font-display text-[28px] font-bold tracking-[0.5em] outline-none placeholder:text-line focus:border-ink" />
           <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-muted">
-            <input type="checkbox" name="trust" defaultChecked className="h-[18px] w-[18px] shrink-0 accent-[#181D27]" />
+            <input type="checkbox" name="trust" className="h-[18px] w-[18px] shrink-0 accent-[#181D27]" />
             Don&apos;t ask again on this device for 30 days
           </label>
           <Button kind="accent" className="w-full" disabled={pending || code.length < 6}>{pending ? "Checking…" : "Continue"}</Button>

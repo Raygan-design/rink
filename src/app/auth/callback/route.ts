@@ -16,10 +16,19 @@ export async function GET(request: NextRequest) {
   const raw = searchParams.get("next") ?? "/dashboard";
   const next = safeNext(raw);
 
+  // the person cancelled on Google's page (or Google said no): say that, not "this link expired"
+  if (!code && searchParams.get("error") && !searchParams.get("token_hash")) {
+    return NextResponse.redirect(`${origin}/login?error=${searchParams.get("error") === "access_denied" ? "cancelled" : "google"}`);
+  }
+
   if (code) {
-    const supabase = await createClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(`${origin}${next}`);
+    let failed = false;
+    try {
+      const supabase = await createClient();
+      const { error } = await supabase.auth.exchangeCodeForSession(code);
+      failed = Boolean(error);
+    } catch { return NextResponse.redirect(`${origin}/login?error=link`); }
+    if (!failed) return NextResponse.redirect(`${origin}${next}`);
     // an old link opened in another browser: Supabase may have done the change already
     return NextResponse.redirect(`${origin}/auth/done?next=${encodeURIComponent(next)}&error=other_browser`);
   }

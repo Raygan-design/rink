@@ -5,13 +5,13 @@ import { BRAND } from "@/lib/brand";
 /** The footer on every marketing page (Figma "Footer · marketing"). */
 const COLS: [string, [string, string][]][] = [
   ["Product", [["Link in bio", "/#link-in-bio"], ["Invoices", "/#invoices"], ["Forms", "/#forms"], ["Link shortener", "/shorten"]]],
-  ["Company", [["Pricing", "/#pricing"], ["Support", `mailto:support@${BRAND.host}`], ["Questions", "/#questions"]]],
+  ["Company", [["Pricing", "/#pricing"], ["Support", `mailto:support@${BRAND.host}`]]],
   ["Legal", [["Terms", "/terms"], ["Privacy", "/privacy"], ["Report a link", "/report"]]],
 ];
 
 export function MarketingFooter() {
   return (
-    <footer className="border-t border-line bg-surface">
+    <footer data-site-footer className="border-t border-line bg-surface">
       <div className="mx-auto flex max-w-[1440px] flex-col gap-[22px] px-6 pb-9 pt-9 lg:gap-10 lg:px-[120px] lg:pb-10 lg:pt-14">
         <div className="flex flex-col gap-[22px] lg:flex-row lg:items-start">
           <div className="flex flex-col gap-[22px] lg:gap-3.5">
@@ -21,7 +21,7 @@ export function MarketingFooter() {
           <div className="flex gap-5 min-[390px]:gap-6 lg:ml-auto lg:gap-0">
             {COLS.map(([h, items]) => (
               <div key={h} className="flex flex-col lg:w-[180px] lg:gap-3">
-                <p className="hidden text-[13px] font-semibold lg:block">{h}</p>
+                <p className="pb-1 text-xs font-semibold uppercase tracking-[0.06em] text-ink lg:pb-0 lg:text-[13px] lg:normal-case lg:tracking-normal">{h}</p>
                 {items.map(([l, href]) => (
                   <Link key={l} href={href} className="flex min-h-11 items-center text-[13px] text-muted hover:text-ink lg:-my-3 lg:min-h-0 lg:py-3 lg:text-sm">{l}</Link>
                 ))}

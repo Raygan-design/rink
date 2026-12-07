@@ -1808,7 +1808,7 @@ function FormCardContent({ b, forms, onPatch }: { b: BlockRow; forms: FormChoice
   const f = forms.find((x) => x.id === b.data.form_id);
   const field = (label: string, el: ReactNode, optional?: boolean) => (
     <label className="block">
-      <span className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold">{label}{optional && <span className="text-xs font-normal text-[#717680]">optional</span>}</span>
+      <span className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold">{label}{optional && <span className="text-xs font-normal text-[#666C77]">optional</span>}</span>
       {el}
     </label>
   );
@@ -1818,7 +1818,7 @@ function FormCardContent({ b, forms, onPatch }: { b: BlockRow; forms: FormChoice
         <p className="mb-2 text-[13px] font-semibold">Which form</p>
         {/* the real list is a plain select laid over the box, so the box can show the form's status */}
         <div className="relative flex h-[42px] items-center gap-2 rounded-xl border border-[#D5D7DA] bg-surface px-3.5 text-sm focus-within:border-ink">
-          <span className={cx("min-w-0 flex-1 truncate", !f && "text-[#717680]")}>{f?.title ?? "Choose a form"}</span>
+          <span className={cx("min-w-0 flex-1 truncate", !f && "text-[#666C77]")}>{f?.title ?? "Choose a form"}</span>
           {f && <StatusPill status={f.status} />}
           <ChevronDown size={16} className="shrink-0 text-muted" />
           <select aria-label="Which form" value={b.data.form_id ?? ""} className="absolute inset-0 cursor-pointer opacity-0"

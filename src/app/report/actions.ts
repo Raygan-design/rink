@@ -23,7 +23,7 @@ export async function reportLink(_: ReportState, formData: FormData): Promise<Re
   if (String(formData.get("contact_pref") ?? "")) return { ok: true }; // hidden field only bots fill in
   if (!hasAdmin()) return { error: "Reports aren't switched on yet. Please email support instead." };
 
-  const slug = slugFrom(String(formData.get("link") ?? ""));
+  const slug = slugFrom(String(formData.get("link") ?? "").slice(0, 200));
   if (!slug) return { error: "Paste the short link, like rinkbio.com/l/abc123." };
   const reason = String(formData.get("reason") ?? "");
   if (!(REPORT_REASONS as readonly string[]).includes(reason)) return { error: "Choose what is wrong with it." };

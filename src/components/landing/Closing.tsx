@@ -84,11 +84,11 @@ export function Questions() {
         <Reveal className="flex flex-1 flex-col">
           {QS.map(([q, a], i) => (
             <div key={q} className={cx("py-4 xl:py-[22px]", i > 0 && "border-t border-line")}>
-              <button type="button" onClick={() => setOpen(open === i ? -1 : i)} aria-expanded={open === i} className="flex min-h-11 w-full items-center gap-3 text-left">
+              <button type="button" onClick={() => setOpen(open === i ? -1 : i)} aria-expanded={open === i} aria-controls={`faq-${i}`} id={`faq-btn-${i}`} className="flex min-h-11 w-full items-center gap-3 text-left">
                 <span className="flex-1 text-[15px] font-semibold xl:text-[19px]">{q}</span>
                 <span className={cx("grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full transition-colors", open === i ? "bg-ink text-white" : "bg-surface")}>{open === i ? <Minus size={14} /> : <Plus size={14} />}</span>
               </button>
-              <div className="rk-acc" data-open={open === i}><div><p className="pt-2.5 text-sm leading-[21px] text-muted xl:max-w-[640px] xl:text-[15px] xl:leading-[23px]">{a}</p></div></div>
+              <div id={`faq-${i}`} role="region" aria-labelledby={`faq-btn-${i}`} className="rk-acc" data-open={open === i}><div><p className="pt-2.5 text-sm leading-[21px] text-muted xl:max-w-[640px] xl:text-[15px] xl:leading-[23px]">{a}</p></div></div>
             </div>
           ))}
         </Reveal>

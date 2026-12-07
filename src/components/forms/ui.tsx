@@ -22,8 +22,8 @@ export const TYPE_GROUPS: { label: string; types: QType[] }[] = [
 export function Switch({ on, onChange, label, className }: { on: boolean; onChange: (v: boolean) => void; label: string; className?: string }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}
-      className={cx("relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors", on ? "bg-accent" : "bg-[#D5D7DA]", className)}>
-      <i className={cx("absolute top-[2px] block h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-all", on ? "left-[18px]" : "left-[2px]")} />
+      className={cx("relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors motion-reduce:transition-none after:absolute after:-inset-x-1 after:-inset-y-[11px] after:content-[''] forced-colors:border-2 forced-colors:border-[ButtonText]", on ? "bg-accent forced-colors:bg-[Highlight]" : "bg-[#D5D7DA] forced-colors:bg-[Canvas]", className)}>
+      <i className={cx("absolute top-[2px] block h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-all motion-reduce:transition-none forced-colors:bg-[ButtonText]", on ? "left-[18px]" : "left-[2px]")} />
     </button>
   );
 }

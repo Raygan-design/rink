@@ -27,7 +27,8 @@ export function ClaimForm({ dark, className }: { dark?: boolean; className?: str
   const router = useRouter();
   const [name, setName] = useState("");
   const [state, setState] = useState<State>({ k: "idle" });
-  const clean = (v: string) => v.toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 30);
+  // accents are turned into plain letters (Ọlá → ola), spaces into nothing, other characters dropped
+  const clean = (v: string) => v.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9._-]/g, "").slice(0, 30);
 
   // check as they type, after a short pause
   useEffect(() => {
@@ -76,19 +77,22 @@ export function ClaimForm({ dark, className }: { dark?: boolean; className?: str
         onSubmit={(e) => { e.preventDefault(); go(); }}
         className={cx("flex flex-col gap-2 rounded-2xl border-2 bg-surface p-2 shadow-[0_10px_28px_rgba(0,0,0,0.06)] sm:h-16 sm:flex-row sm:items-center sm:pl-5", ring)}
       >
-        <label className="flex min-w-0 flex-1 items-center gap-0.5 px-2.5 py-2.5 text-base sm:px-0 sm:text-lg">
+        <label className="flex min-w-0 flex-1 flex-wrap items-center gap-x-0.5 px-2.5 py-2.5 text-base max-[389px]:px-1.5 sm:px-0 sm:text-lg">
           <span className="shrink-0 font-medium text-muted">{BRAND.host}/</span>
+          {/* on a very narrow screen the box drops under "rinkbio.com/" so it keeps at least 200px to type in */}
+          <span className="flex min-w-[200px] flex-1 items-center gap-1 sm:min-w-0">
           <input
             value={name}
             onChange={(e) => { setName(clean(e.target.value)); setNudge(false); }}
             placeholder="yourname"
             aria-label="Your name for your link"
             autoCapitalize="none" autoCorrect="off" spellCheck={false}
-            className="min-w-0 flex-1 bg-transparent font-semibold text-ink outline-none placeholder:text-[#717680]"
+            className="min-w-0 flex-1 bg-transparent font-semibold text-ink outline-none placeholder:text-[#666C77]"
           />
           {state.k === "checking" && <Loader2 size={18} className="shrink-0 animate-spin text-muted" />}
           {state.k === "ok" && <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ok-soft text-ok-ink"><Check size={14} strokeWidth={3} /></span>}
           {state.k === "bad" && <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#FDE7E6] text-danger"><X size={14} strokeWidth={3} /></span>}
+          </span>
         </label>
         <button type="submit" disabled={going} className={cx("inline-flex items-center justify-center gap-2 rounded-xl px-5 py-[13px] text-sm font-semibold text-white transition active:scale-[0.97] hover:brightness-95 disabled:opacity-70 sm:py-3.5", dark ? "bg-ink" : "bg-accent")}>
           {going ? <><Loader2 size={18} className="animate-spin" /> Checking…</> : <>Claim your link <ArrowRight size={16} /></>}

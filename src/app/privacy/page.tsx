@@ -25,7 +25,7 @@ export default function Privacy() {
         { title: "Cookies", body: <ul className="list-disc space-y-1 pl-5">
           <li>A sign-in cookie that keeps you logged in.</li>
           <li>A small cookie in your own browser that remembers your time zone, so your charts start each day at your midnight. It holds nothing else.</li>
-          <li>Only if you press &ldquo;Accept all&rdquo; in the cookie notice: a small cookie on a visitor&apos;s browser that remembers they have seen a page, so a creator&apos;s Smart page can welcome them back. It holds no personal details. &ldquo;Only essential&rdquo; leaves it off.</li>
+          <li>Only if you press &ldquo;Accept all&rdquo; in the cookie notice: a small cookie on a visitor&apos;s browser that remembers they have seen a page, so a creator&apos;s Smart page can welcome them back. It holds no personal details. &ldquo;Essential only&rdquo; leaves it off.</li>
           <li>One cookie that remembers your choice in the notice, for 12 months. <CookieChoicesLink /></li>
         </ul> },
         { title: "Who helps us run Rink", body: <>

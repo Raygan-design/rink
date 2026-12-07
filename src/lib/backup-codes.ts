@@ -27,6 +27,8 @@ export const normalizeCode = (text: string) => text.toUpperCase().replace(/[^A-Z
 export const looksLikeBackupCode = (text: string) => normalizeCode(text).length === 10;
 
 export function hashCode(userId: string, text: string): string {
-  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY || "dev-only";
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY || (process.env.NODE_ENV === "production" ? "" : "dev-only");
+  // no secret in production: refuse rather than hash with a known word
+  if (!secret) throw new Error("backup codes need SUPABASE_SERVICE_ROLE_KEY");
   return createHmac("sha256", `rink-backup-codes:${secret}`).update(`${userId}:${normalizeCode(text)}`).digest("hex");
 }

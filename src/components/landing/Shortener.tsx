@@ -45,7 +45,7 @@ export function Shortener({ sample }: { sample?: ShortenResult }) {
             placeholder="Paste a long link…"
             aria-label="Link to shorten"
             inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-            className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-[#717680]"
+            className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-[#666C77]"
           />
         </label>
         <button type="submit" disabled={pending}

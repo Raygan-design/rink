@@ -33,7 +33,7 @@ export function RangeTabs({ base, current, maxDays = 90, short }: { base: string
                 const row = "flex min-h-[52px] items-center gap-3 rounded-xl px-3 text-left text-[15px]";
                 const label = `Last ${r} days`;
                 return locked ? (
-                  <span key={r} title={`On ${planWith(r)}`} className={cx(row, "font-medium text-[#717680]")}>
+                  <span key={r} title={`On ${planWith(r)}`} className={cx(row, "font-medium text-[#666C77]")}>
                     <span className="flex-1">{label}</span>
                     <span className="inline-flex items-center gap-1 rounded-full bg-subtle px-2 py-[3px] text-xs font-semibold"><Lock size={11} strokeWidth={2.2} /> {planWith(r)}</span>
                   </span>
@@ -56,7 +56,7 @@ export function RangeTabs({ base, current, maxDays = 90, short }: { base: string
     <div className="inline-flex gap-0.5 rounded-xl bg-subtle p-1">
       {RANGES.map((r) =>
         r > maxDays ? (
-          <span key={r} title={`On ${planWith(r)}`} className={cx(item, "font-medium text-[#717680]")}>
+          <span key={r} title={`On ${planWith(r)}`} className={cx(item, "font-medium text-[#666C77]")}>
             <Lock size={11} strokeWidth={2.2} /> {r} days
           </span>
         ) : (

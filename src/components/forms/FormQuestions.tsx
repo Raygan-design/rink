@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, ClipboardList, Copy, GripVertical, Plus, Trash2, X } from "lucide-react";
+import { useModal } from "@/components/useModal";
 import { FloatingMenu } from "@/components/FloatingMenu";
 import { useFormDraft } from "@/components/forms/FormDraft";
 import { AutoText, Switch, TYPE_GROUPS, TYPE_ICON } from "@/components/forms/ui";
@@ -12,7 +13,7 @@ const row = "flex h-10 items-center gap-3 px-1";
 
 /** What a question looks like to the person filling it in, drawn quietly (Figma "input preview"). */
 function Sample({ q }: { q: Question }) {
-  const box = "flex items-center gap-2 rounded-[10px] border border-line bg-app px-3.5 text-sm text-[#717680]";
+  const box = "flex items-center gap-2 rounded-[10px] border border-line bg-app px-3.5 text-sm text-[#666C77]";
   const Icon = TYPE_ICON[q.type];
   switch (q.type) {
     case "long": return <div className={cx(box, "h-[92px] items-start pt-3")}>Add more details</div>;
@@ -37,10 +38,12 @@ function TypePicker({ value, onPick }: { value: QType; onPick: (t: QType) => voi
   const [sheet, setSheet] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const Icon = TYPE_ICON[value];
-  const close = () => setOpen(false);
+  const close = () => { setOpen(false); btn.current?.focus(); };
+  const sheetBox = useRef<HTMLDivElement>(null);
+  useModal(open && sheet, sheetBox, close);
   const list = (compact: boolean) => TYPE_GROUPS.map((g) => (
     <div key={g.label} className={g.label === "TEXT" ? "" : "mt-1"}>
-      <p className="px-2.5 pb-1 pt-2.5 text-[11px] font-semibold leading-[13px] text-[#717680] first:pt-1">{g.label}</p>
+      <p className="px-2.5 pb-1 pt-2.5 text-[11px] font-semibold leading-[13px] text-[#666C77] first:pt-1">{g.label}</p>
       {g.types.map((t) => {
         const I = TYPE_ICON[t];
         const on = t === value;
@@ -64,7 +67,7 @@ function TypePicker({ value, onPick }: { value: QType; onPick: (t: QType) => voi
       </button>
       {open && !sheet && <FloatingMenu anchorRef={btn} open onClose={close} width={286}>{list(false)}</FloatingMenu>}
       {open && sheet && (
-        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Question type">
+        <div ref={sheetBox} className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Question type">
           <button type="button" aria-label="Close" onClick={close} className="absolute inset-0 bg-ink/40" />
           <div className="absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-surface px-4 pb-6 pt-2">
             <div className="flex justify-center pb-2"><span className="h-1 w-10 rounded-full bg-[#D5D7DA]" /></div>
@@ -81,6 +84,7 @@ function TypePicker({ value, onPick }: { value: QType; onPick: (t: QType) => voi
 export function FormQuestions() {
   const { draft, change, form } = useFormDraft();
   const [open, setOpen] = useState<string | null>(null);
+  const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const qs = draft.questions;
   const list = useRef<HTMLDivElement>(null);
   const set = (id: string, patch: Partial<Question>) => change("questions", qs.map((q) => (q.id === id ? { ...q, ...patch } : q)));
@@ -155,7 +159,7 @@ export function FormQuestions() {
     <button type="button" aria-label="Drag to move this question" onPointerDown={(e) => startDrag(e, id)} onPointerMove={overDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => { if (e.key === "ArrowUp") { e.preventDefault(); move(i, i - 1); } if (e.key === "ArrowDown") { e.preventDefault(); move(i, i + 1); } }}
-      className="hit grid h-4 w-4 shrink-0 cursor-grab touch-none place-items-center text-[#D5D7DA] active:cursor-grabbing"><GripVertical size={16} /></button>
+      className="hit grid h-6 w-6 shrink-0 cursor-grab touch-none place-items-center text-[#8A9099] active:cursor-grabbing pointer-coarse:h-11 pointer-coarse:w-9"><GripVertical size={16} /></button>
   );
 
   return (
@@ -166,7 +170,7 @@ export function FormQuestions() {
         <input value={draft.title} maxLength={80} onChange={(e) => change("title", e.target.value)} aria-label="Form name" placeholder="Name your form"
           className="block w-full bg-transparent font-display text-2xl font-bold leading-[31px] md:text-[28px] md:leading-9" />
         <AutoText value={draft.description} maxLength={400} onChange={(v) => change("description", v)} aria-label="A line under the name" placeholder="Tell people what this is for"
-          className="mt-2 block w-full resize-none bg-transparent text-sm leading-[17px] text-muted placeholder:text-[#717680]" />
+          className="mt-2 block w-full resize-none bg-transparent text-sm leading-[17px] text-muted placeholder:text-[#666C77]" />
       </section>
 
       <div ref={list} className="flex flex-col gap-3 md:gap-3.5">
@@ -191,7 +195,7 @@ export function FormQuestions() {
             <section key={q.id} data-q={q.id} className="scroll-mb-[100px] scroll-mt-[124px] md:scroll-mb-6 md:scroll-mt-24 flex flex-col gap-3.5 rounded-2xl border-[1.5px] border-ink bg-surface px-5 pb-5 pt-[18px]">
               <div className="flex items-center gap-2">
                 {grip(q.id, i)}
-                <span className="text-xs font-medium leading-[15px] text-[#717680]">Question {i + 1}</span>
+                <span className="text-xs font-medium leading-[15px] text-[#666C77]">Question {i + 1}</span>
                 <span className="flex-1" />
                 <span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold leading-[15px] text-accent">Selected</span>
               </div>
@@ -203,7 +207,7 @@ export function FormQuestions() {
                 <TypePicker value={q.type} onPick={(t) => retype(q.id, t)} />
               </div>
               <input value={q.help} maxLength={200} onChange={(e) => set(q.id, { help: e.target.value })} placeholder="Add a short note under the question (optional)" aria-label="A short note under the question"
-                className="h-8 w-full text-ellipsis border-b border-line bg-transparent px-0.5 text-[13px] placeholder:text-[#717680]" />
+                className="h-8 w-full text-ellipsis border-b border-line bg-transparent px-0.5 text-[13px] placeholder:text-[#666C77]" />
               {hasOptions(q.type) ? (
                 <div className="flex flex-col gap-1">
                   {q.options.map((o, oi) => (
@@ -222,17 +226,37 @@ export function FormQuestions() {
                   {q.options.length < MAX_OPTIONS && (
                     <div className={row}>
                       <i className="block h-[18px] w-[18px] shrink-0 rounded-full border-[1.5px] border-dashed border-[#D5D7DA]" />
-                      <button type="button" onClick={() => set(q.id, { options: [...q.options, `Option ${q.options.length + 1}`] })} className="text-sm text-[#717680]">Add option</button>
-                      {!q.options.includes("Other") && <><span className="text-[13px] text-[#717680]">or</span>
+                      <button type="button" onClick={() => set(q.id, { options: [...q.options, `Option ${q.options.length + 1}`] })} className="text-sm text-[#666C77]">Add option</button>
+                      {!q.options.includes("Other") && <><span className="text-[13px] text-[#666C77]">or</span>
                         <button type="button" onClick={() => set(q.id, { options: [...q.options, "Other"] })} className="text-sm font-semibold text-accent">add “Other”</button></>}
                     </div>
                   )}
                 </div>
               ) : <Sample q={q} />}
+              {q.type === "date" && (
+                <div className="flex items-center gap-3">
+                  <span className="flex-1 text-[13.5px] font-medium">Can’t be a day in the past</span>
+                  <Switch on={q.notPast === true} onChange={(v) => set(q.id, { notPast: v })} label="Can’t be a day in the past" />
+                </div>
+              )}
+              {q.type === "number" && (
+                <div className="grid grid-cols-2 gap-2.5">
+                  {(["min", "max"] as const).map((k) => (
+                    <label key={k} className="flex flex-col gap-1 text-[13px] font-medium">{k === "min" ? "Smallest number" : "Biggest number"}
+                      <input type="number" inputMode="decimal" value={q[k] ?? ""} placeholder="Any" onChange={(e) => set(q.id, { [k]: e.target.value === "" || !Number.isFinite(Number(e.target.value)) ? undefined : Number(e.target.value) })}
+                        className="h-10 w-full rounded-[10px] border border-[#D5D7DA] bg-surface px-3 text-[14.5px] font-normal" />
+                    </label>
+                  ))}
+                  <div className="col-span-2 flex items-center gap-3">
+                    <span className="flex-1 text-[13.5px] font-medium">Whole numbers only (no decimals)</span>
+                    <Switch on={q.whole === true} onChange={(v) => set(q.id, { whole: v })} label="Whole numbers only" />
+                  </div>
+                </div>
+              )}
               <div className="h-px bg-line" />
               <div className="flex items-center gap-2">
                 <button type="button" aria-label="Copy this question" title="Copy this question" onClick={() => copy(q.id)} className="grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-surface hover:bg-app"><Copy size={16} /></button>
-                <button type="button" aria-label="Delete this question" title="Delete this question" onClick={() => remove(q.id)} className="grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-surface text-danger hover:bg-[#FEF3F2]"><Trash2 size={16} /></button>
+                <button type="button" aria-label="Delete this question" title="Delete this question" onClick={() => { if (confirmDel === q.id) { setConfirmDel(null); remove(q.id); } else setConfirmDel(q.id); }} onBlur={() => setConfirmDel((c) => (c === q.id ? null : c))} className={cx("grid h-9 place-items-center rounded-[10px] border border-line bg-surface text-danger hover:bg-[#FEF3F2]", confirmDel === q.id ? "w-auto px-3 text-[13px] font-semibold" : "w-9")}>{confirmDel === q.id ? "Delete it?" : <Trash2 size={16} />}</button>
                 <span className="flex-1" />
                 <span className="text-[13.5px] font-medium">Required</span>
                 <Switch on={q.required} onChange={(v) => set(q.id, { required: v })} label="Required" />

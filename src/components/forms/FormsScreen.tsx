@@ -57,7 +57,7 @@ export function FormsScreen({ forms, error, notice, demo, tz = "UTC" }: { forms:
               <Link href={newHref} className="hit inline-flex h-[42px] w-full items-center justify-center gap-[7px] rounded-[11px] bg-accent px-[18px] text-sm font-semibold text-white hover:brightness-95 md:w-auto"><Plus size={18} /> Create your first form</Link>
               <Link href={demo ? "/demo/f" : "/demo/f"} target="_blank" className="hit hidden h-[44px] items-center justify-center gap-[7px] rounded-[11px] border border-line bg-surface px-[18px] text-sm font-semibold hover:bg-app md:inline-flex"><Eye size={18} /> See an example</Link>
             </div>
-            <p className="text-xs leading-[15px] text-[#717680]">Or start from a ready-made form</p>
+            <p className="text-xs leading-[15px] text-[#666C77]">Or start from a ready-made form</p>
             <div className="flex flex-wrap justify-center gap-2 md:-mx-6">
               {TEMPLATES.filter((t) => t.key !== "blank").map((t) => {
                 const Icon = templateIcon(t.key);

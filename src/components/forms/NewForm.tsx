@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, ChevronRight, Plus, X } from "lucide-react";
@@ -9,6 +9,7 @@ import { templateIcon } from "@/components/forms/icons";
 import { SubmitButton } from "@/components/forms/SubmitButton";
 import { TEMPLATES, templateByKey } from "@/lib/forms";
 import { cx } from "@/lib/utils";
+import { useModal } from "@/components/useModal";
 
 const bar = "block h-[5px] rounded-sm bg-ink";
 const lab = "block h-[3px] w-6 rounded-sm bg-[#D5D7DA]";
@@ -41,18 +42,16 @@ export function NewForm({ back = "/dashboard/forms", start, demo }: { back?: str
   const [step, setStep] = useState<1 | 2>(1);
   const [title, setTitle] = useState("");
   const t = templateByKey(key);
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") router.push(back); };
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [router, back]);
+  // focus goes into the window, Tab stays inside it, Escape closes it
+  const box = useRef<HTMLDivElement>(null);
+  useModal(true, box, () => router.push(back));
 
   const next = () => { setTitle(t.title); setStep(2); };
   const Icon = templateIcon(key);
   const closeBtn = <Link href={back} aria-label="Close" className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-app hover:bg-subtle"><X size={16} /></Link>;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6" role="dialog" aria-modal="true" aria-label={step === 1 ? "Start a new form" : "Name your form"}>
+    <div ref={box} className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6" role="dialog" aria-modal="true" aria-label={step === 1 ? "Start a new form" : "Name your form"}>
       <Link href={back} aria-label="Close" className="absolute inset-0 bg-ink/35" />
       <div className={cx("relative flex max-h-[calc(100dvh-24px)] w-full flex-col gap-3.5 overflow-y-auto rounded-t-3xl bg-surface px-4 pb-6 pt-2 shadow-[0_14px_40px_rgba(0,0,0,0.16)] md:gap-5 md:rounded-[22px] md:p-7 md:px-8",
         step === 1 ? "md:max-w-[900px]" : "md:max-w-[620px] md:px-7")}>
@@ -66,12 +65,21 @@ export function NewForm({ back = "/dashboard/forms", start, demo }: { back?: str
               </div>
               {closeBtn}
             </div>
-            <div role="radiogroup" aria-label="Templates" className="flex flex-col gap-2 md:grid md:grid-cols-3 md:gap-4">
+            <div role="radiogroup" aria-label="Templates" onKeyDown={(e) => {
+              // arrow keys move between the templates; the group is one Tab stop
+              const i = TEMPLATES.findIndex((x) => x.key === key);
+              const d = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+              if (!d) return;
+              e.preventDefault();
+              const n = TEMPLATES[(i + d + TEMPLATES.length) % TEMPLATES.length];
+              setKey(n.key);
+              requestAnimationFrame(() => e.currentTarget.querySelector<HTMLElement>(`[data-template="${n.key}"]`)?.focus());
+            }} className="flex flex-col gap-2 md:grid md:grid-cols-3 md:gap-4">
               {TEMPLATES.map((x) => {
                 const on = key === x.key;
                 const I = templateIcon(x.key);
                 return (
-                  <button key={x.key} type="button" role="radio" aria-checked={on} onClick={() => setKey(x.key)}
+                  <button key={x.key} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} data-template={x.key} onClick={() => setKey(x.key)}
                     className={cx("flex items-center gap-3 rounded-[14px] border bg-surface px-3 py-2.5 text-left md:flex-col md:items-stretch md:gap-3 md:rounded-2xl md:px-3 md:pb-4 md:pt-3", on ? "border-2 border-ink" : "border-line hover:border-[#D5D7DA]")}>
                     <span className="hidden md:block"><Preview k={x.key} /></span>
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent md:hidden"><I size={18} strokeWidth={1.5} /></span>

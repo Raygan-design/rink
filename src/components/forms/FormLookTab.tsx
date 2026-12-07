@@ -11,7 +11,7 @@ import type { FormLook } from "@/lib/forms";
 import type { FontKey, Theme } from "@/lib/types";
 import { cx } from "@/lib/utils";
 
-const ACCENTS = ["#FF5A36", "#181D27", "#1F9D6B", "#2E90FA", "#7A5AF8", "#EE46BC", "#D97F14", "#D92D20", "#0E9384", "#175CD3", "#C11574", "#667085"];
+const ACCENTS = ["#FF5A36", "#181D27", "#1F9D6B", "#2E90FA", "#7A5AF8", "#EE46BC", "#D97F14", "#C9261A", "#0E9384", "#175CD3", "#C11574", "#667085"];
 const BACKGROUNDS = ["#FBF4EC", "#FFFFFF", "#F2F4F7", "#181D27", "#FFF1EC", "#ECFDF3", "#EFF8FF", "#F4F3FF", "#FDF2FA", "#FFFAEB", "#101828", "#000000"];
 const TEXTS = ["#181D27", "#FFFFFF", "#535862", "#101828"];
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -35,7 +35,7 @@ function ColourPicker({ colours, value, onPick, round, label, auto }: {
   const [text, setText] = useState(value.toUpperCase());
   useEffect(() => setText(value.toUpperCase()), [value]);
   const custom = !auto?.on && !colours.some((c) => same(c, value));
-  const box = round ? "h-8 w-8 rounded-full" : "h-9 w-9 rounded-[10px]";
+  const box = round ? "h-8 w-8 rounded-full pointer-coarse:h-11 pointer-coarse:w-11" : "h-9 w-9 rounded-[10px] pointer-coarse:h-11 pointer-coarse:w-11";
   const inner = round ? "h-6 w-6 rounded-full" : "h-7 w-7 rounded-lg";
   return (
     <div className="flex flex-col gap-3">
@@ -184,7 +184,7 @@ export function FormLookTab({ theme, owner, canHideCredit = true, billing }: { t
         </Section>
         <Rule />
         <Section title="Cover picture" sub="Wide pictures work best, about 1200 × 400.">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <div className="h-[54px] w-24 shrink-0 overflow-hidden rounded-[10px] border border-line">{L.cover ? <Cover accent={L.accent} image={look.coverImage} className="h-full w-full" /> : <span className="block h-full w-full bg-subtle" />}</div>
             <button type="button" onClick={() => file.current?.click()} className="hit inline-flex h-9 items-center gap-[7px] rounded-[11px] border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app"><Upload size={16} /> Change</button>
             <button type="button" disabled={!L.cover} onClick={() => set({ cover: false, coverImage: undefined })} className="hit inline-flex h-[34px] items-center rounded-[11px] bg-subtle px-3.5 text-[13px] font-semibold hover:brightness-95 disabled:opacity-50">Remove</button>

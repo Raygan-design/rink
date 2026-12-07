@@ -24,6 +24,8 @@ export const RESERVED_USERNAMES = new Set([
   "report", "shorten", "welcome", "rink", "rinkbio", "www", "robots.txt", "sitemap.xml", "favicon.ico", "sitemap", "robots", "favicon", "icon", "opengraph-image", "manifest", "manifest.webmanifest",
   // the made-up person in every example on the site (src/app/zuribloom)
   "zuribloom",
+  // real routes and common words
+  "apple-icon", "logout", "signout", "verify", "account", "billing", "contact", "status", "security", "home", "index", "null", "undefined", "pages", "page", "p", "u", "me",
 ]);
 
 export function pageUrl(username: string, tag?: string) {

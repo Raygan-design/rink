@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { safeNext } from "@/lib/safe-next";
 import { updateSession } from "@/lib/supabase/middleware";
 
 const PROTECTED = ["/dashboard", "/onboarding"];
@@ -10,7 +11,8 @@ export async function middleware(request: NextRequest) {
   // A confirmation / reset link that lands on the home page with ?code=...
   // (e.g. when the redirect allow-list didn't match) still gets finished.
   const code = request.nextUrl.searchParams.get("code");
-  if (code && request.nextUrl.pathname === "/") {
+  // only a real login code: a long run of letters, numbers, dashes (a campaign link like /?code=SAVE10 is left alone)
+  if (code && request.nextUrl.pathname === "/" && /^[A-Za-z0-9_-]{20,}$/.test(code)) {
     const url = request.nextUrl.clone();
     url.pathname = "/auth/callback";
     url.search = `?code=${encodeURIComponent(code)}&next=/onboarding`;
@@ -40,7 +42,9 @@ export async function middleware(request: NextRequest) {
   }
   if (user && AUTH_ONLY.includes(path)) {
     const url = request.nextUrl.clone();
-    url.pathname = "/dashboard";
+    // already logged in: a safe ?next= is followed
+    const next = request.nextUrl.searchParams.get("next");
+    url.pathname = next ? safeNext(next) : "/dashboard";
     url.search = "";
     return NextResponse.redirect(url);
   }

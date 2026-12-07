@@ -18,7 +18,7 @@ export interface FormRowView {
 type Filter = "all" | FormStatus;
 const FILTERS: [Filter, string][] = [["all", "All"], ["open", "Open"], ["draft", "Draft"], ["closed", "Closed"]];
 /** Form, Status, Answers, Last answer, On your page, Link, buttons (Figma G4). */
-const COLS = "lg:grid-cols-[minmax(0,1fr)_92px_132px_120px_150px_176px_28px]";
+const COLS = "min-[1320px]:grid-cols-[minmax(0,1fr)_92px_132px_120px_150px_176px_28px]";
 
 export function StatusPill({ status }: { status: FormStatus }) {
   const tone = status === "open" ? "bg-ok-soft text-ok-ink" : status === "draft" ? "bg-[#FFFAEB] text-[#B54708]" : "bg-subtle text-muted";
@@ -67,7 +67,7 @@ export function FormsTable({ rows, demo, fab }: { rows: FormRowView[]; demo?: bo
         </div>
         <div className="hidden px-[18px] pb-3.5 md:block">{chips}</div>
         <div className="overflow-hidden rounded-[19px] md:border-t md:border-[#D5D7DA]">
-          <div className={cx("hidden h-[38px] items-center gap-3 bg-app px-[18px] text-xs font-medium text-muted lg:grid", COLS)}>
+          <div className={cx("hidden h-[38px] items-center gap-3 bg-app px-[18px] text-xs font-medium text-muted min-[1320px]:grid", COLS)}>
             <span>Form</span><span>Status</span><span>Answers</span><span>Last answer</span><span>On your page</span><span>Link</span><span />
           </div>
           {shown.length === 0 && <p className="border-t border-line px-5 py-10 text-center text-sm text-muted">No forms match.</p>}
@@ -77,9 +77,9 @@ export function FormsTable({ rows, demo, fab }: { rows: FormRowView[]; demo?: bo
               const Icon = templateIcon(r.template);
               const open = `${base}/${r.id}`;
               return (
-                <li key={r.id} className={cx("group relative has-[[aria-expanded=true]]:z-30 hover:bg-app/60 lg:h-[72px]", i > 0 && "border-t border-line")}>
+                <li key={r.id} className={cx("group relative has-[[aria-expanded=true]]:z-30 hover:bg-app/60 min-[1320px]:h-[72px]", i > 0 && "border-t border-line")}>
                   <Link href={r.status === "draft" || r.answers === 0 ? open : `${open}/responses`} aria-label={`Open ${r.title}`} className="absolute inset-0" />
-                  <div className={cx("pointer-events-none grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-3.5 lg:h-full lg:px-[18px] lg:py-0", COLS)}>
+                  <div className={cx("pointer-events-none grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-3.5 min-[1320px]:h-full min-[1320px]:px-[18px] min-[1320px]:py-0", COLS)}>
                     <div className="flex min-w-0 items-center gap-3">
                       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent"><Icon size={18} strokeWidth={1.5} /></span>
                       <span className="min-w-0">
@@ -87,28 +87,28 @@ export function FormsTable({ rows, demo, fab }: { rows: FormRowView[]; demo?: bo
                         <span className="mt-0.5 block truncate text-[12.5px] leading-[15px] text-muted">{r.templateName} · made {r.made}</span>
                       </span>
                     </div>
-                    <span className="hidden lg:block"><StatusPill status={r.status} /></span>
-                    <span className="hidden items-center gap-1.5 lg:flex">
+                    <span className="hidden min-[1320px]:block"><StatusPill status={r.status} /></span>
+                    <span className="hidden items-center gap-1.5 min-[1320px]:flex">
                       <span className="text-sm font-semibold">{r.answers}</span>
                       {r.unread > 0 && <NewPill n={r.unread} />}
                     </span>
-                    <span className="hidden text-[13px] text-muted lg:block">{r.last}</span>
-                    <span className="hidden lg:block">
+                    <span className="hidden text-[13px] text-muted min-[1320px]:block">{r.last}</span>
+                    <span className="hidden min-[1320px]:block">
                       {r.onPage
                         ? <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ok-ink"><Check size={14} strokeWidth={2} /> On your page</span>
-                        : <span className="text-[13px] text-[#717680]">Not on your page</span>}
+                        : <span className="text-[13px] text-[#666C77]">Not on your page</span>}
                     </span>
-                    <span className="hidden items-center gap-1.5 text-[13px] text-muted lg:flex"><span className="truncate">rinkbio.com/f/{r.slug}</span></span>
-                    <span className="pointer-events-auto relative z-10 row-span-1 justify-self-end lg:col-auto">
+                    <span className="hidden items-center gap-1.5 text-[13px] text-muted min-[1320px]:flex"><span className="truncate">rinkbio.com/f/{r.slug}</span></span>
+                    <span className="pointer-events-auto relative z-10 row-span-1 justify-self-end min-[1320px]:col-auto">
                       <FormRowMenu id={r.id} title={r.title} url={url} status={r.status} demo={demo} />
                     </span>
                     {/* a phone: the numbers sit under the name (Figma phone row) */}
-                    <div className="col-span-2 flex items-center gap-2 lg:hidden">
+                    <div className="col-span-2 flex items-center gap-2 min-[1320px]:hidden">
                       <StatusPill status={r.status} />
                       <span className="text-[13px] text-muted">{plural(r.answers, "answer")}</span>
                       {r.unread > 0 && <NewPill n={r.unread} />}
                       <span className="flex-1" />
-                      <span className="text-xs text-[#717680]">{r.last}</span>
+                      <span className="text-xs text-[#666C77]">{r.last}</span>
                     </div>
                   </div>
                 </li>

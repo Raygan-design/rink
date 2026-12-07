@@ -154,7 +154,7 @@ function TopCards({ d, base, q }: { d: InsightsData; base: string; q: string }) 
                   <span className="font-display text-sm font-bold leading-[18px] md:text-[15px] md:leading-[19px]">{fmtNumber(l.taps)}</span>
                   <span className="hidden text-xs font-medium leading-[15px] text-muted md:block">{share}%</span>
                 </span>
-                <span aria-hidden className="row-chev w-1.5 text-base leading-[19px] text-[#717680] md:w-[7px] md:text-lg md:leading-[22px]">›</span>
+                <span aria-hidden className="row-chev w-1.5 text-base leading-[19px] text-[#666C77] md:w-[7px] md:text-lg md:leading-[22px]">›</span>
               </Link>
             );
           })}

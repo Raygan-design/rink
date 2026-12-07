@@ -137,7 +137,7 @@ export function SettingsScreen({ d, tab = "account", phoneList, base = "/dashboa
               </div>
               <p className="text-[13px] text-muted">Use {d.domainIdea} instead of {link}. We will walk you through it step by step.</p>
               <div className="flex items-center gap-2.5">
-                <input disabled placeholder={d.domainIdea} aria-label="Your domain" className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-app px-3 text-sm placeholder:text-[#717680]" />
+                <input disabled placeholder={d.domainIdea} aria-label="Your domain" className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-app px-3 text-sm placeholder:text-[#666C77]" />
                 <button type="button" disabled className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-ink px-4 text-[13px] font-semibold text-white opacity-40">Connect</button>
               </div>
               <div className="flex flex-col gap-3 rounded-[14px] bg-app p-4">

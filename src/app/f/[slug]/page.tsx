@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { FormFill } from "@/components/forms/FormFill";
 import { BRAND } from "@/lib/brand";
-import { FORM_SELECT, shapeForm, SLUG_OK } from "@/lib/forms";
+import { FORM_SELECT, pastCloseDay, shapeForm, SLUG_OK } from "@/lib/forms";
 import { getPlan } from "@/lib/plan-limits";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { createClient, hasSupabase } from "@/lib/supabase/server";
@@ -52,15 +53,17 @@ export default async function PublicForm({ params, searchParams }: { params: Pro
     const { data } = await (await createClient()).auth.getUser();
     owner = data.user?.id === form.owner;
   }
-  const today = new Date().toISOString().slice(0, 10);
-  const taking = form.status === "open" && !(form.close_on && today > form.close_on) && !(form.max_answers && answers >= form.max_answers);
+  const taking = form.status === "open" && !pastCloseDay(form.close_on) && !(form.max_answers && answers >= form.max_answers);
+  // one answer for each person: this browser already sent it, so show the thank-you again instead of an empty form
+  const alreadySent = form.one_per_person && !owner && Boolean((await cookies()).get(`rink_sent_${String(form.id).slice(0, 8)}`));
   return (
     <FormFill
       slug={form.slug}
+      forceState={alreadySent ? "done" : undefined}
       preview={owner}
       theme={page.theme as Theme}
       owner={{ name: page.display_name || page.username, username: page.username, avatar: page.avatar_url }}
-      form={{ title: form.title, description: form.description, questions: form.questions, status: taking || owner ? "open" : "closed", look: plan === "free" ? { ...form.look, credit: true } : form.look, button_label: form.button_label, thank_you: form.thank_you, closed_message: form.closed_message }}
+      form={{ title: form.title, description: form.description, questions: form.questions, status: taking || owner ? "open" : "closed", look: plan === "free" ? { ...form.look, credit: true } : form.look, button_label: form.button_label, thank_you: form.thank_you, closed_message: form.closed_message, one_per_person: form.one_per_person }}
     />
   );
 }

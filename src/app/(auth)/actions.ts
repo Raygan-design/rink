@@ -9,7 +9,8 @@ import { maskEmail } from "@/lib/mask";
 import { looksLikeBackupCode } from "@/lib/backup-codes";
 import { spendBackupCode } from "@/lib/backup-codes-store";
 import { sendSecurityAlert } from "@/lib/security-alert";
-import { accountExists } from "@/lib/account-exists";
+import { weakPassword } from "@/lib/password-strength";
+import { SLOW_DOWN, tooMany } from "@/lib/auth-limit";
 import { linkClient, linkTo } from "@/lib/supabase/links";
 import { createClient, hasSupabase } from "@/lib/supabase/server";
 
@@ -26,12 +27,19 @@ const NOT_CONFIGURED: FormState = {
   error: "Supabase isn't set up yet. Add your keys to .env.local (see README).",
 };
 
+/** A real-looking email: one @, a domain of letters, numbers and dashes, and an ending of letters ("ama@gmail" or "a@b..com" is a typo). */
+const EMAIL_OK = /^[^\s@]+@([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i;
+
+/** A sign-in problem in plain words: our own wording, never the raw English from the server. */
+const plainProblem = (m: string) => /rate|too many|seconds|security purposes/i.test(m) ? SLOW_DOWN : "That didn’t work. Please try again in a minute.";
+
 const safeNext = (v: FormDataEntryValue | null) => {
   return safeNextPath(String(v ?? ""));
 };
 
 export async function login(_: FormState, formData: FormData): Promise<FormState> {
   if (!hasSupabase()) return NOT_CONFIGURED;
+  if (await tooMany("login", 10)) return { error: SLOW_DOWN };
   const supabase = await createClient();
   const email = String(formData.get("email") ?? "").trim();
   const { error } = await supabase.auth.signInWithPassword({
@@ -45,20 +53,21 @@ export async function login(_: FormState, formData: FormData): Promise<FormState
     if (/invalid login/i.test(error.message)) {
       return { error: "That email or password isn't right. Forgot it? Use “Forgot password?” below." };
     }
-    return { error: error.message };
+    return { error: plainProblem(error.message) };
   }
   redirect(safeNext(formData.get("next")));
 }
 
 export async function resendConfirmation(_: FormState, formData: FormData): Promise<FormState> {
   if (!hasSupabase()) return NOT_CONFIGURED;
+  if (await tooMany("resend", 5)) return { error: SLOW_DOWN };
   // links from linkClient work in any browser or app (see lib/supabase/links)
   const { error } = await linkClient().auth.resend({
     type: "signup",
     email: String(formData.get("email") ?? "").trim(),
     options: { emailRedirectTo: linkTo("/onboarding") },
   });
-  if (error) return { error: error.message };
+  if (error) return { error: plainProblem(error.message) };
   return { message: "Sent. Check your inbox (and spam) for a new code." };
 }
 
@@ -81,11 +90,14 @@ export async function verifySignupCode(_: FormState, formData: FormData): Promis
 
 export async function signup(_: FormState, formData: FormData): Promise<FormState> {
   if (!hasSupabase()) return NOT_CONFIGURED;
+  if (await tooMany("signup", 8)) return { error: SLOW_DOWN };
   const password = String(formData.get("password") ?? "");
   if (password.length < 8) return { error: "Use at least 8 characters for your password." };
   const email = String(formData.get("email") ?? "").trim();
+  const weak = weakPassword(password, email);
+  if (weak) return { error: weak };
   // "ama@gmail" (no .com) would never get the confirm email
-  if (!/^\S+@\S+\.\S+$/.test(email)) return { error: "Check your email. It should look like name@gmail.com." };
+  if (!EMAIL_OK.test(email)) return { error: "Check your email. It should look like name@gmail.com." };
   const claim = cleanClaim(formData.get("claim"));
   // the confirm link works in any browser or app (see lib/supabase/links)
   const { data, error } = await linkClient().auth.signUp({
@@ -95,8 +107,9 @@ export async function signup(_: FormState, formData: FormData): Promise<FormStat
     options: { emailRedirectTo: linkTo("/onboarding"), data: claim ? { claim } : undefined },
   });
   if (error) {
-    if (/already registered/i.test(error.message)) return { error: "There is already an account with that email. Log in instead." };
-    return { error: error.message };
+    // the same screen whether or not the email is already on Rink, so this can't be used to find out who has an account
+    if (/already registered/i.test(error.message)) return { sent: email };
+    return { error: plainProblem(error.message) };
   }
   if (data.session) {
     // no confirming needed: log them in here
@@ -105,31 +118,33 @@ export async function signup(_: FormState, formData: FormData): Promise<FormStat
     redirect("/onboarding");
   }
   // Supabase hides whether an email is taken; an empty identities list means it already exists
-  if (data.user && data.user.identities?.length === 0) return { error: "There is already an account with that email. Log in instead." };
+  // (shown as the same "check your email" screen: someone who already has an account can still log in or reset their password from there)
   return { sent: email };
 }
 
 export async function requestReset(_: FormState, formData: FormData): Promise<FormState> {
   if (!hasSupabase()) return NOT_CONFIGURED;
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  if (!/^\S+@\S+\.\S+$/.test(email)) return { error: "Type the email you signed up with.", email };
-  // say so when no account uses this email, so a typo doesn't leave someone waiting for an email that never comes
-  if ((await accountExists(email)) === false) return { error: "There is no Rink account with that email. Check the spelling, or sign up.", none: true, email };
+  if (!EMAIL_OK.test(email)) return { error: "Type the email you signed up with.", email };
+  if (await tooMany("reset", 5)) return { error: SLOW_DOWN, email };
+  // the answer is the same whether or not an account uses this email, so nobody can use this to find out who is on Rink
   // the reset link works in any browser or app (see lib/supabase/links)
   const { error } = await linkClient().auth.resetPasswordForEmail(email, { redirectTo: linkTo("/reset-password") });
-  if (error) return { error: /rate|seconds|too many/i.test(error.message) ? "A reset link was just sent. Wait a minute, then ask again." : error.message, email };
-  return { message: `A reset link is on its way to ${maskEmail(email)}. It works for 10 minutes. Check your spam folder too.`, email };
+  if (error) return { error: /rate|seconds|too many/i.test(error.message) ? "A reset link was just sent. Wait a minute, then ask again." : "That didn’t work. Please try again in a minute.", email };
+  return { message: `If an account uses ${maskEmail(email)}, a reset link is on its way. Check your spam folder too.` };
 }
 
 export async function updatePassword(_: FormState, formData: FormData): Promise<FormState> {
   if (!hasSupabase()) return NOT_CONFIGURED;
   const password = String(formData.get("password") ?? "");
   if (password.length < 8) return { error: "Use at least 8 characters." };
+  const weak = weakPassword(password);
+  if (weak) return { error: weak };
   if (password !== String(formData.get("confirm") ?? "")) return { error: "The two passwords don't match." };
   const supabase = await createClient();
   // remember when, for "Last changed 3 weeks ago" in Settings
   const { error } = await supabase.auth.updateUser({ password, data: { password_changed_at: new Date().toISOString() } });
-  if (error) return { error: error.message };
+  if (error) return { error: /weak|characters|should contain|same/i.test(error.message) ? "Choose a stronger password: at least 8 characters, and not one you used before." : plainProblem(error.message) };
   redirect("/dashboard");
 }
 
@@ -138,7 +153,8 @@ export async function signInWithGoogle(formData: FormData) {
   const supabase = await createClient();
   // new accounts go to setup with the picked name; existing ones are sent on to the dashboard from there
   const claim = cleanClaim(formData.get("claim"));
-  const next = claim ? `/onboarding?claim=${claim}` : "/dashboard";
+  const asked = safeNext(formData.get("next"));
+  const next = claim ? `/onboarding?claim=${claim}` : asked;
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: { redirectTo: `${BRAND.siteUrl}/auth/callback?next=${encodeURIComponent(next)}` },
@@ -165,6 +181,7 @@ export async function connectGoogle() {
  */
 export async function verifyLoginCode(_: FormState, formData: FormData): Promise<FormState> {
   if (!hasSupabase()) return NOT_CONFIGURED;
+  if (await tooMany("mfa", 10)) return { error: SLOW_DOWN };
   const code = String(formData.get("code") ?? "").replace(/\D/g, "");
   if (code.length !== 6) return { error: "Type the 6 numbers from your authenticator app." };
   const supabase = await createClient();
@@ -192,6 +209,7 @@ export async function verifyLoginCode(_: FormState, formData: FormData): Promise
  */
 export async function verifyBackupLogin(_: FormState, formData: FormData): Promise<FormState> {
   if (!hasSupabase()) return NOT_CONFIGURED;
+  if (await tooMany("backup", 8)) return { error: SLOW_DOWN };
   const typed = String(formData.get("backup") ?? "");
   if (!looksLikeBackupCode(typed)) return { error: "Type one of your backup codes. It looks like K7QX2-M9HPD." };
   const supabase = await createClient();

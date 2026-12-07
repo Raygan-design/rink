@@ -4,7 +4,7 @@ export interface FieldDef {
   key: string;
   label: string;
   placeholder?: string;
-  type?: "text" | "textarea" | "datetime" | "image" | "select";
+  type?: "text" | "textarea" | "datetime" | "image" | "select" | "phone";
   options?: { value: string; label: string }[];
 }
 
@@ -25,13 +25,13 @@ export const FIELDS: Record<BlockKind, FieldDef[]> = {
   ],
   whatsapp: [
     { key: "title", label: "Card text", placeholder: "Chat on WhatsApp" },
-    { key: "phone", label: "Number (with country code)", placeholder: "2348012345678" },
+    { key: "phone", label: "WhatsApp number", placeholder: "801 234 5678", type: "phone" },
     { key: "message", label: "Pre-filled message", placeholder: "Hi! I saw your page" },
   ],
   tip: [
     { key: "title", label: "Card text", placeholder: "Send a tip" },
     { key: "subtitle", label: "Short line", placeholder: "Buy me a coffee" },
-    { key: "url", label: "Payment link", placeholder: "paystack.com/pay/you" },
+    { key: "url", label: "Payment link", placeholder: "https://paystack.com/pay/you" },
   ],
   map: [
     { key: "title", label: "Name", placeholder: "Our shop" },
@@ -39,11 +39,11 @@ export const FIELDS: Record<BlockKind, FieldDef[]> = {
   ],
   video: [
     { key: "title", label: "Title", placeholder: "Watch my latest" },
-    { key: "url", label: "Video link", placeholder: "youtube.com/watch?v=…" },
+    { key: "url", label: "Video link", placeholder: "https://youtube.com/watch?v=…" },
   ],
   music: [
     { key: "title", label: "Title", placeholder: "Listen on Spotify" },
-    { key: "url", label: "Music link", placeholder: "open.spotify.com/…" },
+    { key: "url", label: "Music link", placeholder: "https://open.spotify.com/…" },
   ],
   photo: [
     { key: "title", label: "Caption", placeholder: "Studio, Surulere" },
@@ -114,3 +114,51 @@ export const LOOKS: Partial<Record<BlockKind, LookDef[]>> = {
   note: [{ value: "quote", label: "Quote", hint: "Big quote mark" }, { value: "plain", label: "Plain", hint: "Just the words" }, { value: "highlight", label: "Highlight", hint: "Accent colour" }],
   photo: [{ value: "wide", label: "Wide photo", hint: "Fills the width" }, { value: "square", label: "Square photo", hint: "Equal sides" }, { value: "round", label: "Round photo", hint: "Circle crop" }],
 };
+
+// ───────────────────────── cards that open an address
+
+/** Countries for a WhatsApp number written the local way (0801…). Ghana first. */
+export const COUNTRY_CODES: { code: string; label: string }[] = [
+  { code: "233", label: "Ghana +233" }, { code: "234", label: "Nigeria +234" }, { code: "254", label: "Kenya +254" },
+  { code: "27", label: "South Africa +27" }, { code: "256", label: "Uganda +256" }, { code: "255", label: "Tanzania +255" },
+  { code: "250", label: "Rwanda +250" }, { code: "237", label: "Cameroon +237" }, { code: "225", label: "Côte d’Ivoire +225" },
+  { code: "221", label: "Senegal +221" }, { code: "251", label: "Ethiopia +251" }, { code: "20", label: "Egypt +20" },
+  { code: "44", label: "United Kingdom +44" }, { code: "1", label: "US and Canada +1" },
+];
+
+/**
+ * A WhatsApp number as full international digits (what wa.me needs).
+ * "0801 234 5678" with Nigeria becomes 2348012345678; "+233 24 123 4567" and "233241234567" are kept.
+ */
+export function normalisePhone(raw: string | undefined, cc = "233") {
+  const text = (raw ?? "").trim();
+  const digits = text.replace(/\D/g, "");
+  if (!digits) return "";
+  if (text.startsWith("+")) return digits;
+  if (digits.startsWith("00")) return digits.slice(2);
+  if (digits.startsWith("0")) return cc + digits.slice(1);
+  if (digits.startsWith(cc) && digits.length > 10) return digits;
+  return digits.length <= 10 ? cc + digits : digits;
+}
+
+/** The address a Tip, Video, Music, WhatsApp or Map card opens, or "" while the card is unfinished. */
+export function cardDestination(kind: BlockKind, data: Record<string, string>): string {
+  if (kind === "tip" || kind === "video" || kind === "music") return data.url && /^https?:\/\//i.test(data.url.trim()) ? data.url.trim() : "";
+  if (kind === "whatsapp") {
+    const n = normalisePhone(data.phone, data.cc || "233");
+    if (n.length < 8 || n.length > 15) return "";
+    return `https://wa.me/${n}${data.message ? `?text=${encodeURIComponent(data.message)}` : ""}`;
+  }
+  if (kind === "map") return data.address?.trim() ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(data.address.trim())}` : "";
+  return "";
+}
+
+/** Kinds whose taps are counted through a short link of their own (so Insights shows them). */
+export const TRACKED_KINDS: BlockKind[] = ["tip", "video", "music", "whatsapp", "map"];
+
+/** A card with nothing to open yet: the editor warns about it and the live page leaves it out. */
+export function isUnfinished(b: { kind: BlockKind; data: Record<string, string>; link?: unknown }): boolean {
+  if (b.kind === "photo") return !b.data.image;
+  if (!TRACKED_KINDS.includes(b.kind)) return false;
+  return !b.link && !cardDestination(b.kind, b.data);
+}

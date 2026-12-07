@@ -9,13 +9,13 @@ import { DeleteFormDialog } from "@/components/forms/FormRowMenu";
 import { StatusPill } from "@/components/forms/FormsTable";
 import { useFormDraft } from "@/components/forms/FormDraft";
 import { AutoText, Switch } from "@/components/forms/ui";
-import { slugify, slugProblem } from "@/lib/forms";
+import { pastCloseDay, slugify, slugProblem } from "@/lib/forms";
 import { cx } from "@/lib/utils";
 import { copyOrThrow } from "@/lib/copy";
 
 const card = "flex flex-col gap-4 rounded-[20px] border border-line bg-surface px-[22px] pb-[22px] pt-5";
 const label = "text-[13px] font-semibold leading-4";
-const input = "h-[42px] w-full rounded-xl border border-[#D5D7DA] bg-surface px-3.5 text-sm placeholder:text-[#717680] focus:border-ink";
+const input = "h-[42px] w-full rounded-xl border border-[#D5D7DA] bg-surface px-3.5 text-sm placeholder:text-[#666C77] focus:border-ink";
 
 function Head({ icon: Icon, title, sub, right }: { icon: React.ComponentType<{ size?: number; strokeWidth?: number }>; title: string; sub: string; right?: React.ReactNode }) {
   return (
@@ -32,7 +32,8 @@ function Head({ icon: Icon, title, sub, right }: { icon: React.ComponentType<{ s
 
 /** The Settings tab (Figma G8, was called Share): the link and QR, taking answers, the card on your page, and delete. */
 export function FormShare({ siteUrl, ownerName, onPage, canQr = true, billing = "/dashboard/settings?tab=billing" }: { siteUrl: string; ownerName: string; onPage: boolean; /** QR codes are on the Starter plan and above */ canQr?: boolean; billing?: string }) {
-  const { form, draft, change, slug, setSlug, demo } = useFormDraft();
+  const { form, draft, change, slug, setSlug, demo, saveNow } = useFormDraft();
+  const [sure, setSure] = useState(false);
   const url = `${siteUrl}/f/${slug}`;
   const shown = url.replace(/^https?:\/\//, "");
   const [copied, setCopied] = useState(false);
@@ -65,22 +66,25 @@ export function FormShare({ siteUrl, ownerName, onPage, canQr = true, billing = 
           <div className={cx("flex h-11 min-w-0 items-center gap-2 rounded-xl border px-3.5 md:flex-1", edit ? "border-[1.5px] border-ink bg-surface" : "border-line bg-app")}>
             {edit ? (
               <>
-                <span className="select-none text-sm text-[#717680]">rinkbio.com/f/</span>
+                <span className="select-none text-sm text-[#666C77]">rinkbio.com/f/</span>
                 <input value={want} maxLength={40} autoFocus aria-label="Link name" onChange={(e) => { setWant(e.target.value.toLowerCase().replace(/[\s_]+/g, "-").replace(/[^a-z0-9-]/g, "").replace(/-{2,}/g, "-").slice(0, 40)); setMsg(null); }} className="min-w-0 flex-1 bg-transparent text-sm font-semibold" />
-                <button type="button" onClick={() => { setEdit(false); setMsg(null); }} className="text-[13px] font-semibold text-muted hover:text-ink">Cancel</button>
+                <button type="button" onClick={() => { setEdit(false); setSure(false); setMsg(null); }} className="text-[13px] font-semibold text-muted hover:text-ink">Cancel</button>
                 <button type="button" disabled={busy || !want || slugify(want) === slug || !!slugProblem(slugify(want))} className="text-[13px] font-semibold text-accent disabled:opacity-50"
                   onClick={async () => {
                     const finalSlug = slugify(want);
+                    // changing the link breaks the old one (and any printed QR code), so ask once first
+                    if (!sure) { setSure(true); return; }
+                    setSure(false);
                     if (demo) { setSlug(finalSlug); setEdit(false); return; }
                     setBusy(true);
-                    const r = await saveForm(form.id, { slug: finalSlug });
+                    const r = await saveNow({ slug: finalSlug });
                     setBusy(false);
                     if (r.ok) { setSlug(finalSlug); setEdit(false); setMsg({ ok: true, text: "Link changed. The old link stops working." }); } else setMsg({ ok: false, text: r.error });
-                  }}>{busy ? "Saving" : "Save"}</button>
+                  }}>{busy ? "Saving" : sure ? "Yes, change it" : "Save"}</button>
               </>
             ) : (
               <>
-                <span className="truncate text-sm text-[#717680]">rinkbio.com/f/<span className="font-semibold text-ink">{slug}</span></span>
+                <span className="truncate text-sm text-[#666C77]">rinkbio.com/f/<span className="font-semibold text-ink">{slug}</span></span>
                 <span className="flex-1" />
                 <button type="button" onClick={() => { setWant(slug); setEdit(true); }} className="text-[13px] font-semibold text-accent">Change</button>
               </>
@@ -91,6 +95,7 @@ export function FormShare({ siteUrl, ownerName, onPage, canQr = true, billing = 
           </button>
         </div>
         {edit && <p className={cx("-mt-2 text-xs", want && slugProblem(slugify(want)) ? "font-medium text-danger" : "text-muted")}>{want && slugProblem(slugify(want)) ? slugProblem(slugify(want)) : "Letters, numbers and dashes, 3 to 40. The old link stops working."}</p>}
+        {sure && <p role="alert" className="-mt-2 rounded-[10px] bg-[#FFFAEB] px-3 py-2 text-[13px] leading-[18px] text-[#B54708]">The old link and any QR code or message that has it will stop working. Press “Yes, change it” to go on.</p>}
         {msg && <p role="status" className={cx("-mt-2 text-xs font-medium", msg.ok ? "text-ok-ink" : "text-danger")}>{msg.text}</p>}
         <div className="flex flex-wrap items-center gap-2">
           <span className="mr-0.5 text-[13px] text-muted">Share on</span>
@@ -125,24 +130,26 @@ export function FormShare({ siteUrl, ownerName, onPage, canQr = true, billing = 
         </label>
         <div className="grid gap-3 md:grid-cols-2">
           <label className="flex flex-col gap-2">
-            <span className={label}>Stop after this many answers <span className="ml-1 text-xs font-normal text-[#717680]">optional</span></span>
-            <input type="number" min={1} inputMode="numeric" value={draft.max_answers ?? ""} placeholder="No limit" onChange={(e) => { const n = Math.floor(Number(e.target.value)); change("max_answers", e.target.value === "" || !(n >= 1) ? null : Math.min(n, 100000)); }} className={input} />
+            <span className={label}>Stop after this many answers <span className="ml-1 text-xs font-normal text-[#666C77]">optional</span></span>
+            <input type="number" min={1} max={100000} step={1} inputMode="numeric" value={draft.max_answers ?? ""} placeholder="No limit" onChange={(e) => { const n = Math.floor(Number(e.target.value)); change("max_answers", e.target.value === "" || !(n >= 1) ? null : Math.min(n, 100000)); }} className={input} aria-describedby="max-help" />
+            <span id="max-help" className="text-xs text-muted">Counts answers, not people or seats. Leave empty for no limit.</span>
           </label>
           <label className="flex flex-col gap-2">
-            <span className={label}>Close on this date <span className="ml-1 text-xs font-normal text-[#717680]">optional</span></span>
+            <span className={label}>Close on this date <span className="ml-1 text-xs font-normal text-[#666C77]">optional</span></span>
             <span className="relative block">
               <Calendar size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input type="date" value={draft.close_on ?? ""} onClick={(e) => e.currentTarget.showPicker?.()} onChange={(e) => change("close_on", e.target.value || null)} className={cx(input, "pl-[39px] [&::-webkit-calendar-picker-indicator]:hidden", !draft.close_on && "text-[#717680]")} />
+              <input type="date" min="2000-01-01" max="2100-12-31" value={draft.close_on ?? ""} onClick={(e) => e.currentTarget.showPicker?.()} onChange={(e) => change("close_on", e.target.value || null)} className={cx(input, "pl-[39px] [&::-webkit-calendar-picker-indicator]:hidden", !draft.close_on && "text-[#666C77]")} />
             </span>
+          <span className="text-xs text-muted">The form closes at the end of that day, midnight in West Africa (Lagos, Accra).</span>
           </label>
         </div>
-        {draft.close_on && draft.close_on < new Date().toLocaleDateString("en-CA") && (
+        {draft.close_on && pastCloseDay(draft.close_on) && (
           <p role="status" className="rounded-[10px] bg-[#FFFAEB] px-3 py-2.5 text-[13px] leading-[18px] text-[#B54708]">That date has passed, so nobody can send this form. Pick a later date, or clear it.</p>
         )}
         <div className="flex items-center gap-3">
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold leading-[17px]">One answer for each person</span>
-            <span className="mt-0.5 block text-[12.5px] leading-[15px] text-muted">Stops the same phone sending again.</span>
+            <span className="mt-0.5 block text-[12.5px] leading-[15px] text-muted">Stops the same browser on the same phone sending again.</span>
           </span>
           <Switch on={draft.one_per_person} onChange={(v) => change("one_per_person", v)} label="One answer for each person" />
         </div>

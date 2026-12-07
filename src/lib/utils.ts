@@ -85,10 +85,55 @@ export function compactNumber(n: number) {
   return `${n < 0 ? "-" : ""}${v}${unit}`;
 }
 
+function rgbOf(hex: string): [number, number, number] | null {
+  let h = hex.trim().replace("#", "");
+  if (/^[0-9a-f]{3}$/i.test(h)) h = h.split("").map((c) => c + c).join("");
+  if (!/^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(h)) return null;
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+}
+
+function luminance(hex: string) {
+  const c = rgbOf(hex);
+  if (!c) return 1;
+  const [r, g, b] = c.map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG contrast ratio between two colours (1 to 21). Needs 4.5 for normal text. */
+export function contrast(a: string, b: string) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** White text when it reads well (4.5:1 or more) on this colour, otherwise near-black. */
 export function readableOn(hex: string) {
-  const h = hex.replace("#", "");
-  const r = parseInt(h.slice(0, 2), 16) / 255, g = parseInt(h.slice(2, 4), 16) / 255, b = parseInt(h.slice(4, 6), 16) / 255;
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.55 ? "#14130F" : "#FFFFFF";
+  return contrast("#FFFFFF", hex) >= 4.5 ? "#FFFFFF" : "#14130F";
+}
+
+/** `hex` made darker, step by step, until it reads clearly (4.5 to 1) on `bg`: for coloured text on a light button. */
+export function readableTextOn(hex: string, bg = "#FFFFFF") {
+  let c = hex;
+  for (let t = 0; t <= 1 && contrast(c, bg) < 4.5; t += 0.1) c = mixHex(hex, "#000000", t);
+  return c;
+}
+
+/** A web address for a CSS url(): quoted, so a ) or a space inside it can't break out of it. */
+export function cssUrl(u: string) {
+  return `url("${u.replace(/["\\\n\r()]/g, (c) => `%${c.charCodeAt(0).toString(16).padStart(2, "0")}`)}")`;
+}
+
+/** A photo the owner uploaded to Rink's own storage (https only). Without Supabase set up (local demo) any https address is allowed. */
+export function isOwnImage(value: string | undefined | null) {
+  if (!value) return false;
+  try {
+    const u = new URL(value);
+    if (u.protocol !== "https:") return false;
+    const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (!base) return true;
+    return u.host === new URL(base).host && u.pathname.startsWith("/storage/v1/object/public/");
+  } catch {
+    return false;
+  }
 }
 
 const regionNames = typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : null;

@@ -37,6 +37,8 @@ export function FloatingMenu({ anchorRef, open, onClose, width = 208, children }
 
   useEffect(() => {
     if (!open) return;
+    // plain buttons inside the menu are menu items for a screen reader
+    box.current?.querySelectorAll("button:not([role])").forEach((b) => b.setAttribute("role", "menuitem"));
     const away = (e: MouseEvent) => {
       const t = e.target as Node;
       if (box.current?.contains(t) || anchorRef.current?.contains(t)) return;
@@ -48,6 +50,7 @@ export function FloatingMenu({ anchorRef, open, onClose, width = 208, children }
       if (e.key === "Escape") { onClose(); anchorRef.current?.focus(); return; }
       if (!box.current?.contains(document.activeElement)) return;
       if (e.key === "Tab") { onClose(); anchorRef.current?.focus(); return; }
+      if (e.key === "Home" || e.key === "End") { e.preventDefault(); const l = items(); l[e.key === "Home" ? 0 : l.length - 1]?.focus(); return; }
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
       e.preventDefault();
       const list = items(); const at = list.indexOf(document.activeElement as HTMLElement);

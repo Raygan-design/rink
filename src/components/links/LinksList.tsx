@@ -34,7 +34,7 @@ export interface LinkItem {
   destination: string;
 }
 
-const placeholder = "placeholder:text-[#717680]";
+const placeholder = "placeholder:text-[#666C77]";
 
 type EndState = "idle" | "checking" | "free" | "taken" | "bad" | "unknown";
 

@@ -13,7 +13,7 @@ export interface LegalSection { title: string; body: ReactNode }
 export function LegalPage({ title, intro, sections, dated = true }: { title: string; intro: string; sections: LegalSection[]; dated?: boolean }) {
   return (
     <main>
-      <header className="mx-auto flex max-w-[1440px] items-center gap-6 px-5 py-4 md:px-20 md:py-6">
+      <header className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-6 gap-y-2 px-5 py-4 md:px-20 md:py-6">
         <Logo />
         <nav className="ml-auto flex items-center gap-3">
           <Link href="/login" className="hidden text-sm font-semibold text-muted hover:text-ink sm:block">Log in</Link>
@@ -21,7 +21,7 @@ export function LegalPage({ title, intro, sections, dated = true }: { title: str
         </nav>
       </header>
 
-      <article className="mx-auto w-full max-w-[720px] px-5 pb-16 pt-8 md:pb-24 md:pt-14">
+      <article className="mx-auto w-full max-w-[720px] [overflow-wrap:anywhere] px-5 pb-16 pt-8 md:pb-24 md:pt-14">
         <h1 className="font-display text-4xl font-bold leading-[1.05] md:text-[56px]">{title}</h1>
         <p className="mt-3 text-[15px] text-muted">{dated ? `Last updated ${LEGAL_UPDATED}. ` : ""}{intro}</p>
 

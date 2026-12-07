@@ -13,7 +13,7 @@ import { copyOrThrow } from "@/lib/copy";
 import { useModal } from "@/components/useModal";
 
 const card = "rounded-2xl border border-line bg-surface";
-const AVATARS = ["#8A5CF6", "#FF5A36", "#1F9D6B", "#2563EB", "#D92D20", "#D97F14"];
+const AVATARS = ["#8A5CF6", "#FF5A36", "#1F9D6B", "#2563EB", "#C9261A", "#D97F14"];
 const colourFor = (s: string) => AVATARS[[...s].reduce((n, c) => n + c.charCodeAt(0), 0) % AVATARS.length];
 const isFile = (a: Answer | undefined): a is FileAnswer => Boolean(a) && typeof a === "object" && !Array.isArray(a);
 const bytes = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
@@ -79,9 +79,18 @@ const subTabs = (here: string, view: "inbox" | "summary", full?: boolean) => (
 // ───────────────────────── inbox
 function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: ResponsesProps) {
   const here = `${base}/${form.id}/responses`;
-  const [rows, setRows] = useState(initial);
-  const [openId, setOpenId] = useState<string | null>(null);
   const router = useRouter();
+  const [rows, setRows] = useState(initial);
+  // new answers from the server (after a refresh) replace the list, so it never goes stale on a busy day
+  useEffect(() => { setRows(initial); }, [initial]);
+  // coming back to this window: look for answers that arrived while it was in the background
+  useEffect(() => {
+    if (demo) return;
+    const back = () => { if (document.visibilityState === "visible") router.refresh(); };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [demo, router]);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -97,15 +106,36 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
 
   const isNew = (r: ResponseRow) => !r.read_at;
   const count = { all: rows.length, new: rows.filter(isNew).length, done: rows.filter((r) => !isNew(r)).length };
-  const list = useMemo(() => rows.filter((r) => (filter === "all" || (filter === "new") === isNew(r)) &&
-    (!q.trim() || Object.values(r.answers).map((a) => (isFile(a) ? a.name : Array.isArray(a) ? a.join(" ") : String(a))).join(" ").toLowerCase().includes(q.trim().toLowerCase()))), [rows, filter, q]);
+  // search looks at what the owner SEES (dates, "3 out of 5", phones written any way) as well as what was stored
+  const list = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    const digits = needle.replace(/\D/g, "");
+    const plain = (t: string) => t.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[,;]+/g, " ").replace(/\s+/g, " ");
+    const hay = (r: ResponseRow) => form.questions.map((x) => {
+      const a = r.answers[x.id];
+      if (a === undefined) return "";
+      if (isFile(a)) return a.name;
+      const raw = Array.isArray(a) ? a.join(" ") : String(a);
+      let seen = "";
+      try { seen = shownAnswer(x, a as Answer); } catch { /* show raw only */ }
+      return `${raw} ${seen}`;
+    }).join(" ");
+    return rows.filter((r) => {
+      if (!(filter === "all" || (filter === "new") === isNew(r))) return false;
+      if (!needle) return true;
+      const text = hay(r);
+      if (plain(text).includes(plain(needle))) return true;
+      // a phone typed as 0241234567 finds "+233 24 123 4567": compare the last digits only
+      return digits.length >= 5 && text.replace(/\D/g, "").includes(digits.replace(/^0+/, ""));
+    });
+  }, [rows, filter, q, form.questions]);
   // the open answer is always one in the list as filtered, so the pane never shows "Answer 0 of N"
   useModal(ask, askBox, () => { setAsk(false); if (!picking) setPicked(new Set()); });
   const open = list.find((r) => r.id === openId) ?? list[0] ?? null;
   const at = open ? list.findIndex((r) => r.id === open.id) : -1;
 
   const setRead = (ids: string[], read: boolean) => {
-    // the open answer is leaving the list (marked done under New, or new under Done): open the next one
+    // the open answer is leaving the list (handled under New, or new under Handled): open the next one
     if (open && ids.includes(open.id) && filter !== "all") {
       const rest = list.filter((r) => !ids.includes(r.id));
       setOpenId((rest[at] ?? rest[at - 1] ?? null)?.id ?? null);
@@ -142,8 +172,8 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
     <div className={cx("flex flex-col bg-surface lg:w-[380px] lg:shrink-0 lg:border-r lg:border-line xl:w-[500px]", mobileOpen ? "hidden lg:flex" : "flex")}>
       {picking && picked.size > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5 px-4 pb-3 pt-4 md:px-[18px]">
-          <span className="mr-auto text-[15px] font-semibold">{picked.size} picked</span>
-          <button type="button" onClick={() => { setRead([...picked], true); setPicked(new Set()); setPicking(false); }} className={line}><Check size={15} /> Done</button>
+          <span className="mr-auto text-[15px] font-semibold" aria-live="polite">{picked.size} picked</span>
+          <button type="button" onClick={() => { setRead([...picked], true); setPicked(new Set()); setPicking(false); }} className={line}><Check size={15} /> Handled</button>
           <button type="button" onClick={() => { setRead([...picked], false); setPicked(new Set()); setPicking(false); }} className={line}><Mail size={15} /> New</button>
           <button type="button" onClick={() => setAsk(true)} className="hit inline-flex h-9 items-center gap-1.5 rounded-[11px] bg-danger px-3 text-[13px] font-semibold text-white"><Trash2 size={15} /> Delete</button>
         </div>
@@ -152,7 +182,7 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
           <h2 className="text-[15px] font-semibold">Answers</h2>
           <span className="rounded-full bg-subtle px-2 py-0.5 text-xs font-semibold">{rows.length}</span>
           <span className="flex-1" />
-          <CsvButton csv={csv} href={`${here}/export`} demo={demo} billing={billing} />
+          <CsvButton csv={csv} href={`${base}/${form.id}/export`} demo={demo} billing={billing} />
         </div>
       )}
       <div className="flex items-center gap-2 px-4 pb-3 md:px-[18px]">
@@ -160,10 +190,16 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input value={q} onChange={(e) => { setQ(e.target.value); setPicked(new Set()); }} placeholder="Search answers" aria-label="Search answers" className="h-[34px] w-full rounded-full border border-line bg-surface pl-9 pr-3.5 text-[13px] placeholder:text-muted focus:border-ink" />
         </label>
-        <button type="button" aria-pressed={picking} onClick={() => { setPicking((v) => !v); setPicked(new Set()); }} className={cx(line, picking && "border-ink bg-ink text-white hover:bg-ink")}>{picking ? "Done" : "Select"}</button>
+        <button type="button" aria-pressed={picking} onClick={() => { setPicking((v) => !v); setPicked(new Set()); }} className={cx(line, picking && "border-ink bg-ink text-white hover:bg-ink")}>{picking ? "Cancel" : "Select"}</button>
       </div>
+      {picking && (
+        <div className="flex items-center gap-2 px-4 pb-3 md:px-[18px]">
+          <button type="button" onClick={() => setPicked(new Set(list.map((r) => r.id)))} className={line}>Select all {list.length}</button>
+          {picked.size > 0 && <button type="button" onClick={() => setPicked(new Set())} className={line}>Clear</button>}
+        </div>
+      )}
       <div className="swipe-row gap-2 px-4 pb-3.5 md:px-[18px]">
-        {([["all", "All"], ["new", "New"], ["done", "Done"]] as const).map(([k, label]) => (
+        {([["all", "All"], ["new", "New"], ["done", "Handled"]] as const).map(([k, label]) => (
           <button key={k} type="button" aria-pressed={filter === k} onClick={() => { setFilter(k); setShown(8); setPicked(new Set()); }}
             className={cx("hit inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px]", filter === k ? "border-ink bg-ink text-white" : "border-line bg-surface hover:bg-app")}>
             <span className="font-semibold">{label}</span><span className={filter === k ? "text-white" : "text-muted"}>{count[k]}</span>
@@ -173,21 +209,22 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
       <ul className="border-t border-[#D5D7DA]">
         {list.slice(0, shown).map((r, i) => {
           const name = who(form, r);
-          const on = open?.id === r.id && !mobileOpen ? true : open?.id === r.id;
+          // on a phone nothing is "open" until a row is tapped, so the first row is not tinted as if it were picked
+          const on = open?.id === r.id && (mobileOpen || (typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches));
           const isPicked = picked.has(r.id);
           return (
             <li key={r.id} className={cx(i > 0 && "border-t border-line", (on || isPicked) && "bg-accent-soft md:bg-accent-soft")}>
-              <button type="button" onClick={() => { if (picking) toggle(r.id); else { setOpenId(r.id); setMobileOpen(true); } }} aria-current={on ? "true" : undefined}
+              <button type="button" onClick={() => { if (picking) toggle(r.id); else { setOpenId(r.id); setMobileOpen(true); } }} aria-current={on ? "true" : undefined} aria-pressed={picking ? isPicked : undefined}
                 className="flex h-[68px] w-full items-center gap-3 px-4 text-left md:px-[18px]">
                 {picking
                   ? <span className={cx("grid h-5 w-5 shrink-0 place-items-center rounded-md border-2", isPicked ? "border-accent bg-accent text-white" : "border-[#D5D7DA] bg-surface")}>{isPicked && <Check size={13} strokeWidth={3} />}</span>
-                  : <i aria-label={isNew(r) ? "New" : undefined} className={cx("block h-2 w-2 shrink-0 rounded-full", isNew(r) ? "bg-accent" : "bg-transparent")} />}
+                  : <><i aria-hidden className={cx("block h-2 w-2 shrink-0 rounded-full", isNew(r) ? "bg-accent" : "bg-transparent")} />{isNew(r) && <span className="sr-only">New. </span>}</>}
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[15px] font-bold text-white" style={{ background: colourFor(name) }}>{name.slice(0, 1).toUpperCase()}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold leading-[17px]">{name}</span>
                   <span className="mt-0.5 block truncate text-[12.5px] leading-[15px] text-muted">{gist(form, r) || "No other answers"}</span>
                 </span>
-                <span className={cx("shrink-0 text-xs leading-[15px]", isNew(r) ? "font-medium" : "text-[#717680]")}>{lastAnswerLabel(r.created_at, tz)}</span>
+                <span className={cx("shrink-0 text-xs leading-[15px]", isNew(r) ? "font-medium" : "text-[#666C77]")}>{lastAnswerLabel(r.created_at, tz)}</span>
               </button>
             </li>
           );
@@ -210,15 +247,15 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
         <span className="flex-1" />
         <button type="button" aria-label="Previous answer" disabled={at <= 0} onClick={() => go(-1)} className="grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-line bg-surface hover:bg-app disabled:opacity-40"><ChevronUp size={16} /></button>
         <button type="button" aria-label="Next answer" disabled={at >= list.length - 1} onClick={() => go(1)} className="grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-line bg-surface hover:bg-app disabled:opacity-40"><ChevronDown size={16} /></button>
-        <button type="button" onClick={() => setRead([open.id], true)} className="hit hidden h-[34px] items-center gap-[7px] rounded-[11px] bg-ink px-3.5 text-[13px] font-semibold text-white hover:brightness-110 whitespace-nowrap lg:inline-flex"><Check size={16} /> Mark as done</button>
-        <button type="button" onClick={() => setRead([open.id], false)} className={cx(line.replace("inline-flex", "hidden"), "whitespace-nowrap lg:inline-flex")}><MailOpen size={16} /> Mark as unread</button>
+        <button type="button" onClick={() => setRead([open.id], true)} className="hit hidden h-[34px] items-center gap-[7px] rounded-[11px] bg-ink px-3.5 text-[13px] font-semibold text-white hover:brightness-110 whitespace-nowrap lg:inline-flex"><Check size={16} /> Mark as handled</button>
+        <button type="button" onClick={() => setRead([open.id], false)} className={cx(line.replace("inline-flex", "hidden"), "whitespace-nowrap lg:inline-flex")}><MailOpen size={16} /> Mark as new</button>
         <button type="button" aria-label="Delete this answer" onClick={() => { setPicked(new Set([open.id])); setAsk(true); }} className="grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-line bg-surface text-danger hover:bg-[#FEF3F2]"><Trash2 size={16} /></button>
       </div>
       <Detail form={form} r={open} demo={demo} tz={tz} copied={copied} onCopy={() => { setCopied(true); setTimeout(() => setCopied(false), 1400); }} />
       {/* a phone: the two buttons that do not fit above sit in a bar at the bottom */}
       <div className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t border-line bg-surface px-4 pb-[max(env(safe-area-inset-bottom),24px)] pt-3 md:left-[232px] lg:hidden">
-        <button type="button" onClick={() => setRead([open.id], true)} className="hit inline-flex h-10 flex-1 items-center justify-center gap-[7px] rounded-[11px] bg-ink text-[13px] font-semibold text-white"><Check size={16} /> Mark as done</button>
-        <button type="button" onClick={() => setRead([open.id], false)} className="hit inline-flex h-10 flex-1 items-center justify-center gap-[7px] rounded-[11px] border border-line bg-surface text-[13px] font-semibold"><MailOpen size={16} /> Mark as unread</button>
+        <button type="button" onClick={() => setRead([open.id], true)} className="hit inline-flex h-10 flex-1 items-center justify-center gap-[7px] rounded-[11px] bg-ink text-[13px] font-semibold text-white"><Check size={16} /> Mark as handled</button>
+        <button type="button" onClick={() => setRead([open.id], false)} className="hit inline-flex h-10 flex-1 items-center justify-center gap-[7px] rounded-[11px] border border-line bg-surface text-[13px] font-semibold"><MailOpen size={16} /> Mark as new</button>
       </div>
     </div>
   );
@@ -283,8 +320,8 @@ function Detail({ form, r, demo, tz, copied, onCopy }: { form: FormRow; r: Respo
                       <a href={demo ? "#" : `${base}/${form.id}/file?r=${r.id}&q=${q.id}`} target="_blank" rel="noopener noreferrer" className={line}><Download size={16} /> Download</a>
                     </span>
                   ) : q.type === "email" ? (
-                    <span className="flex items-center gap-2"><a href={`mailto:${a}`} className="font-medium text-accent hover:underline">{String(a)}</a>
-                      <button type="button" aria-label="Copy the email" onClick={() => copyOne(String(a))} className="text-[#717680] hover:text-ink"><Copy size={14} /></button></span>
+                    <span className="flex items-center gap-2"><a href={`mailto:${encodeURIComponent(String(a))}`} className="font-medium text-accent hover:underline">{String(a)}</a>
+                      <button type="button" aria-label="Copy the email" onClick={() => copyOne(String(a))} className="text-[#666C77] hover:text-ink"><Copy size={14} /></button></span>
                   ) : q.type === "phone" ? <a href={`tel:${String(a).replace(/[^\d+]/g, "")}`} className="font-medium text-accent hover:underline">{String(a)}</a>
                   : q.type === "rating" ? (
                     <span className="flex items-center gap-2">
@@ -298,7 +335,7 @@ function Detail({ form, r, demo, tz, copied, onCopy }: { form: FormRow; r: Respo
         })}
       </dl>
       <div className="flex items-center gap-2 border-t border-line px-6 pb-[18px] pt-4">
-        {email && <a href={`mailto:${r.answers[email.id]}`} className="hit inline-flex h-[34px] items-center gap-[7px] rounded-[11px] bg-accent px-3.5 text-[13px] font-semibold text-white hover:brightness-95"><Mail size={16} /> Reply by email</a>}
+        {email && <a href={`mailto:${encodeURIComponent(String(r.answers[email.id]))}`} className="hit inline-flex h-[34px] items-center gap-[7px] rounded-[11px] bg-accent px-3.5 text-[13px] font-semibold text-white hover:brightness-95"><Mail size={16} /> Reply by email</a>}
         <button type="button" onClick={copy} className={line}>{copied ? <Check size={16} /> : <Copy size={16} />} {copied ? "Copied" : "Copy answers"}</button>
       </div>
     </section>
@@ -412,7 +449,7 @@ function SummaryView({ form, rows: allRows, view, base, csv, demo, tz = "UTC" }:
           {allRows.length > 0 && <PeriodMenu period={period} onPick={setPeriod} />}
           <span className="flex items-center gap-2">
             <span className="hidden md:contents"><button type="button" disabled title="Coming soon" className={cx(line, "h-[36px] opacity-100")}><List size={16} /> Google Sheets <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">Soon</span></button></span>
-            <CsvButton csv={csv} href={`${here}/export`} demo={demo} billing={billing} className="h-[36px]" />
+            <CsvButton csv={csv} href={`${base}/${form.id}/export`} demo={demo} billing={billing} className="h-[36px]" />
           </span>
         </div>
         {allRows.length === 0 ? <p className={cx(card, "px-6 py-12 text-center text-sm text-muted")}>The summary fills in when the first answer arrives.</p>
@@ -420,7 +457,7 @@ function SummaryView({ form, rows: allRows, view, base, csv, demo, tz = "UTC" }:
           <>
             <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
               {tile("Answers", String(total), change, sum.before !== null && total > sum.before ? "ok" : undefined)}
-              {tile("Waiting for you", String(unread), unread ? "new, not opened" : "all caught up")}
+              {tile("Waiting for you", String(unread), unread ? "new, not handled yet" : "all caught up")}
               {rate ? tile("Average rating", avg ? avg.toFixed(1) : "–", `out of 5 stars · ${plural(rated.length, "rating")}`) : tile("Last answer", lastAnswerLabel(allRows[0].created_at, tz), sentLabel(allRows[0].created_at, tz).split(",")[0])}
               {tile("Busiest day", busiest.c ? busiest.n : "–", `${plural(busiest.c, "answer")}`)}
             </div>
@@ -438,7 +475,7 @@ function SummaryView({ form, rows: allRows, view, base, csv, demo, tz = "UTC" }:
                   );
                 })}
               </div>
-              <div className="mt-2 flex justify-between text-xs text-[#717680]">{[...new Set([0, 1, 2, 3, 4].map((k) => Math.round((k * (days.length - 1)) / 4)))].map((i) => <span key={i}>{dateLabel(sum.step === 7 ? days[i].start : days[i].end)}</span>)}</div>
+              <div className="mt-2 flex justify-between text-xs text-[#666C77]">{[...new Set([0, 1, 2, 3, 4].map((k) => Math.round((k * (days.length - 1)) / 4)))].map((i) => <span key={i}>{dateLabel(sum.step === 7 ? days[i].start : days[i].end)}</span>)}</div>
             </section>
             <div className="md:columns-2 md:gap-4">
               {form.questions.map((q) => {
@@ -524,7 +561,7 @@ function SummaryView({ form, rows: allRows, view, base, csv, demo, tz = "UTC" }:
                     <ul className="flex flex-col">{list.map((r, i) => (
                       <li key={r.id} className={cx("py-3", i > 0 && "border-t border-line")}>
                         <p className="line-clamp-2 text-[13px] leading-[18px]">“{shownAnswer(q, r.answers[q.id])}”</p>
-                        <p className="mt-1 text-xs text-[#717680]">{nameOf(r)} · {lastAnswerLabel(r.created_at, tz).replace(" ago", " ago")}</p>
+                        <p className="mt-1 text-xs text-[#666C77]">{nameOf(r)} · {lastAnswerLabel(r.created_at, tz).replace(" ago", " ago")}</p>
                       </li>
                     ))}</ul>
                     {n > 3 && !more[q.id] && <button type="button" onClick={() => setMore((m) => ({ ...m, [q.id]: true }))} className="w-fit text-[13px] font-semibold text-accent">Show all {n} answers</button>}

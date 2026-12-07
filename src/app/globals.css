@@ -14,7 +14,7 @@
   --color-ok: #17b26a;
   --color-ok-ink: #067647;
   --color-ok-soft: #ecfdf3;
-  --color-danger: #d92d20;
+  --color-danger: #c9261a;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
@@ -307,3 +307,30 @@ article [data-target]:hover { background-color: rgb(255 90 54 / 0.12); }
   }
 }
 
+
+/* ───────────────────────── shared accessibility pieces (added in QA round)
+   .skip-link  "Skip to content": hidden until a keyboard user tabs to it, then shown at the top left.
+               Use it as the first thing in a page: <a href="#main" className="skip-link">Skip to content</a>
+               and put id="main" on the page's <main>.
+   --cookie-h  the height of the cookie notice while it is shown (set by CookieNotice), so the bottom of
+               every page stays reachable above it. */
+.skip-link {
+  position: fixed; left: 12px; top: 12px; z-index: 100;
+  transform: translateY(-200%);
+  padding: 12px 16px; min-height: 44px; display: inline-flex; align-items: center;
+  border-radius: 12px; background: var(--color-ink); color: #fff;
+  font-size: 14px; font-weight: 600; text-decoration: none;
+}
+.skip-link:focus, .skip-link:focus-visible { transform: none; outline: 2px solid #fff; outline-offset: -4px; }
+body { padding-bottom: var(--cookie-h, 0px); }
+
+/* people who ask for less motion: no smooth scrolling, and animations and transitions end at once */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

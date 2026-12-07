@@ -10,6 +10,7 @@ import { Forms } from "@/components/landing/Forms";
 import { Invoicing } from "@/components/landing/Invoicing";
 import { LinkInBio } from "@/components/landing/LinkInBio";
 import { MarketingFooter } from "@/components/landing/MarketingFooter";
+import { MockupLandmarks } from "@/components/landing/MockupLandmarks";
 import { MarketingNav } from "@/components/landing/MarketingNav";
 import { authSample } from "@/lib/demo";
 import "@/components/landing/landing.css";
@@ -24,10 +25,12 @@ export default function Landing() {
   const hero = authSample();
   const editor = authSample();
   return (
-    <main className="overflow-x-clip bg-surface">
+    <div className="overflow-x-clip bg-surface">
+      <a href="#main" className="skip-link">Skip to content</a>
       <JsonLd data={siteJsonLd(QS)} />
+      <MockupLandmarks />
       <MarketingNav page="landing" />
-      <div className="rk-fit">
+      <main id="main" className="rk-fit">
       <Hero sample={hero} />
       <BuiltFor />
       <div className="bg-app"><Everything /></div>
@@ -37,8 +40,8 @@ export default function Landing() {
       <div className="border-t border-line"><Pricing /></div>
       <Questions />
       <FinalCall />
-      </div>
+      </main>
       <MarketingFooter />
-    </main>
+    </div>
   );
 }

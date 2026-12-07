@@ -9,11 +9,12 @@ export interface Meta {
   os: string;
   referrer: string | null;
   bio_tag: string | null;
-  visitor_hash: string;
+  /** null when no secret is set in production: the click is counted, with no unique id */
+  visitor_hash: string | null;
   /** opened from a printed QR code, or from a link */
   via: "link" | "qr";
   /** the address alone, scrambled and changing daily: stops a changed browser name getting past the per-network limits */
-  net: string;
+  net: string | null;
   /** which Smart rule was shown to this visitor (null: none) */
   smart: string | null;
 }
@@ -23,7 +24,18 @@ export interface Meta {
  * Facebook and others build when a link is pasted in a chat, uptime checkers, and scripts. They must not count
  * as visits or clicks. A request with no browser name at all is also not a person.
  */
-const ROBOTS = /bot\b|bot\/|crawl|spider|slurp|facebookexternalhit|facebot|^whatsapp|telegram|discord|slack|skype|embedly|preview|pinterest|vkshare|w3c_validator|monitor|uptime|pingdom|headless|lighthouse|gtmetrix|python-requests|python-urllib|curl\/|wget|httpclient|go-http-client|libwww|axios|node-fetch|postman|insomnia|scrapy|java\/|okhttp\/\d|apache-http/i;
+const BOT_NAMES = [
+  "googlebot", "adsbot", "mediapartners", "bingbot", "bingpreview", "msnbot", "baiduspider", "yandex(?:bot|images)?", "duckduckbot", "applebot", "petalbot",
+  "twitterbot", "linkedinbot", "slackbot", "slack-imgproxy", "discordbot", "telegrambot", "facebot", "facebookexternalhit", "skypeuripreview",
+  "semrushbot", "ahrefsbot", "mj12bot", "dotbot", "amazonbot", "gptbot", "claudebot", "ccbot", "bytespider", "ia_archiver", "uptimerobot",
+  "pinterestbot", "embedly", "iframely", "vkshare", "w3c_validator", "slurp", "lighthouse", "gtmetrix", "pingdom", "uptime", "statuscake",
+  "headlesschrome", "headless", "python-requests", "python-urllib", "python-httpx", "aiohttp", "curl", "wget", "httpclient", "go-http-client",
+  "libwww-perl", "libwww", "axios", "node-fetch", "undici", "postman", "insomnia", "scrapy", "okhttp", "apache-http", "crawler", "crawl", "spider",
+];
+// Whole tokens only: a phone called "CUBOT", or the Slack / Discord in-app browsers (a real person), must not match.
+// "WhatsApp/2.x" at the very start is the preview WhatsApp fetches when a link is pasted into a chat (the in-app browser
+// has a normal browser name instead). A name ending in "Bot/1.0" (with a version) is a robot; "CUBOT_X" is not.
+const ROBOTS = new RegExp(`(?:^|[^a-z0-9])(?:${BOT_NAMES.join("|")})(?:[^a-z0-9]|$)|^whatsapp|[a-z]bot/\\d|(?:^|[\\s;(])bot(?:[\\s;)/]|$)|preview(?:er)?(?:[\\s;/)]|$)`, "i");
 
 export const isRobot = (ua: string | null | undefined) => !ua || ua.length < 12 || ROBOTS.test(ua);
 
@@ -41,17 +53,31 @@ export function countsAsVisit(h: { get(name: string): string | null }, method = 
 }
 
 /**
- * An anonymous "same person today" id. It mixes the visitor's address and browser with the day and a server
- * secret, so it cannot be turned back into an address, and it changes every day. TRACKING_SALT is optional:
- * without it the server's own secret key is used.
+ * The secret the anonymous ids are mixed with. TRACKING_SALT is optional: without it the server's own secret key is
+ * used. There is NO fixed fallback: a known salt would let anyone check whether a given address visited. In production
+ * with no secret at all this returns null, and the click is counted without any visitor id (see requestMeta).
  */
-function visitorId(ip: string, ua: string, day: string) {
-  const key = process.env.TRACKING_SALT || process.env.SUPABASE_SERVICE_ROLE_KEY || "rink-dev-salt";
-  return createHmac("sha256", key).update(`${ip}|${ua}|${day}`).digest("hex").slice(0, 24);
+function secret(): string | null {
+  const key = process.env.TRACKING_SALT || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (key) return key;
+  return process.env.NODE_ENV === "production" ? null : "rink-local-dev-only";
 }
-/** The same for the address alone (no browser name), so it cannot be dodged by changing the browser. */
+
+/**
+ * An anonymous "same person today" id. It mixes the visitor's address, browser name and browser language with the
+ * day and a server secret, so it cannot be turned back into any of them, and it changes every day. The language is
+ * there because on shared mobile networks many people share one address (and often one phone model): the extra signal
+ * keeps them from being counted as one person. See supabase/migrations/0030_clicks_visitors.sql for the tradeoff.
+ */
+function visitorId(ip: string, ua: string, lang: string, day: string) {
+  const key = secret();
+  if (!key) return null;
+  return createHmac("sha256", key).update(`${ip}|${ua}|${lang}|${day}`).digest("hex").slice(0, 24);
+}
+/** The same for the address alone (no browser name), the separate guard against one address flooding a link. */
 function networkId(ip: string, day: string) {
-  const key = process.env.TRACKING_SALT || process.env.SUPABASE_SERVICE_ROLE_KEY || "rink-dev-salt";
+  const key = secret();
+  if (!key) return null;
   return createHmac("sha256", key).update(`net|${ip}|${day}`).digest("hex").slice(0, 16);
 }
 
@@ -142,6 +168,7 @@ export const cleanSource = (v: string | null | undefined) => (v && /^[A-Za-z0-9]
 export function requestMeta(h: { get(name: string): string | null }, bioTag?: string | null, via?: string | null, visitSource?: string | null, smart?: string | null, campaign?: string | null): Meta {
   const ua = h.get("user-agent") ?? "";
   const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "0.0.0.0";
+  const lang = (h.get("accept-language") ?? "").slice(0, 80).toLowerCase();
   const day = new Date().toISOString().slice(0, 10);
   const city = h.get("x-vercel-ip-city");
   // a strange place name must never stop a link from opening
@@ -153,7 +180,7 @@ export function requestMeta(h: { get(name: string): string | null }, bioTag?: st
     ...parseUA(ua),
     referrer: campaignSource(campaign) ?? sourceFromReferrer(h.get("referer")) ?? cleanSource(visitSource),
     bio_tag: bioTag && /^[a-z0-9_-]{1,20}$/.test(bioTag) ? bioTag : null,
-    visitor_hash: visitorId(ip, ua, day),
+    visitor_hash: visitorId(ip, ua, lang, day),
     via: via === "qr" ? "qr" : "link",
     net: networkId(ip, day),
     smart: cleanSmart(smart),

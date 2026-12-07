@@ -9,9 +9,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <AuthShell mode="login" claim={claim} title="Welcome back" sub="Log in to see how your links are doing.">
       {error === "link" && <p className="mb-4 rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">That link has expired. Please try again.</p>}
-      {error === "google" && <p className="mb-4 rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">Google sign-in isn&apos;t switched on yet. Use your email and password for now.</p>}
+      {error === "cancelled" && <p className="mb-4 rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">Google sign-in was cancelled. You can try again whenever you like.</p>}
+      {error === "google" && <p className="mb-4 rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">Google sign-in didn&apos;t work. Try again, or use your email and password.</p>}
       <div className="space-y-4">
-        <GoogleButton />
+        <GoogleButton claim={claim} next={next} />
         <Divider>or with email</Divider>
         <LoginForm next={next} />
       </div>

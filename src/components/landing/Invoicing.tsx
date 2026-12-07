@@ -161,7 +161,7 @@ export function Invoicing() {
             <span className="w-6 text-center font-semibold xl:w-5">{l.q}</span>
             <button type="button" aria-label="More" onClick={() => setQ(i, 1)} className="grid h-11 w-11 place-items-center text-muted hover:text-ink xl:h-auto xl:w-auto"><Plus size={13} /></button>
           </span>
-          <label className="flex min-h-11 min-w-0 flex-1 items-center rounded-[10px] border border-line bg-surface px-2 focus-within:border-ink xl:min-h-0 xl:w-[92px] xl:flex-none">
+          <label className="flex min-h-11 min-w-[120px] flex-1 items-center rounded-[10px] border border-line bg-surface px-2 focus-within:border-ink xl:min-h-0 xl:min-w-0 xl:w-[92px] xl:flex-none">
             <span className="text-[11px] text-muted">{c.fmt(0).replace(/[\d.,]+$/, "")}</span>
             <input inputMode="decimal" value={l.price || ""} placeholder="0" aria-label={`Price for line ${i + 1}`}
               onChange={(e) => { const v = Number(e.target.value.replace(/[^\d.]/g, "")) || 0; edit(i, { base: v / RATE[cur] }); }}
@@ -229,6 +229,7 @@ export function Invoicing() {
           <Eyebrow>02 / Invoicing</Eyebrow>
           <h2 className="font-display text-[34px] font-bold leading-[37px] tracking-[-0.02em] xl:text-[52px] xl:leading-[56px]">Less invoice admin.<br />More actual work.</h2>
           <p className="text-base leading-6 text-muted xl:w-[620px] xl:text-lg xl:leading-7">Build a branded invoice, send a link or PDF, and know where it stands.<span className="hidden xl:inline"> All without opening another tool.</span></p>
+          <Link href="/i/example" className="-my-3 w-fit py-3 text-sm font-semibold text-accent hover:underline">See an example invoice →</Link>
         </div>
         <Link href="/signup" className="hidden items-center gap-2 rounded-xl bg-ink px-5 py-3.5 text-sm font-semibold text-white transition active:scale-[0.97] xl:ml-auto xl:inline-flex">Create your first invoice <ArrowRight size={15} /></Link>
       </Reveal>
@@ -282,10 +283,10 @@ export function Invoicing() {
               <p className="text-[13px] font-semibold">Kwame Studios says they’ve paid</p>
               <p className="text-[11px] text-ok-ink">INV-0012 · GH₵1,800</p>
               {paid
-                ? <span className="rk-pop mt-1.5 inline-flex h-[30px] w-fit items-center rounded-full bg-surface px-3 text-[11px] font-semibold leading-none text-ok-ink xl:h-[26px] xl:px-2.5">Paid ✓</span>
+                ? <span className="rk-pop mt-1.5 inline-flex h-11 w-fit items-center rounded-full bg-surface px-3 text-[11px] font-semibold leading-none text-ok-ink xl:h-[26px] xl:px-2.5">Paid ✓</span>
                 : waiting
-                ? <button type="button" onClick={() => setWaiting(false)} className="rk-pop hit mt-1.5 inline-flex h-[30px] w-fit items-center rounded-full bg-surface px-3 text-[11px] font-semibold leading-none text-ok-ink xl:h-[26px] xl:px-2.5">Waiting for the money · Undo</button>
-                : <div className="mt-1.5 flex items-center gap-1.5"><button type="button" onClick={(e) => { setPaid(true); spring(e.currentTarget); }} className="hit inline-flex h-[30px] items-center justify-center rounded-full bg-ok px-3.5 text-[11px] font-semibold leading-none text-white xl:h-[26px] xl:px-2.5">Mark as paid</button><button type="button" onClick={() => setWaiting(true)} className="hit inline-flex h-[30px] items-center justify-center rounded-full bg-surface px-3 text-[11px] font-semibold leading-none text-ok-ink xl:h-[26px] xl:px-2.5">Not yet</button></div>}
+                ? <button type="button" onClick={() => setWaiting(false)} className="rk-pop hit mt-1.5 inline-flex h-11 w-fit items-center rounded-full bg-surface px-3 text-[11px] font-semibold leading-none text-ok-ink xl:h-[26px] xl:px-2.5">Waiting for the money · Undo</button>
+                : <div className="mt-1.5 flex items-center gap-1.5"><button type="button" onClick={(e) => { setPaid(true); spring(e.currentTarget); }} className="hit inline-flex h-11 items-center justify-center rounded-full bg-ok px-3.5 text-[11px] font-semibold leading-none text-white xl:h-[26px] xl:px-2.5">Mark as paid</button><button type="button" onClick={() => setWaiting(true)} className="hit inline-flex h-11 items-center justify-center rounded-full bg-surface px-3 text-[11px] font-semibold leading-none text-ok-ink xl:h-[26px] xl:px-2.5">Not yet</button></div>}
             </div>
           </div>
         </div>

@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { tooMany } from "@/lib/auth-limit";
 import { guessTitle } from "@/lib/blocks";
 import { BRAND, RESERVED_USERNAMES } from "@/lib/brand";
 import { insertShortLink } from "@/lib/links";
@@ -11,10 +12,14 @@ import { cleanSocials, MAX_START_CARDS } from "@/lib/socials";
 import { isHttpUrl, normaliseUrl } from "@/lib/utils";
 
 const USERNAME = /^[a-z0-9_.-]{3,30}$/;
+/** a name that makes a bad link: no letter or number, starts or ends with a dot, dash or underscore, or ends like a file ("icon.svg") */
+const BAD_NAME = /^[._-]|[._-]$|^[^a-z0-9]+$|\.(svg|png|jpe?g|gif|webp|ico|txt|xml|json|webmanifest|js|css|html?)$/;
 
 export async function checkUsername(raw: string): Promise<{ ok: boolean; reason?: string }> {
+  if (await tooMany("username", 40)) return { ok: false, reason: "Too many checks. Please wait a minute." };
   const name = raw.trim().toLowerCase();
   if (!USERNAME.test(name)) return { ok: false, reason: "Use 3 to 30 letters, numbers, dots, dashes or underscores." };
+  if (BAD_NAME.test(name)) return { ok: false, reason: "Start and end with a letter or number, and don’t end like a file name (like .png)." };
   if (RESERVED_USERNAMES.has(name)) return { ok: false, reason: "That name is reserved." };
   if (!hasAdmin()) return { ok: true };
   const { data } = await createAdmin().from("pages").select("id").eq("username", name).maybeSingle();

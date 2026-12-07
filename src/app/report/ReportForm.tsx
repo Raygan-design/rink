@@ -14,10 +14,10 @@ export function ReportForm({ initial }: { initial?: string }) {
   return (
     <form action={action} className="space-y-4 rounded-[20px] border border-line bg-surface p-5 md:p-6">
       {/* bots fill this in, people never see it */}
-      <input name="contact_pref" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
+      <input name="contact_pref" tabIndex={-1} autoComplete="off" maxLength={100} className="hidden" aria-hidden />
       <label className="block">
         <span className="mb-1.5 block text-[13px] font-semibold">Short link</span>
-        <input name="link" required defaultValue={initial} placeholder="rinkbio.com/l/abc123" className={input} />
+        <input name="link" required maxLength={200} defaultValue={initial} placeholder="rinkbio.com/l/abc123" className={input} />
       </label>
       <label className="block">
         <span className="mb-1.5 block text-[13px] font-semibold">What is wrong?</span>
@@ -32,7 +32,7 @@ export function ReportForm({ initial }: { initial?: string }) {
       </label>
       <label className="block">
         <span className="mb-1.5 block text-[13px] font-semibold">Your email (optional)</span>
-        <input name="contact" type="email" placeholder="So we can tell you what we did" className={input} />
+        <input name="contact" type="email" maxLength={120} autoComplete="email" placeholder="So we can tell you what we did" className={input} />
       </label>
       {state.error && <p role="alert" className="text-sm font-medium text-danger">{state.error}</p>}
       <button disabled={pending} className="rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">{pending ? "Sending…" : "Send report"}</button>

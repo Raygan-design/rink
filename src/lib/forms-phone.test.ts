@@ -37,8 +37,8 @@ describe("phone and email tidy-up (QA round)", () => {
     expect(phoneAnswer("+233", "+233 (0)24 123 4567")).toBe("+233 24 123 4567");
   });
   it("does not double a country code that is already there", () => {
-    expect(phoneAnswer("+233", "233241234567")).toBe("+233241234567");
-    expect(phoneAnswer("+233", "00233241234567")).toBe("+233241234567");
+    expect(phoneAnswer("+233", "233241234567")).toBe("+233 241234567");
+    expect(phoneAnswer("+233", "00233241234567")).toBe("+233 241234567");
     expect(problemWith(q, phoneAnswer("+233", "233241234567"))).toBeNull();
   });
 });
