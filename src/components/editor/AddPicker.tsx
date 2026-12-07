@@ -301,7 +301,7 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open:
 
               {rows.length > 0 && (
                 <section>
-                  <h3 className="mb-2.5 text-[13px] font-semibold text-muted md:hidden">Blocks</h3>
+                  <h3 className="mb-2.5 text-[13px] font-semibold text-muted md:hidden">Cards</h3>
                   <ul className="grid grid-cols-2 gap-2">
                     {rows.map((o) => {
                       const Icon = o.kind ? ICON[o.kind] : Globe;

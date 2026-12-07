@@ -430,7 +430,7 @@ export function PublicPage({ page, blocks, tag, visit, preview, greeting, greeti
   const Heading = preview ? "p" : "h1";
   const t = page.theme;
   // the editor shows every card (hidden ones dimmed) in the order it holds them
-  const live = edit ? blocks : blocks.filter((b) => isLive(b) && (preview || b.kind !== "form" || b.form) && (preview || (b.kind === "photo" ? !!b.data.image : !NEEDS_ADDRESS.has(b.kind) || !!b.link || !!hrefFor(b)))).sort((a, b) => a.position - b.position);
+  const live = edit ? blocks : blocks.filter((b) => isLive(b) && (preview || b.kind !== "form" || b.form) && (preview || b.kind !== "countdown" || !Number.isNaN(new Date(b.data.at ?? "").getTime())) && (preview || (b.kind === "photo" ? !!b.data.image : !NEEDS_ADDRESS.has(b.kind) || !!b.link || !!hrefFor(b)))).sort((a, b) => a.position - b.position);
   const textOnBg = t.text || readableOn(t.bg);
   const initial = (page.display_name || page.username || "?").slice(0, 1).toUpperCase();
   // How the name shows at the top. Unset keeps the original: a row, round picture, left.
