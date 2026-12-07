@@ -198,7 +198,7 @@ export function Forms() {
           <Eyebrow>03 / Forms</Eyebrow>
           <h2 className="font-display text-[34px] font-bold leading-[37px] tracking-[-0.02em] xl:text-[52px] xl:leading-[56px]">Ask anything.<br />Get every answer.</h2>
           <p className="text-base leading-6 text-muted xl:w-[620px] xl:text-lg xl:leading-7">
-            Make any form in minutes: contact me, pre-orders, bookings, sign-ups, feedback.<span className="hidden xl:inline"> Share it anywhere and</span><span className="xl:hidden"> Every</span><span className="hidden xl:inline"> every</span> answer lands in one place.
+            Make any form in minutes: contact me, pre-orders, booking requests, sign-ups, feedback.<span className="hidden xl:inline"> Share it anywhere and</span><span className="xl:hidden"> Every</span><span className="hidden xl:inline"> every</span> answer lands in one place.
           </p>
         </div>
         <Link href="/signup" className="hidden shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-ink px-5 py-3.5 text-sm font-semibold text-white transition active:scale-[0.97] xl:ml-auto xl:inline-flex">Make your first form <ArrowRight size={15} /></Link>

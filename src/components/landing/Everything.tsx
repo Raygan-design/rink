@@ -110,12 +110,12 @@ export function Everything() {
         <div className="rk-lift flex flex-col gap-3.5 rounded-[22px] border border-line bg-surface p-5 xl:flex-row xl:items-center xl:gap-12 xl:rounded-3xl xl:p-7">
           <div className="flex flex-col gap-3.5 xl:flex-1 xl:gap-5">
             <Top tag="03 · Forms" />
-            <h3 className="font-display text-2xl font-bold leading-7 tracking-[-0.01em] xl:text-[30px] xl:leading-[34px]">Forms that fill your inbox.</h3>
-            <p className="text-sm leading-[21px] text-muted xl:text-[15px] xl:leading-[23px]">Make any form, from contact me to pre-orders<span className="hidden xl:inline"> and sign-ups. Share it anywhere and</span><span className="xl:hidden">, and</span> read every answer in one place.</p>
+            <h3 className="font-display text-2xl font-bold leading-7 tracking-[-0.01em] xl:text-[30px] xl:leading-[34px]">Forms that gather answers.</h3>
+            <p className="text-sm leading-[21px] text-muted xl:text-[15px] xl:leading-[23px]">Make a simple form, from contact me to pre-orders<span className="hidden xl:inline"> and sign-ups. Share it anywhere and</span><span className="xl:hidden">, and</span> read every answer in one place.</p>
             <ExploreLink id="forms" className="hidden xl:block">Explore forms</ExploreLink>
           </div>
           <div className="flex flex-col rounded-2xl bg-app px-3 py-1 xl:w-[640px] xl:shrink-0 xl:rounded-[18px] xl:px-[18px] xl:py-2">
-            {[["Ama Boateng", "#1F9D6B", "Contact me · asking about a brand shoot", "2 min ago", true], ["Kofi Mensah", "#2563EB", "Pre-order · 3 cakes for Saturday", "1 h ago", true], ["Serwaa Events", "#8B5CF6", "Booking · a session on 14 Dec", "Yesterday", false], ["Tobi Adeyemi", "#C2410C", "Feedback · ★★★★★ “Loved it”", "2 days ago", false]].map(([n, c, sub, at, isNew], i) => (
+            {[["Ama Boateng", "#1F9D6B", "Contact me · asking about a brand shoot", "2 min ago", true], ["Kofi Mensah", "#2563EB", "Pre-order · 3 cakes for Saturday", "1 h ago", true], ["Serwaa Events", "#8B5CF6", "Booking request · a session on 14 Dec", "Yesterday", false], ["Tobi Adeyemi", "#C2410C", "Feedback · ★★★★★ “Loved it”", "2 days ago", false]].map(([n, c, sub, at, isNew], i) => (
               <div key={n as string} className={cx("flex items-center gap-2 py-[9px] xl:gap-2.5 xl:py-2.5", i === 3 && "hidden xl:flex")}>
                 <span className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full font-display text-[11px] font-bold text-white xl:h-[30px] xl:w-[30px] xl:text-[13px]" style={{ background: c as string }}>{(n as string)[0]}</span>
                 <span className="min-w-0"><span className="block text-xs font-semibold leading-[15px] xl:text-[13px] xl:leading-4">{n}</span><span className="mt-px hidden truncate text-[11px] leading-[13px] text-muted xl:block">{sub}</span></span>
