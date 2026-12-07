@@ -25,6 +25,8 @@ export function Countdown({ at, label, title, accent, style = "digital" }: {
   const left = Number.isNaN(target) || now === null ? null : target - now;
   const p = left === null ? null : parts(left);
   const done = left !== null && left <= 0;
+  // after a day it no longer says "Live now": the moment has passed
+  const over = left !== null && left < -86_400_000;
   const units: [string, string][] = p ? [[two(p.d), "DAYS"], [two(p.h), "HRS"], [two(p.m), "MIN"], [two(p.s), "SEC"]] : [["--", "DAYS"], ["--", "HRS"], ["--", "MIN"], ["--", "SEC"]];
 
   const head = (
@@ -39,14 +41,14 @@ export function Countdown({ at, label, title, accent, style = "digital" }: {
       <div className="flex h-full flex-col justify-between gap-3">
         <div>{head}</div>
         <p className="font-mono text-[15px] font-semibold tabular-nums">
-          {done ? "Live now" : p ? `${p.d}d ${two(p.h)}h ${two(p.m)}m ${two(p.s)}s` : ""}
+          {done ? (over ? "Ended" : "Live now") : p ? `${p.d}d ${two(p.h)}h ${two(p.m)}m ${two(p.s)}s` : ""}
         </p>
       </div>
     );
   }
 
   if (done) {
-    return <div className="flex h-full flex-col justify-between gap-3"><div>{head}</div><p className="text-lg font-bold">Live now 🎉</p></div>;
+    return <div className="flex h-full flex-col justify-between gap-3"><div>{head}</div><p className="text-lg font-bold">{over ? "Ended" : "Live now 🎉"}</p></div>;
   }
 
   return (

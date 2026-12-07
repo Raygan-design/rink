@@ -155,7 +155,7 @@ const COND_KINDS: { key: Cond["t"]; label: string }[] = [
   { key: "before", label: "Before a date" }, { key: "after", label: "After a date" },
 ];
 const ACTION_KINDS: { key: Action["t"]; label: string }[] = [
-  { key: "greeting", label: "Show a greeting" }, { key: "pin", label: "Pin a block to the top" }, { key: "hide", label: "Hide a block" },
+  { key: "greeting", label: "Show a greeting" }, { key: "pin", label: "Put a card at the top" }, { key: "hide", label: "Hide a card" },
 ];
 
 const toLocal = (iso: string) => {

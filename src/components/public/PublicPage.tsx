@@ -13,6 +13,7 @@ import { SmartMessage } from "@/components/public/SmartMessage";
 import type { MsgStyle } from "@/lib/smart";
 import { embedFor } from "@/lib/embeds";
 import { videoThumb } from "@/lib/thumbs";
+import { normalisePhone } from "@/lib/blocks";
 
 interface Props {
   page: Pick<PageRow, "display_name" | "bio" | "avatar_url" | "layout" | "theme" | "username" | "socials"> & { id?: string };
@@ -69,7 +70,7 @@ function hrefFor(b: BlockRow, tag?: string, visit?: Props["visit"]): string | nu
   }
   if (b.kind === "whatsapp" && b.data.phone) {
     const text = b.data.message ? `?text=${encodeURIComponent(b.data.message)}` : "";
-    return `https://wa.me/${b.data.phone.replace(/\D/g, "")}${text}`;
+    return `https://wa.me/${normalisePhone(b.data.phone, b.data.cc || "233") || b.data.phone.replace(/\D/g, "")}${text}`;
   }
   // a Form card opens that form's own page, in the same tab
   if (b.kind === "form") return b.form ? `/f/${b.form.slug}` : null;
@@ -197,7 +198,7 @@ export function Tile({ b, page, tag, visit, preview, edit }: {
           </div>
           {b.data.show_button !== "0" && (
             <span className={(dense ? "h-[34px] text-[13px]" : "h-[38px] text-[13.5px]") + " flex items-center justify-center gap-1.5 rounded-full px-3 font-semibold"} style={btn}>
-              <span className="truncate">{b.data.button || "Open the form"}</span><ChevronRight size={14} className="shrink-0" />
+              <span className="truncate">{b.form?.open === false ? "Not taking answers now" : b.data.button || "Open the form"}</span><ChevronRight size={14} className="shrink-0" />
             </span>
           )}
         </div>

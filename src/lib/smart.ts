@@ -92,7 +92,9 @@ export function applyRules(rules: SmartRule[] | undefined, v: Visitor, blocks: B
       if (a.t === "hide") hidden.add(a.v);
     }
   }
-  const visible = sorted.filter((b) => !hidden.has(b.id));
+  let visible = sorted.filter((b) => !hidden.has(b.id));
+  // rules must never leave a visitor with an empty page: if they would hide every card, show them all
+  if (!visible.length && sorted.length) visible = sorted;
   const top = pins.map((id) => visible.find((b) => b.id === id)).filter((b): b is BlockRow => !!b);
   const rest = visible.filter((b) => !top.includes(b));
   return { greeting, greetingStyle, blocks: [...top, ...rest].map((b, i) => ({ ...b, position: i })), matched, matchedIds };

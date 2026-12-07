@@ -115,7 +115,7 @@ export interface BlockRow {
   ends_at: string | null;
   link?: Pick<LinkRow, "slug" | "destination" | "title"> | null;
   /** a Form card: the form it opens (looked up from data.form_id; null when that form is gone) */
-  form?: { slug: string; title: string } | null;
+  form?: { slug: string; title: string; /** false when it is a draft, closed or past its closing day */ open?: boolean } | null;
   /** total clicks on the block's short link (dashboard only) */
   clicks?: number;
   /** clicks in the last 7 days (dashboard only) */

@@ -210,7 +210,7 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open:
                         )}
                       </span>
                       <span className="mt-3 block text-[13px] font-semibold">{v ? "Icon under your name" : "A card on the page"}</span>
-                      <span className="mt-1 block text-xs text-muted">{v ? "Small and tidy. Best for profiles." : "Bigger. Shows clicks in Insights."}</span>
+                      <span className="mt-1 block text-xs text-muted">{v ? "Small and tidy. Best for profiles." : "Bigger. Shows how many people tapped it."}</span>
                     </button>
                   ))}
                 </div>
@@ -238,7 +238,7 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open:
             </div>
             <p className="text-xs text-muted">
               {step.type === "embed" ? (step.kind === "video" ? "YouTube, Vimeo and TikTok links play right on your page." : "Spotify, Apple Music and SoundCloud links play right on your page.")
-                : step.p.key === "whatsapp" ? "Your number with the country code, like 2348012345678."
+                : step.p.key === "whatsapp" ? "Your number the way you dial it, like 0801 234 5678."
                 : step.p.key === "website" ? "Paste any web address." : "Just type your handle. You can also paste the full link."}
             </p>
             {error && <p role="alert" className="text-xs font-medium text-danger">{error}</p>}

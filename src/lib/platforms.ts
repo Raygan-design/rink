@@ -1,4 +1,4 @@
-import { guessTitle } from "@/lib/blocks";
+import { guessTitle, normalisePhone } from "@/lib/blocks";
 
 export interface LinkPlatform {
   key: string;
@@ -15,7 +15,7 @@ export const LINK_PLATFORMS: LinkPlatform[] = [
   { key: "instagram", label: "Instagram", abbr: "IG", color: "#E1306C", prefix: "instagram.com/", placeholder: "yourhandle" },
   { key: "tiktok", label: "TikTok", abbr: "TT", color: "#14130F", prefix: "tiktok.com/@", placeholder: "yourhandle" },
   { key: "youtube", label: "YouTube", abbr: "YT", color: "#FF0000", prefix: "youtube.com/@", placeholder: "yourchannel" },
-  { key: "whatsapp", label: "WhatsApp", abbr: "WA", color: "#25D366", prefix: "wa.me/", placeholder: "2348012345678" },
+  { key: "whatsapp", label: "WhatsApp", abbr: "WA", color: "#25D366", prefix: "wa.me/", placeholder: "0801 234 5678" },
   { key: "x", label: "X", abbr: "X", color: "#14130F", prefix: "x.com/", placeholder: "yourhandle" },
   { key: "facebook", label: "Facebook", abbr: "f", color: "#0866FF", prefix: "facebook.com/", placeholder: "yourpage" },
   { key: "linkedin", label: "LinkedIn", abbr: "in", color: "#0A66C2", prefix: "linkedin.com/in/", placeholder: "yourname" },
@@ -54,7 +54,7 @@ export function buildUrl(p: LinkPlatform, raw: string): string {
   const host = p.prefix.split("/")[0];
   if (v.toLowerCase().includes(host)) return `https://${v.replace(/^\/+/, "")}`;
   let handle = v.replace(/^@/, "").replace(/^\/+/, "");
-  if (p.key === "whatsapp") handle = handle.replace(/[^\d]/g, "");
+  if (p.key === "whatsapp") handle = normalisePhone(v) || handle.replace(/[^\d]/g, "");
   return `https://${p.prefix}${handle}`;
 }
 

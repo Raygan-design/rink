@@ -1,5 +1,6 @@
 "use server";
 
+import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
 import { DEFAULT_DATA, DEFAULT_SIZE, guessTitle } from "@/lib/blocks";
 import { embedFor } from "@/lib/embeds";
@@ -166,7 +167,7 @@ export async function addBlock(kind: BlockKind, extra?: Record<string, string>):
     page_id: page.id, kind, size: DEFAULT_SIZE[kind],
     position: await nextPosition(supabase, page.id), data: { ...(DEFAULT_DATA[kind] ?? {}), ...(kind === "countdown" ? { at: weekFromNow() } : {}), ...(extra ?? {}) },
   }).select(BLOCK_SELECT).single();
-  if (error || !data) return fail(error?.message ?? "Couldn't add that block.");
+  if (error || !data) return fail("Couldn't add that card. Please try again.");
   touch();
   return { ok: true, block: shape(data) };
 }
@@ -179,10 +180,12 @@ export interface BlockPatch {
   data?: Record<string, string>;
 }
 
+const DIAL: Record<string, string> = { GH: "233", NG: "234", KE: "254", ZA: "27", UG: "256", TZ: "255", RW: "250", CM: "237", CI: "225", SN: "221", ET: "251", EG: "20", GB: "44", US: "1", CA: "1" };
+
 export async function updateBlock(id: string, patch: BlockPatch): Promise<Result> {
   const { supabase } = await requirePage();
   const { data: block } = await supabase.from("blocks").select("id,kind,link_id,data").eq("id", id).maybeSingle();
-  if (!block) return fail("That block is gone. Refresh the page.");
+  if (!block) return fail("That card is gone. Refresh the page.");
 
   const data: Record<string, string> = { ...(block.data as Record<string, string>), ...(patch.data ?? {}) };
   if (patch.data && typeof patch.data.url === "string" && block.kind !== "link") {
@@ -211,6 +214,17 @@ export async function updateBlock(id: string, patch: BlockPatch): Promise<Result
   pick("btnlook", (v) => ["outline", "soft"].includes(v));
   for (const k of ["show_icon", "show_line", "show_button"]) pick(k, (v) => v === "0");
   if (typeof data.button === "string") data.button = data.button.slice(0, 40);
+  // the same limits the editor boxes have, kept on the server too
+  for (const [k, n] of [["address", 300], ["message", 300], ["text", 300], ["phone", 30], ["label", 80], ["title", 80]] as const) {
+    if (typeof data[k] === "string") data[k] = data[k].slice(0, n);
+  }
+  // a WhatsApp number written the local way (0801…) needs the owner's country code: take it from their account once
+  if (block.kind === "whatsapp" && patch.data?.phone !== undefined && !data.cc && hasAdmin()) {
+    const { user } = await requirePage();
+    const acc = await createAdmin().from("accounts").select("country").eq("user_id", user.id).maybeSingle();
+    const dial = DIAL[(acc.data as { country?: string | null } | null)?.country ?? ""];
+    if (dial) data.cc = dial;
+  }
   if (typeof data.subtitle === "string") data.subtitle = data.subtitle.slice(0, 80);
 
   if (block.kind === "link" && block.link_id) {

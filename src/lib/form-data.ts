@@ -64,12 +64,17 @@ export async function formsWithUnread(supabase: SupabaseClient): Promise<{ id: s
  * Fills in `form` on each Form card (looked up from the card's data.form_id) so a page can show and open it.
  * Quiet when Forms is not switched on yet: the cards just have no form, and a public page leaves them out.
  */
-export async function withForms<B extends { kind: string; data: Record<string, string>; form?: { slug: string; title: string } | null }>(supabase: SupabaseClient, blocks: B[]): Promise<B[]> {
+export async function withForms<B extends { kind: string; data: Record<string, string>; form?: { slug: string; title: string; open?: boolean } | null }>(supabase: SupabaseClient, blocks: B[]): Promise<B[]> {
   const ids = [...new Set(blocks.filter((b) => b.kind === "form" && b.data.form_id).map((b) => b.data.form_id))];
   if (!ids.length) return blocks;
-  const { data, error } = await supabase.from("forms").select("id,slug,title").in("id", ids);
+  const { data, error } = await supabase.from("forms").select("id,slug,title,status,close_on").in("id", ids);
   if (error) return blocks.map((b) => (b.kind === "form" ? { ...b, form: null } : b));
-  const by = new Map((data ?? []).map((f) => [f.id as string, { slug: f.slug as string, title: f.title as string }]));
+  const today = new Date().toISOString().slice(0, 10);
+  const by = new Map((data ?? []).map((f) => {
+    const closeOn = (f as { close_on?: string | null }).close_on;
+    const open = f.status === "open" && !(closeOn && closeOn < today);
+    return [f.id as string, { slug: f.slug as string, title: f.title as string, open }];
+  }));
   return blocks.map((b) => (b.kind === "form" ? { ...b, form: by.get(b.data.form_id) ?? null } : b));
 }
 

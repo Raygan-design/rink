@@ -92,7 +92,8 @@ export function useUndoKeys(undo: () => void, redo: () => void, enabled = true) 
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
       const t = e.target as HTMLElement | null;
-      if (t?.closest("[data-native-undo], [role=dialog]")) return;
+      // typing in a box: the browser undoes the typing, not the page
+      if (t?.closest("[data-native-undo], [role=dialog], input, textarea, select, [contenteditable]")) return;
       const k = e.key.toLowerCase();
       if (k === "z" && !e.shiftKey) { e.preventDefault(); fns.current.undo(); }
       else if ((k === "z" && e.shiftKey) || (k === "y" && e.ctrlKey && !e.metaKey)) { e.preventDefault(); fns.current.redo(); }

@@ -64,12 +64,14 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
   // the photo being cropped; "Choose another" swaps it here
   const [file, setFile] = useState(job.file);
   const [url, setUrl] = useState("");
+  const [bad, setBad] = useState(false);
 
   useEffect(() => {
     const u = URL.createObjectURL(file);
-    setUrl(u); setImg(null); setOff({ x: 0, y: 0 }); setZoom(1);
+    setUrl(u); setImg(null); setBad(false); setOff({ x: 0, y: 0 }); setZoom(1);
     const i = new Image();
     i.onload = () => setImg(i);
+    i.onerror = () => setBad(true);
     i.src = u;
     return () => URL.revokeObjectURL(u);
   }, [file]);
@@ -165,6 +167,7 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
           <input type="range" min={1} max={4} step={0.01} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} aria-label="Zoom" className="h-1.5 flex-1 accent-ink" />
           <Plus size={16} />
         </label>
+        {bad && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">We can't open that photo. Please choose a different one (a JPG or PNG works best).</p>}
         {/* phone: one big "Use photo", "Choose another" under it; computer: a row */}
         <div className="flex flex-col-reverse items-stretch gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5">
           <button type="button" onClick={() => pick.current?.click()} className="min-h-11 rounded-xl px-4 text-sm font-semibold text-muted hover:text-ink sm:min-h-0 sm:border sm:border-line sm:py-2.5 sm:text-ink sm:hover:bg-app">Choose another</button>

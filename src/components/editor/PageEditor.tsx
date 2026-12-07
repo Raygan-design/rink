@@ -139,6 +139,7 @@ export function PageEditor({
   const pending = useRef(new Map<string, BlockPatch>());
 
   /** Runs a server call and keeps the "Saving… / Saved" indicator honest. */
+  const failed = useRef(false);
   const track = useCallback<Track>(async (p) => {
     inflight.current++;
     setStatus("saving");
@@ -146,12 +147,12 @@ export function PageEditor({
     try {
       res = await p;
     } catch {
-      res = { ok: false, error: "Couldn't reach the server. Check your connection." } as never;
+      res = { ok: false, error: "Check your internet, then try again." } as never;
     }
     inflight.current--;
     const r = res as unknown as { ok: boolean; error?: string };
-    if (!r.ok) { setStatus("error"); setError(r.error ?? "Something went wrong."); }
-    else if (inflight.current === 0) { setStatus("saved"); setError(""); }
+    if (!r.ok) { failed.current = true; setStatus("error"); setError(r.error ?? "Something went wrong."); }
+    else if (inflight.current === 0) { failed.current = false; setStatus("saved"); setError(""); }
     return res;
   }, []);
 
@@ -169,7 +170,7 @@ export function PageEditor({
   // Never lose an edit: leaving the editor saves whatever is still waiting.
   useEffect(() => {
     const map = timers.current;
-    const warn = (e: BeforeUnloadEvent) => { if (map.size || inflight.current) e.preventDefault(); };
+    const warn = (e: BeforeUnloadEvent) => { if (map.size || inflight.current || failed.current) e.preventDefault(); };
     window.addEventListener("beforeunload", warn);
     return () => {
       window.removeEventListener("beforeunload", warn);
@@ -880,7 +881,7 @@ function ModeTabs({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => void }) {
 function SaveStatus({ status, error }: { status: Status; error: string }) {
   if (status === "saving") return <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted"><Loader2 size={14} className="animate-spin" /> Saving…</span>;
   if (status === "saved") return <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ok-ink"><Check size={14} /> Saved</span>;
-  if (status === "error") return <span role="alert" className="max-w-xs truncate text-xs font-medium text-danger">Couldn’t save: {error}</span>;
+  if (status === "error") return <span role="alert" className="max-w-[12rem] text-xs font-medium leading-tight text-danger sm:max-w-xs">Not saved. {error}</span>;
   return null;
 }
 
