@@ -67,10 +67,10 @@ export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], er
     return shell(<p role="status" className="rounded-2xl bg-[#FFF4D6] p-5 text-sm font-medium text-[#7A5A00]">{notice}</p>);
   }
 
-  if (rows.length === 0 && !hasAny) {
-    // Figma F1: no Invoices/Clients switch yet, and the card sits in the middle of the screen
+  if (rows.length === 0 && !hasAny && view !== "analytics") {
+    // the first-time card sits in the middle of the screen; the Invoices / Clients / Analytics tabs are there from the start
     return (
-      <DashPage demo={demo} title="Invoices" actions={<NewInvoiceButton demo={demo} />}>
+      <DashPage demo={demo} title="Invoices" centre={<SectionTabs items={INVOICE_TABS("invoices", base)} />} actions={<NewInvoiceButton demo={demo} />}>
         {error && <PageAlert message={error} className="mb-5" />}
         <div className="grid min-h-[calc(100dvh-56px-68px)] place-items-center md:-mb-12 md:-mt-7 md:min-h-[calc(100dvh-64px)]">
           <section className={cx(card, "flex w-full max-w-[680px] flex-col items-center gap-[18px] px-6 py-10 text-center md:px-12 md:py-11")}>

@@ -72,7 +72,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   } : undefined;
   return (
     <>
-    {welcome && <WelcomeModal url={url} steps={steps} />}
+    {welcome && <WelcomeModal url={url} steps={steps} savedPlan={typeof (user.user_metadata as { plan_interest?: unknown })?.plan_interest === "string" ? ((user.user_metadata as { plan_interest: string }).plan_interest) : undefined} />}
     <HomeScreen d={{
       ...d, tiles: [...d.tiles, ...m.tiles], money: m.money, url, name, first: firstTime, title: welcome ? `Welcome, ${first}` : noActivity ? `Welcome to Rink, ${first}` : `${hello}, ${first}`,
       page: { id: page.id, username: page.username, display_name: page.display_name, bio: page.bio, avatar_url: page.avatar_url, layout: page.layout, theme: page.theme, socials: page.socials ?? [] },

@@ -79,6 +79,7 @@ export async function changePassword(_: SettingsState, formData: FormData): Prom
     if (/same|different from the old/i.test(error.message)) return { error: "That's your current password. Pick a new one." };
     return { error: error.message };
   }
+  await supabase.auth.signOut({ scope: "others" }).catch(() => {});
   sendSecurityAlert(user.email, "password_changed");
   revalidatePath("/dashboard/settings");
   return { message: "Password changed." };

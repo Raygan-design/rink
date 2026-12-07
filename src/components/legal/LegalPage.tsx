@@ -5,7 +5,7 @@ import { LinkButton } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
 
 export const SUPPORT_EMAIL = `support@${BRAND.host}`;
-export const LEGAL_UPDATED = "17 November 2026";
+export const LEGAL_UPDATED = "7 December 2026";
 
 export interface LegalSection { title: string; body: ReactNode }
 
@@ -28,7 +28,7 @@ export function LegalPage({ title, intro, sections, dated = true }: { title: str
         <div className="mt-8 space-y-7 md:mt-10 md:space-y-8">
           {sections.map((s) => (
             <section key={s.title}>
-              <h2 className="font-display text-2xl font-bold">{s.title}</h2>
+              <h2 id={s.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")} className="font-display text-2xl font-bold">{s.title}</h2>
               <div className="mt-2 space-y-3 text-base leading-relaxed text-[#3c3b36]">{s.body}</div>
             </section>
           ))}
@@ -41,12 +41,12 @@ export function LegalPage({ title, intro, sections, dated = true }: { title: str
 
       <footer className="mx-auto flex max-w-[1440px] flex-col gap-4 px-5 py-8 md:flex-row md:items-center md:px-20 md:py-12">
         <p className="text-[13px] text-muted">© {new Date().getFullYear()} Rink · {BRAND.host}</p>
-        <nav className="-my-3 flex flex-wrap gap-x-5 text-sm font-medium text-muted md:my-0 md:ml-auto md:gap-6">
-          <Link href="/#pricing" className="py-3 hover:text-ink md:py-0">Pricing</Link>
-          <Link href="/terms" className="py-3 hover:text-ink md:py-0">Terms</Link>
-          <Link href="/privacy" className="py-3 hover:text-ink md:py-0">Privacy</Link>
-          <Link href="/report" className="py-3 hover:text-ink md:py-0">Report a link</Link>
-          <a href={`mailto:${SUPPORT_EMAIL}`} className="py-3 hover:text-ink md:py-0">Support</a>
+        <nav className="-my-3 flex flex-wrap gap-x-5 text-sm font-medium text-muted md:ml-auto md:gap-6">
+          <Link href="/#pricing" className="py-3 hover:text-ink">Pricing</Link>
+          <Link href="/terms" className="py-3 hover:text-ink">Terms</Link>
+          <Link href="/privacy" className="py-3 hover:text-ink">Privacy</Link>
+          <Link href="/report" className="py-3 hover:text-ink">Report a link</Link>
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="py-3 hover:text-ink">Support</a>
         </nav>
       </footer>
     </main>

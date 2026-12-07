@@ -28,7 +28,7 @@ export function ClaimForm({ dark, className }: { dark?: boolean; className?: str
   const [name, setName] = useState("");
   const [state, setState] = useState<State>({ k: "idle" });
   // accents are turned into plain letters (Ọlá → ola), spaces into nothing, other characters dropped
-  const clean = (v: string) => v.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9._-]/g, "").slice(0, 30);
+  const clean = (v: string) => v.trim().replace(/^(https?:\/\/)?(www\.)?rinkbio\.com\//i, "").split(/[?#\/]/)[0].toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9._-]/g, "").slice(0, 30);
 
   // check as they type, after a short pause
   useEffect(() => {
@@ -73,16 +73,16 @@ export function ClaimForm({ dark, className }: { dark?: boolean; className?: str
 
   return (
     <div className={cx("w-full max-w-[560px]", className)}>
-      <form
+      <form action="/signup" method="get"
         onSubmit={(e) => { e.preventDefault(); go(); }}
         className={cx("flex flex-col gap-2 rounded-2xl border-2 bg-surface p-2 shadow-[0_10px_28px_rgba(0,0,0,0.06)] sm:h-16 sm:flex-row sm:items-center sm:pl-5", ring)}
       >
-        <label className="flex min-w-0 flex-1 flex-wrap items-center gap-x-0.5 px-2.5 py-2.5 text-base max-[389px]:px-1.5 sm:px-0 sm:text-lg">
+        <label className="flex min-w-0 flex-1 flex-wrap rounded-xl focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-2 items-center gap-x-0.5 px-2.5 py-2.5 text-base max-[389px]:px-1.5 sm:px-0 sm:text-lg">
           <span className="shrink-0 font-medium text-muted">{BRAND.host}/</span>
           {/* on a very narrow screen the box drops under "rinkbio.com/" so it keeps at least 200px to type in */}
           <span className="flex min-w-[200px] flex-1 items-center gap-1 sm:min-w-0">
           <input
-            value={name}
+            name="claim" value={name}
             onChange={(e) => { setName(clean(e.target.value)); setNudge(false); }}
             placeholder="yourname"
             aria-label="Your name for your link"
@@ -100,11 +100,11 @@ export function ClaimForm({ dark, className }: { dark?: boolean; className?: str
       </form>
 
       {state.k === "ok" && (
-        <p className={cx("mt-2 text-sm font-semibold", dark ? "text-white" : "text-ok-ink")}>{BRAND.host}/{name} is free. Grab it.</p>
+        <p role="status" className={cx("mt-2 text-sm font-semibold", dark ? "text-white" : "text-ok-ink")}>{BRAND.host}/{name} is free. Grab it.</p>
       )}
       {state.k === "bad" && (
         <div className="mt-2">
-          <p className={cx("text-sm font-medium", dark ? "text-white" : "text-danger", nudge && "font-bold")}>{state.reason ?? "That name isn't available."}{nudge && " Pick another to continue."}</p>
+          <p role="status" className={cx("text-sm font-medium", dark ? "text-white" : "text-danger", nudge && "font-bold")}>{state.reason ?? "That name isn't available."}{nudge && !/too many/i.test(state.reason ?? "") && " Pick another to continue."}</p>
           {state.ideas.length > 0 && (
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
               <span className={cx("text-sm", dark ? "text-white/80" : "text-muted")}>Try:</span>

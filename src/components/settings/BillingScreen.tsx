@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
-import { addMethod, cancelPlan, makeBackup, makeDefault, payAgain, removeMethod, renameMethod, resumePlan, startPlan, switchPeriod, testState, type BillingResult } from "@/app/dashboard/settings/billing-actions";
+import { addMethod, cancelPlan, makeBackup, makeDefault, payAgain, removeMethod, renameMethod, resumePlan, savePlanInterest, startPlan, switchPeriod, testState, type BillingResult } from "@/app/dashboard/settings/billing-actions";
 import { Dialog } from "@/components/Dialog";
 import { SHORT } from "@/components/settings/SettingsParts";
 import {
@@ -24,7 +24,7 @@ import { cx } from "@/lib/utils";
  * Plan and billing (Figma D6b "Plan and billing" + the "D6b · Plan ·" and "D6b · Methods ·" frames).
  * A short summary page. The list of plans, paying, adding a way to pay, managing billing and cancelling are
  * windows (a sheet from the bottom on a phone). While no payment provider is connected a payment is pretend and
- * only works outside the live site (`testMode`); on the live site the buy buttons say "Coming soon".
+ * only works outside the live site (`testMode`); on the live site choosing a plan saves the pick (nothing is charged).
  */
 export interface BillingProps { country: string | null; sub: Sub | null; methods: Method[]; receipts: Receipt[]; testMode: boolean; email: string }
 
@@ -96,6 +96,8 @@ export function BillingScreen({ b, demo }: { b: BillingProps; demo?: boolean }) 
   const tt = useRef<number>(0);
   const say = (t: string) => { setToast(t); window.clearTimeout(tt.current); tt.current = window.setTimeout(() => setToast(null), 4200); };
   useEffect(() => () => window.clearTimeout(tt.current), []);
+  // "Choose your plan" links from the welcome screen and the landing page open the plans window straight away
+  useEffect(() => { if (!demo && /[?&]plans=1\b/.test(window.location.search)) { setW({ t: "plans" }); router.replace("/dashboard/settings?tab=billing", { scroll: false }); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const open = (x: Win | null) => { setErr(null); setMenu(null); setW(x); };
   /** run a server action; a demo changes nothing */
   const act = (fn: () => Promise<BillingResult>, after?: (r: BillingResult) => void) => start(async () => {
@@ -235,7 +237,7 @@ export function BillingScreen({ b, demo }: { b: BillingProps; demo?: boolean }) 
       {planCard}{methodsCard}{receiptsCard}{tools}
       {toast && <div role="status" className="fixed left-1/2 top-5 z-[70] flex -translate-x-1/2 items-center gap-3 rounded-xl bg-ink px-4 py-3 text-[13px] font-medium text-white shadow-lg"><span className="font-bold text-[#17B26A]">✓</span>{toast}</div>}
 
-      {w?.t === "plans" && <PlansWindow {...{ cur, country, sub, testMode, pending }} onClose={close} onPick={(plan, period) => (methods.length ? open({ t: "pay", plan, period }) : open({ t: "add", then: { plan, period } }))} onFree={() => open({ t: "cancel" })} />}
+      {w?.t === "plans" && <PlansWindow {...{ cur, country, sub, testMode, pending }} onClose={close} onPick={(plan, period) => (methods.length ? open({ t: "pay", plan, period }) : open({ t: "add", then: { plan, period } }))} onSave={(plan, period) => act(() => savePlanInterest(plan, period), () => open(null))} onFree={() => open({ t: "cancel" })} />}
 
       {w?.t === "pay" && (() => {
         const p = w; const amt = chargeFor(p.plan, cur, p.period); const sel = p.method ?? (usable.find((m) => m.id === defaultId) ?? usable[0])?.id;
@@ -322,11 +324,11 @@ export function BillingScreen({ b, demo }: { b: BillingProps; demo?: boolean }) 
 
 /* ───────────── pieces of windows ───────────── */
 
-function PlansWindow({ cur, country, sub, testMode, pending, onClose, onPick, onFree }: {
-  cur: BillingCurrency; country: string | null; sub: Sub | null; testMode: boolean; pending: boolean; onClose: () => void; onPick: (p: PaidPlan, period: Period) => void; onFree: () => void;
+function PlansWindow({ cur, country, sub, testMode, pending, onClose, onPick, onSave, onFree }: {
+  cur: BillingCurrency; country: string | null; sub: Sub | null; testMode: boolean; pending: boolean; onClose: () => void; onPick: (p: PaidPlan, period: Period) => void; onSave: (p: PaidPlan, period: Period) => void; onFree: () => void;
 }) {
   const [view, setView] = useState<BillingCurrency>(cur);
-  const [period, setPeriod] = useState<Period>("yearly");
+  const [period, setPeriod] = useState<Period>("monthly");
   return (
     <Dialog open onClose={onClose} width={880} title="Choose a plan" sub="Pick the plan that fits. You can change or cancel any time.">
       <div className="flex flex-wrap items-center gap-2.5">
@@ -347,7 +349,7 @@ function PlansWindow({ cur, country, sub, testMode, pending, onClose, onPick, on
               <ul className="flex flex-1 flex-col gap-1.5">{SHORT[p.key].map((f) => <li key={f} className="flex gap-2 text-[13px]"><span className="font-bold text-ok">✓</span>{f}</li>)}</ul>
               {p.key === "free"
                 ? <button type="button" disabled={!sub} onClick={onFree} className={cx(light, "min-h-11 text-sm")}>{sub ? "Switch to Free" : "Current plan"}</button>
-                : <button type="button" disabled={current || !testMode || pending} onClick={() => onPick(p.key as PaidPlan, period)} className={cx(p.hot && !current ? orange : light, "min-h-11 text-sm")}>{current ? "Current plan" : !testMode ? "Coming soon" : sub ? `Switch to ${p.name}` : `Choose ${p.name}`}</button>}
+                : <button type="button" disabled={current || pending} onClick={() => (testMode ? onPick(p.key as PaidPlan, period) : onSave(p.key as PaidPlan, period))} className={cx(p.hot && !current ? orange : light, "min-h-11 text-sm")}>{current ? "Current plan" : !testMode ? `Choose ${p.name}` : sub ? `Switch to ${p.name}` : `Choose ${p.name}`}</button>}
             </div>
           );
         })}

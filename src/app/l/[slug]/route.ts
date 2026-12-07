@@ -14,17 +14,26 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   const { slug } = await params;
   // the made-up short links in the examples (rinkbio.com/l/zuribloom-video)
   if (slug.toLowerCase().startsWith("zuribloom-")) return NextResponse.redirect(new URL("/zuribloom", req.url));
-  const go = (state: string) => NextResponse.redirect(new URL(`/link/${state}`, req.url));
-  if (!hasAdmin()) return go("not-found");
+  // a link that cannot open shows its explanation at the SAME address with a real status (404 / 410 / 403),
+  // not a redirect to a page that says 200: search engines and link checkers then know it is gone
+  const STATUS: Record<string, number> = { "not-found": 404, paused: 404, expired: 410, reported: 403, blocked: 403 };
+  const go = async (state: string) => {
+    try {
+      const page = await fetch(new URL(`/link/${state}`, req.url), { cache: "no-store" });
+      if (page.ok) return new NextResponse(await page.text(), { status: STATUS[state] ?? 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" } });
+    } catch { /* fall back to the old way below */ }
+    return NextResponse.redirect(new URL(`/link/${state}`, req.url));
+  };
+  if (!hasAdmin()) return await go("not-found");
 
   const { data } = await createAdmin().from("links").select("*").eq("slug", slug.toLowerCase()).maybeSingle();
   const link = data as LinkRow | null;
-  if (!link) return go("not-found");
-  if (link.locked) return go(link.disabled_reason === "reported" ? "reported" : "paused");
-  if (!link.active) return go("paused");
-  if (link.expires_at && new Date(link.expires_at).getTime() < Date.now()) return go("expired");
+  if (!link) return await go("not-found");
+  if (link.locked) return await go(link.disabled_reason === "reported" ? "reported" : "paused");
+  if (!link.active) return await go("paused");
+  if (link.expires_at && new Date(link.expires_at).getTime() < Date.now()) return await go("expired");
 
-  if (await isBlockedDomain(link.destination)) return go("blocked");
+  if (await isBlockedDomain(link.destination)) return await go("blocked");
 
   const tag = req.nextUrl.searchParams.get("t");
   const via = req.nextUrl.searchParams.get("s");

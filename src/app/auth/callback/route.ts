@@ -18,7 +18,8 @@ export async function GET(request: NextRequest) {
 
   // the person cancelled on Google's page (or Google said no): say that, not "this link expired"
   if (!code && searchParams.get("error") && !searchParams.get("token_hash")) {
-    return NextResponse.redirect(`${origin}/login?error=${searchParams.get("error") === "access_denied" ? "cancelled" : "google"}`);
+    const keep = raw !== "/dashboard" ? `&next=${encodeURIComponent(next)}` : "";
+    return NextResponse.redirect(`${origin}/login?error=${searchParams.get("error") === "access_denied" ? "cancelled" : "google"}${keep}`);
   }
 
   if (code) {

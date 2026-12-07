@@ -16,28 +16,37 @@ import { copyOrThrow } from "@/lib/copy";
 // 48px tall, and 16px text on a phone so iPhones don't zoom in when you tap a box
 const input = "h-12 w-full rounded-xl border border-line bg-surface px-3.5 text-base placeholder:text-muted/70 focus:border-ink sm:text-sm";
 
-function Notice({ state }: { state: FormState }) {
+
+const OFFLINE = "You seem to be offline. Check your connection and try again.";
+/** With no connection the form says so plainly instead of failing. The form still posts on its own before the page has loaded its JavaScript. */
+function useOffline() {
+  const [off, setOff] = useState(false);
+  return { off, onSubmit: (e: React.FormEvent) => { if (typeof navigator !== "undefined" && navigator.onLine === false) { e.preventDefault(); setOff(true); } else setOff(false); } };
+}
+
+function Notice({ state, offline }: { state: FormState; offline?: boolean }) {
+  if (offline) return <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{OFFLINE}</p>;
   if (state.error) return <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{state.error}</p>;
-  if (state.message) return <p className="rounded-xl bg-ok-soft px-3.5 py-2.5 text-sm font-medium text-ok-ink">{state.message}</p>;
+  if (state.message) return <p role="status" className="rounded-xl bg-ok-soft px-3.5 py-2.5 text-sm font-medium text-ok-ink">{state.message}</p>;
   return null;
 }
 
 // The boxes keep what was typed in their own state: React clears a form after its action runs,
 // and someone who gets "that password isn't right" shouldn't have to type their email again.
-function EmailField({ defaultValue, onValue, suggest }: { defaultValue?: string; onValue?: (v: string) => void; suggest?: boolean }) {
+function EmailField({ defaultValue, onValue, suggest, autoComplete = "email" }: { defaultValue?: string; onValue?: (v: string) => void; suggest?: boolean; autoComplete?: string }) {
   const [value, setValue] = useState(defaultValue ?? "");
   const [dismissed, setDismissed] = useState("");
   const fix = suggest ? suggestEmail(value) : null;
   return (
-    <label className="block">
-      <span className="mb-1.5 block text-[13px] font-semibold">Email</span>
+    <div className="block">
+      <label htmlFor="email-field" className="mb-1.5 block text-[13px] font-semibold">Email</label>
       <span className="relative block">
-        <input name="email" type="email" required autoComplete="email" placeholder="you@email.com" value={value} onChange={(e) => { setValue(e.target.value); onValue?.(e.target.value); }} className={input} />
+        <input id="email-field" name="email" type="email" required autoComplete={autoComplete} autoCapitalize="none" spellCheck={false} placeholder="you@email.com" value={value} onChange={(e) => { setValue(e.target.value); onValue?.(e.target.value); }} className={input} />
       </span>
       {fix && dismissed !== value && (
         <span role="status" className="mt-1.5 block text-xs text-muted">Did you mean <button type="button" onClick={() => { setValue(fix); onValue?.(fix); }} className="font-semibold text-ink underline">{fix}</button>? <button type="button" onClick={() => setDismissed(value)} className="underline">No, it is right</button></span>
       )}
-    </label>
+    </div>
   );
 }
 
@@ -48,22 +57,22 @@ function PasswordField({ label = "Password", name = "password", autoComplete = "
   const isNew = autoComplete === "new-password";
   const weak = isNew && value.length >= 8 && name === "password" ? weakPassword(value, email) : null;
   return (
-    <label className="block">
-      <span className="mb-1.5 flex items-center text-[13px] font-semibold">{label}<span className="ml-auto">{extra}</span></span>
+    <div className="block">
+      <div className="mb-1.5 flex items-center text-[13px] font-semibold"><label htmlFor={`${name}-field`}>{label}</label><span className="ml-auto">{extra}</span></div>
       <span className="relative block">
         <input
-          name={name} type={show ? "text" : "password"} required minLength={isNew ? 8 : undefined} autoComplete={autoComplete} value={value} onChange={(e) => { setValue(e.target.value); e.currentTarget.setCustomValidity(""); }}
+          id={`${name}-field`} name={name} type={show ? "text" : "password"} required minLength={isNew ? 8 : undefined} maxLength={isNew ? 72 : undefined} autoComplete={autoComplete} value={value} onChange={(e) => { setValue(e.target.value); e.currentTarget.setCustomValidity(""); }}
           onInvalid={(e) => e.currentTarget.setCustomValidity(e.currentTarget.value ? "Use at least 8 characters." : "Type your password.")}
           aria-describedby={weak ? `${name}-weak` : undefined}
           placeholder={isNew ? "At least 8 characters" : "Your password"} className={`${input} pr-12`}
         />
-        <button type="button" aria-label={show ? "Hide password" : "Show password"} aria-pressed={show} onClick={() => setShow(!show)}
+        <button type="button" aria-label={show ? "Hide password" : "Show password"} onClick={() => setShow(!show)}
           className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-xl text-muted hover:text-ink">
           {show ? <EyeOff size={18} /> : <Eye size={18} />}
         </button>
       </span>
       {weak && <span id={`${name}-weak`} role="status" className="mt-1.5 block text-xs font-medium text-danger">{weak}</span>}
-    </label>
+    </div>
   );
 }
 
@@ -123,12 +132,13 @@ function ResendConfirmation({ email }: { email: string }) {
 
 export function LoginForm({ next }: { next?: string }) {
   const [state, action, pending] = useActionState(login, {});
+  const o = useOffline();
   return (
     <div className="space-y-4">
-      <form action={action} className="space-y-4">
+      <form action={action} onSubmit={o.onSubmit} className="space-y-4">
         <input type="hidden" name="next" value={next ?? "/dashboard"} />
-        <Notice state={state} />
-        <EmailField />
+        <Notice state={state} offline={o.off} />
+        <EmailField autoComplete="username" />
         <PasswordField extra={<Link href="/forgot-password" className="-my-3 hidden py-3 pl-3 text-xs font-semibold text-accent sm:inline-block">Forgot password?</Link>} />
         {/* on a phone it gets its own row under the box (Figma E · Phone · Log in) */}
         <div className="-my-2 flex justify-end sm:hidden">
@@ -225,18 +235,20 @@ export function CheckEmail({ email, onBack }: { email: string; onBack: () => voi
       <div className="h-px bg-line" />
       <button type="button" onClick={onBack} className="-my-3.5 flex w-fit items-center gap-1.5 py-3.5 text-sm font-semibold leading-[17px]"><ArrowLeft size={15} /> Wrong email? Go back</button>
       <p className="text-xs leading-[15px] text-muted">Tip: check your spam or promotions folder too.</p>
+      <p className="text-sm text-muted">Already have an account, or already confirmed? <Link href="/login" className="font-semibold text-accent">Log in</Link> or <Link href="/forgot-password" className="font-semibold text-accent">reset your password</Link>.</p>
     </div>
   );
 }
 
 /** Everything on the sign up screen, so it can swap to “Check your email” once the form is sent. */
-export function SignupPanel({ claim, host, children }: { claim?: string; host: string; children?: React.ReactNode }) {
+export function SignupPanel({ claim, host, plan, children }: { claim?: string; host: string; plan?: string; children?: React.ReactNode }) {
   const [round, setRound] = useState(0);
-  return <SignupInner key={round} claim={claim} host={host} onReset={() => setRound((r) => r + 1)}>{children}</SignupInner>;
+  return <SignupInner key={round} claim={claim} host={host} plan={plan} onReset={() => setRound((r) => r + 1)}>{children}</SignupInner>;
 }
 
-function SignupInner({ claim, host, onReset, children }: { claim?: string; host: string; onReset: () => void; children?: React.ReactNode }) {
+function SignupInner({ claim, host, plan, onReset, children }: { claim?: string; host: string; plan?: string; onReset: () => void; children?: React.ReactNode }) {
   const [state, action, pending] = useActionState(signup, {});
+  const o = useOffline();
   const [typedEmail, setTypedEmail] = useState("");
   if (state.sent) return <CheckEmail email={state.sent} onBack={onReset} />;
   return (
@@ -254,16 +266,14 @@ function SignupInner({ claim, host, onReset, children }: { claim?: string; host:
         {children}
         <GoogleButton claim={claim} />
         <Divider>or with email</Divider>
-        <form action={action} className="space-y-4">
+        <form action={action} onSubmit={o.onSubmit} className="space-y-4">
           {claim && <input type="hidden" name="claim" value={claim} />}
-          <Notice state={state} />
-          {state.error?.startsWith("There is already an account") && (
-            <Link href={`/login${claim ? `?claim=${claim}` : ""}`} className="block text-center text-sm font-semibold text-accent">Log in instead</Link>
-          )}
+          {plan && <input type="hidden" name="plan" value={plan} />}
+          <Notice state={state} offline={o.off} />
           <EmailField suggest onValue={setTypedEmail} />
           <PasswordField autoComplete="new-password" email={typedEmail} />
           <Button kind="accent" className="w-full" disabled={pending}>{pending ? "Creating…" : "Create my page"}</Button>
-          <p className="text-center text-xs text-muted">By continuing you agree to our <Link href="/terms" className="-my-3.5 inline-block py-3.5 underline underline-offset-2">Terms</Link> and <Link href="/privacy" className="-my-3.5 inline-block py-3.5 underline underline-offset-2">Privacy Policy</Link>.</p>
+          <p className="text-center text-xs text-muted">By continuing you agree to our <Link href="/terms" target="_blank" rel="noopener" className="-my-3.5 inline-block py-3.5 underline underline-offset-2">Terms</Link> and <Link href="/privacy" target="_blank" rel="noopener" className="-my-3.5 inline-block py-3.5 underline underline-offset-2">Privacy Policy</Link>.</p>
         </form>
       </div>
     </>
@@ -277,11 +287,11 @@ export function ForgotForm() {
 
 function ForgotByEmail() {
   const [state, action, pending] = useActionState(requestReset, {});
+  const o = useOffline();
   return (
-    <form action={action} className="space-y-4">
-      <Notice state={state} />
-      {state.none && <p className="-mt-2 text-center text-sm"><a href="/signup" className="font-semibold text-accent hover:underline">Make a new account instead</a></p>}
-      <EmailField key={state.email ?? ""} defaultValue={state.email} />
+    <form action={action} onSubmit={o.onSubmit} className="space-y-4">
+      <Notice state={state} offline={o.off} />
+      <EmailField key={state.email ?? ""} defaultValue={state.email} suggest />
       <Button kind="accent" className="w-full" disabled={pending}>{pending ? "Sending…" : "Send reset link"}</Button>
       <p className="text-center text-xs text-muted">Can&apos;t find it? Check your spam folder.</p>
     </form>
@@ -323,9 +333,10 @@ function ForgotByPhone() {
 
 export function ResetForm() {
   const [state, action, pending] = useActionState(updatePassword, {});
+  const o = useOffline();
   return (
-    <form action={action} className="space-y-4">
-      <Notice state={state} />
+    <form action={action} onSubmit={o.onSubmit} className="space-y-4">
+      <Notice state={state} offline={o.off} />
       <PasswordField label="New password" autoComplete="new-password" />
       <PasswordField label="Confirm password" name="confirm" autoComplete="new-password" />
       <Button kind="accent" className="w-full" disabled={pending}>{pending ? "Saving…" : "Update password"}</Button>

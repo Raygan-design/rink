@@ -42,7 +42,7 @@ export function CookieNotice() {
 
   if (!shown) return null;
   return (
-    <div ref={box} role="dialog" aria-label="Cookies" className="fixed inset-x-2 bottom-2 z-[60] mx-auto flex max-w-[880px] flex-col gap-2 rounded-2xl border border-line bg-surface p-2.5 shadow-[0_8px_24px_-4px_rgba(24,29,39,0.12)] sm:inset-x-3 sm:bottom-6 sm:flex-row sm:items-center sm:gap-6 sm:px-5 sm:py-[18px] print:hidden">
+    <div ref={box} role="dialog" aria-label="Cookies" className="fixed inset-x-2 bottom-2 z-[45] mx-auto flex max-w-[880px] flex-col gap-2 rounded-2xl border border-line bg-surface p-2.5 shadow-[0_8px_24px_-4px_rgba(24,29,39,0.12)] sm:inset-x-3 sm:bottom-6 sm:flex-row sm:items-center sm:gap-6 sm:px-5 sm:py-[18px] print:hidden">
       <div className="min-w-0 flex-1">
         {/* phones: one short line; the full words are on the Privacy page */}
         <p className="px-1 text-xs leading-4 text-muted sm:hidden">

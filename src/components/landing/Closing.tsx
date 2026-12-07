@@ -14,22 +14,23 @@ import { cx } from "@/lib/utils";
 type Feat = [string, boolean?];
 const PLANS: { name: string; yearly: number; monthly: number; lead?: string; hot?: boolean; features: Feat[]; cta: string }[] = [
   { name: "Free", yearly: 0, monthly: 0, cta: "Start free", features: [["Unlimited links and tiles"], ["Themes, fonts and card pictures"], ["YouTube and Spotify players"], ["Short links and QR code"], ["1 Smart page rule"], ["7-day analytics"], ["Invoices"], ["“Made with Rink” footer"]] },
-  { name: "Starter", yearly: 35, monthly: 45, lead: "Everything in Free, plus:", cta: "Coming soon", features: [["3 Smart page rules"], ["30-day analytics + CSV download"], ["Schedule tiles", true]] },
-  { name: "Pro", yearly: 70, monthly: 85, lead: "Everything in Starter, plus:", hot: true, cta: "Coming soon", features: [["Remove the footer", true], ["Your own domain", true], ["Unlimited Smart page rules"], ["All-time analytics"], ["Email sign-up block", true]] },
+  { name: "Starter", yearly: 35, monthly: 45, lead: "Everything in Free, plus:", cta: "Choose Starter", features: [["3 Smart page rules"], ["30-day analytics + CSV download"], ["Schedule tiles", true]] },
+  { name: "Pro", yearly: 70, monthly: 85, lead: "Everything in Starter, plus:", hot: true, cta: "Choose Pro", features: [["Remove the footer", true], ["Your own domain", true], ["Unlimited Smart page rules"], ["All-time analytics"], ["Email sign-up block", true]] },
 ];
+const USD: Record<string, [number, number]> = { Starter: [3, 4], Pro: [6, 7] };
 const cedi = (n: number) => `GH₵${Math.round(n).toLocaleString("en-US")}`;
 
 export function Pricing() {
-  const [yearly, setYearly] = useState(true);
+  const [yearly, setYearly] = useState(false);
   return (
     <section id="pricing" className="mx-auto flex w-full max-w-[820px] xl:max-w-[1440px] flex-col items-center gap-[22px] px-6 py-14 xl:gap-10 xl:px-[120px] xl:py-28">
       <Reveal className="flex flex-col items-center gap-3 text-center xl:gap-3.5">
         <Eyebrow>Pricing</Eyebrow>
         <h2 className="font-display text-[32px] font-bold leading-[35px] tracking-[-0.02em] xl:text-[52px] xl:leading-[56px]">Start free.<br className="hidden xl:block" /> Upgrade when you need more.</h2>
-        <p className="text-sm text-muted xl:text-base">Prices in cedis. Cancel any time.</p>
+        <p className="text-sm text-muted xl:text-base">Prices in cedis (you pay in US dollars outside Ghana). Paid plans open soon: pick one now and we save it. Cancel any time.</p>
       </Reveal>
       <div role="group" aria-label="Billing" className="relative flex gap-1 rounded-[14px] border border-line bg-surface p-1">
-        {([[true, "Yearly"], [false, "Monthly"]] as const).map(([v, l]) => (
+        {([[false, "Monthly"], [true, "Yearly"]] as const).map(([v, l]) => (
           <button key={l} type="button" onClick={() => setYearly(v)} aria-pressed={yearly === v}
             className={cx("flex min-h-11 items-center gap-2 rounded-[10px] px-3.5 text-[13px] font-semibold transition-colors duration-200 xl:min-h-0 xl:px-[18px] xl:py-2.5 xl:text-sm", yearly === v ? "bg-ink text-white" : "text-muted")}>
             {l}{v && <span className="rounded-full bg-accent px-2 py-[3px] text-[10px] font-semibold text-white xl:text-[11px]">Save up to 22%</span>}
@@ -49,6 +50,7 @@ export function Pricing() {
               <p className={cx("min-h-[15px] text-[11px] font-semibold", dk ? "text-[#FFB4A3]" : "text-accent")}>
                 {p.name === "Free" ? "" : yearly ? `${cedi(p.monthly)} billed monthly` : `Save ${Math.round((1 - p.yearly / p.monthly) * 100)}% billed yearly`}
               </p>
+              {p.name !== "Free" && <p className={cx("text-[11px]", dk ? "text-[#A4A7AE]" : "text-muted")}>Outside Ghana: US${USD[p.name][yearly ? 0 : 1]} / month</p>}
               <div className="mt-3 flex flex-1 flex-col gap-2 xl:mt-[18px] xl:gap-[9px]">
                 {p.lead && <p className={cx("text-xs font-semibold", dk ? "text-[#A4A7AE]" : "text-muted")}>{p.lead}</p>}
                 {p.features.map(([f, soon]) => (
@@ -61,7 +63,7 @@ export function Pricing() {
               </div>
               {p.name === "Free"
                 ? <Link href="/signup" className="mt-[22px] flex min-h-12 items-center justify-center rounded-xl bg-ink text-center text-sm font-semibold text-white transition active:scale-[0.97]">Start free</Link>
-                : <span aria-disabled className={cx("mt-[22px] rounded-xl py-[13px] text-center text-sm font-semibold", dk ? "bg-accent text-white opacity-85" : "border border-line text-muted")}>Coming soon</span>}
+                : <Link href={`/signup?plan=${p.name.toLowerCase()}&billing=${yearly ? "yearly" : "monthly"}`} className={cx("mt-[22px] flex min-h-12 items-center justify-center rounded-xl text-center text-sm font-semibold transition active:scale-[0.97]", dk ? "bg-accent text-white" : "border border-ink text-ink")}>{p.cta}</Link>}
             </div>
           );
         })}

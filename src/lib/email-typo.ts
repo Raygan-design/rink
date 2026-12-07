@@ -1,4 +1,4 @@
-const DOMAINS = ["gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com", "live.com", "yahoo.co.uk", "protonmail.com"];
+const DOMAINS = ["gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com", "live.com", "yahoo.co.uk", "yahoo.co.za", "yahoo.co.ke", "yahoo.com.ng", "ymail.com", "mail.com", "aol.com", "msn.com", "proton.me", "protonmail.com"];
 const ENDINGS = ["con", "cim", "vom", "xom", "comm", "cm", "ocm", "clm"];
 
 /** Edit distance, small strings only. */

@@ -11,6 +11,12 @@ const STATES = {
   expired: { icon: Clock, title: "This link has expired", body: "It was only open for a limited time." },
 } as const;
 
+export async function generateMetadata({ params }: { params: Promise<{ state: string }> }) {
+  const { state } = await params;
+  const s = STATES[state as keyof typeof STATES];
+  return { title: s ? s.title : "Link", robots: { index: false, follow: false } };
+}
+
 export default async function LinkState({ params }: { params: Promise<{ state: string }> }) {
   const { state } = await params;
   const s = STATES[state as keyof typeof STATES];

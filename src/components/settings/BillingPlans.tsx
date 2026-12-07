@@ -60,9 +60,11 @@ export function BillingPlans({ mode = "settings", currency = "GHS", narrow }: { 
               </ul>
               {mode === "public" && p.key === "free" ? (
                 <Link href="/signup" className="mt-6 rounded-xl border border-transparent bg-ink py-3 text-center text-sm font-semibold text-white">Create your page, free</Link>
+              ) : mode === "public" ? (
+                <Link href={`/signup?plan=${p.key}&billing=monthly`} className={cx("mt-6 rounded-xl py-3 text-center text-sm font-semibold", p.hot ? "bg-accent text-white" : "border border-ink text-ink")}>Choose {p.name}</Link>
               ) : (
                 <button disabled className={cx("mt-6 rounded-xl py-3 text-sm font-semibold", p.hot ? "border border-transparent bg-accent text-white opacity-75" : "border border-line opacity-75")}>
-                  {p.key === "free" ? (mode === "public" ? "Free forever" : "Current plan") : "Coming soon"}
+                  {p.key === "free" ? "Current plan" : "Coming soon"}
                 </button>
               )}
             </div>

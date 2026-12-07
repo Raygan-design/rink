@@ -30,8 +30,10 @@ interface Event { at: string; title: string; sub: string; tone: Tone }
 
 /** One invoice after it is sent: how much is still owed, what has happened, and the money that came in. */
 export function InvoiceDetail({
-  inv, owner, pay, look, switchItems, publicUrl, clientStat, demo, base = "/dashboard/invoices", record, error, sums, today: todayProp,
+  inv, owner, pay, look, switchItems, publicUrl, clientStat, demo, base = "/dashboard/invoices", record, error, sums, today: todayProp, tz = "Africa/Accra",
 }: {
+  /** the viewer's time zone, so moments read right in Nigeria, Kenya and South Africa too (the server runs in UTC) */
+  tz?: string;
   /** today in the owner's time zone (YYYY-MM-DD) */
   today?: string;
   inv: InvoiceRow; owner: PaperOwner; pay: PayMethod[]; look: InvoiceLook; switchItems: SwitchItem[];
@@ -57,8 +59,11 @@ export function InvoiceDetail({
   const name = inv.client?.name;
 
   // "7 Nov · 10:12" for moments, "14 Nov" for days (Figma F8)
-  const day = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-  const stamp = (iso: string) => `${day(iso)} · ${new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+  // a day (no time) is shown as that day; a moment is shown in the viewer's own time zone
+  const day = (iso: string) => iso.length === 10
+    ? new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
+    : new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: tz });
+  const stamp = (iso: string) => `${day(iso)} · ${new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz })}`;
   const ago = (d: string) => { const n = daysBetween(d, today); return n === 0 ? "today" : n > 0 ? `${n} ${n === 1 ? "day" : "days"} ago` : `in ${-n} ${n === -1 ? "day" : "days"}`; };
 
   const events: Event[] = [{ at: inv.created_at, title: "Made", sub: stamp(inv.created_at), tone: "ok" }];

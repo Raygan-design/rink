@@ -8,6 +8,7 @@ import { BRAND } from "@/lib/brand";
 import { maskEmail } from "@/lib/mask";
 import { looksLikeBackupCode } from "@/lib/backup-codes";
 import { spendBackupCode } from "@/lib/backup-codes-store";
+import { cameFromResetLink } from "@/lib/recovery";
 import { sendSecurityAlert } from "@/lib/security-alert";
 import { weakPassword } from "@/lib/password-strength";
 import { SLOW_DOWN, tooMany } from "@/lib/auth-limit";
@@ -15,7 +16,7 @@ import { linkClient, linkTo } from "@/lib/supabase/links";
 import { createClient, hasSupabase } from "@/lib/supabase/server";
 
 /** `resend` is set when the email still needs confirming, so the form can offer a new link. */
-export interface FormState { error?: string; message?: string; resend?: string; sent?: string; /** forgot password: no account uses that email */ none?: boolean; /** forgot password: what was typed, so the box keeps it */ email?: string }
+export interface FormState { error?: string; message?: string; resend?: string; sent?: string; /** forgot password: what was typed, so the box keeps it */ email?: string }
 
 /** A link name picked on the landing page. Only plain names get through. */
 const cleanClaim = (v: FormDataEntryValue | null) => {
@@ -93,18 +94,22 @@ export async function signup(_: FormState, formData: FormData): Promise<FormStat
   if (await tooMany("signup", 8)) return { error: SLOW_DOWN };
   const password = String(formData.get("password") ?? "");
   if (password.length < 8) return { error: "Use at least 8 characters for your password." };
+  if (password.length > 72) return { error: "Use 72 characters or fewer for your password." };
   const email = String(formData.get("email") ?? "").trim();
   const weak = weakPassword(password, email);
   if (weak) return { error: weak };
   // "ama@gmail" (no .com) would never get the confirm email
   if (!EMAIL_OK.test(email)) return { error: "Check your email. It should look like name@gmail.com." };
   const claim = cleanClaim(formData.get("claim"));
+  // a plan picked on the landing page is kept on the account too, so it survives confirming in another browser
+  const rawPlan = String(formData.get("plan") ?? "");
+  const planPick = /^(starter|pro):(monthly|yearly)$/.test(rawPlan) ? rawPlan : "";
   // the confirm link works in any browser or app (see lib/supabase/links)
   const { data, error } = await linkClient().auth.signUp({
     email,
     password,
     // the picked name is kept on the account, so it is still there if they confirm on another phone
-    options: { emailRedirectTo: linkTo("/onboarding"), data: claim ? { claim } : undefined },
+    options: { emailRedirectTo: linkTo("/onboarding"), data: { ...(claim ? { claim } : {}), ...(planPick ? { plan_interest: planPick } : {}) } },
   });
   if (error) {
     // the same screen whether or not the email is already on Rink, so this can't be used to find out who has an account
@@ -130,7 +135,8 @@ export async function requestReset(_: FormState, formData: FormData): Promise<Fo
   // the answer is the same whether or not an account uses this email, so nobody can use this to find out who is on Rink
   // the reset link works in any browser or app (see lib/supabase/links)
   const { error } = await linkClient().auth.resetPasswordForEmail(email, { redirectTo: linkTo("/reset-password") });
-  if (error) return { error: /rate|seconds|too many/i.test(error.message) ? "A reset link was just sent. Wait a minute, then ask again." : "That didn’t work. Please try again in a minute.", email };
+  // Supabase's "ask again later" reply only happens for emails that have an account, so it gets the same answer as everyone else
+  if (error && !/rate|seconds|too many/i.test(error.message)) return { error: "That didn’t work. Please try again in a minute.", email };
   return { message: `If an account uses ${maskEmail(email)}, a reset link is on its way. Check your spam folder too.` };
 }
 
@@ -138,13 +144,19 @@ export async function updatePassword(_: FormState, formData: FormData): Promise<
   if (!hasSupabase()) return NOT_CONFIGURED;
   const password = String(formData.get("password") ?? "");
   if (password.length < 8) return { error: "Use at least 8 characters." };
+  if (password.length > 72) return { error: "Use 72 characters or fewer." };
   const weak = weakPassword(password);
   if (weak) return { error: weak };
   if (password !== String(formData.get("confirm") ?? "")) return { error: "The two passwords don't match." };
   const supabase = await createClient();
+  if (!(await cameFromResetLink(supabase))) return { error: "This reset link has run out. Ask for a new one from Forgot password." };
   // remember when, for "Last changed 3 weeks ago" in Settings
   const { error } = await supabase.auth.updateUser({ password, data: { password_changed_at: new Date().toISOString() } });
   if (error) return { error: /weak|characters|should contain|same/i.test(error.message) ? "Choose a stronger password: at least 8 characters, and not one you used before." : plainProblem(error.message) };
+  // a reset is usually done because something felt wrong: sign every other device out, and tell the owner
+  await supabase.auth.signOut({ scope: "others" }).catch(() => {});
+  const { data: who } = await supabase.auth.getUser();
+  if (who.user?.email) sendSecurityAlert(who.user.email, "password_changed");
   redirect("/dashboard");
 }
 

@@ -13,11 +13,13 @@ export async function tooMany(action: string, max: number, windowMs = 60_000, wh
   const key = `${action}|${who ? who.toLowerCase() : ip}`;
   const now = Date.now();
   const list = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
-  list.push(now);
+  // only tries that are let through count, so waiting out the minute always works
+  const blocked = list.length >= max;
+  if (!blocked) list.push(now);
   hits.set(key, list);
   // keep the map small
   if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((t) => now - t < windowMs)) hits.delete(k);
-  return list.length > max;
+  return blocked;
 }
 
 export const SLOW_DOWN = "Too many tries. Please wait a minute and try again.";

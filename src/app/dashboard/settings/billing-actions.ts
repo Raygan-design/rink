@@ -6,6 +6,7 @@ import { charge, loadBilling, setPlan, testPayments } from "@/lib/billing-server
 import { billingCurrency, type PaidPlan } from "@/lib/currency";
 import { requirePage } from "@/lib/session";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 
 export interface BillingResult { error?: string; message?: string }
 const OFF = "Paid plans open soon. Nothing was charged.";
@@ -172,4 +173,14 @@ export async function testState(kind: "fail" | "expire" | "near_end" | "reset"):
   if (kind === "near_end") await c.db.from("subscriptions").update({ period_end: new Date(Date.now() + 2 * 86400_000).toISOString() }).eq("user_id", c.user.id);
   if (kind === "expire") { const card = methods.find((m) => m.kind === "card"); if (!card) return { error: "Add a card first." }; await c.db.from("payment_methods").update({ exp_month: 8, exp_year: 2026 }).eq("id", card.id); }
   return done("Done.");
+}
+
+/** While paid plans are not open: saves the plan someone picked so we can tell them when they can pay. Nothing is charged. */
+export async function savePlanInterest(plan: string, period: string): Promise<BillingResult> {
+  if (!(PLANS as readonly string[]).includes(plan) || (period !== "monthly" && period !== "yearly")) return { error: "Pick a plan from the list." };
+  await requirePage();
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ data: { plan_interest: `${plan}:${period}` } });
+  if (error) return { error: "We couldn't save your pick. Please try again." };
+  return { message: `Saved: ${plan === "pro" ? "Pro" : "Starter"}, ${period}. Nothing was charged. We will email you when you can pay.` };
 }

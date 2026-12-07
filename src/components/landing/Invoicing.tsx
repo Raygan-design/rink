@@ -264,7 +264,7 @@ export function Invoicing() {
       </Reveal>
 
       {/* three cards */}
-      <Reveal className="grid gap-4 xl:grid-cols-3 xl:gap-6">
+      <Reveal className="grid grid-cols-1 gap-4 xl:grid-cols-3 xl:gap-6">
         <div className="flex flex-col gap-3.5 rounded-[18px] border border-line bg-surface p-[18px] xl:rounded-[22px] xl:p-6">
           <p className="text-base font-semibold xl:text-lg">Payment methods</p>
           <p className="text-[13px] leading-[19px] text-muted xl:text-sm xl:leading-[21px]">Your invoice lists how to pay you. Add your mobile money and bank details once, then switch them on per invoice.</p>

@@ -10,12 +10,12 @@ import {
  * Money is only added up within one currency; other currencies are listed separately.
  */
 
-/** The currency totals are added up in: the one used most, else the one saved on the page, else cedis. */
+/** The currency totals are added up in: the one used most, else the one saved on the page, else the account's country, else cedis (Rink starts in Ghana). */
 export function mainCurrency(invoices: Pick<InvoiceRow, "currency">[], billing?: { currency?: Currency } | null, country?: string | null): Currency {
   const counts = new Map<Currency, number>();
   for (const i of invoices) counts.set(i.currency, (counts.get(i.currency) ?? 0) + 1);
   const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
-  return top?.[0] ?? billing?.currency ?? currencyForCountry(country);
+  return top?.[0] ?? billing?.currency ?? (country ? currencyForCountry(country) : "GHS");
 }
 
 export interface Summary {

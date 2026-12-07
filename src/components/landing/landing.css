@@ -65,7 +65,8 @@
 /* FAQ answers open with a height ease */
 .rk-acc { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 250ms ease; }
 .rk-acc[data-open="true"] { grid-template-rows: 1fr; }
-.rk-acc > div { overflow: hidden; }
+.rk-acc > div { overflow: hidden; visibility: hidden; transition: visibility 0s 250ms; }
+.rk-acc[data-open="true"] > div { visibility: visible; transition-delay: 0s; }
 
 @media (prefers-reduced-motion: reduce) {
   .rk-armed > *, .rk-word, .rk-after, .rk-drift { opacity: 1 !important; transform: none !important; animation: none !important; transition: none !important; }

@@ -7,7 +7,7 @@ export const metadata = { title: "Set up your page" };
 // Depends on the logged-in user and env keys, so it must never be prerendered.
 export const dynamic = "force-dynamic";
 
-export default async function Onboarding({ searchParams }: { searchParams: Promise<{ claim?: string }> }) {
+export default async function Onboarding({ searchParams }: { searchParams: Promise<{ claim?: string | string[] }> }) {
   if (!hasSupabase()) return <SetupNotice />;
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
@@ -16,7 +16,8 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
   if (page) redirect("/dashboard");
   const meta = data.user.user_metadata as { full_name?: string; name?: string; claim?: string };
   // the name picked on the landing page: from the Google link, or saved on the account at email sign-up
-  const raw = ((await searchParams).claim ?? meta.claim ?? "").toLowerCase();
+  const asked = (await searchParams).claim;
+  const raw = ((Array.isArray(asked) ? asked[0] : asked) ?? meta.claim ?? "").toLowerCase();
   const claim = /^[a-z0-9._-]{3,30}$/.test(raw) ? raw : "";
   return <OnboardingFlow defaultName={meta.full_name ?? meta.name ?? ""} defaultClaim={claim} />;
 }

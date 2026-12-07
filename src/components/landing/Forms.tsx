@@ -264,7 +264,7 @@ export function Forms() {
       </Reveal>
 
       {/* three cards */}
-      <Reveal className="grid gap-7 xl:grid-cols-3 xl:items-start xl:gap-6">
+      <Reveal className="grid grid-cols-1 gap-7 xl:grid-cols-3 xl:items-start xl:gap-6">
         <div className="flex flex-col gap-3.5 rounded-[18px] bg-app p-[18px] xl:rounded-[22px] xl:p-6">
           <p className="text-base font-semibold leading-[19px] xl:text-lg xl:leading-[22px]">13 kinds of question</p>
           <p className="text-[13px] leading-[19px] text-muted xl:text-sm xl:leading-[21px]">From a short answer to stars, dates and file uploads. Mark the ones people must answer.</p>

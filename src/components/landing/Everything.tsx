@@ -52,7 +52,7 @@ export function Everything() {
         <p className="text-base leading-6 text-muted xl:ml-auto xl:w-[440px] xl:text-lg xl:leading-7">Build a page for everything you do, send invoices, and collect answers with forms, all in one place.</p>
       </Reveal>
 
-      <Reveal className="grid gap-7 xl:grid-cols-2 xl:gap-6">
+      <Reveal className="grid grid-cols-1 gap-7 xl:grid-cols-2 xl:gap-6">
         {/* link in bio */}
         <div className="rk-lift flex flex-col gap-3.5 rounded-[22px] border border-line bg-surface p-5 xl:gap-5 xl:rounded-3xl xl:p-7">
           <Top tag="01 · Link in bio" />

@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { Check, ChevronRight, Copy, Sparkles, X } from "lucide-react";
 import { BrandTile } from "@/components/BrandIcon";
+import { PLAN_KEY } from "@/components/auth/KeepPlan";
+import { savePlanInterest } from "@/app/dashboard/settings/billing-actions";
 import { cx } from "@/lib/utils";
 
 /**
@@ -33,14 +35,20 @@ export interface WelcomeStep { k: string; title: string; body: string; copy?: st
  * or ✕ closes it, and it becomes "Done" once they've done anything.
  * There is no Share button here (owner): Copy is enough, and Share lives on Home.
  */
-export function WelcomeModal({ url, steps }: { url: string; steps: WelcomeStep[] }) {
+export function WelcomeModal({ url, steps, savedPlan }: { url: string; steps: WelcomeStep[]; savedPlan?: string }) {
   const router = useRouter();
   const path = usePathname();
   const [open, setOpen] = useState(true);
   const [mounted, setMounted] = useState(false);
   const [done, setDone] = useState<Set<string>>(new Set());
+  const [picked, setPicked] = useState<string | null>(savedPlan ?? null);
   const [note, setNote] = useState<{ k: string; text: string } | null>(null);
-  useEffect(() => setMounted(true), []);
+  useEffect(() => { setMounted(true); try {
+      // the plan picked before sign-up is saved on the account now, then forgotten here
+      const v = localStorage.getItem(PLAN_KEY);
+      if (v) { const [plan, period] = v.split(":"); savePlanInterest(plan, period).then((r) => { if (!r.error) { setPicked(v); localStorage.removeItem(PLAN_KEY); } }).catch(() => {}); }
+    } catch {}
+  }, []);
   useEffect(() => {
     if (!open) return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
@@ -72,6 +80,15 @@ export function WelcomeModal({ url, steps }: { url: string; steps: WelcomeStep[]
             {done.has("link") ? <><Check size={15} /> Copied</> : <><Copy size={15} /> Copy</>}
           </button>
         </div>
+
+        <a href="/dashboard/settings?plans=1" className="row-tap mt-5 flex w-full items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-left">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-accent text-white"><Sparkles size={16} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold">{picked ? `Your ${picked.startsWith("pro") ? "Pro" : "Starter"} pick is saved` : "Choose your plan"}</span>
+            <span className="block text-xs text-muted">You are on Free. {picked ? "Nothing was charged. We will email you when you can pay." : "Upgrade any time."}</span>
+          </span>
+          <ChevronRight size={16} className="shrink-0 text-muted" />
+        </a>
 
         <p className="mb-2 mt-5 text-[13px] font-semibold text-muted">Get your first visitors</p>
         <ul className="flex flex-col gap-2">

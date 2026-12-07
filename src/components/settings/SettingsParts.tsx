@@ -391,7 +391,7 @@ export function PlanCard({ plan, usage }: { plan: string; usage: Usage[] }) {
             <div key={u.label} className="flex flex-col gap-1.5">
               <div className="flex text-[13px]">
                 <span className="flex-1 font-medium">{u.label}</span>
-                <span className={cx("font-semibold", full && "text-[#FF5A36]")}>{u.of === null ? `${n(u.used)} · no limit` : `${n(u.used)} of ${n(u.of)}`}</span>
+                <span className={cx("font-semibold", full && "text-accent")}>{u.of === null ? `${n(u.used)} · no limit` : `${n(u.used)} of ${n(u.of)}`}</span>
               </div>
               <span className="block h-1.5 rounded-[3px] bg-subtle">
                 {u.of !== null && <i className={cx("block h-full rounded-[3px]", full ? "bg-[#C99A00]" : "bg-accent")} style={{ width: `${Math.min(100, (u.used / Math.max(1, u.of)) * 100)}%` }} />}
@@ -399,7 +399,7 @@ export function PlanCard({ plan, usage }: { plan: string; usage: Usage[] }) {
             </div>
           );
         })}
-        <p className="text-xs text-muted">Paid plans are coming soon. You will pay in cedis, naira or dollars, with mobile money or card.</p>
+        <p className="text-xs text-muted">Paid plans are opening soon. Pick one and we will save it. You will pay in cedis, naira or dollars, with mobile money or card.</p>
       </div>
     </section>
   );

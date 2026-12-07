@@ -16,7 +16,7 @@ const USERNAME = /^[a-z0-9_.-]{3,30}$/;
 const BAD_NAME = /^[._-]|[._-]$|^[^a-z0-9]+$|\.(svg|png|jpe?g|gif|webp|ico|txt|xml|json|webmanifest|js|css|html?)$/;
 
 export async function checkUsername(raw: string): Promise<{ ok: boolean; reason?: string }> {
-  if (await tooMany("username", 40)) return { ok: false, reason: "Too many checks. Please wait a minute." };
+  if (await tooMany("username", 150)) return { ok: false, reason: "Too many checks. Please wait a minute." };
   const name = raw.trim().toLowerCase();
   if (!USERNAME.test(name)) return { ok: false, reason: "Use 3 to 30 letters, numbers, dots, dashes or underscores." };
   if (BAD_NAME.test(name)) return { ok: false, reason: "Start and end with a letter or number, and don’t end like a file name (like .png)." };
@@ -45,6 +45,10 @@ export async function completeOnboarding(input: OnboardingInput): Promise<{ erro
   const user = auth.user;
   if (!user) redirect("/login");
 
+  // a second tab (or an old one) after the page was already made: just go to it
+  const { data: already } = await supabase.from("pages").select("id").eq("owner", user.id).maybeSingle();
+  if (already) redirect("/dashboard");
+
   const username = input.username.trim().toLowerCase();
   const check = await checkUsername(username);
   if (!check.ok) return { error: check.reason ?? "Pick a different link name." };
@@ -64,7 +68,7 @@ export async function completeOnboarding(input: OnboardingInput): Promise<{ erro
     .select()
     .single();
   if (error || !page) {
-    return { error: error?.code === "23505" ? "Someone just took that link name. Try another." : (error?.message ?? "Couldn't create your page.") };
+    return { error: error?.code === "23505" ? "Someone just took that link name. Try another." : "We couldn't create your page. Please try again." };
   }
 
   let position = 0;

@@ -20,8 +20,12 @@ export async function GET(request: NextRequest) {
   const next = safe || (type === "recovery" ? "/reset-password" : type === "email_change" ? "/dashboard/settings?changed=email" : "/dashboard");
 
   if (tokenHash && type && TYPES.includes(type)) {
-    const supabase = await createClient();
-    const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
+    let res: Awaited<ReturnType<Awaited<ReturnType<typeof createClient>>["auth"]["verifyOtp"]>>;
+    try {
+      const supabase = await createClient();
+      res = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
+    } catch { return NextResponse.redirect(`${origin}/login?error=link`); }
+    const { data, error } = res;
     if (!error) {
       // "Secure email change" sends a link to the old AND the new email. Opening the first one
       // is accepted but changes nothing yet (no login comes back), so don't say "changed".
