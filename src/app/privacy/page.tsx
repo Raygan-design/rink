@@ -23,7 +23,7 @@ export default function Privacy() {
           <li>If you collect answers with a form, the answers go to you. You are in charge of them, and we look after them for you.</li>
         </ul> },
         { title: "Who we are", body: <>
-          <p>Rink ({BRAND.host}) is run from Ghana. It lets creators and small businesses make a link-in-bio page, short links and QR codes, see who clicks, send invoices and collect answers with forms.</p>
+          <p>Rink ({BRAND.host}) is run from Ghana. It lets creators and small businesses make a link-in-bio page, send invoices and collect answers with forms. It also has short links, with a QR code for each, and shows who clicks.</p>
           <p>There are two roles, and it helps to know which one applies to you:</p>
           <ul className={ul}>
             <li><b className={b}>Rink decides how the data is used</b> for the accounts of the people who sign up, and for visit and click stats.</li>

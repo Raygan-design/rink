@@ -16,7 +16,7 @@ export default function Terms() {
       intro="Written in plain words on purpose. Please read them before you use Rink."
       sections={[
         { title: "1. Welcome to Rink", body: <>
-          <p>Rink is run from Ghana. These terms are the agreement between you and Rink when you use {BRAND.host} and anything on it: your link-in-bio page, short links and QR codes, click and visit stats, Smart page rules, invoices and forms. We call all of this &ldquo;Rink&rdquo; or &ldquo;the service&rdquo;.</p>
+          <p>Rink is run from Ghana. These terms are the agreement between you and Rink when you use {BRAND.host} and anything on it: your link-in-bio page, invoices, forms, short links (with QR codes), click and visit stats and Smart page rules. We call all of this &ldquo;Rink&rdquo; or &ldquo;the service&rdquo;.</p>
           <p>By creating an account, or by using a Rink page, short link, invoice or form, you agree to these terms and to our <a className="font-semibold text-ink underline" href="/privacy">Privacy page</a>. If you do not agree, please do not use Rink.</p>
         </> },
         { title: "2. Changes to these terms", body: <>

@@ -39,7 +39,7 @@ const FEATURES: [string, string][] = [
   ["Put your best work first", "Links, video and music in one place. Drag to reorder."],
   ["Make it feel like you", "Pick a look, then change colours, fonts and buttons."],
   ["Greet each visitor", "Smart links say hello to people from TikTok, Instagram or WhatsApp."],
-  ["Share it everywhere", "One link for every bio and message. Print the QR on flyers."],
+  ["Share it everywhere", "One link for every bio and message."],
 ];
 
 export function LinkInBio({ sample }: { sample: { page: PageRow; blocks: BlockRow[] } }) {
@@ -112,7 +112,7 @@ export function LinkInBio({ sample }: { sample: { page: PageRow; blocks: BlockRo
       <p className="font-display text-2xl font-bold leading-7 tracking-[-0.01em]">Share it everywhere</p>
       <p className="font-display text-lg font-bold text-accent">rinkbio.com/zuribloom</p>
       {qr &&   <img src={qr} alt="QR code for rinkbio.com/zuribloom" className="h-36 w-36 rounded-xl border border-line bg-white p-2" />}
-      <p className="text-sm text-muted">Put it in every bio. Print the QR on flyers and posters.</p>
+      <p className="text-sm text-muted">Put it in every bio and message.</p>
     </div>,
   ];
 
