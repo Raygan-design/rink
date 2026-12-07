@@ -83,7 +83,7 @@ export function Sidebar({ pageUrl, display, user, counts = {}, demo = false }: {
               <n.icon size={18} strokeWidth={1.8} className={on && !page ? "text-accent" : undefined} /> {n.label}
               {count > 0 && (n.href === "/dashboard/forms"
                 ? <span aria-label={`${count} needing a look`} className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] font-semibold text-white">{count}</span>
-                : <span aria-label={`${count} needing a look`} className="ml-auto grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ok px-1.5 text-xs font-bold text-white">{count}</span>)}
+                : <span aria-label={`${count} needing a look`} className="ml-auto grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ok-ink px-1.5 text-xs font-bold text-white">{count}</span>)}
             </Link>
           );
         })}

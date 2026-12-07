@@ -13,6 +13,21 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([t
  * remembered as a spare one instead, and if Back ever lands on it (same address, no window open) it is skipped
  * straight away, so Back never seems to do nothing.
  */
+// the last thing focused outside any window: a window that focuses its own input as it draws (autoFocus) would
+// otherwise be taken for the thing that opened it, and focus would have nowhere to go back to
+let lastOutside: HTMLElement | null = null;
+if (typeof document !== "undefined") {
+  document.addEventListener("focusin", (e) => {
+    const t = e.target as HTMLElement | null;
+    if (t && t !== document.body && !t.closest('[aria-modal="true"]')) lastOutside = t;
+  });
+  // some browsers (Safari, Firefox on a Mac) do not focus a button when it is clicked: remember it from the click
+  document.addEventListener("click", (e) => {
+    const t = (e.target as HTMLElement | null)?.closest<HTMLElement>("button, a[href], [role=button]");
+    if (t && !t.closest('[aria-modal="true"]')) lastOutside = t;
+  }, true);
+}
+
 type Open = { close: () => void; href: string };
 const openWindows: Open[] = [];
 const spare: string[] = [];
@@ -35,7 +50,8 @@ export function useModal(open: boolean, box: RefObject<HTMLElement | null>, onCl
   close.current = onClose;
   useEffect(() => {
     if (!open) return;
-    const before = document.activeElement as HTMLElement | null;
+    const active = document.activeElement as HTMLElement | null;
+    const before = active && active !== document.body && !box.current?.contains(active) ? active : lastOutside;
     // after the window has drawn: focus the first box to type in, or else the window itself
     const t = window.setTimeout(() => {
       const el = box.current;
@@ -82,7 +98,8 @@ export function useModal(open: boolean, box: RefObject<HTMLElement | null>, onCl
         spare.push(entry.href);
       }
       // back to the button that opened it, if it is still on the page
-      if (before && document.contains(before)) before.focus({ preventScroll: true });
+      // a moment later: the page behind is still switched off ("inert") until the window's other cleanups have run
+      if (before) window.setTimeout(() => { if (document.contains(before) && !document.activeElement?.closest('[aria-modal="true"]') && !before.closest("[inert]")) before.focus({ preventScroll: true }); }, 60);
     };
   }, [open, box]);
 }

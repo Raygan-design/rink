@@ -43,15 +43,20 @@ export function HomeChart({ days, maxDays = 30 }: { days: DayPoint[]; /** how ma
           {RANGES.map((r) => r > maxDays ? (
             // longer than the plan keeps: shown, but locked, with the plan that has it
             <Link key={r} href="/dashboard/settings?tab=billing" title={`${r} days is on the ${PLAN_NAME[planFor(resolve(String(r) as "14" | "30", "2000-01-31")!, "2000-01-31")]} plan and above`}
-              className="flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-3.5 text-xs font-medium text-muted hover:text-ink sm:flex-none sm:py-[5px]">
+              className="flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-3.5 text-xs font-medium text-muted hover:text-ink sm:flex-none sm:py-2">
               <Lock size={11} strokeWidth={2.2} aria-hidden /> {r} days
             </Link>
           ) : (
             <button key={r} type="button" onClick={() => setRange(r)} aria-pressed={range === r}
-              className={cx("flex-1 whitespace-nowrap rounded-lg px-2.5 py-3.5 text-xs sm:flex-none sm:py-[5px]", range === r ? "bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>{r} days</button>
+              className={cx("flex-1 whitespace-nowrap rounded-lg px-2.5 py-3.5 text-xs sm:flex-none sm:py-2", range === r ? "bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>{r} days</button>
           ))}
         </div>
       </div>
+      <p className="sr-only">
+        In the last {shown.length} days: {fmtNumber(shown.reduce((a, d) => a + d.visits, 0))} visits and {fmtNumber(shown.reduce((a, d) => a + d.taps, 0))} taps.
+        Today: {fmtNumber(last?.visits ?? 0)} visits and {fmtNumber(last?.taps ?? 0)} taps.
+        Most visits in one day: {fmtNumber(Math.max(0, ...shown.map((d) => d.visits)))}.
+      </p>
       <div className="flex items-center gap-3.5 text-xs font-medium text-muted">
         <span className="flex items-center gap-1.5" title="Someone opens your page"><i className="block h-2 w-2 rounded-full bg-accent" /> Visits</span>
         <span className="flex items-center gap-1.5" title="Someone taps a card on your page"><i className="block h-2 w-2 rounded-full bg-[#D97F14]" /> Taps</span>

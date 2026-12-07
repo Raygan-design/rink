@@ -53,7 +53,7 @@ function PasswordInput({ className, what = "password", ...props }: Omit<React.In
 
 function Note({ s, className }: { s: SettingsState; className?: string }) {
   if (s.error) return <p role="alert" className={cx("text-xs font-medium text-danger", className)}>{s.error}</p>;
-  if (s.message) return <p className={cx("text-xs font-medium text-ok-ink", className)}>{s.message}</p>;
+  if (s.message) return <p role="status" className={cx("text-xs font-medium text-ok-ink", className)}>{s.message}</p>;
   return null;
 }
 
@@ -90,11 +90,9 @@ export interface FieldProps {
 function FieldModal({ f, e }: { f: FieldProps; e: ReturnType<typeof useEdit> }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  useEffect(() => {
-    const esc = (ev: KeyboardEvent) => { if (ev.key === "Escape") e.setOpen(false); };
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [e]);
+  const box = useRef<HTMLDivElement>(null);
+  // focus moves in, Tab stays inside, Escape and Back close it, focus returns to the button that opened it
+  useModal(mounted, box, () => e.setOpen(false));
   if (!mounted) return null;
   const start = f.prefix && f.value.startsWith(f.prefix) ? f.value.slice(f.prefix.length) : f.value;
   const what = (f.phoneLabel ?? f.label).toLowerCase().replace(/^(display |your )/, "");
@@ -102,9 +100,9 @@ function FieldModal({ f, e }: { f: FieldProps; e: ReturnType<typeof useEdit> }) 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center font-sans text-ink sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={`Change your ${what}`}>
       <button type="button" aria-label="Close" onClick={() => e.setOpen(false)} className="absolute inset-0 bg-ink/40" />
-      <div className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(24,29,39,0.25)] sm:max-w-[520px] sm:rounded-3xl sm:p-7">
+      <div ref={box} className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(24,29,39,0.25)] sm:max-w-[520px] sm:rounded-3xl sm:p-7">
         <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-line sm:hidden" />
-        <button type="button" onClick={() => e.setOpen(false)} aria-label="Close" className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-app hover:text-ink"><X size={20} /></button>
+        <button type="button" onClick={() => e.setOpen(false)} aria-label="Close" className="absolute right-2.5 top-2.5 grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-app hover:text-ink"><X size={20} /></button>
         <form action={e.run} className="flex flex-col gap-4">
           <div>
             <h2 className="font-display text-[24px] font-bold leading-tight">Change your {what}</h2>
@@ -207,20 +205,17 @@ function ChangeEmail({ current, hasPassword, demo, onClose: closed }: { current:
     const t = window.setTimeout(() => setWait((w) => w - 1), 1000);
     return () => window.clearTimeout(t);
   }, [wait]);
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [onClose]);
+  const box = useRef<HTMLDivElement>(null);
+  useModal(mounted, box, onClose);
   if (!mounted) return null;
 
   const input = "h-12 w-full rounded-xl border border-line bg-surface px-3.5 text-[15px] outline-none focus:border-ink";
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center font-sans text-ink sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Change your email">
-      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink/40" />
-      <div className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(24,29,39,0.25)] sm:max-w-[520px] sm:rounded-3xl sm:p-7">
+      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-ink/40" />
+      <div ref={box} className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(24,29,39,0.25)] sm:max-w-[520px] sm:rounded-3xl sm:p-7">
         <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-line sm:hidden" />
-        <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-app hover:text-ink"><X size={20} /></button>
+        <button type="button" onClick={onClose} aria-label="Close" className="absolute right-2.5 top-2.5 grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-app hover:text-ink"><X size={20} /></button>
 
         {step === "form" && (
           <form action={run} className="flex flex-col gap-4">
@@ -508,7 +503,7 @@ function Dialog({ label, onClose, locked, children }: { label: string; onClose: 
       <button type="button" aria-label="Close" tabIndex={-1} onClick={close} className="absolute inset-0 bg-ink/40" />
       <div ref={box} className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(24,29,39,0.25)] sm:max-w-[520px] sm:rounded-3xl sm:p-7">
         <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-line sm:hidden" />
-        {!locked && <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-app hover:text-ink"><X size={20} /></button>}
+        {!locked && <button type="button" onClick={onClose} aria-label="Close" className="absolute right-2.5 top-2.5 grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-app hover:text-ink"><X size={20} /></button>}
         {children}
       </div>
     </div>,
