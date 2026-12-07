@@ -24,6 +24,8 @@ export const RESERVED_USERNAMES = new Set([
   "report", "shorten", "welcome", "rink", "rinkbio", "www", "robots.txt", "sitemap.xml", "favicon.ico", "sitemap", "robots", "favicon", "icon", "opengraph-image", "manifest", "manifest.webmanifest",
   // the made-up person in every example on the site (src/app/zuribloom)
   "zuribloom",
+  // looks official, or could be used to impersonate Rink
+  "administrator", "official", "staff", "team", "moderator", "mod", "root", "system", "owner", "abuse", "safety", "trust", "verified", "hello", "info", "press", "legal", "payments", "noreply", "no-reply", "postmaster", "webmaster", "mail", "email", "jobs", "careers", "docs", "developers", "feedback", "explore", "discover", "search", "trending", "public", "assets", "cdn", "images", "media", "upload", "uploads", "download", "downloads", "staging", "rinkapp", "rinkhq", "rinkteam", "rinkofficial", "rinksupport", "rinkadmin", "rink-team", "rink-support", "rink-official", "linkinbio",
   // real routes and common words
   "apple-icon", "logout", "signout", "verify", "account", "billing", "contact", "status", "security", "home", "index", "null", "undefined", "pages", "page", "p", "u", "me",
 ]);
