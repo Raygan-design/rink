@@ -9,7 +9,11 @@ import { createAdmin } from "@/lib/supabase/admin";
  * pretend (the method is marked provider 'test') and it only runs outside the live site (see testPayments).
  * Everything that changes money state goes through the service role, because people cannot write these tables.
  */
-export const testPayments = () => process.env.VERCEL_ENV !== "production";
+/**
+ * Pretend payments run only where we know it is a test place: a Vercel preview, or a developer's own machine.
+ * Anywhere else (the live site, or a host that does not say) it is OFF, so a missing setting can never give out paid plans.
+ */
+export const testPayments = () => process.env.VERCEL_ENV === "preview" || (!process.env.VERCEL_ENV && process.env.NODE_ENV === "development");
 export const GRACE_DAYS = 7;
 
 export interface BillingData { country: string | null; sub: Sub | null; methods: Method[]; receipts: Receipt[] }

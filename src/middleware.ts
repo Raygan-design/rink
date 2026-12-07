@@ -53,5 +53,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   // Skip static files and short-link redirects (they must stay fast).
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|l/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  // the dashboard and setup pages are always checked, whatever the path ends in (a path ending .png must not skip the login check)
+  matcher: ["/dashboard/:path*", "/onboarding/:path*", "/((?!_next/static|_next/image|favicon.ico|l/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
 };

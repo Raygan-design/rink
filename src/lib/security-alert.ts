@@ -8,13 +8,14 @@ import { maskEmail } from "@/lib/mask";
  * a screen down or break it. With no RESEND_API_KEY set (in Vercel) nothing is sent and the
  * screen works exactly the same. The owner adds that key; it is never kept in the code.
  */
-export type AlertKind = "email_changed" | "password_changed" | "two_step_on" | "two_step_off" | "account_deleted" | "phone_added" | "backup_code_used" | "backup_codes_made";
+export type AlertKind = "email_changed" | "email_change_started" | "password_changed" | "two_step_on" | "two_step_off" | "account_deleted" | "phone_added" | "backup_code_used" | "backup_codes_made";
 
 const SUPPORT = process.env.SUPPORT_EMAIL ?? "dev@rinkbio.com";
 const FROM = process.env.ALERT_FROM_EMAIL ?? "Rink <dev@rinkbio.com>";
 
 const WORDS: Record<AlertKind, { subject: string; line: (d: { newEmail?: string }) => string }> = {
   email_changed: { subject: "Your Rink email was changed", line: (d) => `The email you use to log in to Rink was changed${d.newEmail ? ` to ${maskEmail(d.newEmail)}` : ""}.` },
+  email_change_started: { subject: "Someone asked to change your Rink email", line: (d) => `A change of the email on your Rink account${d.newEmail ? ` to ${maskEmail(d.newEmail)}` : ""} was just started. Nothing changes until a code sent to the new address is typed in.` },
   password_changed: { subject: "Your Rink password was changed", line: () => "The password for your Rink account was just changed." },
   two_step_on: { subject: "Two-step login is on for your Rink account", line: () => "Two-step login was turned on for your Rink account. From now on, logging in needs a code from your authenticator app." },
   two_step_off: { subject: "Two-step login was turned off on your Rink account", line: () => "Two-step login was turned off for your Rink account." },

@@ -5,8 +5,12 @@ import { redirect } from "next/navigation";
 import { checkUsername } from "@/app/onboarding/actions";
 import { emailChangeStartedHere, endEmailChange, startEmailChange } from "@/lib/email-change-flow";
 import { dayMonth, LINK_EVERY_DAYS, nextLinkChange } from "@/lib/link-rule";
+import { tooMany } from "@/lib/auth-limit";
+import { removeFormFiles } from "@/lib/form-files";
+import { weakPassword } from "@/lib/password-strength";
 import { sendSecurityAlert } from "@/lib/security-alert";
-import { clearBackupCodes, replaceBackupCodes } from "@/lib/backup-codes-store";
+import { looksLikeBackupCode } from "@/lib/backup-codes";
+import { clearBackupCodes, replaceBackupCodes, spendBackupCode } from "@/lib/backup-codes-store";
 import { maskEmail } from "@/lib/mask";
 import { requirePage } from "@/lib/session";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
@@ -18,10 +22,11 @@ export interface SettingsState { error?: string; message?: string; sent?: string
 
 export async function saveName(_: SettingsState, formData: FormData): Promise<SettingsState> {
   const { supabase, page } = await requirePage();
-  const name = String(formData.get("name") ?? "").trim().slice(0, 60);
+  // whole characters only (an emoji is never cut in half), and invisible characters do not count as a name
+  const name = Array.from(String(formData.get("name") ?? "").replace(/[\u200B-\u200F\u2060\uFEFF]/g, "").trim()).slice(0, 60).join("");
   if (!name) return { error: "Add your name or brand." };
   const { error } = await supabase.from("pages").update({ display_name: name }).eq("id", page.id);
-  if (error) return { error: error.message };
+  if (error) return { error: "That didn't save. Please try again." };
   revalidatePath("/dashboard", "layout");
   return { message: "Saved." };
 }
@@ -41,7 +46,8 @@ export async function sendPasswordLink(): Promise<SettingsState> {
   if (!user.email) return { error: "No email on this account." };
   // the link works in any browser or app (see lib/supabase/links)
   const { error } = await linkClient().auth.resetPasswordForEmail(user.email, { redirectTo: linkTo("/reset-password") });
-  if (error) return { error: error.message };
+  // the same answer when Supabase says "ask again later", so this never tells more than it should
+  if (error && !/rate|seconds|too many/i.test(error.message)) return { error: "That didn't work. Please try again in a minute." };
   return { message: `We sent a link to ${maskEmail(user.email)}. It works for 30 minutes.` };
 }
 
@@ -55,13 +61,19 @@ export async function sendPasswordLink(): Promise<SettingsState> {
  * stays as it is. Returns a message when it is wrong, or null. Used before anything that could lock
  * the owner out or end the account (change email, change password, delete account).
  */
-async function wrongPassword(user: { email?: string | null; identities?: { provider: string }[] | null }, password: string): Promise<string | null> {
+async function wrongPassword(user: { id?: string; email?: string | null; last_sign_in_at?: string | null; identities?: { provider: string }[] | null }, password: string): Promise<string | null> {
+  // a stolen session must not be able to guess the password: 5 tries a minute for this account
+  if (user.id && (await tooMany("pw", 5, 60_000, user.id))) return "Too many tries. Please wait a minute and try again.";
   const hasPassword = (user.identities ?? []).some((i) => i.provider === "email");
-  if (!hasPassword) return null; // signed up with Google: there is no password to ask for
+  if (!hasPassword) {
+    // signed up with Google: there is no password to ask for, so the proof is a fresh Google login (last 10 minutes)
+    const at = user.last_sign_in_at ? Date.parse(user.last_sign_in_at) : 0;
+    return Date.now() - at < 10 * 60_000 ? null : "For your safety, log in with Google again first. Tap \"Log in with Google again\", then come back and try.";
+  }
   if (!password) return "Type your password, so we know it's you.";
   const { error } = await linkClient().auth.signInWithPassword({ email: user.email ?? "", password });
   if (!error) return null;
-  return /invalid/i.test(error.message) ? "That password isn't right." : /rate|too many|seconds/i.test(error.message) ? "Too many tries. Please wait a minute and try again." : error.message;
+  return /invalid/i.test(error.message) ? "That password isn't right." : /rate|too many|seconds/i.test(error.message) ? "Too many tries. Please wait a minute and try again." : "That didn't work. Please try again in a minute.";
 }
 
 export async function changePassword(_: SettingsState, formData: FormData): Promise<SettingsState> {
@@ -71,13 +83,16 @@ export async function changePassword(_: SettingsState, formData: FormData): Prom
   const password = String(formData.get("password") ?? "");
   const again = String(formData.get("again") ?? "");
   if (password.length < 8) return { error: "Use at least 8 characters." };
+  if (password.length > 72) return { error: "Use 72 characters or fewer." };
+  const weak = weakPassword(password, user.email ?? undefined);
+  if (weak) return { error: weak };
   if (password !== again) return { error: "The two passwords don't match." };
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ password, data: { password_changed_at: new Date().toISOString() } });
   if (error) {
     if (/reauth|recent|nonce/i.test(error.message)) return { error: "For safety we need to check it's you. Use \"Email me a link instead\"." };
     if (/same|different from the old/i.test(error.message)) return { error: "That's your current password. Pick a new one." };
-    return { error: error.message };
+    return { error: "That didn't work. Please try again in a minute." };
   }
   await supabase.auth.signOut({ scope: "others" }).catch(() => {});
   sendSecurityAlert(user.email, "password_changed");
@@ -112,6 +127,7 @@ const emailError = (message: string): SettingsState => {
  */
 export async function changeEmail(_: SettingsState, formData: FormData): Promise<SettingsState> {
   const { user } = await requirePage();
+  if (await tooMany("emailchange", 8, 3_600_000, user.id)) return { error: "Too many tries. Please wait a while and try again." };
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Type a full email, like you@example.com." };
@@ -123,6 +139,8 @@ export async function changeEmail(_: SettingsState, formData: FormData): Promise
   const { error } = await c.auth.updateUser({ email }, { emailRedirectTo: linkTo("/dashboard/settings?changed=email") });
   if (error) return emailError(error.message);
   await startEmailChange(user.id, email);
+  // tell the OLD address now, while the real owner can still stop it
+  sendSecurityAlert(user.email, "email_change_started", { newEmail: email });
   revalidatePath("/dashboard/settings");
   return { message: `We sent a code to ${maskEmail(email)}.`, sent: email };
 }
@@ -206,11 +224,20 @@ export async function deleteAccount(_: SettingsState, formData: FormData): Promi
   const wrong = await wrongPassword(user, String(formData.get("password") ?? ""));
   if (wrong) return { error: wrong };
   if (!hasAdmin()) return { error: "Deleting isn't available right now. Contact support." };
-  const { error } = await createAdmin().auth.admin.deleteUser(user.id);
-  if (error) return { error: error.message };
+  const admin = createAdmin();
+  // files people attached to the forms, and the account's own pictures, are removed first: the database rows go with the account, files do not
+  try {
+    const { data: forms } = await admin.from("forms").select("id").eq("owner", user.id);
+    for (const f of forms ?? []) await removeFormFiles(admin, f.id as string);
+    const mine = await admin.storage.from("avatars").list(user.id, { limit: 1000 });
+    if (mine.data?.length) await admin.storage.from("avatars").remove(mine.data.map((x) => `${user.id}/${x.name}`));
+  } catch {
+    return { error: "We couldn't delete everything. Nothing was removed. Please try again, or write to support." };
+  }
+  const { error } = await admin.auth.admin.deleteUser(user.id);
+  if (error) return { error: "We couldn't delete your account. Please try again, or write to support." };
   sendSecurityAlert(user.email, "account_deleted");
-  const supabase = await createClient();
-  await supabase.auth.signOut();
+  try { const supabase = await createClient(); await supabase.auth.signOut(); } catch { /* the account is gone either way */ }
   redirect("/");
 }
 
@@ -246,20 +273,33 @@ export async function finishTwoStep(factorId: string, codeText: string): Promise
   return { message: "Two-step login is on.", codes: codes ?? undefined };
 }
 
-/** Turning it off needs the password (if there is one) and a code from the app. */
+/**
+ * Turning it off needs the password (if there is one) and a code: from the app, or one of the backup
+ * codes when the phone is lost. A backup code works once, and the factor is then removed by the server
+ * (a login made with a backup code is not "two-step proven", so the normal remove would be refused).
+ */
 export async function stopTwoStep(_: SettingsState, formData: FormData): Promise<SettingsState> {
   const { user } = await requirePage();
   const factor = (user.factors ?? []).find((f) => f.factor_type === "totp" && f.status === "verified");
   if (!factor) return { error: "Two-step login is already off." };
   const wrong = await wrongPassword(user, String(formData.get("password") ?? ""));
   if (wrong) return { error: wrong };
-  const code = String(formData.get("code") ?? "").replace(/\D/g, "");
-  if (code.length !== 6) return { error: "Type the 6 numbers from your authenticator app." };
-  const supabase = await createClient();
-  const { error: bad } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
-  if (bad) return { error: /rate|too many|seconds/i.test(bad.message) ? "Too many tries. Please wait a minute and try again." : "That code isn't right. The numbers change every 30 seconds, so type the newest ones." };
-  const { error } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
-  if (error) return { error: error.message };
+  const typed = String(formData.get("code") ?? "");
+  const appCode = typed.replace(/\D/g, "");
+  if (looksLikeBackupCode(typed) && !/^\d{6}$/.test(appCode)) {
+    if (await tooMany("backupoff", 8, 3_600_000, user.id)) return { error: "Too many tries. Please wait a while and try again." };
+    if (!hasAdmin()) return { error: "That isn't available right now. Please try again later." };
+    if (!(await spendBackupCode(user.id, typed))) return { error: "That code isn't right, or it has already been used." };
+    const { error } = await createAdmin().auth.admin.mfa.deleteFactor({ id: factor.id, userId: user.id });
+    if (error) return { error: "We couldn't turn it off. Please try again." };
+  } else {
+    if (appCode.length !== 6) return { error: "Type the 6 numbers from your authenticator app, or one of your backup codes." };
+    const supabase = await createClient();
+    const { error: bad } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code: appCode });
+    if (bad) return { error: /rate|too many|seconds/i.test(bad.message) ? "Too many tries. Please wait a minute and try again." : "That code isn't right. The numbers change every 30 seconds, so type the newest ones." };
+    const { error } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
+    if (error) return { error: error.message };
+  }
   await clearBackupCodes(user.id);
   sendSecurityAlert(user.email, "two_step_off");
   revalidatePath("/dashboard/settings");

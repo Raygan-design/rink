@@ -111,8 +111,10 @@ export async function startPlan(plan: string, period: Period, methodId: string):
   const c = await start(); if (!c) return { error: MISSING };
   if (!(PLANS as readonly string[]).includes(plan)) return { error: "Pick a plan." };
   if (period !== "monthly" && period !== "yearly") return { error: "Pick monthly or yearly." };
-  const { country, methods } = await loadBilling(c.user.id);
+  const { country, methods, sub: current } = await loadBilling(c.user.id);
   const m = methods.find((x) => x.id === methodId); if (!m) return { error: "Pick a way to pay." };
+  // already on this plan and period, and it has not run out: nothing to pay (a double click or a second tab must not charge twice)
+  if (current && current.plan === plan && current.period === period && current.status === "active" && new Date(current.period_end).getTime() > Date.now() && !current.cancel_at_period_end) return { error: "You are already on this plan. Nothing was charged." };
   const currency = billingCurrency(country);
   const amount = chargeFor(plan as PaidPlan, currency, period);
   const row = { plan: plan as PaidPlan, period, currency, amount };
@@ -149,6 +151,9 @@ export async function payAgain(methodId: string): Promise<BillingResult> {
   const c = await start(); if (!c) return { error: MISSING };
   const { sub, methods } = await loadBilling(c.user.id); if (!sub) return { error: "You are not on a paid plan." };
   const m = methods.find((x) => x.id === methodId); if (!m) return { error: "Pick a way to pay." };
+  // only when there is something to pay: failed, ended, or within 7 days of the end (a second click must not add another period)
+  const left = new Date(sub.period_end).getTime() - Date.now();
+  if (sub.status === "active" && !sub.last_failed_at && left > 7 * 86400_000) return { error: "Your plan is paid up for now. Nothing was charged." };
   if (!(await charge(c.user.id, sub, m))) return { error: "This card has expired. Pick another way to pay." };
   const from = new Date(Math.max(Date.now(), new Date(sub.period_end).getTime()));
   await c.db.from("subscriptions").update({ status: "active", last_failed_at: null, method_id: m.id, period_end: addPeriod(from, sub.period).toISOString(), cancel_at_period_end: false, updated_at: new Date().toISOString() }).eq("user_id", c.user.id);

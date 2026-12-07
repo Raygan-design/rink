@@ -354,7 +354,7 @@ function PlansWindow({ cur, country, sub, testMode, pending, onClose, onPick, on
           );
         })}
       </div>
-      <p className="text-center text-xs text-muted">{view !== cur ? `You pay in ${cur === "GHS" ? "cedis (GH₵)" : "US dollars (US$)"} because your country is ${country ? countryName(country) : "not set"}. ` : ""}{countryLine(country)} Mobile money and cards both work in Ghana; elsewhere it is card.</p>
+      <p className="text-center text-xs text-muted">{view !== cur ? `You are looking at prices in ${view === "GHS" ? "cedis (GH₵)" : "US dollars (US$)"}. You pay in ${cur === "GHS" ? "cedis (GH₵)" : "US dollars (US$)"} because your country is ${country ? countryName(country) : "not set"}.` : countryLine(country)} Mobile money and cards both work in Ghana; elsewhere it is card.</p>
     </Dialog>
   );
 }

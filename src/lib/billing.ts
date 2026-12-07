@@ -67,8 +67,13 @@ export const fmtMoney = (currency: BillingCurrency, n: number) => money(currency
 
 export function addPeriod(from: Date, period: Period): Date {
   const d = new Date(from);
+  const day = d.getUTCDate();
+  // 31 Jan + 1 month is 28 Feb (not 3 Mar): go to the 1st, move, then put the day back, but never past the month's end
+  d.setUTCDate(1);
   if (period === "yearly") d.setUTCFullYear(d.getUTCFullYear() + 1);
   else d.setUTCMonth(d.getUTCMonth() + 1);
+  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(day, last));
   return d;
 }
 

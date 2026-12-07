@@ -9,6 +9,7 @@ import { Check, ClipboardPaste, Copy, Download, CreditCard, Eye, EyeOff, Globe, 
 import { connectGoogle } from "@/app/(auth)/actions";
 import { FeedbackDialog } from "@/components/FeedbackDialog";
 import { LogOutDialog } from "@/components/LogOutDialog";
+import { reloginGoogle } from "@/app/(auth)/actions";
 import { addPhone, cancelEmailChange, changeEmail, changePassword, deleteAccount, finishTwoStep, newBackupCodes, resendEmailChange, sendPasswordLink, startTwoStep, stopTwoStep, verifyEmailCode, verifyPhone, type SettingsState, type TwoStepStart } from "@/app/dashboard/settings/actions";
 import { maskEmail, maskPhone } from "@/lib/mask";
 import { GoogleIcon } from "@/components/GoogleIcon";
@@ -37,12 +38,12 @@ function pickCode(text: string) {
 }
 
 /** A password box with an eye to show or hide what is typed (44px to tap). */
-function PasswordInput({ className, ...props }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type">) {
+function PasswordInput({ className, what = "password", ...props }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> & { what?: string }) {
   const [show, setShow] = useState(false);
   return (
     <span className="relative block">
       <input {...props} type={show ? "text" : "password"} className={cx(className, "pr-12")} />
-      <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show}
+      <button type="button" onClick={() => setShow((s) => !s)} aria-label={`${show ? "Hide" : "Show"} ${what}`} aria-pressed={show}
         className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-xl text-muted hover:text-ink">
         {show ? <EyeOff size={18} /> : <Eye size={18} />}
       </button>
@@ -169,6 +170,16 @@ export function EmailField({ email, hasPassword, demo }: { email: string; hasPas
   );
 }
 
+/** For accounts that sign in with Google (no password): a fresh Google login is the proof it is them. */
+function GoogleAgain() {
+  return (
+    <div className="rounded-xl bg-app px-3.5 py-3">
+      <p className="text-xs text-muted">You sign in with Google, so we check it&apos;s you with a fresh Google login (it counts for 10 minutes).</p>
+      <button formAction={reloginGoogle} formNoValidate className="mt-2 min-h-11 text-[13px] font-semibold text-accent">Log in with Google again</button>
+    </div>
+  );
+}
+
 function ChangeEmail({ current, hasPassword, demo, onClose: closed }: { current: string; hasPassword: boolean; demo?: boolean; onClose: () => void }) {
   const [state, run, pending] = useActionState(async (prev: SettingsState, fd: FormData) => {
     if (demo) return { message: "Sample data", sent: String(fd.get("email") ?? "you@example.com") };
@@ -231,6 +242,7 @@ function ChangeEmail({ current, hasPassword, demo, onClose: closed }: { current:
                 <PasswordInput name="password" required autoComplete="current-password" className={input} />
               </label>
             )}
+            {!hasPassword && !demo && <GoogleAgain />}
             <p className="text-xs text-muted">We&apos;ll send a code to your new email. Nothing changes until you type it here.</p>
             {state.error && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{state.error}</p>}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -321,11 +333,11 @@ export function PasswordField({ lastChanged, hasPassword, phone, demo }: { lastC
       {open && (
         // change it right here while logged in; a link by email is the fallback
         <form action={formAction} className="mt-2 grid gap-2 sm:pl-[132px]">
-          {hasPassword && <PasswordInput name="current" autoComplete="current-password" required placeholder="Your current password"
+          {hasPassword && <PasswordInput what="current password" name="current" autoComplete="current-password" required placeholder="Your current password"
             className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm focus:border-ink" />}
-          <PasswordInput name="password" autoComplete="new-password" required minLength={8} placeholder="New password (8 or more characters)"
+          <PasswordInput what="new password" name="password" autoComplete="new-password" required minLength={8} placeholder="New password (8 or more characters)"
             className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm focus:border-ink" />
-          <PasswordInput name="again" autoComplete="new-password" required minLength={8} placeholder="Type it again"
+          <PasswordInput what="new password again" name="again" autoComplete="new-password" required minLength={8} placeholder="Type it again"
             className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm focus:border-ink" />
           <div className="flex flex-wrap items-center gap-2">
             <button disabled={saving} className="h-10 rounded-xl bg-ink px-4 text-[13px] font-semibold text-white disabled:opacity-60">{saving ? "Saving…" : "Save password"}</button>
@@ -687,6 +699,7 @@ function NewCodes({ hasPassword, demo, onClose }: { hasPassword: boolean; demo?:
 function TwoStepOff({ hasPassword, demo, onClose }: { hasPassword: boolean; demo?: boolean; onClose: () => void }) {
   const [state, action, pending] = useActionState(demo ? noop : stopTwoStep, none);
   const [code, setCode] = useState("");
+  const [lost, setLost] = useState(false);
   const router = useRouter();
   useEffect(() => { if (state.message) { router.refresh(); onClose(); } }, [state, onClose, router]);
   const input = "h-12 w-full rounded-xl border border-line bg-surface px-3.5 text-[15px] outline-none focus:border-ink";
@@ -704,14 +717,22 @@ function TwoStepOff({ hasPassword, demo, onClose }: { hasPassword: boolean; demo
           </label>
         )}
         <label className="block">
-          <span className="mb-1.5 block text-[13px] font-semibold">A code from your authenticator app</span>
-          <input name="code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" required
-            aria-label="6-digit code from your authenticator app" placeholder="••••••" className={codeBox} />
+          <span className="mb-1.5 block text-[13px] font-semibold">{lost ? "One of your backup codes" : "A code from your authenticator app"}</span>
+          {lost ? (
+            <input name="code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 11))} type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} required
+              aria-label="One of your backup codes" placeholder="K7QX2-M9HPD" className={codeBox} />
+          ) : (
+            <input name="code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" required
+              aria-label="6-digit code from your authenticator app" placeholder="••••••" className={codeBox} />
+          )}
         </label>
+        <button type="button" onClick={() => { setLost((v) => !v); setCode(""); }} className="-mt-2 min-h-11 self-start text-[13px] font-semibold text-accent">
+          {lost ? "Use my authenticator app instead" : "I lost my phone: use a backup code"}
+        </button>
         {state.error && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{state.error}</p>}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" onClick={onClose} className="min-h-12 rounded-xl px-4 text-sm font-semibold text-muted hover:bg-app hover:text-ink">Keep it on</button>
-          <button disabled={pending || code.length < 6} className="min-h-12 rounded-xl bg-danger px-6 text-sm font-semibold text-white disabled:opacity-50">{pending ? "Turning off…" : "Turn off"}</button>
+          <button disabled={pending || code.replace(/-/g, "").length < (lost ? 10 : 6)} className="min-h-12 rounded-xl bg-danger px-6 text-sm font-semibold text-white disabled:opacity-50">{pending ? "Turning off…" : "Turn off"}</button>
         </div>
       </form>
     </Dialog>
@@ -733,11 +754,12 @@ export function LogOutItem({ demo }: { demo?: boolean }) {
 export function DeleteAccount({ username, hasPassword = true, phone, demo }: { username: string; hasPassword?: boolean; phone?: boolean; demo?: boolean }) {
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState(demo ? noop : deleteAccount, none);
+  const [typed, setTyped] = useState("");
   const form = open && (
     <form action={action} className={cx("flex flex-wrap items-end gap-3", phone ? "px-4 pb-3.5" : "mt-1")}>
       <label className="min-w-[200px] flex-1">
         <span className="mb-1.5 block text-xs font-semibold">Type <b>{username}</b> to confirm</span>
-        <input name="confirm" autoComplete="off" className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm focus:border-ink" />
+        <input name="confirm" value={typed} onChange={(e) => setTyped(e.target.value)} required autoComplete="off" autoCapitalize="none" spellCheck={false} className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm focus:border-ink" />
       </label>
       {hasPassword && (
         <label className="min-w-[200px] flex-1">
@@ -745,8 +767,9 @@ export function DeleteAccount({ username, hasPassword = true, phone, demo }: { u
           <PasswordInput name="password" required autoComplete="current-password" className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm focus:border-ink" />
         </label>
       )}
-      <button disabled={pending} className="h-[42px] rounded-[10px] bg-danger px-4 text-[13px] font-semibold text-white disabled:opacity-60">{pending ? "Deleting…" : "Delete for good"}</button>
+      <button disabled={pending || typed.trim().toLowerCase() !== username.toLowerCase()} className="h-11 rounded-[10px] bg-danger px-4 text-[13px] font-semibold text-white disabled:opacity-60">{pending ? "Deleting…" : "Delete for good"}</button>
       <button type="button" onClick={() => setOpen(false)} className="h-[42px] px-1 text-[13px] font-semibold text-muted hover:text-ink">Cancel</button>
+      {!hasPassword && !demo && <div className="w-full"><GoogleAgain /></div>}
       <Note s={state} className="w-full" />
     </form>
   );
@@ -754,7 +777,7 @@ export function DeleteAccount({ username, hasPassword = true, phone, demo }: { u
     return (
       <div>
         <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="block w-full px-4 py-3.5 text-left text-sm font-semibold text-danger">Delete account</button>
-        {open && <p className="px-4 pb-2 text-xs text-muted">Removes your page, cards, links and all click history. This cannot be undone.</p>}
+        {open && <p className="px-4 pb-2 text-xs text-muted">Removes your page, cards, short links and click history, your forms with every answer and uploaded file, your invoices and clients, and your plan. This cannot be undone.</p>}
         {form}
       </div>
     );
@@ -762,7 +785,7 @@ export function DeleteAccount({ username, hasPassword = true, phone, demo }: { u
   return (
     <section id="delete" className="flex flex-col items-start gap-2 rounded-[20px] border border-[#F3C9C2] p-5">
       <h2 className="text-[15px] font-semibold text-danger">Delete account</h2>
-      <p className="text-[13px] text-muted">Removes your page, cards, links and all click history. This cannot be undone.</p>
+      <p className="text-[13px] text-muted">Removes your page, cards, short links and click history, your forms with every answer and uploaded file, your invoices and clients, and your plan. This cannot be undone.</p>
       {!open && <button type="button" onClick={() => setOpen(true)} className={btn}>Delete my account</button>}
       {form}
     </section>
@@ -808,7 +831,7 @@ export function SettingsList({ name, address, avatar, accent, plan, email, twoSt
       </Link>
       <Group title="Account">
         <Row tab="account" label="Name" value={name} />
-        <Row tab="account" label="Email" value={email} />
+        <Row tab="security" label="Email" value={email} />
         <Row tab="account" label="Your link" value={address} />
       </Group>
       <Group title="Security">

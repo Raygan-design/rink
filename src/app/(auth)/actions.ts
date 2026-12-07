@@ -187,6 +187,18 @@ export async function connectGoogle() {
   redirect(data.url);
 }
 
+/** A fresh Google login for someone who has no password: it is how we know it is them before the email changes or the account is deleted. */
+export async function reloginGoogle() {
+  if (!hasSupabase()) redirect("/dashboard/settings");
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: `${BRAND.siteUrl}/auth/callback?next=/dashboard/settings`, queryParams: { prompt: "login" } },
+  });
+  if (error || !data.url) redirect("/dashboard/settings?error=google");
+  redirect(data.url);
+}
+
 /**
  * The second step of logging in when two-step login is on: the 6 numbers from the authenticator app.
  * Works out which factor to check from the logged-in account itself (never from the form).
@@ -247,7 +259,10 @@ const toPhone = (raw: string) => { const v = raw.trim().replace(/[\s().-]/g, "")
  * account has that number, so nobody can use this to find out who is on Rink.
  */
 export async function requestPhoneReset(_: FormState, formData: FormData): Promise<FormState> {
+  // texting a code is switched off (it costs money per text): nothing here may run until it is switched on and limited
+  if (process.env.PHONE_RESET !== "on") return { error: "Resetting by text isn't available. Use the email link." };
   if (!hasSupabase()) return NOT_CONFIGURED;
+  if (await tooMany("sms", 3, 3_600_000)) return { error: SLOW_DOWN };
   const phone = toPhone(String(formData.get("phone") ?? ""));
   if (!phone) return { error: "Type your number with its country code, like +233 24 123 4567." };
   const { error } = await linkClient().auth.signInWithOtp({ phone, options: { shouldCreateUser: false } });
@@ -258,7 +273,9 @@ export async function requestPhoneReset(_: FormState, formData: FormData): Promi
 
 /** Step 2: the code. Right: log in with it and go on to choose a new password (two-step login, if on, is still asked for). */
 export async function verifyPhoneReset(_: FormState, formData: FormData): Promise<FormState> {
+  if (process.env.PHONE_RESET !== "on") return { error: "Resetting by text isn't available. Use the email link." };
   if (!hasSupabase()) return NOT_CONFIGURED;
+  if (await tooMany("smscode", 10)) return { error: SLOW_DOWN };
   const phone = toPhone(String(formData.get("phone") ?? ""));
   const code = String(formData.get("code") ?? "").replace(/\D/g, "");
   if (!phone || code.length < 4) return { error: "Type the numbers from the text message.", sent: phone ?? undefined };
