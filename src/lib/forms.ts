@@ -46,6 +46,8 @@ export const QTYPE_LABEL = Object.fromEntries(QTYPES.map((t) => [t.type, t.label
 export const hasOptions = (t: QType) => t === "choice" || t === "ticks" || t === "dropdown";
 
 /** Cuts text to `n` letters without splitting an emoji in half (a lone half would be refused by the database). */
+/** Not shown to visitors: only stops absurd pastes (about 15 pages of text). */
+export const TEXT_CEILING = 50000;
 export const cut = (t: string, n: number) => (t.length <= n ? t : Array.from(t.slice(0, n)).filter((c, i, a) => !(i === a.length - 1 && /[\ud800-\udbff]/.test(c))).join(""));
 export const MAX_QUESTIONS = 50;
 export const MAX_OPTIONS = 30;
@@ -335,8 +337,8 @@ function numberProblem(q: Question, a: unknown): string | null {
 export function problemWith(q: Question, a: unknown, today: string = earliestToday()): string | null {
   if (isEmpty(a)) return q.required ? "Please answer this." : null;
   switch (q.type) {
-    case "short": return typeof a === "string" && a.length > 200 ? "That is too long. Use 200 letters or fewer." : null;
-    case "long": return typeof a === "string" && a.length > 3000 ? "That is too long. Use 3,000 letters or fewer." : null;
+    case "short": return typeof a === "string" && a.length > TEXT_CEILING ? "That answer is too big to send. Please shorten it." : null;
+    case "long": return typeof a === "string" && a.length > TEXT_CEILING ? "That answer is too big to send. Please shorten it." : null;
     case "email": return typeof a === "string" && EMAIL.test(a.trim()) && a.length <= 120 ? null : "Enter an email like name@example.com.";
     case "phone": {
       // 9 to 15 digits in all, counting the country code: "+233 12" is too short to be a number

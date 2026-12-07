@@ -224,8 +224,8 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                 {q.help && <p className="-mt-1 text-[13px] leading-4 text-[#535862]">{q.help}</p>}
                 {(() => {
                   switch (q.type) {
-                    case "short": return <span className={cx(fieldCls, dim)} style={{ ...fieldR, ...bad }}><input {...inputProps} value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} placeholder="Your answer" maxLength={200} autoComplete={/\bname\b/i.test(q.label) ? "name" : undefined} autoCapitalize={/\bname\b/i.test(q.label) ? "words" : undefined} dir="auto" className="h-11 min-w-0 flex-1 bg-transparent" /></span>;
-                    case "long": return <span className={cx(fieldCls, dim, "items-start py-[13px]")} style={{ ...fieldR, ...bad }}><textarea {...inputProps} value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} rows={3} placeholder="Your answer" maxLength={3000} dir="auto" className="min-h-[68px] min-w-0 flex-1 resize-none bg-transparent leading-[18px]" /></span>;
+                    case "short": return <span className={cx(fieldCls, dim)} style={{ ...fieldR, ...bad }}><input {...inputProps} value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} placeholder="Your answer" autoComplete={/\bname\b/i.test(q.label) ? "name" : undefined} autoCapitalize={/\bname\b/i.test(q.label) ? "words" : undefined} dir="auto" className="h-11 min-w-0 flex-1 bg-transparent" /></span>;
+                    case "long": return <span className={cx(fieldCls, dim, "items-start py-[13px]")} style={{ ...fieldR, ...bad }}><textarea {...inputProps} value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} rows={3} placeholder="Your answer" dir="auto" className="min-h-[68px] min-w-0 flex-1 resize-none bg-transparent leading-[18px]" /></span>;
                     case "email": return <span className={cx(fieldCls, dim)} style={{ ...fieldR, ...bad }}><Mail size={17} className="shrink-0 text-[#535862]" /><input {...inputProps} type="email" inputMode="email" autoComplete="email" placeholder="name@example.com" value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className="h-11 min-w-0 flex-1 bg-transparent" /></span>;
                     case "phone": {
                       const code = codes[q.id] ?? "+233";
@@ -338,9 +338,6 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                     }
                   }
                 })()}
-                {(q.type === "short" || q.type === "long") && typeof v === "string" && v.length >= (q.type === "short" ? 160 : 2400) && (
-                  <p aria-live="polite" className="-mt-1 text-right text-xs text-[#535862]">{v.length} / {q.type === "short" ? 200 : 3000}{v.length >= (q.type === "short" ? 200 : 3000) ? " · that is the most you can write" : ""}</p>
-                )}
                 {err && <p id={`${id}-err`} className="flex items-center gap-1.5 text-xs leading-4" style={{ color: RED }}><AlertCircle size={13} className="shrink-0" /> {err}</p>}
               </div>
             );

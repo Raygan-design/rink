@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import {
-  bytesMatch, cleanQuestions, pastCloseDay, plainNumber, FILES_BUCKET, fileProblem, isEmpty, safeFileName, storedType, problemsFor, SLUG_OK,
+  bytesMatch, cleanQuestions, pastCloseDay, plainNumber, FILES_BUCKET, fileProblem, isEmpty, safeFileName, storedType, problemsFor, SLUG_OK, TEXT_CEILING,
   type Answer, type FileAnswer,
 } from "@/lib/forms";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
@@ -57,7 +57,7 @@ export async function submitForm(formData: FormData): Promise<SubmitResult> {
     }
     const v = raw[q.id];
     // only tick boxes may send a list; everything else is one piece of text, never more than 3,000 letters
-    if (typeof v === "string") toCheck[q.id] = q.type === "number" ? plainNumber(v) : v.trim().slice(0, 3001);
+    if (typeof v === "string") toCheck[q.id] = q.type === "number" ? plainNumber(v) : v.trim().slice(0, TEXT_CEILING + 1);
     else if (q.type === "ticks" && Array.isArray(v)) toCheck[q.id] = v.filter((x): x is string => typeof x === "string").slice(0, 60);
   }
 
