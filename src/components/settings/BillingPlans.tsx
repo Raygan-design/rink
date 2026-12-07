@@ -29,7 +29,7 @@ export function BillingPlans({ mode = "settings", currency = "GHS", narrow }: { 
             <div className="inline-flex rounded-xl bg-subtle p-1" role="group" aria-label="Billing period">
               {([[false, "Monthly"], [true, `Yearly · save up to ${best}%`]] as const).map(([v, n]) => (
                 <button key={n} type="button" onClick={() => setYearly(v)}
-                  className={cx("rounded-lg px-4 py-2 text-[13px]", yearly === v ? "bg-surface font-semibold" : "font-medium text-muted")}>{n}</button>
+                  className={cx("rounded-lg px-4 py-3 text-[13px]", yearly === v ? "bg-surface font-semibold" : "font-medium text-muted")}>{n}</button>
               ))}
             </div>
             <p className="text-xs text-muted">Prices in {CURRENCIES[currency].label} ({CURRENCIES[currency].symbol}). Cancel any time.</p>

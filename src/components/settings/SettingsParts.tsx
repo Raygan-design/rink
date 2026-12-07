@@ -15,7 +15,7 @@ import { maskEmail, maskPhone } from "@/lib/mask";
 import { GoogleIcon } from "@/components/GoogleIcon";
 import type { Currency } from "@/lib/currency";
 import { bestSavingFor, PLANS, priceLabel } from "@/lib/plans";
-import { cx } from "@/lib/utils";
+import { cx, readableOn } from "@/lib/utils";
 import { copyOrThrow } from "@/lib/copy";
 
 /**
@@ -26,7 +26,7 @@ import { copyOrThrow } from "@/lib/copy";
 type Act = (s: SettingsState, f: FormData) => Promise<SettingsState>;
 const none: SettingsState = {};
 const noop: Act = async () => ({ message: "Sample data: nothing was changed." });
-const btn = "inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 text-[13px] font-semibold hover:bg-app disabled:opacity-60";
+const btn = "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 text-[13px] font-semibold hover:bg-app disabled:opacity-60";
 
 /**
  * The code out of whatever was pasted: "482137", "482 137", "Your code is 482137".
@@ -265,10 +265,10 @@ function ChangeEmail({ current, hasPassword, demo, onClose: closed }: { current:
             <button disabled={checking || code.length < 6} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white disabled:opacity-50">{checking ? "Checking…" : "Confirm email"}</button>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
               <span className="text-muted">Didn&apos;t get it?</span>
-              <button type="submit" formAction={resend} formNoValidate disabled={resending || wait > 0} className="font-semibold text-accent hover:underline disabled:text-muted disabled:no-underline">
+              <button type="submit" formAction={resend} formNoValidate disabled={resending || wait > 0} className="inline-flex min-h-11 items-center font-semibold text-accent hover:underline disabled:text-muted disabled:no-underline">
                 {resending ? "Sending…" : wait > 0 ? `Send a new code in 0:${String(wait).padStart(2, "0")}` : "Send a new code"}
               </button>
-              <button type="button" onClick={() => { setStep("form"); setCode(""); }} className="font-semibold text-ink hover:underline">Use a different email</button>
+              <button type="button" onClick={() => { setStep("form"); setCode(""); }} className="inline-flex min-h-11 items-center font-semibold text-ink hover:underline">Use a different email</button>
             </div>
           </form>
         )}
@@ -277,7 +277,7 @@ function ChangeEmail({ current, hasPassword, demo, onClose: closed }: { current:
           <div className="flex flex-col gap-4">
             <span className="grid h-12 w-12 place-items-center rounded-full bg-ok-soft text-ok-ink"><Check size={22} strokeWidth={2.6} /></span>
             <div>
-              <h2 className="font-display text-[24px] font-bold leading-tight">Your email is changed</h2>
+              <h2 role="status" className="font-display text-[24px] font-bold leading-tight">Your email is changed</h2>
               <p className="mt-1 text-sm text-muted">From now on, log in with <b className="font-semibold text-ink">{checked.changed}</b>.</p>
             </div>
             <button type="button" onClick={onClose} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white">Done</button>
@@ -335,9 +335,9 @@ export function PasswordField({ lastChanged, hasPassword, phone, demo }: { lastC
           <PasswordInput what="new password again" name="again" autoComplete="new-password" required minLength={8} placeholder="Type it again"
             className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm focus:border-ink" />
           <div className="flex flex-wrap items-center gap-2">
-            <button disabled={saving} className="h-10 rounded-xl bg-ink px-4 text-[13px] font-semibold text-white disabled:opacity-60">{saving ? "Saving…" : "Save password"}</button>
-            <button type="button" onClick={() => setOpen(false)} className="h-10 rounded-xl px-3 text-[13px] font-semibold text-muted hover:text-ink">Cancel</button>
-            <button type="button" disabled={pending} onClick={send} className="ml-auto h-10 rounded-xl px-3 text-[13px] font-semibold text-accent hover:underline">{pending ? "Sending…" : "Email me a link instead"}</button>
+            <button disabled={saving} className="h-11 rounded-xl bg-ink px-4 text-[13px] font-semibold text-white disabled:opacity-60">{saving ? "Saving…" : "Save password"}</button>
+            <button type="button" onClick={() => setOpen(false)} className="h-11 rounded-xl px-3 text-[13px] font-semibold text-muted hover:text-ink">Cancel</button>
+            <button type="button" disabled={pending} onClick={send} className="ml-auto h-11 rounded-xl px-3 text-[13px] font-semibold text-accent hover:underline">{pending ? "Sending…" : "Email me a link instead"}</button>
           </div>
           {saved.error && <p role="alert" className="text-xs font-medium text-danger">{saved.error}</p>}
         </form>
@@ -353,7 +353,7 @@ export function GoogleField({ connected, phone, demo }: { connected: boolean; ph
   const sub = connected ? "On. Sign in with Google or email" : "Sign in faster next time";
   const action = connected ? null : (
     <form action={demo ? undefined : connectGoogle}>
-      <button type={demo ? "button" : "submit"} className={phone ? "rounded-[10px] bg-ink px-3.5 py-2 text-xs font-semibold text-white hover:bg-ink/90" : btn}>{phone ? "Connect" : "Connect Google"}</button>
+      <button type={demo ? "button" : "submit"} className={phone ? "rounded-[10px] bg-ink px-3.5 py-3 text-xs font-semibold text-white hover:bg-ink/90" : btn}>{phone ? "Connect" : "Connect Google"}</button>
     </form>
   );
   if (phone) {
@@ -577,7 +577,7 @@ function TwoStepOn({ demo, onClose }: { demo?: boolean; onClose: () => void }) {
         <div className="flex flex-col gap-4">
           <span className="grid h-12 w-12 place-items-center rounded-full bg-ok-soft text-ok-ink"><ShieldCheck size={22} /></span>
           <div>
-            <h2 className="font-display text-[24px] font-bold leading-tight">Two-step login is on</h2>
+            <h2 role="status" className="font-display text-[24px] font-bold leading-tight">Two-step login is on</h2>
             <p className="mt-1 text-sm text-muted">From now on, logging in asks for a code from your app.{codes.length ? " Save your backup codes below: they are the only way in if you lose your phone." : " Keep the app on your phone safe."}</p>
           </div>
           {codes.length > 0 && <CodesList codes={codes} />}
@@ -763,7 +763,7 @@ export function DeleteAccount({ username, hasPassword = true, phone, demo }: { u
         </label>
       )}
       <button disabled={pending || typed.trim().toLowerCase() !== username.toLowerCase()} className="h-11 rounded-[10px] bg-danger px-4 text-[13px] font-semibold text-white disabled:opacity-60">{pending ? "Deleting…" : "Delete for good"}</button>
-      <button type="button" onClick={() => setOpen(false)} className="h-[42px] px-1 text-[13px] font-semibold text-muted hover:text-ink">Cancel</button>
+      <button type="button" onClick={() => setOpen(false)} className="h-11 px-1 text-[13px] font-semibold text-muted hover:text-ink">Cancel</button>
       {!hasPassword && !demo && <div className="w-full"><GoogleAgain /></div>}
       <Note s={state} className="w-full" />
     </form>
@@ -817,7 +817,7 @@ export function SettingsList({ name, address, avatar, accent, plan, email, twoSt
         {avatar
            
           ? <img src={avatar} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover" />
-          : <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full font-display text-xl font-bold text-white" style={{ background: accent }}>{(name || "?").slice(0, 1).toUpperCase()}</span>}
+          : <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full font-display text-xl font-bold" style={{ background: accent, color: readableOn(accent) }}>{(name || "?").slice(0, 1).toUpperCase()}</span>}
         <span className="min-w-0 flex-1">
           <span className="block truncate font-display text-base font-bold">{name}</span>
           <span className="block truncate text-[13px] text-muted">{address}</span>

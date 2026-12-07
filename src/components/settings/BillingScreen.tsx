@@ -73,7 +73,7 @@ function Seg({ value, onChange, options }: { value: string; onChange: (v: string
   return (
     <div className="inline-flex gap-0.5 rounded-[10px] bg-accent-soft p-[3px]" role="group">
       {options.map((o) => (
-        <button key={o.v} type="button" onClick={() => onChange(o.v)} aria-pressed={value === o.v} className={cx("flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px]", value === o.v ? "bg-surface font-semibold" : "font-medium text-ink")}>
+        <button key={o.v} type="button" onClick={() => onChange(o.v)} aria-pressed={value === o.v} className={cx("flex items-center gap-1.5 rounded-lg px-3 py-2.5 text-[13px]", value === o.v ? "bg-surface font-semibold" : "font-medium text-ink")}>
           {o.label}{o.tag && <span className="rounded-md bg-ok-soft px-1.5 py-0.5 text-[11px] font-semibold text-ok-ink">{o.tag}</span>}
         </button>
       ))}
@@ -143,7 +143,7 @@ export function BillingScreen({ b, demo }: { b: BillingProps; demo?: boolean }) 
       </div>
       <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
         <span>{countryLine(country)}</span>
-        <Link href={`${demo ? "/demo/dash" : "/dashboard"}/settings?tab=account#country`} className="font-semibold text-accent">Change country</Link>
+        <Link href={`${demo ? "/demo/dash" : "/dashboard"}/settings?tab=account#country`} className="inline-flex min-h-11 items-center font-semibold text-accent">Change country</Link>
       </p>
       <button type="button" onClick={() => open({ t: "plans" })} className="self-start text-[13px] text-muted underline">View all plans and features</button>
     </section>
@@ -405,8 +405,8 @@ function AddWindow({ testMode, demo, first, then, onClose, onAdded }: {
     <Dialog open onClose={onClose} width={440}>
       <div className="flex flex-col items-center gap-3 text-center">
         <span className="grid h-14 w-14 place-items-center rounded-full bg-ok text-2xl font-bold text-white">✓</span>
-        <h2 className="text-xl font-semibold">{added.label} added</h2>
-        <p className="text-[13px] text-muted">{tab === "momo" ? "You renew by hand with mobile money, and we email you 3 days before." : "Your card renews by itself."}</p>
+        <h2 role="status" className="text-xl font-semibold">{added.label} added</h2>
+        <p className="text-[13px] text-muted">{tab === "momo" ? "You renew by hand with mobile money, and we email you 3 days before." : "Your card is saved. It renews by itself once you pick a plan."}</p>
       </div>
       <div className="flex gap-2.5">
         {!added.isDefault && <button type="button" disabled={working} onClick={async () => { setWorking(true); const r = demo ? { message: "demo" } : await makeDefault(added.id); setWorking(false); if (!r.error) { router.refresh(); onClose(); } }} className={cx(light, "min-h-11 flex-1 text-sm")}>Make default</button>}
@@ -423,7 +423,7 @@ function AddWindow({ testMode, demo, first, then, onClose, onAdded }: {
       </div>
       <button type="button" onClick={() => setStep("form")} className={cx(orange, wide)}>Try again</button>
       <button type="button" onClick={() => { setTab(tab === "momo" ? "card" : "momo"); setStep("form"); }} className={cx(light, wide)}>{tab === "momo" ? "Use a card instead" : "Use mobile money instead"}</button>
-      <button type="button" onClick={onClose} className="text-[13px] font-semibold text-muted">Cancel</button>
+      <button type="button" onClick={onClose} className="min-h-11 text-[13px] font-semibold text-muted">Cancel</button>
     </Dialog>
   );
   return (

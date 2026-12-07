@@ -6,7 +6,7 @@ import { Bell, ChevronRight, LifeBuoy, LogOut, MessageSquare, Settings } from "l
 import { BottomSheet } from "@/components/BottomSheet";
 import { FeedbackDialog } from "@/components/FeedbackDialog";
 import { LogOutDialog } from "@/components/LogOutDialog";
-import { cx } from "@/lib/utils";
+import { cx, readableOn } from "@/lib/utils";
 
 /**
  * Your picture in the top bar on a phone (Figma "Phone · Account menu"). Tapping it opens a
@@ -45,7 +45,7 @@ export function MeMenu({ name, address, avatar, accent, support, base = "/dashbo
         {avatar
            
           ? <img src={avatar} alt="" className="h-8 w-8 rounded-full object-cover" />
-          : <span className="grid h-8 w-8 place-items-center rounded-full text-sm font-bold text-white" style={{ background: accent }}>{initial}</span>}
+          : <span className="grid h-8 w-8 place-items-center rounded-full text-sm font-bold" style={{ background: accent, color: readableOn(accent) }}>{initial}</span>}
       </button>
       {open && (
         <BottomSheet onClose={() => setOpen(false)} title={name} sub={address} half={390}>

@@ -8,7 +8,7 @@ import { FeedbackDialog } from "@/components/FeedbackDialog";
 import { LogOutDialog } from "@/components/LogOutDialog";
 import { Logo } from "@/components/Logo";
 import { ShareModal } from "@/components/editor/extras";
-import { cx } from "@/lib/utils";
+import { cx, readableOn } from "@/lib/utils";
 import { copyOrThrow } from "@/lib/copy";
 
 /**
@@ -55,8 +55,8 @@ export function Avatar({ user, size = 30 }: { user: Pick<NavUser, "name" | "avat
   return user.avatar
      
     ? <img src={user.avatar} alt="" className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />
-    : <span className="grid shrink-0 place-items-center rounded-full font-display font-bold text-white"
-        style={{ width: size, height: size, fontSize: Math.round(size * 0.43), background: user.accent }}>
+    : <span className="grid shrink-0 place-items-center rounded-full font-display font-bold"
+        style={{ width: size, height: size, fontSize: Math.round(size * 0.43), background: user.accent, color: readableOn(user.accent) }}>
         {(user.name || "?").slice(0, 1).toUpperCase()}
       </span>;
 }

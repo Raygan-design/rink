@@ -84,7 +84,7 @@ export function NotificationBell({ notes, newCount }: { notes: ShownNote[]; newC
               <p className="flex-1 font-display text-base font-bold">Notifications</p>
               {newCount > 0 && (
                 <form action={markNotificationsRead}>
-                  <button type="submit" className="text-xs font-semibold text-accent hover:underline">Mark all read</button>
+                  <button type="submit" className="-my-3 py-3 text-xs font-semibold text-accent hover:underline">Mark all read</button>
                 </form>
               )}
             </div>

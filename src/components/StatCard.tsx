@@ -30,7 +30,7 @@ export function StatCard({ label, value, full, change, note, noteTone = "muted",
   const inner = (
     <>
       {href && <ChevronRight aria-hidden size={16} className="absolute right-3 top-3.5 text-[#98A2B3] transition group-hover:translate-x-0.5 group-hover:text-ink md:right-4 md:top-4" />}
-      <p className="truncate pr-5 text-xs font-medium text-muted md:text-[13px]">{label}</p>
+      <p className="break-words pr-5 text-xs font-medium leading-4 text-muted md:text-[13px]">{label}</p>
       <div className="flex min-w-0 flex-col gap-0.5">
         <p className={cx("truncate whitespace-nowrap font-display font-bold leading-[1.286] tracking-[-0.03em]", value.length > 12 ? "text-[20px] md:text-[22px]" : "text-[24px] md:text-[28px]", tone === "bad" && "text-danger", empty && "text-[#d0d5dd]")}>{value}</p>
         {change ? (
