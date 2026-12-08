@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Trash2 } from "lucide-react";
 import { deleteInvoices } from "@/app/dashboard/invoices/actions";
 import type { InvoiceListRow } from "@/lib/invoice-summary";
 import { money } from "@/lib/invoices";
+import { useModal } from "@/components/useModal";
 import type { Currency } from "@/lib/currency";
 
 /**
@@ -21,18 +22,24 @@ export function DeleteMany({ rows, currency, allTime, back, demo, onClose, onDon
   const [sure, setSure] = useState(false);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  const box = useRef<HTMLDivElement>(null);
+  useModal(mounted, box, onClose);
   const drafts = rows.filter((r) => r.status === "draft").length;
   const sent = rows.filter((r) => r.status === "sent" || r.status === "overdue" || r.status === "part");
   const cancelled = rows.filter((r) => r.status === "cancelled").length;
   const withMoney = rows.filter((r) => r.paid > 0);
   const recorded = withMoney.filter((r) => r.currency === currency).reduce((s, r) => s + r.paid, 0);
+  // money in other currencies is named too, never silently left out
+  const otherMoney = [...new Set(withMoney.filter((r) => r.currency !== currency).map((r) => r.currency))]
+    .map((c) => money(c, withMoney.filter((r) => r.currency === c).reduce((s, r) => s + r.paid, 0)));
+  const paidInvoices = rows.filter((r) => r.status === "paid").length;
   const careful = withMoney.length > 0;
   const n = rows.length;
   const names = [...new Set(sent.map((r) => r.client).filter(Boolean))];
   const line = (text: React.ReactNode) => <li className="flex gap-2.5 text-[13px]"><span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-muted" /><span>{text}</span></li>;
   if (!mounted) return null;
   return createPortal(
-    <div className="fixed inset-0 z-50 grid place-items-end p-0 sm:place-items-center sm:p-4" role="dialog" aria-modal="true" aria-label={`Delete ${n} invoices`}>
+    <div ref={box} tabIndex={-1} className="fixed inset-0 z-50 grid place-items-end p-0 outline-none sm:place-items-center sm:p-4" role="dialog" aria-modal="true" aria-label={`Delete ${n === 1 ? "1 invoice" : `${n} invoices`}`}>
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink/35" />
       <form action={demo ? undefined : deleteInvoices} onSubmit={(e) => { if (demo) { e.preventDefault(); onDone(); } }}
         className="relative flex w-full max-w-[520px] flex-col gap-[18px] rounded-t-3xl bg-surface p-6 pb-[max(env(safe-area-inset-bottom),24px)] shadow-[0_16px_40px_rgba(0,0,0,0.14)] sm:rounded-3xl sm:p-7">
@@ -45,8 +52,9 @@ export function DeleteMany({ rows, currency, allTime, back, demo, onClose, onDon
           <ul className="flex flex-col gap-1.5 text-muted">
             {drafts > 0 && line(<>{drafts === 1 ? "1 draft" : `${drafts} drafts`}, never sent</>)}
             {cancelled > 0 && line(<>{cancelled === 1 ? "1 cancelled invoice" : `${cancelled} cancelled invoices`}</>)}
-            {sent.length > 0 && line(<>{sent.length === 1 ? "1 sent invoice" : `${sent.length} sent invoices`}: the link{sent.length > 1 ? "s" : ""} {names.length ? names.slice(0, 3).join(", ") + (names.length > 3 ? " and others" : "") : "your client"} {sent.length > 1 ? "have" : "has"} stop{sent.length > 1 ? "" : "s"} working</>)}
-            {careful && line(<>{withMoney.length === 1 ? "1 with money recorded" : `${withMoney.length} with money recorded`}: your totals go down by <b className="font-semibold text-ink">{money(currency, recorded)}</b></>)}
+            {sent.length > 0 && line(<>{sent.length === 1 ? "1 sent invoice" : `${sent.length} sent invoices`}: the {sent.length > 1 ? "links" : "link"} you sent to {names.length ? names.slice(0, 3).join(", ") + (names.length > 3 ? " and others" : "") : "your client"} will stop working</>)}
+            {paidInvoices > 0 && line(<>{paidInvoices === 1 ? "1 paid invoice" : `${paidInvoices} paid invoices`}: your client can no longer open the receipt</>)}
+            {careful && line(<>{withMoney.length === 1 ? "1 with money recorded" : `${withMoney.length} with money recorded`}: your totals go down by <b className="font-semibold text-ink">{[recorded > 0 ? money(currency, recorded) : "", ...otherMoney].filter(Boolean).join(" and ")}</b></>)}
           </ul>
           <p className="text-sm text-muted">This can&apos;t be undone.</p>
         </div>

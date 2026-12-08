@@ -19,6 +19,12 @@ import { copyOrThrow } from "@/lib/copy";
 
 type Filter = "all" | ShownStatus;
 const FILTERS: [Filter, string][] = [["all", "All"], ["draft", "Drafts"], ["sent", "Sent"], ["part", "Part paid"], ["paid", "Paid"], ["overdue", "Overdue"], ["cancelled", "Cancelled"]];
+const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+/** Search finds a name, a number ("INV 0012" works too), the amount, or the status word. */
+function matches(r: InvoiceListRow, q: string) {
+  const hay = `${r.number} ${r.client} ${r.what} ${r.amount} ${r.status}`;
+  return hay.toLowerCase().includes(q.trim().toLowerCase()) || squash(hay).includes(squash(q));
+}
 /** Invoice, Amount, Due, Status, buttons (Figma F2). */
 const COLS = "lg:grid-cols-[minmax(0,1fr)_112px_136px_96px_150px]";
 
@@ -44,7 +50,7 @@ function RowMenu({ r, base, demo }: { r: InvoiceListRow; base: string; demo?: bo
     <div className="relative">
       <button ref={btn} type="button" onClick={() => setOpen(!open)} aria-label={`More for ${r.number}`} aria-expanded={open}
         className="hit grid h-7 w-7 place-items-center rounded-lg text-ink hover:bg-subtle"><MoreHorizontal size={17} /></button>
-      <DeleteInvoice open={del} onClose={() => setDel(false)} id={r.id} number={r.number} client={r.client || undefined} demo={demo}
+      <DeleteInvoice open={del} onClose={() => setDel(false)} id={r.id} number={r.number} client={r.status !== "draft" ? r.client || undefined : undefined} demo={demo}
         paidLabel={r.paid > 0 ? money(r.currency, r.paid) : undefined} />
       <FloatingMenu anchorRef={btn} open={open} onClose={closeMenu} width={192}>
         <div>
@@ -87,10 +93,19 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, e
   const count = (f: Filter) => (f === "all" ? rows.filter((r) => r.status !== "cancelled").length : rows.filter((r) => r.status === f).length);
   const shown = useMemo(() => rows.filter((r) =>
     (filter === "all" ? r.status !== "cancelled" : r.status === filter) &&
-    (!q.trim() || `${r.number} ${r.client} ${r.what}`.toLowerCase().includes(q.trim().toLowerCase()))), [rows, filter, q]);
-  const same = shown.filter((r) => r.currency === currency);
-  const collected = same.reduce((s, r) => s + r.paid, 0);
-  const out = same.reduce((s, r) => s + r.left, 0);
+    (!q.trim() || matches(r, q))), [rows, filter, q]);
+  // every currency in the list gets its own totals, so money in naira is never counted as cedis (or left out)
+  const totalsLine = (() => {
+    const by = new Map<Currency, { paid: number; left: number }>();
+    for (const r of shown) { const t = by.get(r.currency) ?? { paid: 0, left: 0 }; t.paid += r.paid; t.left += r.left; by.set(r.currency, t); }
+    const order = [...by.keys()].sort((a, b) => (a === currency ? -1 : b === currency ? 1 : 0));
+    return order.map((c) => `${money(c, by.get(c)!.paid)} collected, ${money(c, by.get(c)!.left)} still out`).join(" · ");
+  })();
+  // a change of filter or search must not leave unseen invoices ticked (Delete would take them too)
+  useEffect(() => {
+    const ids = new Set(shown.map((r) => r.id));
+    setPicked((p) => { const n = new Set([...p].filter((x) => ids.has(x))); return n.size === p.size ? p : n; });
+  }, [shown]);
 
   return (
     // the list is one card (Figma F2): a header with the title, search and Select,
@@ -139,7 +154,7 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, e
             : <span>Invoice</span>}
           <span>Amount</span><span>Due</span><span>Status</span><span />
         </div>
-        {shown.length === 0 && (rows.length ? <p className="border-t border-line px-5 py-10 text-center text-sm text-muted">No invoices match.{q && <> <button type="button" onClick={() => setQ("")} className="font-semibold text-accent underline-offset-2 hover:underline">Clear the search</button></>}</p> : (
+        {shown.length === 0 && (rows.length ? <p className="border-t border-line px-5 py-10 text-center text-sm text-muted">No invoices match. Only the period you picked above is searched.{q && <> <button type="button" onClick={() => setQ("")} className="font-semibold text-accent underline-offset-2 hover:underline">Clear the search</button></>}</p> : (
           // nothing in this period (Figma F2 · empty month)
           <div className="flex flex-col items-center gap-2 border-t border-line px-6 py-12 text-center">
             <span className="grid h-12 w-12 place-items-center rounded-full bg-accent-soft text-accent"><ReceiptText size={22} /></span>
@@ -153,7 +168,7 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, e
             <li key={r.id} className={cx("group relative has-[[aria-expanded=true]]:z-30 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-3.5 row-tap lg:min-h-16 lg:px-[18px] lg:py-3.5", COLS, "border-t border-line")}>
               {selecting
                 ? <button type="button" onClick={() => toggle(r.id)} aria-pressed={picked.has(r.id)} aria-label={`Select ${r.number}`} className="absolute inset-0" />
-                : <Link href={r.href} aria-label={`Open ${r.number}`} className="absolute inset-0" />}
+                : <Link href={r.href} aria-label={`Open ${r.number}${r.client ? `, ${r.client}` : ""}, ${r.amount}`} className="absolute inset-0" />}
               <div className="pointer-events-none flex min-w-0 items-center gap-2.5">
                 {selecting && (
                   <span className={cx("grid h-5 w-5 shrink-0 place-items-center rounded-md border-2", picked.has(r.id) ? "border-ink bg-ink text-white" : "border-line bg-surface")}>
@@ -168,7 +183,7 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, e
               </div>
               <p className="pointer-events-none whitespace-nowrap text-right font-display text-[15px] font-bold lg:text-left">{r.amount}</p>
               <span className={cx("pointer-events-none hidden text-xs lg:block", r.status === "overdue" ? "font-semibold text-danger" : "text-muted")}>{r.due}</span>
-              <span className="pointer-events-none flex items-center gap-2">
+              <span className="pointer-events-none flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                 <StatusPill status={r.status} />
                 <span className={cx("text-xs lg:hidden", r.status === "overdue" ? "font-semibold text-danger" : "text-muted")}>{r.due}</span>
               </span>
@@ -209,7 +224,7 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, e
         )}
         {shown.length > 0 && (
           <p className="flex min-h-11 items-center rounded-b-[20px] border-t border-line bg-app px-[18px] py-2 text-xs text-muted">
-            {shown.length === 1 ? "1 invoice" : `${shown.length} invoices`} · {money(currency, collected)} collected, {money(currency, out)} still out
+            {shown.length === 1 ? "1 invoice" : `${shown.length} invoices`} · {totalsLine}
           </p>
         )}
       </div>

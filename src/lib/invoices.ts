@@ -204,7 +204,12 @@ const fmt = (n: number) => new Intl.NumberFormat("en-US", {
   minimumFractionDigits: Number.isInteger(round2(n)) ? 0 : 2, maximumFractionDigits: 2,
 }).format(n);
 
-export const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
+/** To 2 decimals, halves going up (1.005 is 1.01, not 1), the way a person doing the sum on paper would. */
+export const round2 = (n: number) => {
+  const x = Number(n) || 0;
+  const r = Number(`${Math.round(Number(`${Math.abs(x)}e2`))}e-2`);
+  return (Number.isFinite(r) ? Math.sign(x) * r : Math.round(x * 100) / 100) + 0;
+};
 
 /** GH₵1,250 · ₦220,000 · US$40.50 */
 export function money(currency: Currency, n: number) {
@@ -223,7 +228,7 @@ export function moneyCompact(currency: Currency, n: number) {
 export interface Totals { subtotal: number; discount: number; tax: number; total: number; deposit: number }
 
 export function totals(inv: Pick<InvoiceRow, "items" | "discount" | "tax_percent" | "deposit_percent"> & { discount_percent?: number }): Totals {
-  const subtotal = round2(inv.items.reduce((s, i) => s + round2(i.qty) * round2(i.price), 0));
+  const subtotal = round2(inv.items.reduce((s, i) => s + round2(round2(i.qty) * round2(i.price)), 0));
   const pct = Math.min(100, Math.max(0, round2(inv.discount_percent ?? 0)));
   const discount = pct > 0 ? round2((subtotal * pct) / 100) : Math.min(subtotal, round2(inv.discount));
   const tax = round2(((subtotal - discount) * round2(inv.tax_percent)) / 100);
@@ -579,10 +584,13 @@ export const missingTables = (message?: string | null) =>
  * gets the code of the invoice's country, from its currency. "" when it can't be a phone number.
  */
 export function whatsappDigits(phone: string, currency?: string): string {
-  let d = (phone ?? "").replace(/\D/g, "");
+  // "+233 (0) 24 123 4567": the (0) is not part of the number
+  let d = (phone ?? "").replace(/\(0\)/g, "").replace(/\D/g, "");
   const code = ({ GHS: "233", NGN: "234", KES: "254" } as Record<string, string>)[currency ?? ""];
   if (d.startsWith("00")) d = d.slice(2);
   else if (d.startsWith("0") && code) d = code + d.slice(1);
+  // a number still starting with 0 has no country code we know: better no link than a wrong one
+  if (d.startsWith("0")) return "";
   return d.length >= 11 && d.length <= 15 ? d : "";
 }
 
@@ -596,4 +604,11 @@ export function cleanClaim(amount: unknown, ref: unknown): { amount: number | nu
   const a = Number.isFinite(n) && n > 0 && n <= INVOICE_LIMITS.total ? round2(n) : null;
   const r = String(ref ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
   return { amount: a, ref: r };
+}
+
+/** What the Copy button on a payment method copies: the number or account itself, not the whole line with the name. */
+export function payCopyText(details: string): string {
+  const first = details.split(/\r?\n/)[0] ?? "";
+  const head = first.split(/\s[·|•–-]\s/)[0] ?? first;
+  return head.trim() || details.trim();
 }

@@ -127,7 +127,7 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice }
               </div>
               <NewInvoiceButton demo={demo} clientId={selected.stat.id} label={`New invoice for ${selected.stat.name}`} className="w-full" />
               <details className="group rounded-xl bg-app px-3.5 py-2.5">
-                <summary className="cursor-pointer text-xs font-semibold text-muted group-open:mb-2.5">Change their details</summary>
+                <summary className="flex min-h-11 cursor-pointer items-center text-xs font-semibold text-muted group-open:mb-2.5">Change their details</summary>
                 <form action={demo ? undefined : updateClient} className="space-y-2">
                   <input type="hidden" name="id" value={selected.stat.id} />
                   <input name="name" defaultValue={selected.stat.name} required maxLength={80} aria-label="Name" className={input} />

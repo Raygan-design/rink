@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 import { CURRENCY_LIST, currencyForCountry, type Currency } from "@/lib/currency";
 import {
   addDays, cleanBilling, cleanItems, cleanLook, cleanPay, INVOICE_LIMITS, isStandardNumber, missingTables, nextNumber, numberForClient, overTotalLimit, paidSoFar, PAID_BY,
-  round2, shapeInvoice, startingLook, TEMPLATE_LIMIT, TEMPLATE_NAME_MAX, totals, type Billing, type InvoiceLook, type ClientRow, type InvoiceItem, type InvoiceStatus, type PaidBy,
+  money, round2, shapeInvoice, startingLook, TEMPLATE_LIMIT, TEMPLATE_NAME_MAX, totals, type Billing, type InvoiceLook, type ClientRow, type InvoiceItem, type InvoiceStatus, type PaidBy,
 } from "@/lib/invoices";
 import { withDone } from "@/lib/done";
 import { isPrivateSlug, privateSlug } from "@/lib/invoice-link";
@@ -23,6 +23,15 @@ type Supa = Awaited<ReturnType<typeof requirePage>>["supabase"];
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
 const touch = () => revalidatePath("/dashboard/invoices", "layout");
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** A date that really exists (2026-02-31 does not), so the database never sees one it would refuse. */
+const realDate = (s: string) => DATE.test(s) && !Number.isNaN(Date.parse(`${s}T12:00:00Z`)) && new Date(`${s}T12:00:00Z`).toISOString().slice(0, 10) === s;
+/** A client's email and phone, checked in plain words. Both may be left empty. */
+function contactProblem(email: string, phone: string): string | null {
+  if (email && !/^[^\s@]+@([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(email)) return "Check their email. It should look like name@gmail.com.";
+  const digits = phone.replace(/\(0\)/g, "").replace(/\D/g, "");
+  if (phone && (digits.length < 7 || digits.length > 15 || /[^\d\s+()\-.]/.test(phone))) return "Check their phone number. Use numbers only, like 024 123 4567.";
+  return null;
+}
 
 function friendly(message: string) {
   if (missingTables(message)) return "Invoicing isn’t switched on yet. Run migration 0006 in Supabase.";
@@ -158,11 +167,12 @@ export async function saveInvoice(id: string, patch: InvoicePatch): Promise<Resu
     update.currency = patch.currency;
   }
   if (patch.issue_date !== undefined) {
-    if (!DATE.test(patch.issue_date)) return fail("That date isn’t valid.");
+    if (!realDate(patch.issue_date)) return fail("That date isn’t valid.");
     update.issue_date = patch.issue_date;
   }
   if (patch.due_date !== undefined) {
-    if (patch.due_date !== null && !DATE.test(patch.due_date)) return fail("That due date isn’t valid.");
+    if (patch.due_date !== null && !realDate(patch.due_date)) return fail("That due date isn’t valid.");
+    if (patch.due_date !== null && patch.issue_date !== undefined && patch.due_date < patch.issue_date) return fail("The due date can’t be before the date you issue it.");
     update.due_date = patch.due_date;
   }
   if (patch.items !== undefined) {
@@ -324,9 +334,14 @@ export async function recordPayment(input: NewPayment): Promise<Result<{ status:
   if (!DATE.test(input.paid_on)) return fail("That date isn’t valid.");
   if (input.paid_on > addDays(todayIn(await viewerTimeZone()), 1)) return fail("That date is in the future.");
   const method = PAID_BY.some((m) => m.value === input.method) ? input.method : "other";
-  const { data: inv } = await supabase.from("invoices").select("id,status").eq("id", input.invoice_id).maybeSingle();
-  if (!inv) return fail("That invoice is gone. Refresh the page.");
+  const { data: full } = await supabase.from("invoices").select("*, payments:invoice_payments(amount,paid_on)").eq("id", input.invoice_id).maybeSingle();
+  if (!full) return fail("That invoice is gone. Refresh the page.");
+  const inv = { id: String(full.id), status: String(full.status) };
   if (inv.status === "cancelled") return fail("This invoice was cancelled. Open it again first.");
+  // a typo like 18,000 on a 1,800 invoice would inflate the earnings: refuse more than what is still owed
+  const shaped = shapeInvoice(full);
+  const owed = round2(totals(shaped).total - paidSoFar(shaped));
+  if (owed > 0 && amount > owed + 0.005) return fail(`That is more than the ${money(shaped.currency, owed)} still owed. Check the amount.`);
   const { error } = await supabase.from("invoice_payments").insert({
     invoice_id: input.invoice_id, amount, paid_on: input.paid_on, method, note: (input.note ?? "").slice(0, 200),
   });
@@ -381,6 +396,8 @@ export async function addClient(input: { name: string; email?: string; phone?: s
   const { supabase, user } = await requirePage();
   const name = input.name.trim().slice(0, 80);
   if (!name) return fail("Add their name.");
+  const problem = contactProblem((input.email ?? "").trim(), (input.phone ?? "").trim());
+  if (problem) return fail(problem);
   const { data, error } = await supabase.from("invoice_clients").insert({
     owner: user.id, name, email: (input.email ?? "").trim().slice(0, 120), phone: (input.phone ?? "").trim().slice(0, 40),
   }).select("*").single();
@@ -401,6 +418,8 @@ export async function updateClient(formData: FormData) {
   const id = String(formData.get("id"));
   const name = String(formData.get("name") ?? "").trim().slice(0, 80);
   if (!name) redirect(`/dashboard/invoices/clients?c=${id}&error=${encodeURIComponent("Add their name.")}`);
+  const problem = contactProblem(String(formData.get("email") ?? "").trim(), String(formData.get("phone") ?? "").trim());
+  if (problem) redirect(`/dashboard/invoices/clients?c=${id}&error=${encodeURIComponent(problem)}`);
   const { error } = await supabase.from("invoice_clients").update({
     name, email: String(formData.get("email") ?? "").trim().slice(0, 120), phone: String(formData.get("phone") ?? "").trim().slice(0, 40),
   }).eq("id", id);

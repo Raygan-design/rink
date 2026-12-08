@@ -93,12 +93,7 @@ export function summarize(invoices: InvoiceRow[], currency: Currency, today = to
     });
   }
 
-  // drafts with a client come last: "Still a draft", so they get sent (Figma F2)
-  for (const inv of mine) {
-    if (inv.status !== "draft" || !inv.client_id || owingBy.has(inv.client_id)) continue;
-    const total = totals(inv).total;
-    if (total > 0) owingBy.set(inv.client_id, { id: inv.id, name: inv.client?.name ?? "No client", amount: total, when: "Still a draft", late: false, draft: true });
-  }
+  // a draft is not money anyone owes yet, so it is not listed here (the header total leaves drafts out too)
 
   const others = new Map<string, number>();
   for (const inv of invoices) if (inv.currency !== currency && inv.status !== "cancelled") others.set(inv.currency, round2((others.get(inv.currency) ?? 0) + paidSoFar(inv)));
@@ -110,7 +105,7 @@ export function summarize(invoices: InvoiceRow[], currency: Currency, today = to
     waiting: round2(waiting), waitingCount, overdue: round2(overdue), overdueCount, oldestLate,
     allTime: round2(payments.reduce((s, p) => s + p.amount, 0)), since,
     months, best: best && best.total > 0 ? best : null,
-    owing: [...owingBy.values()].sort((a, b) => Number(b.late) - Number(a.late) || Number(!!a.draft) - Number(!!b.draft) || b.amount - a.amount).slice(0, 3),
+    owing: [...owingBy.values()].sort((a, b) => Number(b.late) - Number(a.late) || Number(!!a.draft) - Number(!!b.draft) || b.amount - a.amount).slice(0, 5),
     others: [...others.entries()].filter(([, n]) => n > 0).map(([c, n]) => money(c as Currency, n)),
   };
 }

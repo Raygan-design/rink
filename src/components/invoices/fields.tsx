@@ -59,22 +59,28 @@ export function NumField({
 }) {
   const show = (n: number) => (n ? String(n) : "");
   const [text, setText] = useState(show(value));
+  const [msg, setMsg] = useState("");
   // the number changed from outside (undo, redo, another step): show it, unless it is just what we typed
   useEffect(() => { setText((t) => ((Number(t) || 0) === value ? t : show(value))); }, [value]);
   return (
+    <>
     <input inputMode="decimal" autoComplete="off" value={text} placeholder={placeholder} aria-label={ariaLabel} data-field={dataField} autoFocus={autoFocus}
       onChange={(e) => {
         const box = e.currentTarget;
         const t = cleanNumberText(box.value, decimals);
         const n = Number(t) || 0;
         // a refused number: say why, next to the box, instead of quietly ignoring the key
-        const refuse = () => { box.setCustomValidity(tooBig ?? (max !== undefined ? `That is more than ${max.toLocaleString("en-GB")}.` : "That number is too big.")); box.reportValidity(); };
-        if (max !== undefined && n > max) { onValue(n); refuse(); return; }
+        // shown under the box (a browser tooltip hides under the footer on a phone)
+        const refuse = () => setMsg(tooBig ?? (max !== undefined ? `That is more than ${max.toLocaleString("en-GB")}.` : "That number is too big."));
+        // a number over the limit is not taken at all, so what is on screen is always what gets saved
+        if (max !== undefined && n > max) { refuse(); return; }
         if (onValue(n) === false) { refuse(); return; }
-        box.setCustomValidity("");
+        setMsg("");
         setText(t);
       }}
-      onBlur={() => { setText(show(value)); onBlurValue?.(value); }}
+      onBlur={() => { setText(show(value)); setMsg(""); onBlurValue?.(value); }}
       className={className} />
+    {msg && <span role="alert" className="mt-1 block text-[11px] font-medium text-danger">{msg}</span>}
+    </>
   );
 }

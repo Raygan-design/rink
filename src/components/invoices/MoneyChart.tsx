@@ -80,8 +80,8 @@ export function MoneyChart({ months, currency }: { months: ChartMonth[]; currenc
               {months.map((x, i) => {
                 const faded = anyOn && !x.on && hover !== i;
                 return (
-                  <button key={x.key} type="button" onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onClick={() => setHover(i)}
-                    aria-label={`${x.label}: ${m(x.total)} paid, ${m(x.owed)} still owed`}
+                  <button key={x.key} type="button" onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} onClick={() => setHover(i)}
+                    aria-label={`${monthName(x.key)}: ${m(x.total)} paid, ${m(x.owed)} still owed`}
                     className="relative flex h-full flex-1 items-end justify-center">
                     {hover === i && <span className="absolute inset-y-0 left-1/2 w-[80%] max-w-[64px] -translate-x-1/2 rounded-xl bg-app" />}
                     <span className={cx("relative flex w-[58%] max-w-[44px] flex-col justify-end transition-opacity", faded && "opacity-40")} style={{ height: `${((x.total + x.owed) / top) * 100}%` }}>
@@ -93,7 +93,7 @@ export function MoneyChart({ months, currency }: { months: ChartMonth[]; currenc
               })}
             </div>
             {cur && (
-              <div aria-hidden className="pointer-events-none absolute z-10 flex w-[163px] flex-col gap-1.5 rounded-xl border border-line bg-surface px-3 py-2.5 shadow-[0_8px_24px_rgba(24,29,39,0.1)]"
+              <div aria-hidden className="pointer-events-none absolute z-10 flex w-[min(163px,56%)] flex-col gap-1.5 rounded-xl border border-line bg-surface px-3 py-2.5 shadow-[0_8px_24px_rgba(24,29,39,0.1)]"
                 style={{ top: tipTop, ...(onRight ? { right: `calc(${(1 - centre) * 100}% + 32px)` } : { left: `calc(${centre * 100}% + 32px)` }) }}>
                 <span className="text-xs font-semibold leading-[15px]">{monthName(cur.key)}</span>
                 <span className="flex items-center gap-1.5 text-xs leading-[15px]"><i className="block h-2 w-2 rounded-[2px] bg-accent" /> Paid <b className="ml-auto font-semibold">{m(cur.total)}</b></span>

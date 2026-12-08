@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { FONTS } from "@/lib/font-stacks";
 import {
-  amountScale, money, showsColumn, word, niceDate, PAY_KINDS, totals, type InvoiceItem, type InvoiceLook, type InvoiceStatus, type PayMethod,
+  amountScale, money, showsColumn, word, niceDate, payCopyText, PAY_KINDS, totals, type InvoiceItem, type InvoiceLook, type InvoiceStatus, type PayMethod,
 } from "@/lib/invoices";
 import type { Currency } from "@/lib/currency";
 import { cx, readableOn } from "@/lib/utils";
@@ -33,7 +33,7 @@ export interface PaperClient { name: string; email: string; phone: string }
  * part can be clicked to change it, the same way the page editor works.
  */
 export function InvoicePaper({
-  inv, client, owner, pay, look, paid = 0, highlight = null, onPick, copyable = false, className, badge, totalLabel = "Total", payTitle = "How to pay", footer,
+  inv, client, owner, pay, look, paid = 0, highlight = null, onPick, copyable = false, className, badge, totalLabel = "Total", payTitle = "How to pay", hidePay = false, footer,
 }: {
   inv: PaperInvoice; client: PaperClient | null; owner: PaperOwner; pay: PayMethod[]; look: InvoiceLook;
   paid?: number; highlight?: PaperPart | null; onPick?: (part: PaperPart, target?: string) => void; copyable?: boolean; className?: string;
@@ -41,11 +41,13 @@ export function InvoicePaper({
   badge?: ReactNode;
   totalLabel?: string;
   payTitle?: string;
+  /** a paid or cancelled invoice has nothing left to pay: leave the "How to pay" box out */
+  hidePay?: boolean;
   /** the client's copy: the buttons and small print, inside the invoice */
   footer?: ReactNode;
 }) {
   // template 2: its own file, so the Band layout below stays exactly as it was
-  if (look.layout === "side") return <InvoicePaperSide {...{ inv, client, owner, pay, look, paid, highlight, onPick, copyable, className, badge, totalLabel, payTitle, footer }} />;
+  if (look.layout === "side") return <InvoicePaperSide {...{ inv, client, owner, pay, look, paid, highlight, onPick, copyable, className, badge, totalLabel, payTitle, hidePay, footer }} />;
   const t = totals(inv);
   const m = (n: number) => money(inv.currency, n);
   const display = { fontFamily: FONTS[look.font]?.stack };
@@ -156,7 +158,7 @@ export function InvoicePaper({
           )}
         </div>
 
-        {part("pay", (
+        {!hidePay && part("pay", (
           <div className="print-keep rounded-xl bg-app px-4 py-3">
             <p className="text-[10px] font-semibold text-muted">{payTitle}</p>
             {pay.length === 0 ? (
@@ -170,7 +172,7 @@ export function InvoicePaper({
                       <span className="block text-[11px] text-muted">{p.label || PAY_KINDS.find((k) => k.value === p.kind)?.label}</span>
                       <span className="block whitespace-pre-line text-xs font-semibold [overflow-wrap:anywhere]">{p.details}</span>
                     </span>
-                    {copyable && p.details && <CopyButton text={p.details} label="Copy" className="hit inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-app px-2.5 py-1.5 text-ink hover:bg-subtle print:hidden" />}
+                    {copyable && p.details && <CopyButton text={payCopyText(p.details)} label="Copy" className="hit inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-app px-2.5 py-1.5 text-ink hover:bg-subtle print:hidden" />}
                   </li>
                 ))}
               </ul>

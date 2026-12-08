@@ -32,13 +32,24 @@ export function SendSheet({ info, onClose, onSent, demo }: { info: SendInfo; onC
   useModal(true, box, onClose);
   const [mark, setMark] = useState(draft);
   const [done, setDone] = useState(false);
+  const [sendError, setSendError] = useState("");
 
   const sent = async () => {
     if (!mark || !draft || done || demo) return;
-    setDone(true);
-    const r = await markSent(info.id);
-    if (r.ok) onSent?.();
+    setDone(true); setSendError("");
+    try {
+      const r = await markSent(info.id);
+      if (r.ok) onSent?.();
+      else { setDone(false); setSendError("It is shared, but we couldn’t mark it as sent. Tap Mark it as sent again when you are back online."); }
+    } catch {
+      setDone(false); setSendError("It is shared, but we couldn’t mark it as sent. Check your connection and try again.");
+    }
   };
+  // things to know about this client before sending (the other warnings come from the editor)
+  const contact = [
+    info.client && !info.client.phone?.trim() && "Your client has no phone number, so WhatsApp will ask you to pick who to send it to.",
+    info.client && !info.client.email?.trim() && "Your client has no email, so your mail app will ask you who to send it to.",
+  ].filter(Boolean) as string[];
 
   const doc = info.docWord?.trim() || "Invoice";
   const who = info.client?.name ? `Hi ${info.client.name}, h` : "H";
@@ -59,10 +70,15 @@ export function SendSheet({ info, onClose, onSent, demo }: { info: SendInfo; onC
           <button type="button" aria-label="Close" onClick={onClose} className="rounded-[10px] bg-app p-2 hover:bg-subtle"><X size={16} /></button>
         </div>
 
-        {info.warnings.length > 0 && (
+        {draft && !mark && (
+          <p role="status" className="rounded-xl bg-[#FFF4D6] px-4 py-3 text-[13px] font-medium text-[#7A5A00]">Until it is marked as sent, your client can&apos;t open this link. Switch on “Mark it as sent” below first.</p>
+        )}
+        {sendError && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-4 py-3 text-[13px] font-medium text-danger">{sendError}</p>}
+
+        {info.warnings.length + contact.length > 0 && (
           <div className="rounded-xl bg-[#FFF4D6] px-4 py-3 text-[13px] text-[#7A5A00]">
             <p className="font-semibold">Before you send it</p>
-            <ul className="mt-1 list-disc pl-5">{info.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+            <ul className="mt-1 list-disc pl-5">{[...info.warnings, ...contact].map((w) => <li key={w}>{w}</li>)}</ul>
           </div>
         )}
 
@@ -74,7 +90,7 @@ export function SendSheet({ info, onClose, onSent, demo }: { info: SendInfo; onC
         <div className="flex flex-col gap-2.5 sm:flex-row">
           <a href={wa} target="_blank" rel="noopener noreferrer" onClick={sent} className={cx(tile, "bg-[#25D366] text-white hover:brightness-95")}><MessageCircle size={20} /> WhatsApp</a>
           <a href={mail} onClick={sent} className={cx(tile, "border border-line bg-surface hover:bg-subtle")}><Mail size={20} /> Email</a>
-          <a href={`${info.url}?print=1`} target="_blank" rel="noopener noreferrer" onClick={sent} className={cx(tile, "border border-line bg-surface hover:bg-subtle")}><Download size={20} /> Download PDF</a>
+          <a href={`${info.url}?print=1`} target="_blank" rel="noopener noreferrer" className={cx(tile, "border border-line bg-surface hover:bg-subtle")}><Download size={20} /> Download PDF</a>
         </div>
 
         {draft && (

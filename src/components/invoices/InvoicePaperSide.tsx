@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { FONTS } from "@/lib/font-stacks";
-import { amountScale, money, showsColumn, word, niceDate, PAY_KINDS, totals, type InvoiceLook, type PayMethod } from "@/lib/invoices";
+import { amountScale, money, showsColumn, word, niceDate, payCopyText, PAY_KINDS, totals, type InvoiceLook, type PayMethod } from "@/lib/invoices";
 import { cx, readableOn } from "@/lib/utils";
 import type { PaperClient, PaperInvoice, PaperOwner, PaperPart } from "./InvoicePaper";
 
@@ -15,11 +15,11 @@ import type { PaperClient, PaperInvoice, PaperOwner, PaperPart } from "./Invoice
  * @md:x lg:x below means "x, once the column is on the left" (written out for the container width and for laptop screens).
  */
 export function InvoicePaperSide({
-  inv, client, owner, pay, look, paid = 0, highlight = null, onPick, copyable = false, className, badge, totalLabel = "Total", payTitle = "How to pay", footer,
+  inv, client, owner, pay, look, paid = 0, highlight = null, onPick, copyable = false, className, badge, totalLabel = "Total", payTitle = "How to pay", hidePay = false, footer,
 }: {
   inv: PaperInvoice; client: PaperClient | null; owner: PaperOwner; pay: PayMethod[]; look: InvoiceLook;
   paid?: number; highlight?: PaperPart | null; onPick?: (part: PaperPart, target?: string) => void; copyable?: boolean; className?: string;
-  badge?: ReactNode; totalLabel?: string; payTitle?: string; footer?: ReactNode;
+  badge?: ReactNode; totalLabel?: string; payTitle?: string; hidePay?: boolean; footer?: ReactNode;
 }) {
   const t = totals(inv);
   const m = (n: number) => money(inv.currency, n);
@@ -80,7 +80,7 @@ export function InvoicePaperSide({
             <span className="block text-[11px] @md:text-[clamp(9.5px,1.45cqw,11px)] lg:text-[clamp(9.5px,1.45cqw,11px)]" style={{ color: label }}>{p.label || PAY_KINDS.find((k) => k.value === p.kind)?.label}</span>
             <span className="mt-0.5 block whitespace-pre-line text-xs font-semibold [overflow-wrap:anywhere] @md:text-[clamp(10px,1.71cqw,13px)] lg:text-[clamp(10px,1.71cqw,13px)]">{p.details}</span>
           </span>
-          {copyable && p.details && <CopyButton text={p.details} label="Copy" className="hit inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-black/10 px-2.5 py-1.5 text-current hover:bg-black/15 print:hidden" />}
+          {copyable && p.details && <CopyButton text={payCopyText(p.details)} label="Copy" className="hit inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-black/10 px-2.5 py-1.5 text-current hover:bg-black/15 print:hidden" />}
         </li>
       ))}
     </ul>
@@ -123,7 +123,7 @@ export function InvoicePaperSide({
 
         {/* computer only: how to pay sits in the column */}
         <div className="hidden border-t pt-4 @md:block lg:block @md:pt-[clamp(14px,3.16cqw,24px)] lg:pt-[clamp(14px,3.16cqw,24px)]" style={{ borderColor: rule }}>
-          {part("pay", (
+          {!hidePay && part("pay", (
             <div>
               <p className="text-[11px] font-semibold @md:text-[clamp(9.5px,1.45cqw,11px)] lg:text-[clamp(9.5px,1.45cqw,11px)]" style={{ color: soft }}>{payTitle}</p>
               {payRows}
@@ -188,7 +188,7 @@ export function InvoicePaperSide({
 
         {/* phone only: how to pay sits under the bill, in a tinted box */}
         <div className="@md:hidden lg:hidden">
-          {part("pay", (
+          {!hidePay && part("pay", (
             <div className="print-keep rounded-xl px-4 py-3" style={{ background: `${look.colour}14` }}>
               <p className="text-[10px] font-semibold" style={{ color: look.colour }}>{payTitle}</p>
               {pay.length === 0 ? (
@@ -201,7 +201,7 @@ export function InvoicePaperSide({
                         <span className="block text-[11px] text-muted">{p.label || PAY_KINDS.find((k) => k.value === p.kind)?.label}</span>
                         <span className="block whitespace-pre-line text-xs font-semibold [overflow-wrap:anywhere]">{p.details}</span>
                       </span>
-                      {copyable && p.details && <CopyButton text={p.details} label="Copy" className="hit inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-ink hover:bg-subtle print:hidden" />}
+                      {copyable && p.details && <CopyButton text={payCopyText(p.details)} label="Copy" className="hit inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-ink hover:bg-subtle print:hidden" />}
                     </li>
                   ))}
                 </ul>

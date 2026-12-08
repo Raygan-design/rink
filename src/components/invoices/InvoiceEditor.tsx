@@ -159,6 +159,8 @@ export function InvoiceEditor({
   const pendingBilling = useRef<Partial<Billing>>({});
   const pendingBrand = useRef<InvoiceLook | null>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  // set while the last save of the invoice itself was refused: the error stays on screen until it is fixed
+  const failed = useRef(false);
 
   const track = useCallback(async <T extends { ok: boolean; error?: string }>(p: Promise<T>) => {
     inflight.current++;
@@ -167,7 +169,7 @@ export function InvoiceEditor({
     try { r = await p; } catch { r = { ok: false, error: "Couldn’t reach the server. Check your connection." } as unknown as T; }
     inflight.current--;
     if (!r.ok) { setStatus("error"); setError(r.error ?? "Something went wrong."); }
-    else if (inflight.current === 0) { setStatus("saved"); setError(""); }
+    else if (inflight.current === 0 && !failed.current) { setStatus("saved"); setError(""); }
     return r;
   }, []);
 
@@ -176,7 +178,16 @@ export function InvoiceEditor({
     const p = pending.current;
     pending.current = {};
     if (demo || !Object.keys(p).length) { if (demo) setStatus("saved"); return; }
-    track(saveInvoice(initial.id, p));
+    track(saveInvoice(initial.id, p)).then((r) => {
+      if (!r.ok) {
+        // keep what was refused (a number already used, a blank number) so it is not lost, and keep the error showing
+        failed.current = true;
+        pending.current = { ...p, ...pending.current };
+      } else {
+        failed.current = false;
+        if (inflight.current === 0) { setStatus("saved"); setError(""); }
+      }
+    });
   }, [demo, initial.id, track]);
   const flushBilling = useCallback(() => {
     timers.current.delete("billing");
@@ -314,10 +325,10 @@ export function InvoiceEditor({
             {step === 3 && <PayStep inv={inv} patch={patch} pay={pay} setPay={(p) => patchBilling({ pay: p })} focus={focus} />}
             {step === 4 && <LookStep look={look} setLook={(l, ms) => {
               patchBilling({ look: l }, ms);
-              // without a Quantity column every line is "one", so the amounts on the page add up to what they see
+              // without a Quantity column every line is "one": the amount of each line is kept (quantity × price becomes the price), so the total does not change
               if (!showsColumn(l, "qty") && invRef.current.items.some((i) => i.qty !== 1)) {
-                patch({ items: invRef.current.items.map((i) => ({ ...i, qty: 1 })) }, 0);
-                say("Every line is now 1, so the total changed. Undo brings the quantities back.");
+                patch({ items: invRef.current.items.map((i) => ({ ...i, qty: 1, price: round2(i.qty * i.price) })) }, 0);
+                say("Each line now shows its full amount, so the total is the same. Undo brings the quantities back.");
               }
             }} tagline={tagline} setTagline={(v) => patchBilling({ look: { ...billRef.current.look, tagline: v } }, 700)} avatar={owner.avatar} demo={demo} track={track} />}
     </>
@@ -737,7 +748,7 @@ function WhatStep({ inv, look, patch, total, deposit }: { inv: Edit; look: Invoi
           </div>}
         </Switch>
         <Switch title="Add tax or VAT" sub="A percentage on top" on={taxOn}
-          onChange={(v) => { setTaxOn(v); patch({ tax_percent: v ? 15 : 0 }, 0); }}>
+          onChange={(v) => { setTaxOn(v); patch({ tax_percent: v ? (({ NGN: 7.5, KES: 16 } as Record<string, number>)[inv.currency] ?? 15) : 0 }, 0); }}>
           {taxOn && <span className="flex items-center rounded-[11px] border border-line bg-surface px-3 py-2 text-[13px] focus-within:border-ink">
             <NumField value={inv.tax_percent} max={100} onValue={(n) => { if (n > 100) return false; patch({ tax_percent: n }); }} ariaLabel="Tax percent" className="min-w-0 flex-1 bg-transparent outline-none" />
             <span className="ml-1 text-muted">%</span>

@@ -31,6 +31,7 @@ export function MarkPaid({ info, onClose, demo }: { info: MarkPaidInfo; onClose:
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!(n > 0)) { setError("Enter how much came in."); return; }
+    if (info.left > 0 && n > info.left) { setError(`That is more than the ${money(info.currency, info.left)} still owed. Check the amount.`); return; }
     if (demo) { onClose(); return; }
     setBusy(true); setError("");
     try {
@@ -62,11 +63,11 @@ export function MarkPaid({ info, onClose, demo }: { info: MarkPaidInfo; onClose:
           <legend className="mb-2 text-[13px] font-semibold">How much came in?</legend>
           <span className="flex items-center rounded-xl border border-line bg-surface px-3.5 py-3 text-sm focus-within:border-ink">
             <span className="mr-1 text-muted">{CURRENCIES[info.currency].symbol}</span>
-            <input inputMode="decimal" value={amount} onChange={(e) => { setAmount(cleanNumberText(e.target.value)); setAll(false); }}
+            <input inputMode="decimal" value={amount} onChange={(e) => { setAmount(cleanNumberText(e.target.value)); setAll(false); setError(""); }}
               aria-label="Amount" className="min-w-0 flex-1 bg-transparent font-semibold outline-none" />
           </span>
           {info.left > 0 && Number(amount) > info.left && (
-            <p role="status" className="text-xs font-medium text-[#B54708]">That is more than the {money(info.currency, info.left)} still owed. Check the amount before you save.</p>
+            <p role="status" className="text-xs font-medium text-[#B54708]">That is more than the {money(info.currency, info.left)} still owed. Check the amount: it can&apos;t be saved as it is.</p>
           )}
           <div className="flex gap-2">
             <button type="button" className={chip(all)} onClick={() => { setAll(true); setAmount(String(info.left)); }}>All of it</button>
@@ -106,7 +107,7 @@ export function MarkPaid({ info, onClose, demo }: { info: MarkPaidInfo; onClose:
         <div className="flex flex-wrap items-center gap-2.5 pt-1">
           <p className="min-w-[200px] flex-1 text-xs leading-relaxed text-muted">Rink does not move money. Recording it keeps your totals right.</p>
           <button type="button" onClick={onClose} className="rounded-xl border border-line px-4 py-2.5 text-[13px] font-semibold hover:bg-subtle">Cancel</button>
-          <button disabled={busy} className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-[13px] font-semibold text-white hover:brightness-95 disabled:opacity-60">
+          <button disabled={busy || (info.left > 0 && n > info.left)} className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-[13px] font-semibold text-white hover:brightness-95 disabled:opacity-60">
             {busy ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} {full ? "Mark as paid" : "Record payment"}
           </button>
         </div>
@@ -120,7 +121,7 @@ export function MarkPaidButton({ info, className, children, demo, startOpen }: {
   const [open, setOpen] = useState(!!startOpen);
   return (
     <>
-      <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(true); }} className={className}>{children}</button>
+      <button type="button" aria-label={`Mark ${info.number}${info.client ? ` for ${info.client}` : ""} as paid`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(true); }} className={className}>{children}</button>
       {open && <MarkPaid info={info} demo={demo} onClose={() => setOpen(false)} />}
     </>
   );

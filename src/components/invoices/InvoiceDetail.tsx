@@ -198,7 +198,7 @@ export function InvoiceDetail({
                       {demo ? null : (
                         <form action={deletePayment}>
                           <input type="hidden" name="id" value={p.id} /><input type="hidden" name="invoice_id" value={inv.id} />
-                          <button aria-label="Remove this payment" title="Remove this payment" className="rounded-lg p-1.5 text-muted hover:bg-subtle hover:text-danger"><Trash2 size={15} /></button>
+                          <ConfirmButton question={`Remove this payment of ${m(p.amount)}? The invoice goes back to waiting for money, and your totals go down.`} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-muted hover:bg-subtle hover:text-danger"><Trash2 size={14} aria-hidden /> <span>Not paid after all</span></ConfirmButton>
                         </form>
                       )}
                     </li>
@@ -244,7 +244,7 @@ export function InvoiceDetail({
             {inv.status === "cancelled"
               ? act(reopenInvoice, <><RotateCcw size={14} /> Open it again</>, cx(ghost, "text-xs"))
               : inv.status !== "paid" && act(cancelInvoice, <>Cancel this invoice</>, "inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-[13px] font-semibold text-danger hover:bg-[#FEE4E2]", `Cancel ${inv.number}? Your client will see it was cancelled. You can open it again later.`)}
-            <DeleteInvoice id={inv.id} number={inv.number} client={name} demo={demo}
+            <DeleteInvoice id={inv.id} number={inv.number} client={inv.status !== "draft" ? name : undefined} demo={demo}
               paidLabel={paid > 0 ? m(paid) : undefined}
               changes={paid > 0 && sums && sums.currency === inv.currency ? [
                 ["Paid all time", m(sums.allTime), m(Math.max(0, sums.allTime - paid))],

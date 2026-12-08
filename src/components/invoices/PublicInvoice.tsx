@@ -21,6 +21,7 @@ export function PublicInvoice({
   const [askDetails, setAskDetails] = useState(false);
   const [sentAmount, setSentAmount] = useState("");
   const [sentRef, setSentRef] = useState("");
+  const [tellError, setTellError] = useState("");
 
   /* The browser's print box is what saves the PDF, and it names the file after
      the page title, so give it a proper name while printing. */
@@ -48,10 +49,15 @@ export function PublicInvoice({
 
   const tell = async () => {
     if (demo) { setSaid(true); return; }
-    setBusy(true);
-    const r = await clientSaysPaid(slug, { amount: sentAmount, ref: sentRef });
+    setBusy(true); setTellError("");
+    try {
+      const r = await clientSaysPaid(slug, { amount: sentAmount, ref: sentRef });
+      if (r.ok) setSaid(true);
+      else setTellError("Couldn’t send that. Please try again.");
+    } catch {
+      setTellError("Couldn’t reach the server. Check your connection and try again.");
+    }
     setBusy(false);
-    if (r.ok) setSaid(true);
   };
 
   return (
@@ -79,7 +85,8 @@ export function PublicInvoice({
               {left < total && left > 0 ? `${money(inv.currency, left)} left · ` : ""}{due}
             </span>
           )}
-          totalLabel={inv.status === "sent" ? "Total to pay" : "Total"}
+          totalLabel={inv.status === "sent" ? (paid > 0 && left > 0 ? "Invoice total" : "Total to pay") : "Total"}
+          hidePay={inv.status === "paid" || inv.status === "cancelled"}
           payTitle={`How to pay ${first}`}
           footer={
             <div className="space-y-3 pt-1">
@@ -105,6 +112,8 @@ export function PublicInvoice({
                           className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-60">
                           {busy ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} Tell {first}
                         </button>
+                        {tellError && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2 text-[13px] font-medium text-danger">{tellError}</p>}
+                        <button type="button" onClick={() => { setAskDetails(false); setTellError(""); }} className="min-h-11 w-full text-[13px] font-semibold text-muted hover:text-ink">Cancel</button>
                       </div>
                     ) : (
                       <button type="button" onClick={() => setAskDetails(true)}
