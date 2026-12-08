@@ -8,7 +8,7 @@ import { useModal } from "@/components/useModal";
 /**
  * Shown once, the first time an invoice is made in a currency the owner has not used before
  * (Figma F4 · "first time in a second currency"). A short card at the bottom, beside the invoice and never
- * over the Next button, so they can keep typing. It slides up and beats like a heart a few times to be
+ * over the Next button, so they can keep typing. It slides up and its glow pulses a few times to be
  * seen, then rests. "Close" is the main button; "Learn more" opens the full window with the whole story.
  */
 export function NewCurrencyNotice({ open, currency, before, analyticsHref, onClose }: {
@@ -51,12 +51,12 @@ export function NewCurrencyNotice({ open, currency, before, analyticsHref, onClo
   }
 
   return (
-    <div role="status" className="pointer-events-none fixed inset-x-3 bottom-[188px] z-[60] flex justify-center md:bottom-6 lg:left-[248px] lg:right-[372px] xl:right-[432px]">
-      <div className="beat pointer-events-auto flex w-full max-w-[600px] items-center gap-3 rounded-[20px] border-2 border-accent bg-surface p-3.5 pl-4 shadow-[0_8px_32px_rgba(255,90,54,0.28),0_12px_40px_rgba(24,29,39,0.12)] flex-wrap md:gap-4">
+    <div role="status" className="pointer-events-none fixed inset-x-3 bottom-[212px] z-[60] flex justify-center md:bottom-14 lg:left-[248px] lg:right-[372px] xl:right-[432px]">
+      <div className="beat pointer-events-auto flex w-full max-w-[600px] items-center gap-3 rounded-[20px] border-2 border-accent bg-surface p-3.5 pl-4 flex-wrap md:gap-4">
         <span className="hidden sm:block lg:hidden xl:block">{discs(52, "15px")}</span>
         <div className="min-w-[200px] flex-1">
-          <p className="font-display text-base font-bold leading-tight">This invoice is in a new currency</p>
-          <p className="mt-1 text-[13px] leading-[18px] text-muted">You have been invoicing in {said}. This one is in {CURRENCY_WORD[currency]}.</p>
+          <p className="font-display text-base font-bold leading-tight">This invoice is in {CURRENCY_WORD[currency]}</p>
+          <p className="mt-1 text-[13px] leading-[18px] text-muted">Each currency is counted on its own. Nothing is converted. In Analytics, use the currency button to see each one.</p>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <button type="button" onClick={() => setMore(true)} className="min-h-10 rounded-[10px] border border-line px-3.5 text-[13px] font-semibold hover:bg-app">Learn more</button>

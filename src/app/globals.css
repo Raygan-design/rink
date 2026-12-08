@@ -187,9 +187,12 @@ button[data-working]:has(> svg:only-child)::before { margin-right: 0; }
 @keyframes rink-pop { 0% { transform: scale(0.6); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
 .rise { animation: rink-rise 520ms cubic-bezier(0.2, 0.7, 0.3, 1) both; }
 .pop { animation: rink-rise 520ms both, rink-pop 600ms 120ms cubic-bezier(0.2, 0.7, 0.3, 1.4) both; }
-/* a heartbeat: two small beats, then a rest. A notice that must be seen uses it a few times, then sits still. */
-@keyframes rink-beat { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.04); } 24% { transform: scale(1); } 36% { transform: scale(1.04); } 50% { transform: scale(1); } }
-.beat { animation: rink-rise 520ms cubic-bezier(0.2, 0.7, 0.3, 1) both, rink-beat 2.2s 700ms ease-in-out 4; }
+/* a notice that must be seen: the glow under it pulses outwards, a few times, then rests */
+@keyframes rink-glow {
+  0% { box-shadow: 0 0 0 0 rgba(255, 90, 54, 0.55), 0 8px 32px rgba(255, 90, 54, 0.28), 0 12px 40px rgba(24, 29, 39, 0.12); }
+  70%, 100% { box-shadow: 0 0 0 18px rgba(255, 90, 54, 0), 0 8px 44px rgba(255, 90, 54, 0.4), 0 12px 40px rgba(24, 29, 39, 0.12); }
+}
+.beat { animation: rink-rise 520ms cubic-bezier(0.2, 0.7, 0.3, 1) both, rink-glow 1.6s 600ms ease-out 6; box-shadow: 0 8px 32px rgba(255, 90, 54, 0.28), 0 12px 40px rgba(24, 29, 39, 0.12); }
 @media (prefers-reduced-motion: reduce) { .rise, .pop, .beat { animation: none; } }
 
 /* ───────────────────────── hover and pressed (Figma "States · cards")
