@@ -163,6 +163,8 @@ button[data-working]::before {
   border: 2px solid currentColor; border-right-color: transparent; border-radius: 9999px; animation: rink-spin 0.7s linear infinite;
 }
 button[data-working]:has(> svg:only-child)::before { margin-right: 0; }
+/* a button that already draws its own spinner (a turning icon inside it) must not get a second one: two circles side by side look wrong */
+button[data-working]:has(.animate-spin)::before, button[data-working]:has([class*="rink-spin"])::before { content: none; display: none; }
 @media (prefers-reduced-motion: reduce) { button[data-working]::before { animation-duration: 1.6s; } }
 
 /* ───────────────────────── moving cards in the page editor (Figma B · "Drag to rearrange") */
