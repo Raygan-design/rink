@@ -13,6 +13,7 @@ import type { InvoiceListRow, PeriodSummary, Summary } from "@/lib/invoice-summa
 import { PeriodBar } from "@/components/invoices/PeriodBar";
 import { MoneyChart } from "@/components/invoices/MoneyChart";
 import { money, moneyCompact, niceDate } from "@/lib/invoices";
+import { CURRENCIES, CURRENCY_WORD, type Currency } from "@/lib/currency";
 import { StatCard, type StatChange } from "@/components/StatCard";
 import { cx } from "@/lib/utils";
 import { ClientDot } from "@/components/invoices/ClientDot";
@@ -33,7 +34,7 @@ export function NewInvoiceButton({ demo, clientId, label = "New invoice", classN
 }
 
 /** Invoices has two screens here: the list of every invoice (view "list"), and the Analytics tab with what you made and what is still owed (view "analytics"). */
-export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], error, demo, notice, askPay = true, period, hasAny, legacyLinks = 0, lateElsewhere = 0 }: {
+export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], error, demo, notice, askPay = true, period, hasAny, legacyLinks = 0, lateElsewhere = 0, currencies, alsoIn = [], defaultCurrency }: {
   /** which tab this is */ view?: "list" | "analytics";
   summary: Summary; rows: InvoiceListRow[]; saysPaid?: SaysPaid[]; error?: string; demo?: boolean; notice?: string;
   /** no mobile money number yet: the tip offers to add it */ askPay?: boolean;
@@ -45,6 +46,11 @@ export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], er
   legacyLinks?: number;
   /** late invoices in the list that were made in other periods: they show in every period, so the screen says so */
   lateElsewhere?: number;
+  /** Analytics, when invoices are in more than one currency: each one with its money in for the period (the first is shown unless the address says another) */
+  currencies?: { currency: Currency; moneyIn: number }[];
+  /** the numbers for every other currency, for the "Also" lines and the chart card (never added to the main ones) */
+  alsoIn?: { currency: Currency; period: PeriodSummary }[];
+  defaultCurrency?: Currency;
 }) {
   const m = (n: number) => money(summary.currency, n);
   const base = demo ? "/demo/dash/invoices" : "/dashboard/invoices";
@@ -122,8 +128,28 @@ export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], er
     );
   }
 
+  const several = (currencies?.length ?? 0) > 1;
   const periodBar = period && <PeriodBar base={here} current={period.period.key} label={period.period.label}
-    line={view === "analytics" ? `${m(period.moneyIn)} in` : `${rows.length === 1 ? "1 invoice" : `${rows.length} invoices`} · ${m(period.moneyIn)} in`} months={period.months_with_invoices} />;
+    line={view === "analytics" ? undefined : `${rows.length === 1 ? "1 invoice" : `${rows.length} invoices`} · ${m(period.moneyIn)} in`} months={period.months_with_invoices}
+    currencies={several ? currencies!.map((c) => ({ code: c.currency, symbol: CURRENCIES[c.currency].symbol, label: CURRENCIES[c.currency].label, moneyIn: money(c.currency, c.moneyIn) })) : undefined}
+    currency={summary.currency} defaultCurrency={defaultCurrency} />;
+  // "Also US$1,200 · ₦5,000": the same number in each other currency, each one a link to that currency
+  const curHref = (c: Currency) => {
+    const q = new URLSearchParams();
+    if (period && period.period.key !== "this-month") q.set("period", period.period.key);
+    if (c !== defaultCurrency) q.set("currency", c);
+    return q.toString() ? `${here}?${q}` : here;
+  };
+  const also = (pick: (p: PeriodSummary) => number) => {
+    const have = alsoIn.filter((a) => pick(a.period) > 0);
+    if (!several) return undefined;
+    return have.length
+      ? <>Also {have.map((a, i) => <span key={a.currency}>{i > 0 && " · "}<Link href={curHref(a.currency)} scroll={false} className="font-semibold text-ink underline-offset-2 hover:underline">{money(a.currency, pick(a.period))}</Link></span>)}</>
+      : <span className="text-[#98A2B3]">None in other currencies</span>;
+  };
+  const feet: Record<string, React.ReactNode> = period ? {
+    "Money in": also((p) => p.moneyIn), "Invoices sent": also((p) => p.sentTotal), "Still owed": also((p) => p.owed), "Overdue": also((p) => p.overdue),
+  } : {};
 
   if (view === "analytics") {
     return shell(
@@ -133,16 +159,15 @@ export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], er
 
         <div className="grid grid-cols-2 gap-2.5 md:gap-3.5 xl:grid-cols-4">
           {tiles.map((t) => (
-            <StatCard key={t.label} label={t.label} value={t.value} full={t.full} change={t.change} note={t.note} noteTone={t.bad ? "bad" : "muted"} tone={t.bad ? "bad" : undefined} />
+            <StatCard key={t.label} label={t.label} value={t.value} full={t.full} change={t.change} note={t.note} noteTone={t.bad ? "bad" : "muted"} tone={t.bad ? "bad" : undefined} foot={feet[t.label]} tall={several} />
           ))}
         </div>
-        {summary.others.length > 0 && <p className="-mt-2 text-xs text-muted">Totals are in {summary.currency === "GHS" ? "cedis" : summary.currency === "NGN" ? "naira" : "US dollars"}. Also paid in other money: {summary.others.join(", ")}.</p>}
 
-        <MoneyCharts summary={summary} period={period} />
+        <MoneyCharts summary={summary} period={period} alsoIn={alsoIn} several={several} />
 
         {/* the list of who owes you takes the width of the chart; the tip sits beside it at its own height */}
         <div className="grid gap-3 md:grid-cols-2 md:items-start md:gap-4 xl:grid-cols-[minmax(0,1fr)_328px]">
-          <OwingPanel summary={summary} base={base} />
+          <OwingPanel summary={summary} base={base} switcher={several ? currencies!.map((c) => ({ currency: c.currency, href: curHref(c.currency) })) : undefined} />
           <GetPaidFaster askPay={askPay} demo={demo} base={base} />
         </div>
       </div>,
@@ -168,15 +193,24 @@ export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], er
 }
 
 /** Who still owes you, with a reminder button. */
-function OwingPanel({ summary, base }: { summary: Summary; base: string }) {
+function OwingPanel({ summary, base, switcher }: { summary: Summary; base: string; /** more than one currency: the same choice as the button at the top, here beside the list */ switcher?: { currency: Currency; href: string }[] }) {
   const m = (n: number) => money(summary.currency, n);
   return (
     <section className={cx(card, "p-[18px]")}>
-      <div className="flex items-center"><h2 className="text-[15px] font-semibold">Who still owes you</h2><span className="ml-auto font-display text-[13px] font-bold">{m(summary.waiting)}</span></div>
+      <div className="flex items-center"><h2 className="text-[15px] font-semibold">Who still owes you{switcher ? ` in ${CURRENCY_WORD[summary.currency]}` : ""}</h2>
+        <Link href={base} className="hit ml-auto text-[13px] font-semibold text-accent hover:underline">See all invoices →</Link></div>
+      {switcher && (
+        <div role="group" aria-label="Show who owes you in" className="mt-2.5 inline-flex gap-0.5 rounded-xl bg-app p-1">
+          {switcher.map((c) => (
+            <Link key={c.currency} href={c.href} scroll={false} aria-current={c.currency === summary.currency ? "true" : undefined}
+              className={cx("inline-flex h-8 min-w-11 items-center justify-center rounded-[9px] px-3 text-[13px] font-semibold", c.currency === summary.currency ? "bg-surface shadow-sm" : "text-muted hover:text-ink")}>{CURRENCIES[c.currency].symbol}</Link>
+          ))}
+        </div>
+      )}
       {summary.owing.length === 0 ? (
         <p className="mt-2 text-xs text-muted">Nobody. Everything you sent is paid.</p>
       ) : (
-        <ul className="mt-3 space-y-3">
+        <ul className="mt-3 max-h-[236px] space-y-3 overflow-y-auto pr-1">
           {summary.owing.map((o) => (
             <li key={o.id}>
               <Link href={`${base}/${o.id}`} className="flex min-h-11 items-center gap-2.5 md:min-h-8">
@@ -217,9 +251,11 @@ function GetPaidFaster({ askPay, demo, base }: { askPay: boolean; demo?: boolean
  * The charts row (Figma F2): money marked paid each month with what is still
  * owed on top, and a ring of where this month's money stands.
  */
-function MoneyCharts({ summary, period }: { summary: Summary; period?: PeriodSummary }) {
+function MoneyCharts({ summary, period, alsoIn = [], several }: { summary: Summary; period?: PeriodSummary; alsoIn?: { currency: Currency; period: PeriodSummary }[]; several?: boolean }) {
   const m = (n: number) => money(summary.currency, n);
-  const months = period ? period.months : summary.months.map((x, i) => ({ ...x, key: x.label, on: i === summary.months.length - 1 }));
+  const months = period
+    ? period.months.map((x, i) => ({ ...x, others: alsoIn.map((a) => ({ currency: a.currency, total: a.period.months[i]?.total ?? 0, owed: a.period.months[i]?.owed ?? 0 })).filter((o) => o.total > 0 || o.owed > 0) }))
+    : summary.months.map((x, i) => ({ ...x, key: x.label, on: i === summary.months.length - 1 }));
   const paidNow = period ? period.moneyIn : summary.paidThisMonth;
   const late = period ? period.overdue : summary.overdue;
   const onTime = Math.max(0, (period ? period.owed : summary.waiting) - late);
@@ -236,7 +272,7 @@ function MoneyCharts({ summary, period }: { summary: Summary; period?: PeriodSum
   const paidPct = total ? Math.round((paidNow / total) * 100) : 0;
   return (
     <div className="grid gap-3 md:gap-4 xl:grid-cols-[minmax(0,1fr)_328px]">
-      <MoneyChart months={months} currency={summary.currency} />
+      <MoneyChart months={months} currency={summary.currency} only={several ? CURRENCY_WORD[summary.currency] : undefined} />
       <section className={cx(card, "flex min-w-0 flex-col gap-3 p-[18px]")}>
         <h2 className="text-sm font-semibold">Where your money stands</h2>
         <div className="flex items-center gap-4">

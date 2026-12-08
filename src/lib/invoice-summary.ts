@@ -18,6 +18,13 @@ export function mainCurrency(invoices: Pick<InvoiceRow, "currency">[], billing?:
   return top?.[0] ?? billing?.currency ?? (country ? currencyForCountry(country) : "GHS");
 }
 
+/** Every currency the owner has invoiced in (not counting cancelled ones), the one used most first. */
+export function currenciesUsed(invoices: Pick<InvoiceRow, "currency" | "status">[]): Currency[] {
+  const counts = new Map<Currency, number>();
+  for (const i of invoices) if (i.status !== "cancelled") counts.set(i.currency, (counts.get(i.currency) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c);
+}
+
 export interface Summary {
   currency: Currency;
   paidThisMonth: number;
@@ -105,7 +112,7 @@ export function summarize(invoices: InvoiceRow[], currency: Currency, today = to
     waiting: round2(waiting), waitingCount, overdue: round2(overdue), overdueCount, oldestLate,
     allTime: round2(payments.reduce((s, p) => s + p.amount, 0)), since,
     months, best: best && best.total > 0 ? best : null,
-    owing: [...owingBy.values()].sort((a, b) => Number(b.late) - Number(a.late) || Number(!!a.draft) - Number(!!b.draft) || b.amount - a.amount).slice(0, 5),
+    owing: [...owingBy.values()].sort((a, b) => Number(b.late) - Number(a.late) || Number(!!a.draft) - Number(!!b.draft) || b.amount - a.amount).slice(0, 30),
     others: [...others.entries()].filter(([, n]) => n > 0).map(([c, n]) => money(c as Currency, n)),
   };
 }

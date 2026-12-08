@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { InvoiceEditor } from "@/components/invoices/InvoiceEditor";
 import { clientsLite, invoiceUrl, loadInvoicing, ownerOf, switchItemsFor } from "@/lib/invoice-data";
 import { cleanBilling } from "@/lib/invoices";
+import { currenciesUsed } from "@/lib/invoice-summary";
 import { requirePage } from "@/lib/session";
 
 export const metadata = { title: "Edit invoice" };
@@ -24,6 +25,7 @@ export default async function EditInvoice({ params, searchParams }: { params: Pr
       billing={cleanBilling(page.billing)}
       owner={ownerOf(page)}
       switchItems={switchItemsFor(data.invoices, undefined, todayIn(await viewerTimeZone()))}
+      otherCurrencies={currenciesUsed(data.invoices.filter((i) => i.id !== inv.id))}
       publicUrl={invoiceUrl(inv.slug)}
       startStep={s === 2 || s === 3 || s === 4 ? s : inv.client_id ? 2 : 1}
     />

@@ -17,6 +17,9 @@ export const CURRENCIES: Record<Currency, { symbol: string; label: string; where
   USD: { symbol: "US$", label: "US dollars", where: "Everywhere else" },
 };
 
+/** The short plain name, for a sentence: "Who still owes you in cedis". */
+export const CURRENCY_WORD: Record<Currency, string> = { GHS: "cedis", NGN: "naira", USD: "US dollars" };
+
 export const CURRENCY_LIST = Object.keys(CURRENCIES) as Currency[];
 
 export function currencyForCountry(country: string | null | undefined): Currency {

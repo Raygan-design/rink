@@ -12,6 +12,7 @@ import { InvoiceSwitcher, type SwitchItem } from "@/components/invoices/InvoiceS
 import { SendSheet, Toggle } from "@/components/invoices/SendSheet";
 import { BottomSheet, type Snap } from "@/components/BottomSheet";
 import { StatusPill } from "@/components/invoices/StatusPill";
+import { NewCurrencyNotice } from "@/components/invoices/NewCurrencyNotice";
 import { GrowBox, NumField } from "@/components/invoices/fields";
 import { CURRENCIES, CURRENCY_LIST, type Currency } from "@/lib/currency";
 import { FONTS } from "@/lib/font-stacks";
@@ -99,10 +100,12 @@ const input = `w-full ${field}`;
 const label = "mb-1.5 block text-[13px] font-semibold";
 
 export function InvoiceEditor({
-  initial, clients: initialClients, billing, owner, switchItems, publicUrl, demo, startStep = 1,
+  initial, clients: initialClients, billing, owner, switchItems, publicUrl, demo, startStep = 1, otherCurrencies = [],
 }: {
   initial: InvoiceRow; clients: ClientLite[]; billing: Required<Billing>; owner: PaperOwner;
   switchItems: SwitchItem[]; publicUrl: string; demo?: boolean; startStep?: Step;
+  /** the currencies of the owner's other invoices: a new one for them gets the "new currency" window, once */
+  otherCurrencies?: Currency[];
 }) {
   const [inv, setInv] = useState<Edit>({
     client_id: initial.client_id, number: initial.number, currency: initial.currency, issue_date: initial.issue_date,
@@ -110,6 +113,17 @@ export function InvoiceEditor({
     discount: initial.discount, discount_percent: initial.discount_percent ?? 0, tax_percent: initial.tax_percent, deposit_percent: initial.deposit_percent, note: initial.note, pay_ids: initial.pay_ids,
   });
   const [invStatus, setInvStatus] = useState<InvoiceStatus>(initial.status);
+  // the "new currency" window: once per currency, remembered on this device
+  const [newCur, setNewCur] = useState(false);
+  useEffect(() => {
+    if (otherCurrencies.length === 0 || otherCurrencies.includes(inv.currency)) return;
+    try {
+      const seen: string[] = JSON.parse(localStorage.getItem("rink-new-currency-seen") ?? "[]");
+      if (seen.includes(inv.currency)) return;
+      localStorage.setItem("rink-new-currency-seen", JSON.stringify([...seen, inv.currency]));
+    } catch { /* no storage: show it each time */ }
+    setNewCur(true);
+  }, [inv.currency, otherCurrencies]);
   const [pay, setPay] = useState<PayMethod[]>(billing.pay);
   // this invoice's own look: changing a word or a column here changes only this invoice
   const [look, setLook] = useState<InvoiceLook>(() => lookOf(initial, billing));
@@ -300,6 +314,7 @@ export function InvoiceEditor({
 
   const extras = (
     <>
+      <NewCurrencyNotice open={newCur} currency={inv.currency} before={otherCurrencies} analyticsHref={demo ? "/demo/dash/invoices/analytics" : "/dashboard/invoices/analytics"} onClose={() => setNewCur(false)} />
       {saveOpen && <SaveTemplateWindow look={look} demo={demo} onClose={() => setSaveOpen(false)} onSaved={(name) => { setSaveOpen(false); say(`Saved “${name}”. Pick it when you start a new invoice.`); }} />}
       {toast && <div role="status" className="fixed left-1/2 top-[76px] z-[70] flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-ink px-4 py-3 text-[13.5px] font-medium text-white shadow-lg"><span className="font-bold text-[#17B26A]">✓</span>{toast}</div>}
     </>

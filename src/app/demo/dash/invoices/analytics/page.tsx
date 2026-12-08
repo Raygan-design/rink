@@ -1,16 +1,24 @@
 import { notFound } from "next/navigation";
 import { InvoicesScreen } from "@/components/invoices/InvoicesScreen";
+import { parseCurrency } from "@/lib/currency";
 import { DEMO_BILLING, demoInvoices } from "@/lib/demo-invoices";
-import { inPeriod, listRows, parsePeriod, summarize, summarizePeriod } from "@/lib/invoice-summary";
+import { currenciesUsed, inPeriod, listRows, parsePeriod, summarize, summarizePeriod } from "@/lib/invoice-summary";
 
 /** Local only: the Analytics tab of Invoices with sample invoices. */
-export default async function DemoInvoiceAnalytics({ searchParams }: { searchParams: Promise<{ empty?: string; period?: string }> }) {
+export default async function DemoInvoiceAnalytics({ searchParams }: { searchParams: Promise<{ empty?: string; period?: string; currency?: string }> }) {
   if (process.env.NODE_ENV === "production") notFound();
-  const { empty, period: p } = await searchParams;
+  const { empty, period: p, currency: c } = await searchParams;
   const period = parsePeriod(p);
   const invoices = empty ? [] : demoInvoices();
+  const used = currenciesUsed(invoices);
+  const main = used[0] ?? DEMO_BILLING.currency;
+  const asked = parseCurrency(c);
+  const currency = asked && used.includes(asked) ? asked : main;
   return (
-    <InvoicesScreen demo view="analytics" summary={summarize(invoices, DEMO_BILLING.currency)} rows={listRows(inPeriod(invoices, period), undefined, "/demo/dash/invoices")}
-      period={summarizePeriod(invoices, DEMO_BILLING.currency, period)} hasAny={invoices.length > 0} />
+    <InvoicesScreen demo view="analytics" summary={summarize(invoices, currency)} rows={listRows(inPeriod(invoices, period), undefined, "/demo/dash/invoices")}
+      period={summarizePeriod(invoices, currency, period)} hasAny={invoices.length > 0}
+      currencies={used.length > 1 ? used.map((x) => ({ currency: x, moneyIn: summarizePeriod(invoices, x, period).moneyIn })) : undefined}
+      alsoIn={used.length > 1 ? used.filter((x) => x !== currency).map((x) => ({ currency: x, period: summarizePeriod(invoices, x, period) })) : undefined}
+      defaultCurrency={main} />
   );
 }

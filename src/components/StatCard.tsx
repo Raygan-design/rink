@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronRight, TrendingDown, TrendingUp } from "lucide-react";
 import { cx } from "@/lib/utils";
@@ -13,19 +14,21 @@ import { cx } from "@/lib/utils";
  */
 export interface StatChange { text: string; good: boolean; after: string }
 
-export function StatCard({ label, value, full, change, note, noteTone = "muted", tone, empty, href, more }: {
+export function StatCard({ label, value, full, change, note, noteTone = "muted", tone, empty, href, more, foot, tall }: {
   label: string; value: string; full?: string;
   change?: StatChange | null; note?: string; noteTone?: "muted" | "bad"; tone?: "bad";
   /** first-time look: the number is a soft dash and the line under it says when it fills up */
   empty?: boolean;
   /** makes the whole card a link to the screen with the detail; `more` says what is there (spoken, and shown as a tooltip) */
   href?: string; more?: string;
+  /** a small line under the number, after a hairline (the money in other currencies); `tall` makes room for it on every card in the row */
+  foot?: ReactNode; tall?: boolean;
 }) {
   const sign = change?.text.trim()[0];
   const flat = !!change && /^[+\-−]?0(\.0+)?%$/.test(change.text.trim());
   const Icon = flat ? ArrowRight : sign === "-" || sign === "−" ? TrendingDown : TrendingUp;
   const colour = flat ? "text-muted" : change?.good ? "text-ok-ink" : "text-danger";
-  const cls = cx("group relative flex min-h-[112px] min-w-0 flex-col justify-between gap-1.5 overflow-clip rounded-2xl border border-line bg-surface p-3.5 md:rounded-[20px] md:px-5 md:py-[18px]", empty ? "md:min-h-[128px]" : "md:h-[128px] md:min-h-0",
+  const cls = cx("group relative flex min-h-[112px] min-w-0 flex-col justify-between gap-1.5 overflow-clip rounded-2xl border border-line bg-surface p-3.5 md:rounded-[20px] md:px-5 md:py-[18px]", empty ? "md:min-h-[128px]" : tall ? "md:min-h-[158px]" : "md:h-[128px] md:min-h-0",
     href && "row-tap outline-none transition hover:border-[#D5D7DA] hover:shadow-[0_4px_14px_rgba(24,29,39,0.06)] focus-visible:border-ink");
   const inner = (
     <>
@@ -40,6 +43,7 @@ export function StatCard({ label, value, full, change, note, noteTone = "muted",
             <span className="truncate">{change.after}</span>
           </p>
         ) : note ? <p className={cx("line-clamp-2 text-[11.5px] leading-[1.2] md:line-clamp-2 md:text-[12.5px]", noteTone === "bad" ? "text-danger" : "text-muted")}>{note}</p> : null}
+        {foot && <div className="mt-1.5 border-t border-line pt-2 text-[11.5px] leading-[1.3] text-muted md:text-xs">{foot}</div>}
       </div>
     </>
   );

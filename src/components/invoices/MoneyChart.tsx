@@ -7,7 +7,12 @@ import { CURRENCIES } from "@/lib/currency";
 import { money } from "@/lib/invoices";
 import { cx } from "@/lib/utils";
 
-export interface ChartMonth { key: string; label: string; total: number; owed: number; on: boolean }
+/** money in the other currencies for the same month: shown in the card, never drawn as bars */
+export interface ChartMonth { key: string; label: string; total: number; owed: number; on: boolean; others?: { currency: Currency; total: number; owed: number }[] }
+
+/** "Paid GH₵1,650 · Owed GH₵2,400", leaving out a part that is nothing. */
+const sayOther = (o: { currency: Currency; total: number; owed: number }) =>
+  [o.total > 0 && `Paid ${money(o.currency, o.total)}`, o.owed > 0 && `Owed ${money(o.currency, o.owed)}`].filter(Boolean).join(" · ");
 
 /** GH₵2k, GH₵1.5k, GH₵800: short money for the side of the chart. */
 function short(currency: Currency, n: number) {
@@ -31,7 +36,7 @@ function niceTop(max: number) {
  * chosen months in full colour and the rest faded, and a card with the
  * numbers when you point at (or tap) a month.
  */
-export function MoneyChart({ months, currency }: { months: ChartMonth[]; currency: Currency }) {
+export function MoneyChart({ months, currency, only }: { months: ChartMonth[]; currency: Currency; /** several currencies: the plain name of the one drawn here, e.g. "cedis" */ only?: string }) {
   const [hover, setHover] = useState<number | null>(null);
   const empty = months.every((m) => !m.total && !m.owed);
   const top = niceTop(Math.max(...months.map((m) => m.total + m.owed)));
@@ -45,7 +50,8 @@ export function MoneyChart({ months, currency }: { months: ChartMonth[]; currenc
   const PLOT = 178;
   const n = months.length;
   const curTop = cur ? PLOT * (1 - (cur.total + cur.owed) / top) : 0;
-  const tipTop = Math.min(PLOT - 67, Math.max(-12, curTop - 10));
+  const others = cur?.others ?? [];
+  const tipTop = Math.min(PLOT - (67 + (others.length ? 28 + others.length * 21 : 0)), Math.max(-12, curTop - 10));
   const centre = (shown + 0.5) / n;
   const onRight = centre >= 0.5;
 
@@ -54,7 +60,7 @@ export function MoneyChart({ months, currency }: { months: ChartMonth[]; currenc
       <div className="flex flex-wrap items-start gap-x-2 gap-y-2">
         <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
           <h2 className="text-[15px] font-semibold leading-[18px]">Money in</h2>
-          <p className="text-xs leading-[15px] text-muted">Paid each month, and what&apos;s still owed</p>
+          <p className="text-xs leading-[15px] text-muted">{only ? `${only[0].toUpperCase()}${only.slice(1)} only · paid` : "Paid"} each month, and what&apos;s still owed</p>
         </div>
         <div className="flex items-center gap-3 text-xs font-medium leading-[15px] text-muted">
           <span className="flex items-center gap-1.5"><i className="block h-2.5 w-2.5 rounded-[3px] bg-accent" /> Paid</span>
@@ -81,7 +87,7 @@ export function MoneyChart({ months, currency }: { months: ChartMonth[]; currenc
                 const faded = anyOn && !x.on && hover !== i;
                 return (
                   <button key={x.key} type="button" onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} onClick={() => setHover(i)}
-                    aria-label={`${monthName(x.key)}: ${m(x.total)} paid, ${m(x.owed)} still owed`}
+                    aria-label={`${monthName(x.key)}: ${m(x.total)} paid, ${m(x.owed)} still owed${(x.others ?? []).map((o) => `. In other money: ${sayOther(o)}`).join("")}`}
                     className="relative flex h-full flex-1 items-end justify-center">
                     {hover === i && <span className="absolute inset-y-0 left-1/2 w-[80%] max-w-[64px] -translate-x-1/2 rounded-xl bg-app" />}
                     <span className={cx("relative flex w-[58%] max-w-[44px] flex-col justify-end transition-opacity", faded && "opacity-40")} style={{ height: `${((x.total + x.owed) / top) * 100}%` }}>
@@ -93,11 +99,19 @@ export function MoneyChart({ months, currency }: { months: ChartMonth[]; currenc
               })}
             </div>
             {cur && (
-              <div aria-hidden className="pointer-events-none absolute z-10 flex w-[min(163px,56%)] flex-col gap-1.5 rounded-xl border border-line bg-surface px-3 py-2.5 shadow-[0_8px_24px_rgba(24,29,39,0.1)]"
+              <div aria-hidden className={cx("pointer-events-none absolute z-10 flex flex-col gap-1.5 rounded-xl border border-line bg-surface px-3 py-2.5 shadow-[0_8px_24px_rgba(24,29,39,0.1)]", others.length ? "w-[min(250px,72%)]" : "w-[min(163px,56%)]")}
                 style={{ top: tipTop, ...(onRight ? { right: `calc(${(1 - centre) * 100}% + 32px)` } : { left: `calc(${centre * 100}% + 32px)` }) }}>
                 <span className="text-xs font-semibold leading-[15px]">{monthName(cur.key)}</span>
                 <span className="flex items-center gap-1.5 text-xs leading-[15px]"><i className="block h-2 w-2 rounded-[2px] bg-accent" /> Paid <b className="ml-auto font-semibold">{m(cur.total)}</b></span>
                 <span className="flex items-center gap-1.5 text-xs leading-[15px]"><i className="block h-2 w-2 rounded-[2px] bg-[#FFC7B8]" /> Still owed <b className="ml-auto font-semibold">{m(cur.owed)}</b></span>
+                {others.length > 0 && (
+                  <div className="mt-0.5 flex flex-col gap-1 border-t border-line pt-2">
+                    <span className="text-[11.5px] leading-[14px] text-muted">Also this month</span>
+                    {others.map((o) => (
+                      <span key={o.currency} className="flex gap-2 text-xs leading-[15px]"><b className="w-9 shrink-0 font-semibold">{CURRENCIES[o.currency].symbol}</b><span className="min-w-0">{sayOther(o)}</span></span>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>
