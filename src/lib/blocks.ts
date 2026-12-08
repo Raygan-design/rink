@@ -25,7 +25,7 @@ export const FIELDS: Record<BlockKind, FieldDef[]> = {
   ],
   whatsapp: [
     { key: "title", label: "Card text", placeholder: "Chat on WhatsApp" },
-    { key: "phone", label: "WhatsApp number", placeholder: "801 234 5678", type: "phone" },
+    { key: "phone", label: "WhatsApp number", placeholder: "0801 234 5678", type: "phone" },
     { key: "message", label: "Pre-filled message", placeholder: "Hi! I saw your page" },
   ],
   tip: [
