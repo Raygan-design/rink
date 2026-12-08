@@ -1,3 +1,4 @@
+import { currenciesUsed } from "@/lib/invoice-summary";
 import { notFound } from "next/navigation";
 import { InvoiceEditor } from "@/components/invoices/InvoiceEditor";
 import { DEMO_BILLING, DEMO_CLIENTS, DEMO_OWNER, demoInvoices } from "@/lib/demo-invoices";
@@ -14,7 +15,7 @@ export default async function DemoEditInvoice({ params, searchParams }: { params
   return (
     <>
       <InvoiceEditor demo key={inv.id} initial={inv} clients={clientsLite(DEMO_CLIENTS, invoices)} billing={DEMO_BILLING} owner={DEMO_OWNER}
-        switchItems={switchItemsFor(invoices, "/demo/dash/invoices")} publicUrl={`/demo/i?id=${inv.id}`}
+        switchItems={switchItemsFor(invoices, "/demo/dash/invoices")} publicUrl={`/demo/i?id=${inv.id}`} otherCurrencies={currenciesUsed(invoices.filter((i) => i.id !== inv.id))}
         startStep={s === 2 || s === 3 || s === 4 ? s : 1} />
     </>
   );
