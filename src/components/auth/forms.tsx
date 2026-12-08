@@ -165,7 +165,9 @@ function inboxFor(email: string): { label: string; href: string } | null {
 const CODE_LENGTH = 6;
 
 /** Picks the numbers out of whatever was pasted: one run of 6 to 10 digits if there is one ("Your code is 482913"), else all the digits. */
-function pickCode(text: string) {
+function pickCode(raw: string) {
+  // numbers typed on an Arabic or Persian keyboard (٠-٩, ۰-۹) count as 0-9
+  const text = raw.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
   const run = text.match(/\b\d{6,10}\b/);
   return (run ? run[0] : text.replace(/\D/g, "")).slice(0, 10);
 }
@@ -188,7 +190,7 @@ function CodeBoxes({ value, onChange, invalid }: { value: string; onChange: (v: 
       </div>
       <input name="code" value={value} onChange={(e) => onChange(pickCode(e.target.value))} onPaste={(e) => { e.preventDefault(); onChange(pickCode(e.clipboardData.getData("text"))); }}
         onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
-        type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" autoCapitalize="off" autoCorrect="off" spellCheck={false} autoFocus required
+        type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" autoCapitalize="off" autoCorrect="off" spellCheck={false} autoFocus={typeof window !== "undefined" && window.matchMedia("(pointer: fine)").matches} required
         aria-label="Code from your email" aria-invalid={invalid ? true : undefined}
         className="absolute inset-0 h-full w-full cursor-text bg-transparent text-base text-transparent caret-transparent opacity-0 outline-none" />
     </div>
@@ -216,7 +218,9 @@ export function CheckEmail({ email, onBack }: { email: string; onBack: () => voi
       </div>
       <form ref={form} action={check} onSubmit={() => { tried.current = code; }} className="space-y-4">
         <input type="hidden" name="email" value={email} />
-        <CodeBoxes value={code} onChange={setCode} invalid={wrong} />
+        <CodeBoxes value={code} invalid={wrong}
+          // after a wrong code, the next number starts a new one instead of becoming a 7th
+          onChange={(v) => setCode(wrong && v.length === code.length + 1 && v.startsWith(code) ? v.slice(-1) : v)} />
         {wrong && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{checked.error}</p>}
         <Button kind="accent" className="w-full" disabled={checking || code.length < CODE_LENGTH}>{checking ? "Checking…" : "Confirm"}</Button>
       </form>

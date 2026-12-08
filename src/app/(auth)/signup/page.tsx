@@ -7,7 +7,7 @@ import { BRAND } from "@/lib/brand";
 
 export const metadata = { title: "Create your page" };
 
-export default async function SignupPage({ searchParams }: { searchParams: Promise<{ claim?: string | string[]; plan?: string | string[]; billing?: string | string[] }> }) {
+export default async function SignupPage({ searchParams }: { searchParams: Promise<{ claim?: string | string[]; plan?: string | string[]; billing?: string | string[]; error?: string | string[] }> }) {
   const sp = await searchParams;
   const first = (v?: string | string[]) => (Array.isArray(v) ? v[0] : v) ?? "";
   const raw = first(sp.claim).toLowerCase();
@@ -23,6 +23,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
   return (
     <AuthShell mode="signup" claim={claim || undefined}>
       {claim && <KeepClaim name={claim} />}
+      {first(sp.error) === "cancelled" && <p role="alert" className="mb-5 rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">Google sign-in was cancelled. You can try again whenever you like.</p>}
       {plan && (
         <>
           <KeepPlan plan={plan} billing={billing} />

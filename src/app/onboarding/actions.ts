@@ -53,6 +53,13 @@ export async function completeOnboarding(input: OnboardingInput): Promise<{ erro
   const check = await checkUsername(username);
   if (!check.ok) return { error: check.reason ?? "Pick a different link name." };
 
+  // say so up front when a link or icon can't be saved, instead of leaving it out without a word
+  for (const l of input.links.slice(0, MAX_START_CARDS)) {
+    if (!isHttpUrl(normaliseUrl(l.url))) return { error: `One of your links doesn't look right (${l.title || l.url}). Go back and check it.` };
+  }
+  const socials = cleanSocials(input.socials ?? []);
+  if (socials.length < (input.socials ?? []).length) return { error: "One of your icons doesn't look right. Go back and check the usernames." };
+
   const { data: page, error } = await supabase
     .from("pages")
     .insert({
@@ -63,7 +70,7 @@ export async function completeOnboarding(input: OnboardingInput): Promise<{ erro
       layout: "list",
       use_case: input.use_case || null,
       theme: input.theme,
-      socials: cleanSocials(input.socials ?? []),
+      socials,
     })
     .select()
     .single();
@@ -72,17 +79,19 @@ export async function completeOnboarding(input: OnboardingInput): Promise<{ erro
   }
 
   let position = 0;
+  let skipped = 0;
   for (const l of input.links.slice(0, MAX_START_CARDS)) {
     const destination = normaliseUrl(l.url);
     if (!isHttpUrl(destination)) continue;
     const title = l.title.trim().slice(0, 80) || guessTitle(destination) || destination;
     const { link } = await insertShortLink(supabase, user.id, { title, destination });
-    if (!link) continue;
-    await supabase.from("blocks").insert({
+    if (!link) { skipped++; continue; }
+    const { error: blockError } = await supabase.from("blocks").insert({
       page_id: page.id, kind: "link", size: "w", position: position++, link_id: link.id, data: { title },
     });
+    if (blockError) skipped++;
   }
 
   // A "you're live" moment with the next steps, then the editor.
-  redirect("/dashboard?welcome=1");
+  redirect(skipped ? `/dashboard?welcome=1&skipped=${skipped}` : "/dashboard?welcome=1");
 }

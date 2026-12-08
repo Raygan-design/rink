@@ -13,9 +13,11 @@ import { BRAND } from "@/lib/brand";
 import { buildUrl, detectPlatform, platformByKey, titleFor } from "@/lib/platforms";
 import { FIRST_LOOKS } from "@/lib/presets";
 import type { BlockRow, Layout, PageRow, Social } from "@/lib/types";
-import { cx, hostOf } from "@/lib/utils";
+import { useModal } from "@/components/useModal";
+import { cx } from "@/lib/utils";
 
 const STEPS = ["Your link", "Your profiles", "Your look"] as const;
+const DRAFT_KEY = "rink-onboarding-draft";
 const PROFILES = ["instagram", "tiktok", "youtube", "whatsapp", "x", "spotify", "facebook", "snapchat"];
 
 /** a phone is narrower than md (768px) */
@@ -63,13 +65,13 @@ type Avail = { state: "idle" | "checking" | "ok" | "bad"; reason?: string };
 interface Item { id: number; platform: string; value: string; as: "card" | "icon"; title?: string }
 
 /** A few free alternatives when the name someone wants is taken. */
-function suggestions(name: string, wanted: string) {
-  const base = (name || wanted).toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "").slice(0, 20);
+function suggestions(wanted: string) {
+  const base = wanted.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "").slice(0, 20);
   if (base.length < 3) return [];
   return [...new Set([base, `${base}hq`, `its${base}`, `${base}.official`, `the${base}`])].filter((x) => x !== wanted).slice(0, 4);
 }
 
-export function OnboardingFlow({ defaultName, defaultClaim = "", demo }: { defaultName: string; defaultClaim?: string; /** /demo/onboarding: Finish explains instead of publishing */ demo?: boolean }) {
+export function OnboardingFlow({ defaultName, defaultClaim = "", cc = "233", demo }: { defaultName: string; defaultClaim?: string; /** phone country code for numbers typed the local way */ cc?: string; /** /demo/onboarding: Finish explains instead of publishing */ demo?: boolean }) {
   const [step, setStep] = useState(0);
   const [name, setName] = useState(defaultName);
   const [username, setUsername] = useState(defaultClaim);
@@ -84,7 +86,40 @@ export function OnboardingFlow({ defaultName, defaultClaim = "", demo }: { defau
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const [picking, setPicking] = useState(false);
+  const [stripped, setStripped] = useState(false);
+  const [restored, setRestored] = useState(false);
+  const peekBox = useRef<HTMLDivElement>(null);
   const phone = usePhone();
+  useModal(peek, peekBox, () => setPeek(false));
+  // a refresh (or a phone that reloads the tab) keeps what was typed
+  useEffect(() => {
+    try {
+      const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "null");
+      if (d && typeof d === "object") {
+        if (typeof d.name === "string") setName(d.name);
+        if (typeof d.username === "string" && d.username) setUsername(d.username);
+        if (typeof d.bio === "string") setBio(d.bio);
+        if (typeof d.vibe === "string" && FIRST_LOOKS.some((l) => l.key === d.vibe)) setVibe(d.vibe);
+        if (Array.isArray(d.items) && d.items.length) {
+          const ok = d.items.filter((x: Item) => x && typeof x.value === "string" && typeof x.platform === "string");
+          if (ok.length) { setItems(ok); nextId.current = Math.max(...ok.map((x: Item) => x.id ?? 0)) + 1; }
+        }
+        if ([0, 1, 2].includes(d.step)) setStep(d.step);
+      }
+    } catch {}
+    setRestored(true);
+  }, []);
+  useEffect(() => {
+    if (!restored || demo) return;
+    try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ step, name, username, bio, vibe, items })); } catch {}
+  }, [restored, demo, step, name, username, bio, vibe, items]);
+  // each step: back to the top and announce it (a screen reader hears nothing otherwise)
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    window.scrollTo({ top: 0 });
+    document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true });
+  }, [step]);
 
   // a name picked on the landing page comes along through sign-up
   useEffect(() => {
@@ -111,18 +146,18 @@ export function OnboardingFlow({ defaultName, defaultClaim = "", demo }: { defau
     const v = username.trim().toLowerCase();
     if (!v) return;
     const t = setTimeout(async () => {
-      const ideas = suggestions(name, v);
+      const ideas = suggestions(v);
       const ok: string[] = [];
       for (const s of ideas) { if ((await checkUsername(s)).ok) ok.push(s); if (ok.length === 3) break; }
       setFree(ok);
     }, 350);
     return () => clearTimeout(t);
-  }, [username, name]);
+  }, [username]);
 
   const theme = useMemo(() => (FIRST_LOOKS.find((l) => l.key === vibe) ?? FIRST_LOOKS[1]).theme, [vibe]);
   const filled = items.filter((it) => it.value.trim()).map((it) => {
     const p = platformByKey(it.platform);
-    return { ...it, url: buildUrl(p, it.value), shownTitle: it.title || titleFor(p, it.value) };
+    return { ...it, url: buildUrl(p, it.value, cc), shownTitle: it.title || titleFor(p, it.value) };
   });
   const cards = filled.filter((it) => it.as === "card");
   const icons = filled.filter((it) => it.as === "icon");
@@ -150,16 +185,30 @@ export function OnboardingFlow({ defaultName, defaultClaim = "", demo }: { defau
     setError("");
     if (step === 0) {
       if (!name.trim()) return setError("Add your name or brand.");
+      if (!username.trim()) return setError("Type the link you want, like yourname.");
       if (avail.state === "checking") return setError("Checking that link name. Try again in a second.");
       if (avail.state !== "ok") return setError(avail.reason ?? "Pick a link name that's available.");
+    }
+    if (step === 1) {
+      for (const it of filled) {
+        const p = platformByKey(it.platform);
+        const digits = it.url.replace(/\D/g, "");
+        if (it.platform === "whatsapp" && (digits.length < 8 || digits.length > 15)) return setError("Check your WhatsApp number. Type it the way you dial it, like 0801 234 5678.");
+        if (it.platform === "email" && !/^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/.test(it.url)) return setError("Check your email address. It should look like name@gmail.com.");
+        if (it.platform !== "whatsapp" && it.platform !== "email" && /\s/.test(it.url.trim())) return setError(`Check the ${p.label} box. A username or link can't have spaces.`);
+      }
     }
     if (step < STEPS.length - 1) return setStep(step + 1);
     if (demo) return setError("This is a demo, so nothing is published. Sign up to make your page.");
     start(async () => {
       const socials = iconsOf(icons);
       const links = cards.map((c) => ({ title: c.shownTitle, url: c.url }));
+      try { sessionStorage.removeItem(DRAFT_KEY); } catch {}
       const r = await completeOnboarding({ username, display_name: name, bio, use_case: "other", layout, theme, links, socials });
-      if (r?.error) setError(r.error);
+      if (r?.error) {
+        setError(r.error);
+        try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ step, name, username, bio, vibe, items })); } catch {}
+      }
     });
   }
 
@@ -182,7 +231,7 @@ export function OnboardingFlow({ defaultName, defaultClaim = "", demo }: { defau
           <span className="whitespace-nowrap text-[13px] font-medium text-muted">Step {step + 1} of {STEPS.length}</span>
         </div>
         <PagePreview><PublicPage page={previewPage} blocks={previewBlocks} preview /></PagePreview>
-        <section className="shrink-0 rounded-t-[24px] border-t border-line bg-surface">
+        <section className="relative shrink-0 rounded-t-[24px] border-t border-line bg-surface">
           <div className="px-5 pb-1 pt-4">
             <h1 className="font-display text-xl font-bold leading-tight">Pick a look</h1>
             <p className="mt-0.5 text-[13px] text-muted">Tap one to try it on. You can change everything later.</p>
@@ -208,7 +257,7 @@ export function OnboardingFlow({ defaultName, defaultClaim = "", demo }: { defau
               );
             })}
           </div>
-          {error && <p role="alert" className="mx-5 mb-2 rounded-xl bg-[#FEF3F2] px-4 py-2.5 text-sm font-medium text-danger">{error}</p>}
+          {error && <p role="alert" className="absolute inset-x-4 bottom-full mb-2 rounded-xl bg-[#FEF3F2] px-4 py-2.5 text-sm font-medium text-danger shadow-md">{error}</p>}
           <div className="flex items-center gap-2.5 border-t border-line px-4 pb-[max(env(safe-area-inset-bottom),14px)] pt-3">
             <button type="button" onClick={() => { setError(""); setStep(step - 1); }} className="inline-flex h-12 items-center gap-1 rounded-xl border border-line px-4 text-[15px] font-semibold"><ArrowLeft size={16} /> Back</button>
             <button type="button" onClick={next} disabled={pending}
@@ -222,6 +271,8 @@ export function OnboardingFlow({ defaultName, defaultClaim = "", demo }: { defau
   }
 
   return (
+    <>
+    {phone === null && <div className="p-5 md:hidden" aria-busy="true"><Logo /><p className="mt-6 flex items-center gap-2 text-sm text-muted"><Loader2 size={16} className="animate-spin" /> Getting your page ready…</p></div>}
     <main className={cx("grid min-h-dvh grid-cols-[minmax(0,1fr)]", phone === null && "max-md:invisible", step === 2 ? "lg:grid-cols-[minmax(0,1fr)_520px]" : "lg:grid-cols-[minmax(0,1fr)_560px]")}>
       <AddPicker open={picking} onClose={() => setPicking(false)} linksOnly
         api={{ addLink: async (url, title) => { setItems((l) => [...l, { id: nextId.current++, platform: detectPlatform(url)?.key ?? "website", value: url, as: "card", title }]); return null; }, addBlock: async () => "You can add that once your page is live." }} />
@@ -235,7 +286,9 @@ export function OnboardingFlow({ defaultName, defaultClaim = "", demo }: { defau
         </div>
 
         {/* top-aligned on a phone, so the keyboard doesn't push it around */}
-        <div className="w-full max-w-[560px] pb-10 pt-7 sm:my-auto sm:py-10">
+        <div className="w-full max-w-[560px] pb-10 pt-7 sm:my-auto sm:py-10"
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && (e.target as HTMLElement).tagName === "INPUT" && !pending) { e.preventDefault(); next(); } }}>
+          <p className="sr-only" aria-live="polite">Step {step + 1} of {STEPS.length}: {STEPS[step]}</p>
           {step > 0 && <button type="button" onClick={() => { setError(""); setStep(step - 1); }} className="-my-2 mb-3 inline-flex min-h-11 items-center gap-1 text-[13px] font-medium text-muted hover:text-ink"><ArrowLeft size={15} /> Back</button>}
 
           {step === 0 && (
@@ -245,22 +298,25 @@ export function OnboardingFlow({ defaultName, defaultClaim = "", demo }: { defau
                 <div className={cx("flex items-center rounded-xl border-2 bg-surface px-4 py-3 text-[17px]",
                   avail.state === "bad" ? "border-danger" : "border-ink")}>
                   <span className="text-muted">{BRAND.host}/</span>
-                  <input autoFocus value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g, ""))} aria-label="Your link"
+                  <input autoFocus value={username} onChange={(e) => { const raw = e.target.value.toLowerCase(); const clean = raw.replace(/[^a-z0-9_.-]/g, ""); setStripped(clean !== raw); setError(""); setUsername(clean); }} aria-label="Your link"
                     placeholder="yourname" className="min-w-0 flex-1 bg-transparent font-semibold outline-none" maxLength={30} />
                   {avail.state === "checking" && <Loader2 size={16} className="animate-spin text-muted" />}
                 </div>
-                {avail.state === "ok" && <p className="mt-2 flex items-center gap-1 text-xs font-medium text-ok-ink"><Check size={14} /> {BRAND.host}/{username} is yours</p>}
-                {avail.state === "bad" && <p className="mt-2 text-[13px] font-medium text-danger">{avail.reason}</p>}
+                <div aria-live="polite">
+                  {stripped && <p className="mt-2 text-xs text-muted">Letters, numbers, dots, dashes and underscores only.</p>}
+                  {avail.state === "ok" && <p className="mt-2 flex items-center gap-1 text-xs font-medium text-ok-ink"><Check size={14} /> {BRAND.host}/{username} is yours</p>}
+                  {avail.state === "bad" && <p className="mt-2 text-[13px] font-medium text-danger">{avail.reason}</p>}
+                </div>
                 {free.length > 0 && (
                   <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                     <span className="text-xs text-muted">{avail.state === "ok" ? "Also free:" : "Free:"}</span>
-                    {free.map((s) => <button key={s} type="button" onClick={() => setUsername(s)} className="rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium hover:border-ink">{s}</button>)}
+                    {free.map((s) => <button key={s} type="button" onClick={() => setUsername(s)} className="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-3.5 text-xs font-medium hover:border-ink">{s}</button>)}
                   </div>
                 )}
               </div>
               <label className="block">
                 <span className="mb-1.5 block text-[13px] font-semibold">Your name</span>
-                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name or brand" className="w-full rounded-xl border border-line bg-surface px-3.5 py-3 text-[15px] focus:border-ink" />
+                <input value={name} onChange={(e) => { setName(e.target.value); setError(""); }} placeholder="Your name or brand" maxLength={60} className="w-full rounded-xl border border-line bg-surface px-3.5 py-3 text-[15px] focus:border-ink" />
               </label>
               <label className="block">
                 <span className="mb-1.5 block text-[13px] font-semibold">One line about you (optional)</span>
@@ -293,21 +349,21 @@ export function OnboardingFlow({ defaultName, defaultClaim = "", demo }: { defau
                       <div className="flex items-center gap-2">
                         <HandleInput className="min-w-0 flex-1" platform={p} value={it.value} left={<BrandTile k={it.platform} size={24} />}
                           onValue={(v) => setItem(it.id, { value: v })} />
-                        <button type="button" aria-label={`Remove ${p.label}`} onClick={() => setItems((l) => l.filter((x) => x.id !== it.id))} className="rounded-lg p-2 text-muted hover:bg-subtle hover:text-ink"><X size={16} /></button>
+                        <button type="button" aria-label={`Remove ${p.label}`} onClick={() => setItems((l) => l.filter((x) => x.id !== it.id))} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-subtle hover:text-ink"><X size={16} /></button>
                       </div>
                       <div className="mt-2 flex flex-wrap items-center gap-2 pl-0.5">
                         <span className="text-xs font-medium text-muted">Show as</span>
-                        <div role="tablist" aria-label={`${p.label}: card or icon`} className="flex gap-0.5 rounded-full bg-subtle p-0.5">
+                        <div role="group" aria-label={`${p.label}: card or icon`} className="flex gap-0.5 rounded-full bg-subtle p-0.5">
                           {([["card", "Card"], ["icon", "Icon"]] as const).map(([k, l]) => (
-                            <button key={k} type="button" role="tab" aria-selected={it.as === k} onClick={() => setItem(it.id, { as: k })}
-                              className={cx("rounded-full px-3 py-1 text-xs font-semibold", it.as === k ? "bg-ink text-white" : "text-muted hover:text-ink")}>{l}</button>
+                            <button key={k} type="button" aria-pressed={it.as === k} onClick={() => setItem(it.id, { as: k })}
+                              className={cx("min-h-11 rounded-full px-4 text-xs font-semibold", it.as === k ? "bg-ink text-white" : "text-muted hover:text-ink")}>{l}</button>
                           ))}
                         </div>
                       </div>
                     </div>
                   );
                 })}
-                <button type="button" onClick={() => setPicking(true)} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-accent"><Plus size={15} /> Add another link</button>
+                <button type="button" onClick={() => setPicking(true)} className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-semibold text-accent"><Plus size={15} /> Add another link</button>
                 <p className="text-xs text-muted">A second LinkedIn, a website, anything. Pick Card or Icon for each.</p>
               </div>
             </section>
@@ -349,20 +405,20 @@ export function OnboardingFlow({ defaultName, defaultClaim = "", demo }: { defau
               {last ? (pending ? <><Loader2 size={16} className="animate-spin" /> Publishing…</> : <><Sparkles size={16} /> Finish and go live</>) : <><ChevronRight size={16} /> Continue</>}
             </button>
             {step === 1 && <button type="button" onClick={() => setStep(2)} className="min-h-11 px-1 text-sm font-medium text-muted hover:text-ink">Skip for now</button>}
-            <button type="button" onClick={() => setPeek(true)} className="-mb-1.5 inline-flex min-h-9 w-full items-center justify-center gap-1.5 text-[13px] font-semibold text-muted lg:hidden sm:mb-0 sm:w-auto">
-              <Eye size={15} /> See my page so far
+            <button type="button" onClick={() => setPeek(true)} className="inline-flex min-h-11 items-center justify-center gap-1.5 px-1 text-[13px] font-semibold text-muted lg:hidden">
+              <Eye size={15} /> <span className="max-[380px]:hidden">See my page so far</span><span className="min-[381px]:hidden">Preview</span>
             </button>
           </div>
         </div>
       </div>
 
       {peek && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Your page so far">
+        <div ref={peekBox} tabIndex={-1} className="fixed inset-0 z-50 outline-none lg:hidden" role="dialog" aria-modal="true" aria-label="Your page so far">
           <button aria-label="Close" className="absolute inset-0 bg-ink/45" onClick={() => setPeek(false)} />
           <div className="absolute inset-x-0 bottom-0 max-h-[88dvh] overflow-y-auto rounded-t-[26px] bg-surface pb-[max(env(safe-area-inset-bottom),16px)]">
             <div className="sticky top-0 z-10 flex items-center bg-surface px-5 pb-2 pt-3">
               <p className="flex-1 font-display text-lg font-bold">Your page so far</p>
-              <button onClick={() => setPeek(false)} aria-label="Close" className="rounded-full bg-subtle p-1.5"><X size={18} /></button>
+              <button type="button" onClick={() => setPeek(false)} aria-label="Close" className="grid h-11 w-11 place-items-center rounded-full text-muted"><span className="grid h-9 w-9 place-items-center rounded-full bg-subtle"><X size={18} /></span></button>
             </div>
             <div className="mx-4 overflow-hidden rounded-[22px] border border-line">
               <PublicPage page={previewPage} blocks={previewBlocks} preview />
@@ -383,13 +439,14 @@ export function OnboardingFlow({ defaultName, defaultClaim = "", demo }: { defau
         </div>
       </aside>
     </main>
+    </>
   );
 }
 
 function Heading({ title, sub }: { title: string; sub: string }) {
   return (
     <div>
-      <h1 className="font-display text-[30px] font-bold leading-tight sm:text-4xl md:text-[40px]">{title}</h1>
+      <h1 tabIndex={-1} className="font-display text-[30px] font-bold leading-tight outline-none sm:text-4xl md:text-[40px]">{title}</h1>
       <p className="mt-3 text-[15px] text-muted md:text-base">{sub}</p>
     </div>
   );

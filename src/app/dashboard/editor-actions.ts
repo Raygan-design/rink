@@ -2,7 +2,7 @@
 
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
-import { DEFAULT_DATA, DEFAULT_SIZE, guessTitle, cardDestination } from "@/lib/blocks";
+import { DEFAULT_DATA, DEFAULT_SIZE, guessTitle, cardDestination, DIAL_CODES } from "@/lib/blocks";
 import { embedFor } from "@/lib/embeds";
 import { FONTS } from "@/lib/font-stacks";
 import { insertShortLink } from "@/lib/links";
@@ -180,7 +180,6 @@ export interface BlockPatch {
   data?: Record<string, string>;
 }
 
-const DIAL: Record<string, string> = { GH: "233", NG: "234", KE: "254", ZA: "27", UG: "256", TZ: "255", RW: "250", CM: "237", CI: "225", SN: "221", ET: "251", EG: "20", GB: "44", US: "1", CA: "1" };
 
 export async function updateBlock(id: string, patch: BlockPatch): Promise<Result> {
   const { supabase, user } = await requirePage();
@@ -222,7 +221,7 @@ export async function updateBlock(id: string, patch: BlockPatch): Promise<Result
   if (block.kind === "whatsapp" && patch.data?.phone !== undefined && !data.cc && hasAdmin()) {
     const { user } = await requirePage();
     const acc = await createAdmin().from("accounts").select("country").eq("user_id", user.id).maybeSingle();
-    const dial = DIAL[(acc.data as { country?: string | null } | null)?.country ?? ""];
+    const dial = DIAL_CODES[(acc.data as { country?: string | null } | null)?.country ?? ""];
     if (dial) data.cc = dial;
   }
   if (typeof data.subtitle === "string") data.subtitle = data.subtitle.slice(0, 80);

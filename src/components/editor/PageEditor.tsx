@@ -34,7 +34,7 @@ import { MAX_SOCIALS } from "@/lib/socials";
 import { FONTS } from "@/lib/font-stacks";
 import { PAGE_COLOURS, VIBES } from "@/lib/presets";
 import { BLOCK_KIND_LABEL, isHalfWidth, type BlockKind, type BlockRow, type BlockSize, type FontKey, type Layout, type Social, type Theme } from "@/lib/types";
-import { cx, fmtNumber, hostOf } from "@/lib/utils";
+import { contrast, cx, fmtNumber, hostOf, readableOn } from "@/lib/utils";
 
 interface PageState {
   username: string;
@@ -261,7 +261,12 @@ export function PageEditor({
       if (!res.ok) setRules(before);
     }, 300);
   };
-  const patchTheme = (patch: Partial<Theme>) => patchPage({ theme: { ...pageRef.current.theme, ...patch } }, "design");
+  const patchTheme = (patch: Partial<Theme>) => {
+    const next = { ...pageRef.current.theme, ...patch };
+    // a dark background with dark text (or a light one with light text) would hide the name and bio: flip the text to what reads
+    if (patch.bg && patch.text === undefined && contrast(next.text, patch.bg) < 3) next.text = readableOn(patch.bg);
+    patchPage({ theme: next }, "design");
+  };
 
   // ───── cards
   /** The card after a change, without saving (used for the screen and for undo). */

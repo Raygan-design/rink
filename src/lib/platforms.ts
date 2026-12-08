@@ -45,7 +45,7 @@ export const platformByKey = (key: string) => LINK_PLATFORMS.find((p) => p.key =
  * Turns what someone typed into a full link.
  * "mylogin" + Instagram → https://instagram.com/mylogin. A pasted full link is kept as it is.
  */
-export function buildUrl(p: LinkPlatform, raw: string): string {
+export function buildUrl(p: LinkPlatform, raw: string, cc = "233"): string {
   const v = raw.trim();
   if (!v) return "";
   if (p.key === "email") return `mailto:${v.replace(/^mailto:/i, "").replace(/\s+/g, "")}`;
@@ -54,7 +54,7 @@ export function buildUrl(p: LinkPlatform, raw: string): string {
   const host = p.prefix.split("/")[0];
   if (v.toLowerCase().includes(host)) return `https://${v.replace(/^\/+/, "")}`;
   let handle = v.replace(/^@/, "").replace(/^\/+/, "");
-  if (p.key === "whatsapp") handle = normalisePhone(v) || handle.replace(/[^\d]/g, "");
+  if (p.key === "whatsapp") handle = normalisePhone(v, cc) || handle.replace(/[^\d]/g, "");
   return `https://${p.prefix}${handle}`;
 }
 

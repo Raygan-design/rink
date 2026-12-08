@@ -15,11 +15,12 @@
 export function maskEmail(email: string): string {
   const at = email.lastIndexOf("@");
   if (at < 1) return email;
-  const name = email.slice(0, at), domain = email.slice(at);
-  if (name.length <= 2) return `${name[0]}•${domain}`;
-  if (name.length <= 4) return `${name[0]}${"•".repeat(name.length - 1)}${domain}`;
-  const keep = name.length >= 8 ? 2 : 1;
-  return `${name.slice(0, keep)}${"•".repeat(Math.min(5, name.length - keep * 2))}${name.slice(-keep)}${domain}`;
+  // whole characters, so an emoji or a non-Latin letter is never cut in half
+  const chars = Array.from(email.slice(0, at)), domain = email.slice(at);
+  if (chars.length <= 2) return `${chars[0]}•${domain}`;
+  if (chars.length <= 4) return `${chars[0]}${"•".repeat(chars.length - 1)}${domain}`;
+  const keep = chars.length >= 8 ? 2 : 1;
+  return `${chars.slice(0, keep).join("")}${"•".repeat(Math.min(5, chars.length - keep * 2))}${chars.slice(-keep).join("")}${domain}`;
 }
 
 export function maskPhone(phone: string): string {

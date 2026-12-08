@@ -17,7 +17,7 @@ export const VIBES: Vibe[] = [
   { key: "luxe", name: "Luxe", desc: "Dark, polished, gold",
     theme: { bg: "#12261E", text: "#F4EBD0", accent: "#D4AF37", button: "#1C3A2D", buttonText: "#F4EBD0", radius: 12, font: "playfair" } },
   { key: "retro", name: "Retro", desc: "Cream, brown, grainy",
-    theme: { bg: "#F3E3C3", text: "#3B2314", accent: "#8B4A2B", button: "#8B4A2B", buttonText: "#FFFFFF", radius: 4, font: "fraunces" } },
+    theme: { bg: "#F3E3C3", text: "#3B2314", accent: "#E8A33D", button: "#8B4A2B", buttonText: "#FFFFFF", radius: 4, font: "fraunces" } },
 ];
 
 /** The six looks offered while setting up a page (Figma E3). */

@@ -44,8 +44,10 @@ export async function middleware(request: NextRequest) {
     const url = request.nextUrl.clone();
     // already logged in: a safe ?next= is followed
     const next = request.nextUrl.searchParams.get("next");
-    url.pathname = next ? safeNext(next) : "/dashboard";
-    url.search = "";
+    const target = next ? safeNext(next) : "/dashboard";
+    const q = target.indexOf("?");
+    url.pathname = q < 0 ? target : target.slice(0, q);
+    url.search = q < 0 ? "" : target.slice(q);
     return NextResponse.redirect(url);
   }
   return response;

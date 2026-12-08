@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { Check, ChevronRight, Copy, Sparkles, X } from "lucide-react";
 import { BrandTile } from "@/components/BrandIcon";
 import { PLAN_KEY } from "@/components/auth/KeepPlan";
 import { savePlanInterest } from "@/app/dashboard/settings/billing-actions";
+import { useModal } from "@/components/useModal";
 import { cx } from "@/lib/utils";
 
 /**
@@ -35,7 +36,7 @@ export interface WelcomeStep { k: string; title: string; body: string; copy?: st
  * or ✕ closes it, and it becomes "Done" once they've done anything.
  * There is no Share button here (owner): Copy is enough, and Share lives on Home.
  */
-export function WelcomeModal({ url, steps, savedPlan }: { url: string; steps: WelcomeStep[]; savedPlan?: string }) {
+export function WelcomeModal({ url, steps, savedPlan, skipped = 0 }: { url: string; steps: WelcomeStep[]; savedPlan?: string; /** links that could not be saved while the page was made */ skipped?: number }) {
   const router = useRouter();
   const path = usePathname();
   const [open, setOpen] = useState(true);
@@ -49,12 +50,8 @@ export function WelcomeModal({ url, steps, savedPlan }: { url: string; steps: We
       if (v) { const [plan, period] = v.split(":"); savePlanInterest(plan, period).then((r) => { if (!r.error) { setPicked(v); localStorage.removeItem(PLAN_KEY); } }).catch(() => {}); }
     } catch {}
   }, []);
-  useEffect(() => {
-    if (!open) return;
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  });
+  const box = useRef<HTMLDivElement>(null);
+  useModal(open && mounted, box, () => close());
   const shown = url.replace(/^https?:\/\//, "");
   const mark = (k: string) => setDone((d) => new Set(d).add(k));
   // closing takes ?welcome=1 off the address, so a reload doesn't bring it back
@@ -62,15 +59,15 @@ export function WelcomeModal({ url, steps, savedPlan }: { url: string; steps: We
 
   if (!open || !mounted) return null;
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center font-sans text-ink sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Your page is live">
+    <div ref={box} tabIndex={-1} className="fixed inset-0 z-50 flex items-end justify-center font-sans text-ink outline-none sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Your page is live">
       <button type="button" aria-label="Close" onClick={close} className="absolute inset-0 bg-ink/40" />
       <div className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(20,19,15,0.25)] sm:max-w-[520px] sm:rounded-3xl sm:p-7">
         <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-line sm:hidden" />
         <button type="button" onClick={close} aria-label="Close" className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full text-muted hover:bg-app hover:text-ink"><X size={20} /></button>
 
-        <span className="pop inline-flex w-fit items-center gap-1.5 rounded-full bg-accent px-3 py-1.5 text-[13px] font-semibold text-white"><Sparkles size={14} /> You are live</span>
-        <h2 className="mt-3 font-display text-[26px] font-bold leading-tight">Your page is live 🎉</h2>
+        <h2 className=" font-display text-[26px] font-bold leading-tight">Your page is live 🎉</h2>
         <p className="mt-1 text-sm text-muted">Share it so people can find you. Everything here is optional.</p>
+        {skipped > 0 && <p role="status" className="mt-3 rounded-xl bg-[#FFF7E6] px-3.5 py-2.5 text-[13px] font-medium text-ink">{skipped === 1 ? "One of your links" : `${skipped} of your links`} could not be saved. Add {skipped === 1 ? "it" : "them"} again from your Page.</p>}
 
         {/* phone: the link on its own line, Copy full width under it; computer: one row */}
         <div className="mt-4 flex flex-wrap items-center gap-2 rounded-[14px] bg-app p-2.5 sm:flex-nowrap sm:py-2 sm:pl-3.5 sm:pr-2">

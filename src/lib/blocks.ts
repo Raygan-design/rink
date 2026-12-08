@@ -142,6 +142,9 @@ export function normalisePhone(raw: string | undefined, cc = "233") {
   return digits.length <= 10 ? cc + digits : digits;
 }
 
+/** Phone country codes by country (two letters), for numbers typed the local way (0801…). */
+export const DIAL_CODES: Record<string, string> = { GH: "233", NG: "234", KE: "254", ZA: "27", UG: "256", TZ: "255", RW: "250", CM: "237", CI: "225", SN: "221", ET: "251", EG: "20", GB: "44", US: "1", CA: "1" };
+
 /** The address a Tip, Video, Music, WhatsApp or Map card opens, or "" while the card is unfinished. */
 export function cardDestination(kind: BlockKind, data: Record<string, string>): string {
   if (kind === "tip" || kind === "video" || kind === "music") return data.url && /^https?:\/\//i.test(data.url.trim()) ? data.url.trim() : "";

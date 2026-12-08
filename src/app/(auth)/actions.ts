@@ -24,6 +24,11 @@ const cleanClaim = (v: FormDataEntryValue | null) => {
   return /^[a-z0-9._-]{3,30}$/.test(s) ? s : "";
 };
 
+/** Numbers typed on an Arabic or Persian keyboard (٠-٩, ۰-۹) become 0-9, then only digits are kept. */
+const digitsOf = (v: string) => v.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0)).replace(/\D/g, "");
+/** A password longer than 72 bytes is refused by the server, and one Arabic letter or emoji is 2 to 4 bytes. */
+const tooLong = (v: string) => new TextEncoder().encode(v).length > 72;
+
 const NOT_CONFIGURED: FormState = {
   error: "Supabase isn't set up yet. Add your keys to .env.local (see README).",
 };
@@ -40,9 +45,10 @@ const safeNext = (v: FormDataEntryValue | null) => {
 
 export async function login(_: FormState, formData: FormData): Promise<FormState> {
   if (!hasSupabase()) return NOT_CONFIGURED;
-  if (await tooMany("login", 10)) return { error: SLOW_DOWN };
-  const supabase = await createClient();
   const email = String(formData.get("email") ?? "").trim();
+  // a generous limit per address (many phones share one on a mobile network) and a tighter one per email
+  if ((await tooMany("login", 40)) || (email && (await tooMany("loginemail", 10, 60_000, email)))) return { error: SLOW_DOWN };
+  const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({
     email,
     password: String(formData.get("password") ?? ""),
@@ -80,8 +86,10 @@ export async function resendConfirmation(_: FormState, formData: FormData): Prom
 export async function verifySignupCode(_: FormState, formData: FormData): Promise<FormState> {
   if (!hasSupabase()) return NOT_CONFIGURED;
   const email = String(formData.get("email") ?? "").trim();
-  const code = String(formData.get("code") ?? "").replace(/\D/g, "");
+  const code = digitsOf(String(formData.get("code") ?? ""));
   if (!email || code.length < 6) return { error: "Type the numbers from the email." };
+  // guessing someone's code is slowed down for the address it is tried from, and for the email it is tried on
+  if ((await tooMany("signupcode", 20)) || (await tooMany("signupcodeemail", 8, 600_000, email))) return { error: "Too many tries. Please wait a minute, then try again." };
   const supabase = await createClient();
   const { error } = await supabase.auth.verifyOtp({ email, token: code, type: "signup" });
   if (error) return { error: /rate|too many|seconds/i.test(error.message) ? "Too many tries. Please wait a minute, then try again." : "That code isn't right, or it has run out." };
@@ -91,15 +99,16 @@ export async function verifySignupCode(_: FormState, formData: FormData): Promis
 
 export async function signup(_: FormState, formData: FormData): Promise<FormState> {
   if (!hasSupabase()) return NOT_CONFIGURED;
-  if (await tooMany("signup", 8)) return { error: SLOW_DOWN };
   const password = String(formData.get("password") ?? "");
   if (password.length < 8) return { error: "Use at least 8 characters for your password." };
-  if (password.length > 72) return { error: "Use 72 characters or fewer for your password." };
+  if (tooLong(password)) return { error: "That password is too long. Use a shorter one." };
   const email = String(formData.get("email") ?? "").trim();
   const weak = weakPassword(password, email);
   if (weak) return { error: weak };
   // "ama@gmail" (no .com) would never get the confirm email
   if (!EMAIL_OK.test(email)) return { error: "Check your email. It should look like name@gmail.com." };
+  // counted once the details look right, so typing mistakes don't use up the tries
+  if (await tooMany("signup", 20)) return { error: SLOW_DOWN };
   const claim = cleanClaim(formData.get("claim"));
   // a plan picked on the landing page is kept on the account too, so it survives confirming in another browser
   const rawPlan = String(formData.get("plan") ?? "");
@@ -144,11 +153,11 @@ export async function updatePassword(_: FormState, formData: FormData): Promise<
   if (!hasSupabase()) return NOT_CONFIGURED;
   const password = String(formData.get("password") ?? "");
   if (password.length < 8) return { error: "Use at least 8 characters." };
-  if (password.length > 72) return { error: "Use 72 characters or fewer." };
-  const weak = weakPassword(password);
-  if (weak) return { error: weak };
+  if (tooLong(password)) return { error: "That password is too long. Use a shorter one." };
   if (password !== String(formData.get("confirm") ?? "")) return { error: "The two passwords don't match." };
   const supabase = await createClient();
+  const weak = weakPassword(password, (await supabase.auth.getUser()).data.user?.email ?? undefined);
+  if (weak) return { error: weak };
   if (!(await cameFromResetLink(supabase))) return { error: "This reset link has run out. Ask for a new one from Forgot password." };
   // remember when, for "Last changed 3 weeks ago" in Settings
   const { error } = await supabase.auth.updateUser({ password, data: { password_changed_at: new Date().toISOString() } });
@@ -206,7 +215,7 @@ export async function reloginGoogle() {
 export async function verifyLoginCode(_: FormState, formData: FormData): Promise<FormState> {
   if (!hasSupabase()) return NOT_CONFIGURED;
   if (await tooMany("mfa", 10)) return { error: SLOW_DOWN };
-  const code = String(formData.get("code") ?? "").replace(/\D/g, "");
+  const code = digitsOf(String(formData.get("code") ?? ""));
   if (code.length !== 6) return { error: "Type the 6 numbers from your authenticator app." };
   const supabase = await createClient();
   const { data: factors } = await supabase.auth.mfa.listFactors();
@@ -277,7 +286,7 @@ export async function verifyPhoneReset(_: FormState, formData: FormData): Promis
   if (!hasSupabase()) return NOT_CONFIGURED;
   if (await tooMany("smscode", 10)) return { error: SLOW_DOWN };
   const phone = toPhone(String(formData.get("phone") ?? ""));
-  const code = String(formData.get("code") ?? "").replace(/\D/g, "");
+  const code = digitsOf(String(formData.get("code") ?? ""));
   if (!phone || code.length < 4) return { error: "Type the numbers from the text message.", sent: phone ?? undefined };
   const supabase = await createClient();
   const { error } = await supabase.auth.verifyOtp({ phone, token: code, type: "sms" });

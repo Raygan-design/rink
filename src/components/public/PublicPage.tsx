@@ -5,7 +5,7 @@ import { PageTopBar } from "@/components/public/PageTopBar";
 import { FONTS } from "@/lib/font-stacks";
 import { cardFont, cardShadow, HEADING_SIZE, safeColour } from "@/lib/card-style";
 import { isHalfWidth, type BlockRow, type PageRow } from "@/lib/types";
-import { hostOf, readableOn } from "@/lib/utils";
+import { cssUrl, hostOf, readableOn } from "@/lib/utils";
 import { BRAND, BrandGlyph, BrandTile, brandKeyForUrl, RealBrandIcon } from "@/components/BrandIcon";
 import { Countdown, type CountdownStyle } from "@/components/public/Countdown";
 import { SeenMarker } from "@/components/public/SeenMarker";
@@ -412,7 +412,7 @@ function Stack({ icon, title, sub, compact, half }: { icon: ReactNode; title: st
 
 export function pageBackground(t: PageRow["theme"]) {
   return t.bgMode === "gradient" && t.bg2 ? `linear-gradient(160deg, ${t.bg}, ${t.bg2})`
-    : t.bgMode === "image" && t.bgImage ? `${t.bg} url(${t.bgImage}) center / cover`
+    : t.bgMode === "image" && t.bgImage ? `${t.bg} ${cssUrl(t.bgImage)} center / cover`
     : t.bg;
 }
 
@@ -468,7 +468,7 @@ export function PublicPage({ page, blocks, tag, visit, preview, greeting, greeti
     >
       {photoFx && (
         <>
-          <div aria-hidden className="absolute inset-0 -z-10 bg-cover bg-center" style={{ backgroundImage: `url(${t.bgImage})`, filter: t.bgBlur ? `blur(${t.bgBlur}px)` : undefined, transform: t.bgBlur ? "scale(1.08)" : undefined }} />
+          <div aria-hidden className="absolute inset-0 -z-10 bg-cover bg-center" style={{ backgroundImage: cssUrl(t.bgImage ?? ""), filter: t.bgBlur ? `blur(${t.bgBlur}px)` : undefined, transform: t.bgBlur ? "scale(1.08)" : undefined }} />
           {(t.bgDim ?? 0) > 0 && <div aria-hidden className="absolute inset-0 -z-10" style={{ background: `rgba(0,0,0,${t.bgDim})` }} />}
         </>
       )}

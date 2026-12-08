@@ -14,8 +14,8 @@ import { resolve, todayIn } from "@/lib/range";
 import { DEFAULT_THEME, type BlockRow } from "@/lib/types";
 import { withForms } from "@/lib/form-data";
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
-  const { welcome } = await searchParams;
+export default async function Home({ searchParams }: { searchParams: Promise<{ welcome?: string; skipped?: string }> }) {
+  const { welcome, skipped } = await searchParams;
   const { supabase, page, user } = await requirePage();
   const [{ clicks: allClicks, views: allViews }, { data: blockData }, { data: bioData }, plan, { count: everClicked }, invoicing] = await Promise.all([
     loadEvents(supabase, 30),
@@ -72,7 +72,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   } : undefined;
   return (
     <>
-    {welcome && <WelcomeModal url={url} steps={steps} savedPlan={typeof (user.user_metadata as { plan_interest?: unknown })?.plan_interest === "string" ? ((user.user_metadata as { plan_interest: string }).plan_interest) : undefined} />}
+    {welcome && <WelcomeModal url={url} steps={steps} skipped={Math.min(20, Number(skipped) || 0)} savedPlan={typeof (user.user_metadata as { plan_interest?: unknown })?.plan_interest === "string" ? ((user.user_metadata as { plan_interest: string }).plan_interest) : undefined} />}
     <HomeScreen d={{
       ...d, tiles: [...d.tiles, ...m.tiles], money: m.money, url, name, first: firstTime, title: welcome ? `Welcome, ${first}` : noActivity ? `Welcome to Rink, ${first}` : `${hello}, ${first}`,
       page: { id: page.id, username: page.username, display_name: page.display_name, bio: page.bio, avatar_url: page.avatar_url, layout: page.layout, theme: page.theme, socials: page.socials ?? [] },

@@ -18,6 +18,11 @@ export async function GET(request: NextRequest) {
 
   // the person cancelled on Google's page (or Google said no): say that, not "this link expired"
   if (!code && searchParams.get("error") && !searchParams.get("token_hash")) {
+    // cancelled from the sign-up screen: go back to sign-up with the chosen name still there
+    const claim = next.startsWith("/onboarding") ? new URL(next, origin).searchParams.get("claim") : null;
+    if (claim && /^[a-z0-9._-]{3,30}$/i.test(claim)) {
+      return NextResponse.redirect(`${origin}/signup?claim=${encodeURIComponent(claim.toLowerCase())}&error=cancelled`);
+    }
     const keep = raw !== "/dashboard" ? `&next=${encodeURIComponent(next)}` : "";
     return NextResponse.redirect(`${origin}/login?error=${searchParams.get("error") === "access_denied" ? "cancelled" : "google"}${keep}`);
   }

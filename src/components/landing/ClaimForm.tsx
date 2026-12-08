@@ -51,6 +51,7 @@ export function ClaimForm({ dark, className }: { dark?: boolean; className?: str
   }, [name]);
 
   const [nudge, setNudge] = useState(false);
+  const [hint, setHint] = useState("");
   const [going, setGoing] = useState(false);
   const go = async () => {
     const n = clean(name);
@@ -83,7 +84,12 @@ export function ClaimForm({ dark, className }: { dark?: boolean; className?: str
           <span className="flex min-w-[200px] flex-1 items-center gap-1 sm:min-w-0">
           <input
             name="claim" value={name}
-            onChange={(e) => { setName(clean(e.target.value)); setNudge(false); }}
+            onChange={(e) => {
+              const raw = e.target.value.trim();
+              const c = clean(e.target.value);
+              setName(c); setNudge(false);
+              setHint(raw && !c ? "Use letters a-z, numbers, dots, dashes or underscores." : c.length >= 30 ? "30 characters at most." : "");
+            }}
             placeholder="yourname"
             aria-label="Your name for your link"
             autoCapitalize="none" autoCorrect="off" spellCheck={false}
@@ -99,6 +105,7 @@ export function ClaimForm({ dark, className }: { dark?: boolean; className?: str
         </button>
       </form>
 
+      {hint && <p role="status" className={cx("mt-2 text-sm", dark ? "text-white/85" : "text-muted")}>{hint}</p>}
       {state.k === "ok" && (
         <p role="status" className={cx("mt-2 text-sm font-semibold", dark ? "text-white" : "text-ok-ink")}>{BRAND.host}/{name} is free. Grab it.</p>
       )}
