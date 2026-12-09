@@ -11,9 +11,11 @@ import {
  */
 
 /** The currency totals are added up in: the one used most, else the one saved on the page, else the account's country, else cedis (Rink starts in Ghana). */
-export function mainCurrency(invoices: Pick<InvoiceRow, "currency">[], billing?: { currency?: Currency } | null, country?: string | null): Currency {
+export function mainCurrency(invoices: (Pick<InvoiceRow, "currency"> & { status?: string })[], billing?: { currency?: Currency } | null, country?: string | null): Currency {
   const counts = new Map<Currency, number>();
-  for (const i of invoices) counts.set(i.currency, (counts.get(i.currency) ?? 0) + 1);
+  // cancelled invoices don't count, so one cancelled dollar invoice can't outvote the real cedi ones
+  const live = invoices.filter((i) => i.status !== "cancelled");
+  for (const i of live.length ? live : invoices) counts.set(i.currency, (counts.get(i.currency) ?? 0) + 1);
   const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
   return top?.[0] ?? billing?.currency ?? (country ? currencyForCountry(country) : "GHS");
 }
