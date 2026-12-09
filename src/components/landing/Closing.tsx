@@ -13,9 +13,9 @@ import { cx } from "@/lib/utils";
 
 type Feat = [string, boolean?];
 const PLANS: { name: string; yearly: number; monthly: number; lead?: string; hot?: boolean; features: Feat[]; cta: string }[] = [
-  { name: "Free", yearly: 0, monthly: 0, cta: "Start free", features: [["Unlimited links and tiles"], ["Themes, fonts and card pictures"], ["YouTube and Spotify players"], ["Short links"], ["1 Smart page rule"], ["7-day analytics"], ["Invoices"], ["“Made with Rink” footer"]] },
+  { name: "Free", yearly: 0, monthly: 0, cta: "Start free", features: [["Unlimited links and tiles"], ["Themes, fonts and card pictures"], ["YouTube and Spotify players"], ["Short links"], ["1 Smart page rule"], ["7-day analytics"], ["Invoices and forms"], ["“Made with Rink” footer"]] },
   { name: "Starter", yearly: 35, monthly: 45, lead: "Everything in Free, plus:", cta: "Choose Starter", features: [["3 Smart page rules"], ["30-day analytics + CSV download"], ["Schedule tiles", true]] },
-  { name: "Pro", yearly: 70, monthly: 85, lead: "Everything in Starter, plus:", hot: true, cta: "Choose Pro", features: [["Remove the footer", true], ["Your own domain", true], ["Up to 20 Smart page rules"], ["All-time analytics"], ["Email sign-up block", true]] },
+  { name: "Pro", yearly: 70, monthly: 85, lead: "Everything in Starter, plus:", hot: true, cta: "Choose Pro", features: [["Remove the footer", true], ["Your own domain", true], ["Up to 20 Smart page rules"], ["All-time analytics"], ["Upload your own fonts", true]] },
 ];
 const USD: Record<string, [number, number]> = { Starter: [3, 4], Pro: [6, 7] };
 const cedi = (n: number) => `GH₵${Math.round(n).toLocaleString("en-US")}`;

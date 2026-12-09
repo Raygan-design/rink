@@ -139,7 +139,7 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice }
               {!demo && (
                 <form action={deleteClient}>
                   <input type="hidden" name="id" value={selected.stat.id} />
-                  <ConfirmButton question={`Remove ${selected.stat.name} from your clients? Their invoices stay.`} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-danger hover:bg-[#FEE4E2]">
+                  <ConfirmButton question={`Remove ${selected.stat.name} from your clients? Their invoices stay, but will no longer show who they are for.`} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-danger hover:bg-[#FEE4E2]">
                     <Trash2 size={13} /> Remove client
                   </ConfirmButton>
                 </form>

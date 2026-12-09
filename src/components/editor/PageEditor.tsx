@@ -595,7 +595,7 @@ export function PageEditor({
         say(`${platformByKey(platform).label} under your name now uses this link`);
         return null;
       }
-      if (socials.length >= 10) return "You can show up to 10 icons.";
+      if (socials.length >= MAX_SOCIALS) return `You can show up to ${MAX_SOCIALS} icons.`;
       setSocials([...socials, { platform, url }]);
       say("Added under your name");
       return null;

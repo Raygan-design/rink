@@ -35,7 +35,7 @@ export async function saveName(_: SettingsState, formData: FormData): Promise<Se
 export async function setSearchable(on: boolean): Promise<SettingsState> {
   const { supabase, page } = await requirePage();
   const { error } = await supabase.from("pages").update({ searchable: !!on }).eq("id", page.id);
-  if (error) return { error: /searchable/i.test(error.message) ? "This isn't switched on yet. Try again soon." : error.message };
+  if (error) return { error: /searchable/i.test(error.message) ? "This isn't switched on yet. Try again soon." : (console.error("[settings] search switch:", error.message), "That didn't save. Please try again.") };
   revalidatePath("/dashboard/settings");
   revalidatePath(`/${page.username}`);
   return { message: on ? "Your page can be found in Google." : "Your page is hidden from Google." };
@@ -166,7 +166,8 @@ export async function verifyEmailCode(_: SettingsState, formData: FormData): Pro
   if (error) {
     if (/rate|too many|seconds|security purposes/i.test(error.message)) return { error: "Too many tries. Please wait a minute and try again." };
     if (/expired|invalid|not found|incorrect/i.test(error.message)) return { error: "That code isn't right, or it has run out. Check it, or send a new one." };
-    return { error: error.message };
+    console.error("[settings] email code:", error.message);
+    return { error: "That didn't work. Please try again in a minute." };
   }
   // with "Secure email change" on, the new address alone isn't enough: nothing has changed yet
   if (!data.session && data.user?.email !== waiting) return { error: "Almost: your account also wants a code from your old email. Please contact support." };
@@ -214,7 +215,8 @@ export async function changeUsername(_: SettingsState, formData: FormData): Prom
   if (error) {
     if (error.code === "23505") return { error: "Someone already has that link." };
     if (/username_cooldown/.test(error.message)) return { error: `You can change your link once every ${LINK_EVERY_DAYS} days.` };
-    return { error: error.message };
+    console.error("[settings] username:", error.message);
+    return { error: "We couldn't change that. Try another name, or try again in a minute." };
   }
   revalidatePath("/dashboard", "layout");
   return { message: `Saved. Share your new link from now on. You can change it again in ${LINK_EVERY_DAYS} days.` };
@@ -292,7 +294,7 @@ export async function stopTwoStep(_: SettingsState, formData: FormData): Promise
     const { error: bad } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code: appCode });
     if (bad) return { error: /rate|too many|seconds/i.test(bad.message) ? "Too many tries. Please wait a minute and try again." : "That code isn't right. The numbers change every 30 seconds, so type the newest ones." };
     const { error } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
-    if (error) return { error: error.message };
+    if (error) { console.error("[settings] two-step off:", error.message); return { error: "That didn't work. Please try again in a minute." }; }
   }
   await clearBackupCodes(user.id);
   sendSecurityAlert(user.email, "two_step_off");
