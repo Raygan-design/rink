@@ -160,7 +160,7 @@ function IconForm({ start, submitLabel, onSubmit, onCancel, extra }: {
 /**
  * Share your page (Figma E5): the QR beside the link, and ways to send it.
  */
-export function ShareModal({ url, name, onClose, title = "Share your page", qr: withQr = true }: { url: string; name: string; onClose: () => void; title?: string; /** false: no QR code and no story picture (a form's QR code is made on its Settings tab, on Starter and above) */ qr?: boolean }) {
+export function ShareModal({ url, name, onClose, title = "Share your page", qr: withQr = true, notice }: { url: string; name: string; onClose: () => void; title?: string; /** a warning above the link, with one button to fix it */ notice?: { text: string; action: string; onAction: () => void }; /** false: no QR code and no story picture (a form's QR code is made on its Settings tab, on Starter and above) */ qr?: boolean }) {
   const [qr, setQr] = useState("");
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -218,6 +218,12 @@ export function ShareModal({ url, name, onClose, title = "Share your page", qr: 
           <h2 className="font-display text-[22px] font-bold">{title}</h2>
           <button aria-label="Close" onClick={onClose} className="ml-auto rounded-lg p-1.5 text-muted hover:bg-subtle"><X size={20} /></button>
         </div>
+        {notice && (
+          <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl bg-[#FFFAEB] px-4 py-3 text-[13.5px] leading-[18px] text-[#B54708]">
+            <span className="min-w-0 flex-1">{notice.text}</span>
+            <button type="button" onClick={notice.onAction} className="shrink-0 rounded-[10px] bg-accent px-3.5 py-2 text-[13px] font-semibold text-white hover:brightness-95">{notice.action}</button>
+          </div>
+        )}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           {withQr && (
             <span className="grid h-[132px] w-[132px] shrink-0 place-items-center rounded-2xl border border-line bg-white p-3">

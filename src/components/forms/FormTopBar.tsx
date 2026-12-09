@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ChevronLeft, Eye, Pencil, Send, Share } from "lucide-react";
-import { Switch } from "@/components/forms/ui";
+import { ArrowLeft, ChevronLeft, Eye, Pencil, Share } from "lucide-react";
 import { useFormDraft } from "@/components/forms/FormDraft";
 import type { FormTab } from "@/components/forms/FormTabs";
 import { ShareModal } from "@/components/editor/extras";
@@ -18,7 +17,6 @@ export function FormTopBar({ on, unread, demo, bell }: { on: FormTab; unread: nu
   const base = demo ? "/demo/dash/forms" : "/dashboard/forms";
   const [edit, setEdit] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const [justPublished, setJustPublished] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => { if (edit) input.current?.select(); }, [edit]);
 
@@ -70,29 +68,16 @@ export function FormTopBar({ on, unread, demo, bell }: { on: FormTab; unread: nu
           <Eye size={16} /><span className="hidden md:inline">Preview</span>
         </a>
         {/* Share opens the share window (copy the link, WhatsApp, QR code...); the Settings tab holds the form's options */}
-        {/* Like Google Forms: a draft shows Publish. Once it is out, a switch turns answers on or off, and Share is there to send the link. */}
-        {draft.status === "draft" ? (
-          <button type="button" disabled={draft.questions.length === 0} title={draft.questions.length === 0 ? "Add a question first" : undefined}
-            onClick={() => { change("status", "open"); setSharing(true); setJustPublished(true); }}
-            className="hit inline-flex h-[34px] shrink-0 items-center justify-center gap-[7px] rounded-[11px] pointer-coarse:h-11 bg-accent px-3.5 text-[13px] font-semibold text-white hover:brightness-95 disabled:opacity-50">
-            <Send size={16} /> <span>Publish</span>
-          </button>
-        ) : (
-          <>
-            <label className="hit inline-flex shrink-0 items-center gap-2 text-[13px] font-medium">
-              <span className="hidden md:inline">{draft.status === "open" ? "Taking answers" : "Closed"}</span>
-              <Switch on={draft.status === "open"} onChange={(v) => change("status", v ? "open" : "closed")} label="Taking answers" />
-            </label>
-            <button type="button" onClick={() => setSharing(true)} className="hit inline-flex h-[34px] shrink-0 items-center justify-center gap-[7px] rounded-[11px] pointer-coarse:h-11 bg-accent px-3.5 max-[339px]:px-2.5 text-[13px] font-semibold text-white hover:brightness-95">
-              <Share size={16} /> <span className="max-[339px]:sr-only">Share</span>
-            </button>
-          </>
-        )}
+        {/* Share opens the share window (copy the link, WhatsApp, QR code...); the Settings tab holds accepting answers */}
+        <button type="button" onClick={() => setSharing(true)} className="hit inline-flex h-[34px] shrink-0 items-center justify-center gap-[7px] rounded-[11px] pointer-coarse:h-11 bg-accent px-3.5 max-[339px]:px-2.5 text-[13px] font-semibold text-white hover:brightness-95">
+          <Share size={16} /> <span className="max-[339px]:sr-only">Share</span>
+        </button>
         <span className="hidden md:block">{bell}</span>
       </div>
       <div className="px-4 pb-3 md:px-5 xl:hidden">{tabBar}</div>
       {/* drawn at the top of the page, so it sits over the phone's bottom bar too */}
-      {sharing && createPortal(<ShareModal url={`${window.location.origin}${demo ? "/demo/f" : `/f/${slug}`}`} name={draft.title} title={justPublished ? "Your form is live" : "Share your form"} qr={false} onClose={() => { setSharing(false); setJustPublished(false); }} />, document.body)}
+      {sharing && createPortal(<ShareModal url={`${window.location.origin}${demo ? "/demo/f" : `/f/${slug}`}`} name={draft.title} title="Share your form" qr={false} onClose={() => setSharing(false)}
+        notice={draft.status === "draft" ? { text: "This form is not live yet, so anyone with the link sees a closed message.", action: "Make it live", onAction: () => change("status", "open") } : draft.status === "closed" ? { text: "This form is closed, so anyone with the link sees your closed message.", action: "Start taking answers", onAction: () => change("status", "open") } : undefined} />, document.body)}
     </header>
   );
 }

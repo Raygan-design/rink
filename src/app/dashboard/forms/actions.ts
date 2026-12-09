@@ -49,7 +49,7 @@ export async function createForm(formData: FormData) {
   const title = (String(formData.get("title") ?? "").trim() || t.title).slice(0, 80);
   const made = await insertWithLink(supabase, {
     owner: user.id, title, template: t.key, questions: questionsFromTemplate(t.key),
-    description: "", look: { follow: true },
+    description: "", look: { follow: true }, status: "open",
   });
   if (!made.id) redirect(`/dashboard/forms?error=${encodeURIComponent(friendly(made.error?.message ?? "Couldn’t make that form."))}`);
   touch();
@@ -134,7 +134,7 @@ export async function duplicateForm(id: string) {
   const copy = await insertWithLink(supabase, {
     owner: user.id, title: `${f.title} copy`.slice(0, 80), description: f.description,
     questions: f.questions, look: f.look, button_label: f.button_label, thank_you: f.thank_you, closed_message: f.closed_message, template: f.template,
-    max_answers: f.max_answers, close_on: f.close_on, one_per_person: f.one_per_person, notify_email: f.notify_email, status: "draft",
+    max_answers: f.max_answers, close_on: f.close_on, one_per_person: f.one_per_person, notify_email: f.notify_email, status: "open",
   });
   if (!copy.id) redirect(`/dashboard/forms?error=${encodeURIComponent(friendly(copy.error?.message ?? "Couldn’t copy that form."))}`);
   touch();
