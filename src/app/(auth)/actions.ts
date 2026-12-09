@@ -12,6 +12,7 @@ import { cameFromResetLink } from "@/lib/recovery";
 import { sendSecurityAlert } from "@/lib/security-alert";
 import { weakPassword } from "@/lib/password-strength";
 import { SLOW_DOWN, tooMany } from "@/lib/auth-limit";
+import { LOCKED_MESSAGE, noteWrongCode, wrongCodesLocked } from "@/lib/attempts";
 import { linkClient, linkTo } from "@/lib/supabase/links";
 import { createClient, hasSupabase } from "@/lib/supabase/server";
 
@@ -221,8 +222,11 @@ export async function verifyLoginCode(_: FormState, formData: FormData): Promise
   const { data: factors } = await supabase.auth.mfa.listFactors();
   const factor = factors?.totp?.[0];
   if (!factor) redirect(safeNext(formData.get("next")));
+  const { data: { user: who } } = await supabase.auth.getUser();
+  if (who && (await wrongCodesLocked(who.id, "mfa"))) return { error: LOCKED_MESSAGE };
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
   if (error) {
+    if (who) await noteWrongCode(who.id, "mfa");
     if (/rate|too many|seconds/i.test(error.message)) return { error: "Too many tries. Please wait a minute and try again." };
     return { error: "That code isn't right. The numbers change every 30 seconds, so type the newest ones." };
   }
@@ -251,7 +255,8 @@ export async function verifyBackupLogin(_: FormState, formData: FormData): Promi
   const { data: factors } = await supabase.auth.mfa.listFactors();
   const factor = factors?.totp?.[0];
   if (!factor) redirect(safeNext(formData.get("next")));
-  if (!(await spendBackupCode(user.id, typed))) return { error: "That code isn't right, or it has already been used." };
+  if (await wrongCodesLocked(user.id, "backup")) return { error: LOCKED_MESSAGE };
+  if (!(await spendBackupCode(user.id, typed))) { await noteWrongCode(user.id, "backup"); return { error: "That code isn't right, or it has already been used." }; }
   const value = await makeTrust(user.id, factor.id, 1);
   if (value) (await cookies()).set(TRUST_COOKIE, value, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 86400 });
   sendSecurityAlert(user.email, "backup_code_used");

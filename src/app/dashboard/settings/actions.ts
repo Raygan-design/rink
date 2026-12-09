@@ -16,6 +16,7 @@ import { requirePage } from "@/lib/session";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { linkClient, linkTo } from "@/lib/supabase/links";
 import { createClient } from "@/lib/supabase/server";
+import { LOCKED_MESSAGE, noteWrongCode, wrongCodesLocked } from "@/lib/attempts";
 
 /** `sent`: the email a change link just went to */
 export interface SettingsState { error?: string; message?: string; sent?: string; /** the email that is now on the account */ changed?: string; /** two-step backup codes, shown once */ codes?: string[] }
@@ -162,8 +163,10 @@ export async function verifyEmailCode(_: SettingsState, formData: FormData): Pro
   // only the change started in this window, in the last 15 minutes: anything older starts again
   if (!(await emailChangeStartedHere(user.id, waiting))) return { error: "For your safety, please start again: close this window, tap Change and type your new email and password." };
   const supabase = await createClient();
+  if (await wrongCodesLocked(user.id, "email")) return { error: LOCKED_MESSAGE };
   const { data, error } = await supabase.auth.verifyOtp({ email: waiting, token: code, type: "email_change" });
   if (error) {
+    await noteWrongCode(user.id, "email");
     if (/rate|too many|seconds|security purposes/i.test(error.message)) return { error: "Too many tries. Please wait a minute and try again." };
     if (/expired|invalid|not found|incorrect/i.test(error.message)) return { error: "That code isn't right, or it has run out. Check it, or send a new one." };
     console.error("[settings] email code:", error.message);
@@ -261,7 +264,9 @@ export async function finishTwoStep(factorId: string, codeText: string): Promise
   // only a set-up this account started
   if (!(user.factors ?? []).some((f) => f.id === factorId && f.status === "unverified")) return { error: "That set-up has run out. Close this window and start again." };
   const supabase = await createClient();
+  if (await wrongCodesLocked(user.id, "mfa")) return { error: LOCKED_MESSAGE };
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
+  if (error) await noteWrongCode(user.id, "mfa");
   if (error) return { error: /rate|too many|seconds/i.test(error.message) ? "Too many tries. Please wait a minute and try again." : "That code isn't right. The numbers change every 30 seconds, so type the newest ones." };
   sendSecurityAlert(user.email, "two_step_on");
   const codes = await replaceBackupCodes(user.id);
