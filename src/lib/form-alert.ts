@@ -24,7 +24,7 @@ export function newAnswerEmail(a: NewAnswer): { subject: string; html: string; t
   const count = `That makes ${a.total} answer${a.total === 1 ? "" : "s"} so far.`;
   const text = `${subject}\n\n${rows.map((r) => `${r.label}: ${r.value}`).join("\n")}\n\n${count}\nSee it: ${link}\n\nTo stop these emails, turn off "Email me new answers" in the form's Settings.`;
   const html = emailShell({
-    preheader: rows[0] ? `${rows[0].label}: ${rows[0].value}` : count,
+    preheader: `Someone answered \u201c${a.title}\u201d. Open Rink to read it.`,
     heading: subject,
     body: facts(rows) + para(count, { small: true }) + button("See the answer", link),
     why: `You are getting this because \u201cEmail me new answers\u201d is on for this form. <a href="${BRAND.siteUrl}/dashboard/forms/${a.formId}?tab=share" style="color:#717680">Turn it off in the form\u2019s Settings</a>.`,

@@ -45,6 +45,10 @@ export function reminderWords(key: ReminderKey, a: { who: string; number: string
     subject: `Reminder: invoice ${a.number} from ${a.who} is due ${a.days <= 1 ? "tomorrow" : `in ${a.days} days`}`,
     lead: `Invoice ${a.number} for ${a.amount} is due on ${a.due}.`,
   };
+  if (key === "late10") return {
+    subject: `Invoice ${a.number} from ${a.who} is still unpaid`,
+    lead: `Invoice ${a.number} for ${a.amount} was due on ${a.due}, ${a.days} days ago, and we still can't see a payment. Please pay it, or tell ${a.who} if something is wrong.`,
+  };
   return {
     subject: `Invoice ${a.number} from ${a.who} is overdue`,
     lead: `Invoice ${a.number} for ${a.amount} was due on ${a.due} and we can't see a payment yet.`,
