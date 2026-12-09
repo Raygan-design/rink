@@ -7,7 +7,7 @@ import { ChevronDown } from "lucide-react";
 export function Words({ open }: { open?: boolean }) {
   const rows: [string, string, string][] = [
     ["Page view (a visit)", "Every time someone opens your page.", "Opening it again a few seconds later is not counted again, and neither are robots or your own visits while you are logged in."],
-    ["Tap", "Someone taps a card on your page.", "One visit can have several taps (a video, then WhatsApp), or none at all."],
+    ["Tap", "Someone taps a card on your page.", "One visit can have several taps (a video, then WhatsApp), or none at all. If you also share a card's short link on its own, people who use it are counted as taps too."],
     ["Tap rate", "The share of people who tapped at least one card.", "Each person counts once a day, so tapping three cards is still one person."],
     ["People", "Different people, counted once a day. It is an estimate.", "The same person on two different days counts twice, because we do not follow anyone from day to day."],
   ];

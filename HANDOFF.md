@@ -448,3 +448,10 @@ Six read-only reviews (short links, editor, Insights, invoices, security, plans/
 - **Account:** changing the email signs out other devices; Settings errors are plain sentences.
 - **Orange:** NOT changed. Figma "Brand" page has a frame "Orange for small text · options" (A #D63F1B, B #D13C19, C #CC3A18 on white are 4.6–5.0 to 1; today's #FF5A36 is 3.1). Owner said keep the colour for now and come back later.
 - **Still open (needs a decision or a key):** old invoice links like `name-0014` are guessable until each owner taps "Make them private" (a one-off database update would fix it but breaks links clients already hold) and `/i/` has no guess limit; free shortener has no Google Safe Browsing or bot check; page views have lower rate limits than clicks on shared carrier networks (`record_view`, migration needed); taps on a short link that is also a card count as page taps; the Insights "all time" start date scans all history (migration); six Google font families load on every page; manifest has only an SVG icon; the Report-Only security policy is not enforcing.
+
+
+### Decisions made while fixing (2026-12-09)
+- Taglines: the search title ("Link in bio, forms and invoices for creators in Africa") and the slogan ("One link for everything you do") do different jobs, so both stay.
+- Direct clicks on a card's short link count as page taps (no marker separates them from card taps, and old cached pages would lose real taps if one were added). Insights help text now says so. Revisit only with a marker plus a migration.
+- Old guessable invoice links (`name-0014`) stay; guessing is slowed by `src/lib/miss-limit.ts`. Owners can switch to private links.
+- Migrations to run on LIVE before pushing `staging` to `main`: 0034, 0035, 0036, 0037.
