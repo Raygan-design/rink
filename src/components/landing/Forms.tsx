@@ -171,7 +171,7 @@ export function Forms() {
           <p className="font-display text-[15px] font-bold leading-[19px]">Answers</p>
           <p className="mt-0.5 truncate text-[11px] leading-[13px] text-muted">{start.title} · {total} answers</p>
         </div>
-        <span key={fresh} className="rk-pop rounded-full bg-accent-soft px-[9px] py-1 text-[11px] font-semibold text-ink">{fresh} new</span>
+        <span key={fresh} className="rk-pop rounded-full bg-accent-soft px-[9px] py-1 text-[11px] font-semibold text-accent">{fresh} new</span>
       </div>
       <div aria-live="polite" className="flex flex-col gap-2.5">
         {answers.map((a) => {

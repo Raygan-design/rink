@@ -42,12 +42,12 @@ export function Pricing() {
           const dk = !!p.hot;
           return (
             <div key={p.name} className={cx("rk-lift flex flex-col rounded-[22px] p-[22px] xl:rounded-3xl xl:p-[26px]", dk ? "bg-ink text-white shadow-[0_14px_36px_rgba(20,19,15,0.16)]" : "border border-line bg-surface")}>
-              <div className="flex h-7 items-center"><p className="font-display text-xl font-bold tracking-[-0.01em]">{p.name}</p>{dk && <span className="ml-auto rounded-full bg-white px-[9px] py-1 text-[11px] font-semibold text-ink">Most popular</span>}</div>
+              <div className="flex h-7 items-center"><p className="font-display text-xl font-bold tracking-[-0.01em]">{p.name}</p>{dk && <span className="ml-auto rounded-full bg-accent px-[9px] py-1 text-[11px] font-semibold text-white">Most popular</span>}</div>
               <div className="mt-2 flex items-end gap-2 xl:mt-4 xl:flex-col xl:items-start xl:gap-0">
                 <p className="font-display text-[34px] font-bold tracking-[-0.015em] xl:text-[40px]"><Tween value={yearly ? p.yearly : p.monthly} format={cedi} /></p>
                 <p className={cx("pb-1.5 text-xs xl:pb-0", dk ? "text-[#A4A7AE]" : "text-muted")}>{p.name === "Free" ? "forever" : yearly ? "/ month, billed yearly" : "/ month, billed monthly"}</p>
               </div>
-              <p className={cx("min-h-[15px] text-[11px] font-semibold", dk ? "text-[#FFB4A3]" : "text-ink")}>
+              <p className={cx("min-h-[15px] text-[11px] font-semibold", dk ? "text-[#FFB4A3]" : "text-accent")}>
                 {p.name === "Free" ? "" : yearly ? `${cedi(p.monthly)} billed monthly` : `Save ${Math.round((1 - p.yearly / p.monthly) * 100)}% billed yearly`}
               </p>
               {p.name !== "Free" && <p className={cx("text-[11px]", dk ? "text-[#A4A7AE]" : "text-muted")}>Outside Ghana: US${USD[p.name][yearly ? 0 : 1]} / month</p>}

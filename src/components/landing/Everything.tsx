@@ -120,7 +120,7 @@ export function Everything() {
                 <span className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full font-display text-[11px] font-bold text-white xl:h-[30px] xl:w-[30px] xl:text-[13px]" style={{ background: c as string }}>{(n as string)[0]}</span>
                 <span className="min-w-0"><span className="block text-xs font-semibold leading-[15px] xl:text-[13px] xl:leading-4">{n}</span><span className="mt-px hidden truncate text-[11px] leading-[13px] text-muted xl:block">{sub}</span></span>
                 <span className="ml-auto shrink-0 text-[11px] font-medium text-muted xl:text-xs">{at}</span>
-                {isNew && <span className="rounded-full bg-accent-soft px-[9px] py-1 text-[11px] font-semibold text-ink">New</span>}
+                {isNew && <span className="rounded-full bg-accent-soft px-[9px] py-1 text-[11px] font-semibold text-accent">New</span>}
               </div>
             ))}
           </div>
