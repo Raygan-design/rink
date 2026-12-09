@@ -7,7 +7,7 @@ import type { FontKey } from "@/lib/types";
  */
 
 export type QType =
-  | "short" | "long" | "email" | "phone" | "number" | "choice" | "ticks" | "dropdown"
+  | "short" | "long" | "email" | "phone" | "url" | "number" | "choice" | "ticks" | "dropdown"
   | "yesno" | "rating" | "date" | "time" | "file";
 
 export interface Question {
@@ -32,6 +32,7 @@ export const QTYPES: { type: QType; label: string; hint: string }[] = [
   { type: "long", label: "Long answer", hint: "A few sentences" },
   { type: "email", label: "Email", hint: "Checks it looks like an email" },
   { type: "phone", label: "Phone number", hint: "With the country code" },
+  { type: "url", label: "Web link", hint: "A website or social page address" },
   { type: "number", label: "Number", hint: "Quantity, budget, age" },
   { type: "choice", label: "Multiple choice", hint: "Pick one" },
   { type: "ticks", label: "Tick boxes", hint: "Pick any" },
@@ -334,6 +335,22 @@ function numberProblem(q: Question, a: unknown): string | null {
  * `today` ("YYYY-MM-DD") is for dates that can't be in the past: the visitor's own day on the phone, the earliest day
  * anywhere on the server.
  */
+/**
+ * A web address a visitor typed, made safe to show as a link: web addresses only (https:// or http://, or just
+ * "example.com/page" / "www.example.com", which become https://). Returns the full address, or null when it is not one.
+ */
+export function webLink(raw: string): string | null {
+  const t = raw.trim();
+  if (!t || t.length > 500 || /\s/.test(t)) return null;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(t) && !/^https?:\/\//i.test(t)) return null; // javascript:, data:, mailto: and the like
+  try {
+    const u = new URL(/^https?:\/\//i.test(t) ? t : `https://${t}`);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+    if (u.username || u.password || !/\.[a-z]{2,}$/i.test(u.hostname)) return null;
+    return u.href;
+  } catch { return null; }
+}
+
 export function problemWith(q: Question, a: unknown, today: string = earliestToday()): string | null {
   if (isEmpty(a)) return q.required ? "Please answer this." : null;
   switch (q.type) {
@@ -345,6 +362,7 @@ export function problemWith(q: Question, a: unknown, today: string = earliestTod
       const digits = typeof a === "string" ? a.replace(/\D/g, "").length : 0;
       return typeof a === "string" && PHONE.test(a.trim()) && digits >= 9 && digits <= 15 ? null : "Enter a phone number, with the country code if you can.";
     }
+    case "url": return typeof a === "string" && webLink(a) ? null : "Enter a web address like https://example.com.";
     case "number": return numberProblem(q, a);
     case "choice": case "dropdown": return typeof a === "string" && q.options.includes(a) ? null : "Pick one of the choices.";
     case "ticks": return Array.isArray(a) && a.length <= q.options.length && new Set(a).size === a.length && a.every((x) => typeof x === "string" && q.options.includes(x)) ? null : "Pick from the choices.";

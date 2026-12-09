@@ -7,7 +7,7 @@ import { ArrowLeft, Calendar, Check, ChevronDown, ChevronUp, Copy, Download, Ima
 import { deleteResponses, markResponses } from "@/app/dashboard/forms/actions";
 import { TYPE_ICON } from "@/components/forms/ui";
 import { lastAnswerLabel, sentLabel } from "@/lib/form-labels";
-import { dayIn, isEmpty, QTYPE_LABEL, shownAnswer, SUMMARY_PERIODS, summaryFor, type Answer, type FileAnswer, type FormRow, type Question, type ResponseRow, type SummaryPeriod } from "@/lib/forms";
+import { dayIn, isEmpty, QTYPE_LABEL, webLink, shownAnswer, SUMMARY_PERIODS, summaryFor, type Answer, type FileAnswer, type FormRow, type Question, type ResponseRow, type SummaryPeriod } from "@/lib/forms";
 import { cx, plural } from "@/lib/utils";
 import { copyOrThrow } from "@/lib/copy";
 import { useModal } from "@/components/useModal";
@@ -322,7 +322,8 @@ function Detail({ form, r, demo, tz, copied, onCopy }: { form: FormRow; r: Respo
                   ) : q.type === "email" ? (
                     <span className="flex items-center gap-2"><a href={`mailto:${encodeURIComponent(String(a))}`} className="font-medium text-accent hover:underline">{String(a)}</a>
                       <button type="button" aria-label="Copy the email" onClick={() => copyOne(String(a))} className="text-[#666C77] hover:text-ink"><Copy size={14} /></button></span>
-                  ) : q.type === "phone" ? <a href={`tel:${String(a).replace(/[^\d+]/g, "")}`} className="font-medium text-accent hover:underline">{String(a)}</a>
+                  ) : q.type === "url" && webLink(String(a)) ? <a href={webLink(String(a)) as string} target="_blank" rel="noopener noreferrer nofollow ugc" className="break-all font-medium text-accent hover:underline">{String(a)}</a>
+                  : q.type === "phone" ? <a href={`tel:${String(a).replace(/[^\d+]/g, "")}`} className="font-medium text-accent hover:underline">{String(a)}</a>
                   : q.type === "rating" ? (
                     <span className="flex items-center gap-2">
                       <span className="flex gap-0.5">{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={18} strokeWidth={1.8} fill={Number(a) >= n ? "#D97F14" : "none"} color={Number(a) >= n ? "#D97F14" : "#D5D7DA"} />)}</span>

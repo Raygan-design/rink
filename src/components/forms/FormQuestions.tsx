@@ -19,6 +19,7 @@ function Sample({ q }: { q: Question }) {
     case "long": return <div className={cx(box, "h-[92px] items-start pt-3")}>Add more details</div>;
     case "email": return <div className={cx(box, "h-10")}>name@example.com<span className="flex-1" /><Icon size={16} className="text-ink" /></div>;
     case "phone": return <div className={cx(box, "h-10")}>+233 24 123 4567<span className="flex-1" /><Icon size={16} className="text-ink" /></div>;
+    case "url": return <div className={cx(box, "h-10")}>https://example.com<span className="flex-1" /><Icon size={16} className="text-ink" /></div>;
     case "number": return <div className={cx(box, "h-10")}>0</div>;
     case "dropdown": return <div className={cx(box, "h-10")}>Choose one<span className="flex-1" /><ChevronDown size={16} className="text-ink" /></div>;
     case "date": return <div className={cx(box, "h-10")}>Pick a day<span className="flex-1" /><Icon size={16} className="text-ink" /></div>;

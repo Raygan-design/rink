@@ -1,19 +1,19 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
-import { AlignLeft, Calendar, Clock, Hash, Mail, Phone, SquareCheck, SquareChevronDown, Star, ToggleLeft, Type, Upload, CircleDot } from "lucide-react";
+import { AlignLeft, Calendar, Clock, Hash, Link2, Mail, Phone, SquareCheck, SquareChevronDown, Star, ToggleLeft, Type, Upload, CircleDot } from "lucide-react";
 import type { QType } from "@/lib/forms";
 import { cx } from "@/lib/utils";
 
 /** The picture for each kind of question (Figma G6a). */
 export const TYPE_ICON: Record<QType, React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>> = {
-  short: Type, long: AlignLeft, email: Mail, phone: Phone, number: Hash, choice: CircleDot, ticks: SquareCheck, dropdown: SquareChevronDown,
+  short: Type, long: AlignLeft, email: Mail, phone: Phone, url: Link2, number: Hash, choice: CircleDot, ticks: SquareCheck, dropdown: SquareChevronDown,
   yesno: ToggleLeft, rating: Star, date: Calendar, time: Clock, file: Upload,
 };
 
 /** The three groups in the "pick a question type" menu. */
 export const TYPE_GROUPS: { label: string; types: QType[] }[] = [
-  { label: "TEXT", types: ["short", "long", "email", "phone", "number"] },
+  { label: "TEXT", types: ["short", "long", "email", "phone", "url", "number"] },
   { label: "CHOICE", types: ["choice", "ticks", "dropdown", "yesno"] },
   { label: "MORE", types: ["rating", "date", "time", "file"] },
 ];

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { AlertCircle, Calendar, Check, ChevronDown, Clock, ImageIcon, Loader2, Lock, Mail, Star, Upload, X } from "lucide-react";
+import { AlertCircle, Calendar, Check, ChevronDown, Clock, ImageIcon, Link2, Loader2, Lock, Mail, Star, Upload, X } from "lucide-react";
 import { submitForm } from "@/app/f/[slug]/actions";
 import { linkify } from "@/lib/linkify";
 import { LogoMark } from "@/components/LogoMark";
@@ -243,6 +243,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                         </span>
                       );
                     }
+                    case "url": return <span className={cx(fieldCls, dim)} style={{ ...fieldR, ...bad }}><Link2 size={17} className="shrink-0 text-[#535862]" /><input {...inputProps} type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={500} value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} placeholder="https://example.com" className="h-11 min-w-0 flex-1 bg-transparent" /></span>;
                     case "number": return <span className={cx(fieldCls, dim)} style={{ ...fieldR, ...bad }}><input {...inputProps} inputMode="decimal" value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className="h-11 min-w-0 flex-1 bg-transparent" /></span>;
                     case "date": return <span className={cx(fieldCls, dim, "relative")} style={{ ...fieldR, ...bad }}><Calendar size={17} className="shrink-0 text-[#535862]" /><input {...inputProps} type="date" min={q.notPast ? new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) : undefined} value={(v as string) ?? ""} onClick={(e) => e.currentTarget.showPicker?.()} onChange={(e) => set(q.id, e.target.value)} className="h-11 min-w-0 flex-1 bg-transparent [&::-webkit-calendar-picker-indicator]:hidden" /></span>;
                     case "time": return <span className={cx(fieldCls, dim, "relative")} style={{ ...fieldR, ...bad }}><Clock size={17} className="shrink-0 text-[#535862]" /><input {...inputProps} type="time" value={(v as string) ?? ""} onClick={(e) => e.currentTarget.showPicker?.()} onChange={(e) => set(q.id, e.target.value)} className="h-11 min-w-0 flex-1 bg-transparent [&::-webkit-calendar-picker-indicator]:hidden" /></span>;
