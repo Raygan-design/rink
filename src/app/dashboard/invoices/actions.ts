@@ -353,7 +353,11 @@ export async function recordPayment(input: NewPayment): Promise<Result<{ status:
   // a typo like 18,000 on a 1,800 invoice would inflate the earnings: refuse more than what is still owed
   const shaped = shapeInvoice(full);
   const owed = round2(totals(shaped).total - paidSoFar(shaped));
+  if (owed <= 0 && inv.status === "paid") return fail("This invoice is already fully paid. If you tapped twice, nothing more was added.");
   if (owed > 0 && amount > owed + 0.005) return fail(`That is more than the ${money(shaped.currency, owed)} still owed. Check the amount.`);
+  // the same payment twice within two minutes is a double tap or a retry after a lost reply: do not count it again
+  const { data: lately } = await supabase.from("invoice_payments").select("id").eq("invoice_id", input.invoice_id).eq("amount", amount).eq("paid_on", input.paid_on).gte("created_at", new Date(Date.now() - 120_000).toISOString()).limit(1);
+  if (lately?.length) return { ok: true, status: inv.status as InvoiceStatus };
   const { error } = await supabase.from("invoice_payments").insert({
     invoice_id: input.invoice_id, amount, paid_on: input.paid_on, method, note: (input.note ?? "").slice(0, 200),
   });

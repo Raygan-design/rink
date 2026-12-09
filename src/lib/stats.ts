@@ -318,7 +318,7 @@ export function mapPageStats(raw: RawPageStats, ctx: {
     } : null;
   return {
     range: period.days ?? raw.range ?? 0, maxDays: ctx.maxDays,
-    headline: has ? `${words.now} ${fmtNumber(views)} ${views === 1 ? "person" : "people"} opened your page and ${fmtNumber(taps)} tapped a card.` : null,
+    headline: has ? `${words.now} ${fmtNumber(views)} ${views === 1 ? "visit" : "visits"} to your page and ${fmtNumber(taps)} ${taps === 1 ? "tap" : "taps"} on a card.` : null,
     summary: has ? parts.join(" ") || null : null,
     views, taps, people: Number(raw.people), ...(exact ? { tappers: Number(raw.tappers) } : {}), rate, change,
     days: (raw.series ?? raw.days ?? []).map((x, i, a) => ({ label: bucketLabel(x.d, period.gran, a.length, i === a.length - 1 && period.endsToday, period.days ?? a.length), title: bucketTitle(x.d, period.gran), visits: Number(x.views), taps: Number(x.taps), people: Number(x.people), ...(x.tappers !== undefined ? { tappers: Number(x.tappers) } : {}) })),

@@ -303,7 +303,8 @@ export async function restoreBlock(b: BlockRow): Promise<Result<{ block: BlockRo
   if (b.page_id !== page.id) return fail("That card isn't on your page.");
   const { data: there } = await supabase.from("blocks").select("id").eq("id", b.id).maybeSingle();
   let linkId = b.link_id;
-  if (b.kind === "link") {
+  // every card that points at a short link (link, WhatsApp, tip, map): it must be one of the owner's own, else it is made again
+  if (b.kind === "link" || linkId) {
     const { data: link } = linkId ? await supabase.from("links").select("id").eq("id", linkId).maybeSingle() : { data: null };
     if (!link) {
       const destination = b.link?.destination ?? "";
@@ -336,7 +337,10 @@ export async function loadSitePreview(id: string, choose = false): Promise<Resul
   if (!address || !wantsSitePreview(address)) return { ok: true, preview: null, applied: false };
   const preview = await findSitePreview(address);
   if (!preview) return { ok: true, preview: null, applied: false };
-  const data: Record<string, string> = { ...(block.data as Record<string, string>), preview };
+  // the lookup can take several seconds: read the card AGAIN now, so anything the owner changed meanwhile is kept
+  const { data: fresh } = await supabase.from("blocks").select("data").eq("id", id).maybeSingle();
+  if (!fresh) return fail("That card is gone. Refresh the page.");
+  const data: Record<string, string> = { ...(fresh.data as Record<string, string>), preview };
   // Looked up automatically: only fill an empty choice, never replace a picture the owner chose.
   // Asked for with the button: the owner wants it, so use it.
   const apply = choose || !data.thumb;

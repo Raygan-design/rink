@@ -36,7 +36,7 @@ export const PLANS: Plan[] = [
     key: "pro", name: "Pro", yearly: 70, monthly: 85, hot: true, lead: "Everything in Starter, plus",
     features: [
       { t: "Remove the footer", soon: true }, { t: "Your own domain", soon: true },
-      { t: "Unlimited Smart page rules" }, { t: "All-time analytics" },
+      { t: "Up to 20 Smart page rules" }, { t: "All-time analytics" },
       { t: "Email sign-up block", soon: true }, { t: "Upload your own fonts", soon: true },
     ],
   },

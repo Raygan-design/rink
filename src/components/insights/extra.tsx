@@ -74,7 +74,7 @@ export function CountPanel({ title, aside, rows, empty = "Nothing yet.", accent 
 export function QrPanel({ scans, views, label }: { scans: number; views: number; /** the period, small above the number ("This week") */ label?: string }) {
   const share = views > 0 ? Math.round((scans / views) * 100) : 0;
   return (
-    <Panel title="QR code scans" aside="people who scanned your page's QR code">
+    <Panel title="QR code scans" aside="times your page's QR code was scanned">
       <div className="flex flex-col gap-3 md:min-h-[50px] md:flex-row md:justify-between md:gap-6">
         <div className="flex flex-col gap-0.5">
           {label && <p className="text-xs leading-[15px] text-muted">{label}</p>}

@@ -178,7 +178,7 @@ describe("the bio page", () => {
   };
   const d = mapPageStats(raw, { places, cards: new Map([["L1", { title: "Watch the video", tile: "youtube" }]]), maxDays: 90, canExport: true, exportHref: "/x" });
   it("uses card taps and the right words", () => {
-    expect(d.headline).toBe("In the last 30 days 200 people opened your page and 50 tapped a card.");
+    expect(d.headline).toBe("In the last 30 days 200 visits to your page and 50 taps on a card.");
     expect(d.top[0]).toMatchObject({ id: "L1", title: "Watch the video", taps: 30 });
     expect(d.top[1].title).toBe("A card");
   });
