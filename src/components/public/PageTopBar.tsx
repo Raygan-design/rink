@@ -3,7 +3,10 @@
 import { useState } from "react";
 import { Share } from "lucide-react";
 import { LogoMark } from "@/components/LogoMark";
-import { ShareModal } from "@/components/editor/extras";
+import dynamic from "next/dynamic";
+
+// loaded only when Share is tapped, so the QR code library stays out of every visitor's download
+const ShareModal = dynamic(() => import("@/components/editor/extras").then((m) => m.ShareModal), { ssr: false });
 
 /**
  * The bar at the top of a page visitors open (Figma P1): the Rink logo on the

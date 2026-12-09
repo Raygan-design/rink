@@ -13,8 +13,12 @@ import { currentVisitor } from "@/lib/visitor";
 type Params = Promise<{ username: string; tag: string }>;
 type Search = Promise<{ ref?: string | string[]; utm_source?: string | string[]; s?: string | string[] }>;
 
+/** The same rule tags are saved under (see requestMeta in track.ts): anything else is not a bio link. */
+const validTag = (t: string) => /^[a-z0-9_-]{1,20}$/.test(t.toLowerCase());
+
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  const { username } = await params;
+  const { username, tag } = await params;
+  if (!validTag(tag)) return { title: "Page not found", ...hiddenMetadata };
   const data = await loadPublicPage(username);
   if (!data) return { title: "Page not found", ...hiddenMetadata };
   // /name/ig is the same page as /name: search engines are pointed at the plain address
@@ -27,6 +31,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
  */
 export default async function PublicTagged({ params, searchParams }: { params: Params; searchParams: Search }) {
   const { username, tag } = await params;
+  if (!validTag(tag)) notFound();
   const q = await searchParams;
   const data = await loadPublicPage(username);
   if (!data) notFound();
