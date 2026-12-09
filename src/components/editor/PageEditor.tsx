@@ -672,8 +672,7 @@ export function PageEditor({
     onDrop: () => {
       if (dragFrom.current) recordOrder(dragFrom.current, blocksRef.current.map((b) => b.id));
       dragFrom.current = null;
-      persistOrder(blocksRef.current);
-      say("Saved");
+      persistOrder(blocksRef.current); // the status line says Saved only when the server has it
       setMoveHintDone(true);
       try { localStorage.setItem("rink-move-hint", "1"); } catch { /* private mode */ }
     },
@@ -1160,7 +1159,11 @@ function CardInspector({
             {b.kind === "link" && (
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold">Link</span>
-                <input value={b.link?.destination ?? ""} onChange={(e) => onPatch({ url: e.target.value })} placeholder="https://…" inputMode="url" className={inputCls} />
+                {/* saved when you finish (leave the box or press Enter), not on every key: a half-typed address must never reach the live link */}
+                <input key={`${b.id}|${b.link?.destination ?? ""}`} defaultValue={b.link?.destination ?? ""}
+                  onBlur={(e) => { const v = e.target.value.trim(); if (v !== (b.link?.destination ?? "")) onPatch({ url: v }); }}
+                  onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+                  placeholder="https://…" inputMode="url" className={inputCls} />
               </label>
             )}
             {b.kind !== "form" && restFields.map((f) => (

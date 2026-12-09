@@ -143,6 +143,9 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
       if (first) top.current?.querySelector<HTMLElement>(`[data-q="${first.id}"] input:not([type=hidden]), [data-q="${first.id}"] textarea, [data-q="${first.id}"] select, [data-q="${first.id}"] button`)?.focus({ preventScroll: true });
       return;
     }
+    // each file may be 3 MB, but one send carries at most about 4 MB in all: say so, instead of a failure that blames the connection
+    const total = Object.values(files).reduce((n, f) => n + (f?.size ?? 0), 0);
+    if (total > 3_800_000) { setFormError("Your files together are too big to send at once. Keep them under 4 MB in total, or send a smaller picture."); return; }
     setState("sending");
     const fd = new FormData();
     fd.set("slug", slug);
