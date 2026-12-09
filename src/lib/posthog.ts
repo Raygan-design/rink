@@ -35,6 +35,8 @@ export function startPostHog(userId: string) {
       capture_pageleave: false,
       capture_dead_clicks: false,
       capture_heatmaps: false,
+      capture_performance: false, // no page-speed measurements: they would be most of the events
+      advanced_disable_flags: true, // Rink uses no feature flags, so no flag checks on every page
       disable_surveys: true,
       persistence: "localStorage",
       person_profiles: "identified_only",

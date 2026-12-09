@@ -1,5 +1,6 @@
 "use server";
 
+import { trackServer } from "@/lib/posthog-server";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
 import { DEFAULT_DATA, DEFAULT_SIZE, guessTitle, cardDestination, DIAL_CODES } from "@/lib/blocks";
@@ -135,6 +136,7 @@ export async function addLink(input: { url: string; title?: string; size?: Block
   }).select(BLOCK_SELECT).single();
   if (e2 || !data) return fail(e2?.message ?? "Couldn't add that link.");
   touch();
+  trackServer(user.id, "link_added");
   return { ok: true, block: shape(data) };
 }
 
@@ -156,7 +158,7 @@ async function checkCardUrl(raw: string | undefined): Promise<{ url: string } | 
 }
 
 export async function addBlock(kind: BlockKind, extra?: Record<string, string>): Promise<Result<{ block: BlockRow }>> {
-  const { supabase, page } = await requirePage();
+  const { supabase, page, user } = await requirePage();
   if (kind === "link") return fail("Paste a link to add one.");
   if (extra && typeof extra.url === "string") {
     const c = await checkCardUrl(extra.url);

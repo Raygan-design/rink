@@ -1,5 +1,6 @@
 "use server";
 
+import { trackServer } from "@/lib/posthog-server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
@@ -52,6 +53,7 @@ export async function createForm(formData: FormData) {
   });
   if (!made.id) redirect(`/dashboard/forms?error=${encodeURIComponent(friendly(made.error?.message ?? "Couldn’t make that form."))}`);
   touch();
+  trackServer(user.id, "form_created");
   redirect(`/dashboard/forms/${made.id}`);
 }
 

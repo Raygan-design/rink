@@ -1,5 +1,6 @@
 "use server";
 
+import { trackServer } from "@/lib/posthog-server";
 import { viewerTimeZone } from "@/lib/stats-load";
 import { todayIn } from "@/lib/range";
 import { revalidatePath } from "next/cache";
@@ -132,6 +133,7 @@ export async function createInvoice(formData: FormData) {
   }
   if (!id) redirect(`/dashboard/invoices?error=${encodeURIComponent(lastError)}`);
   touch();
+  trackServer(user.id, "invoice_created");
   // "Add it once" on the Invoices tip opens straight on How to pay
   redirect(`/dashboard/invoices/${id}/edit${formData.get("step") === "3" ? "?step=3" : ""}`);
 }

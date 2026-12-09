@@ -58,3 +58,41 @@ jobs:
             echo "$t: live=$a backup=$b"
             if [ "$a" != "0" ] && [ "$b" = "0" ]; then echo "::error::$t copied empty"; exit 1; fi
           done
+      - name: Restore test (prove the copy really loads)
+        run: |
+          set -euo pipefail
+          DAY="backup_$(date -u +%a | tr A-Z a-z)"
+          TARGET="$(echo "$NEON_DB_URL" | sed -E "s#/[^/?]+(\?|\$)#/${DAY}\1#")"
+          CHECK="$(echo "$NEON_DB_URL" | sed -E "s#/[^/?]+(\?|\$)#/restore_check\1#")"
+          # a throwaway database, built from the copy exactly as a real recovery would be, then thrown away
+          psql "$NEON_DB_URL" -v ON_ERROR_STOP=1 -c "drop database if exists restore_check" -c "create database restore_check"
+          psql "$CHECK" -v ON_ERROR_STOP=1 -q -f supabase/backup/neon-prepare.sql
+          psql "$TARGET" -v ON_ERROR_STOP=1 -c "\copy (select id, email, created_at from auth.users) to 'users2.copy'"
+          pg_dump "$TARGET" --schema=public --no-owner --no-privileges -f restore.sql
+          psql "$CHECK" -v ON_ERROR_STOP=1 -q --single-transaction -c "\copy auth.users (id, email, created_at) from 'users2.copy'" -f restore.sql
+          bad=0
+          for t in $(psql "$TARGET" -tAc "select tablename from pg_tables where schemaname='public' order by 1"); do
+            a=$(psql "$TARGET" -tAc "select count(*) from public.\"$t\"")
+            b=$(psql "$CHECK" -tAc "select count(*) from public.\"$t\"")
+            [ "$a" = "$b" ] || { echo "::error::$t: copy has $a rows, restore has $b"; bad=1; }
+          done
+          psql "$NEON_DB_URL" -c "drop database if exists restore_check"
+          [ "$bad" = "0" ] || exit 1
+          echo "Restore test passed: every table came back with the same number of rows."
+      - name: Copy uploaded pictures (Supabase Storage)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_KEY" ]; then
+            echo "::warning::Pictures are NOT being backed up: add the SUPABASE_URL and SUPABASE_SERVICE_KEY secrets (scripts/set-storage-backup-secrets.sh)"; exit 0
+          fi
+          node supabase/backup/storage-backup.mjs storage-backup
+          tar -czf storage-backup.tgz storage-backup
+      - name: Keep the pictures copy for 30 days
+        if: ${{ hashFiles('storage-backup.tgz') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: storage-backup
+          path: storage-backup.tgz
+          retention-days: 30

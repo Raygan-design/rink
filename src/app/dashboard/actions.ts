@@ -1,5 +1,6 @@
 "use server";
 
+import { trackServer } from "@/lib/posthog-server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { guessTitle } from "@/lib/blocks";
@@ -44,6 +45,7 @@ export async function createShortLink(formData: FormData) {
     password_hash: password ? hashPassword(password) : null,
   });
   if (error || !link) return done("/dashboard/links", error ?? "Couldn't make that link. Please try again.");
+  trackServer(user.id, "short_link_created");
   // the Links screen shows "Your short link is ready" with a Copy button for this one
   revalidatePath("/dashboard", "layout");
   redirect(`/dashboard/links?new=${encodeURIComponent(link.slug)}`);

@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import * as Sentry from "@sentry/nextjs";
 import { NextResponse, type NextRequest } from "next/server";
 import { daysBetween, money, niceDate, shapeInvoice, totals, paidSoFar, round2, type ReminderLogEntry } from "@/lib/invoices";
 import { sendReminderEmail } from "@/lib/reminder-email";
@@ -8,6 +9,7 @@ import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 const MAX_PER_RUN = 150; // what is left is picked up tomorrow
+const OWNER_DAILY_CAP = 25; // one account can never make Rink email more than this many people a day (stops misuse as a mail cannon)
 
 /**
  * The daily run for automatic invoice reminders (see vercel.json). Vercel calls it with
@@ -35,12 +37,14 @@ export async function GET(request: NextRequest) {
   const { data: pages } = owners.length ? await admin.from("pages").select("owner,display_name,username").in("owner", owners) : { data: [] };
   const nameOf = new Map((pages ?? []).map((p) => [String(p.owner), String(p.display_name || p.username)]));
 
-  let sent = 0, skipped = 0, failed = 0, tried = 0;
+  let sent = 0, skipped = 0, failed = 0, tried = 0, capped = 0;
+  const perOwner = new Map<string, number>();
   for (const inv of rows) {
     try {
       const plan = planReminder(inv, today);
       if (!plan || !inv.due_date || !inv.client?.email) continue;
       if (tried >= MAX_PER_RUN) break;
+      if ((perOwner.get(inv.owner) ?? 0) >= OWNER_DAILY_CAP) { capped++; continue; }
       tried++;
       const left = Math.max(0, round2(totals(inv).total - paidSoFar(inv)));
       // 1. claim it first: the log is written BEFORE the email, and only if this reminder is not in it yet,
@@ -51,6 +55,7 @@ export async function GET(request: NextRequest) {
       const { data: claimed, error: claimError } = await admin.from("invoices").update({ reminder_log: log }).eq("id", inv.id)
         .not("reminder_log", "cs", JSON.stringify([{ k: plan.send }])).select("id");
       if (claimError || !claimed?.length) { if (claimError) console.error("[cron] claim failed:", claimError.message); continue; }
+      perOwner.set(inv.owner, (perOwner.get(inv.owner) ?? 0) + 1);
       // 2. send; if it fails, give the claim back so tomorrow tries again
       const ok = await sendReminderEmail({
         to: inv.client.email, key: plan.send, owner: nameOf.get(inv.owner) ?? "Your supplier", clientName: inv.client.name,
@@ -65,8 +70,10 @@ export async function GET(request: NextRequest) {
     } catch (e) {
       failed++;
       console.error("[cron] reminder failed for one invoice:", e instanceof Error ? e.message : e);
+      Sentry.captureException(e);
     }
   }
   if (failed) console.error(`[cron] invoice reminders: ${failed} failed, ${sent} sent`);
-  return NextResponse.json({ ok: true, today, sent, skipped, failed, left: Math.max(0, rows.length - tried) });
+  if (capped) console.error(`[cron] invoice reminders: ${capped} held back by the daily per-account cap of ${OWNER_DAILY_CAP}`);
+  return NextResponse.json({ ok: true, today, sent, skipped, failed, capped, left: Math.max(0, rows.length - tried) });
 }
