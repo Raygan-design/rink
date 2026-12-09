@@ -6,7 +6,7 @@ import { useModal } from "@/components/useModal";
 import { FloatingMenu } from "@/components/FloatingMenu";
 import { useFormDraft } from "@/components/forms/FormDraft";
 import { AutoText, Switch, TYPE_GROUPS, TYPE_ICON } from "@/components/forms/ui";
-import { hasOptions, MAX_OPTIONS, MAX_QUESTIONS, newId, QTYPE_LABEL, type QType, type Question } from "@/lib/forms";
+import { currencyChoices, FORM_CURRENCIES, hasOptions, MAX_OPTIONS, MAX_QUESTIONS, newId, QTYPE_LABEL, type QType, type Question } from "@/lib/forms";
 import { cx } from "@/lib/utils";
 
 const row = "flex h-10 items-center gap-3 px-1";
@@ -20,6 +20,7 @@ function Sample({ q }: { q: Question }) {
     case "email": return <div className={cx(box, "h-10")}>name@example.com<span className="flex-1" /><Icon size={16} className="text-ink" /></div>;
     case "phone": return <div className={cx(box, "h-10")}>+233 24 123 4567<span className="flex-1" /><Icon size={16} className="text-ink" /></div>;
     case "url": return <div className={cx(box, "h-10")}>https://example.com<span className="flex-1" /><Icon size={16} className="text-ink" /></div>;
+    case "amount": return <div className={cx(box, "h-10")}><span className="border-r border-line pr-2.5 font-medium text-ink">{currencyChoices(q)[0]}</span>0.00</div>;
     case "number": return <div className={cx(box, "h-10")}>0</div>;
     case "dropdown": return <div className={cx(box, "h-10")}>Choose one<span className="flex-1" /><ChevronDown size={16} className="text-ink" /></div>;
     case "date": return <div className={cx(box, "h-10")}>Pick a day<span className="flex-1" /><Icon size={16} className="text-ink" /></div>;
@@ -238,6 +239,23 @@ export function FormQuestions() {
                 <div className="flex items-center gap-3">
                   <span className="flex-1 text-[13.5px] font-medium">Can’t be a day in the past</span>
                   <Switch on={q.notPast === true} onChange={(v) => set(q.id, { notPast: v })} label="Can’t be a day in the past" />
+                </div>
+              )}
+              {q.type === "amount" && (
+                <div className="flex flex-col gap-2">
+                  <span className="text-[13px] font-medium">Currencies people can pick</span>
+                  <div className="flex flex-wrap gap-2">
+                    {FORM_CURRENCIES.map((c) => {
+                      const cur = currencyChoices(q), on = cur.includes(c.code);
+                      return (
+                        <button key={c.code} type="button" aria-pressed={on} onClick={() => {
+                          const next = on ? cur.filter((x) => x !== c.code) : FORM_CURRENCIES.map((x) => x.code).filter((x) => x === c.code || cur.includes(x));
+                          if (next.length) set(q.id, { currencies: next.length === FORM_CURRENCIES.length ? undefined : next });
+                        }} className={cx("h-9 rounded-[10px] border px-3 text-[13.5px] font-medium", on ? "border-accent bg-accent-soft text-accent" : "border-line bg-surface text-muted")}>{c.symbol} {c.label}</button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-xs text-muted">With one currency ticked, people just type the amount. With more, they pick first. The first ticked is the one shown at the start.</p>
                 </div>
               )}
               {q.type === "number" && (

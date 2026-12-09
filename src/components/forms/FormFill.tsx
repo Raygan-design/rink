@@ -7,7 +7,7 @@ import { linkify } from "@/lib/linkify";
 import { LogoMark } from "@/components/LogoMark";
 import { FONTS } from "@/lib/font-stacks";
 import { shrinkImage } from "@/lib/shrink-image";
-import { fileIssue, fileProblem, FILE_HINT, FILE_SHORT, phoneAnswer, FILE_ACCEPT, MAX_FILE_BYTES, problemsFor, type FormLook, type FormStatus, type Question } from "@/lib/forms";
+import { fileIssue, fileProblem, FILE_HINT, FILE_SHORT, phoneAnswer, FILE_ACCEPT, MAX_FILE_BYTES, problemsFor, type FormLook, type FormStatus, type Question, amountAnswer, currencyChoices, FORM_CURRENCIES } from "@/lib/forms";
 import type { Theme } from "@/lib/types";
 import { cx, mixHex, readableOn, readableTextOn } from "@/lib/utils";
 
@@ -104,6 +104,9 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
 
   const set = (id: string, v: string | string[]) => { setValues((s) => ({ ...s, [id]: v })); setErrors((e) => { if (!e[id]) return e; const { [id]: _gone, ...rest } = e; return rest; }); };
   // what was typed in the number box, shown as typed; the answer saved is tidied (see phoneAnswer)
+  const [curs, setCurs] = useState<Record<string, string>>({});
+  const [typedAmt, setTypedAmt] = useState<Record<string, string>>({});
+  const setAmount = (id: string, code: string, typed: string) => { setCurs((c) => ({ ...c, [id]: code })); setTypedAmt((l) => ({ ...l, [id]: typed })); set(id, amountAnswer(code, typed)); };
   const [locals, setLocals] = useState<Record<string, string>>({});
   const setPhone = (id: string, code: string, local: string) => { setCodes((c) => ({ ...c, [id]: code })); setLocals((l) => ({ ...l, [id]: local })); set(id, phoneAnswer(code, local)); };
   // how many pictures are still being made smaller: Send waits for them, so a photo is never left out
@@ -244,6 +247,26 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                       );
                     }
                     case "url": return <span className={cx(fieldCls, dim)} style={{ ...fieldR, ...bad }}><Link2 size={17} className="shrink-0 text-[#535862]" /><input {...inputProps} type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={500} value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} placeholder="https://example.com" className="h-11 min-w-0 flex-1 bg-transparent" /></span>;
+                    case "amount": {
+                      const choices = currencyChoices(q);
+                      const code = curs[q.id] && choices.includes(curs[q.id]) ? curs[q.id] : choices[0];
+                      const typed = typedAmt[q.id] ?? "";
+                      const sym = FORM_CURRENCIES.find((c) => c.code === code)?.symbol ?? code;
+                      return (
+                        <span className={cx(fieldCls, dim)} style={{ ...fieldR, ...bad }}>
+                          {choices.length > 1 ? (
+                            <span className="relative flex shrink-0 items-center gap-1.5 border-r border-[#E9EAEB] pr-2.5">
+                              <select aria-label="Currency" value={code} disabled={sending} onChange={(e) => setAmount(q.id, e.target.value, typed)} className="-my-3 appearance-none bg-transparent py-3 pr-4">
+                                {choices.map((c) => <option key={c} value={c}>{c}</option>)}
+                              </select>
+                              <ChevronDown size={14} className="pointer-events-none absolute right-2.5 text-[#535862]" />
+                            </span>
+                          ) : null}
+                          <span className="shrink-0 font-medium text-[#535862]" aria-hidden>{sym}</span>
+                          <input {...inputProps} inputMode="decimal" autoComplete="off" placeholder="0.00" maxLength={20} value={typed} onChange={(e) => setAmount(q.id, code, e.target.value)} className="h-11 min-w-0 flex-1 bg-transparent" />
+                        </span>
+                      );
+                    }
                     case "number": return <span className={cx(fieldCls, dim)} style={{ ...fieldR, ...bad }}><input {...inputProps} inputMode="decimal" value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className="h-11 min-w-0 flex-1 bg-transparent" /></span>;
                     case "date": return <span className={cx(fieldCls, dim, "relative")} style={{ ...fieldR, ...bad }}><Calendar size={17} className="shrink-0 text-[#535862]" /><input {...inputProps} type="date" min={q.notPast ? new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) : undefined} value={(v as string) ?? ""} onClick={(e) => e.currentTarget.showPicker?.()} onChange={(e) => set(q.id, e.target.value)} className="h-11 min-w-0 flex-1 bg-transparent [&::-webkit-calendar-picker-indicator]:hidden" /></span>;
                     case "time": return <span className={cx(fieldCls, dim, "relative")} style={{ ...fieldR, ...bad }}><Clock size={17} className="shrink-0 text-[#535862]" /><input {...inputProps} type="time" value={(v as string) ?? ""} onClick={(e) => e.currentTarget.showPicker?.()} onChange={(e) => set(q.id, e.target.value)} className="h-11 min-w-0 flex-1 bg-transparent [&::-webkit-calendar-picker-indicator]:hidden" /></span>;

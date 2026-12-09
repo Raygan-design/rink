@@ -7,7 +7,7 @@ import type { FontKey } from "@/lib/types";
  */
 
 export type QType =
-  | "short" | "long" | "email" | "phone" | "url" | "number" | "choice" | "ticks" | "dropdown"
+  | "short" | "long" | "email" | "phone" | "url" | "amount" | "number" | "choice" | "ticks" | "dropdown"
   | "yesno" | "rating" | "date" | "time" | "file";
 
 export interface Question {
@@ -22,6 +22,8 @@ export interface Question {
   min?: number;
   max?: number;
   whole?: boolean;
+  /** amount only: the currencies the visitor can pick (first is the default). Missing = all of them. */
+  currencies?: string[];
   /** date only: the day can't be before today */
   notPast?: boolean;
 }
@@ -33,6 +35,7 @@ export const QTYPES: { type: QType; label: string; hint: string }[] = [
   { type: "email", label: "Email", hint: "Checks it looks like an email" },
   { type: "phone", label: "Phone number", hint: "With the country code" },
   { type: "url", label: "Web link", hint: "A website or social page address" },
+  { type: "amount", label: "Amount", hint: "Money, with a currency to pick" },
   { type: "number", label: "Number", hint: "Quantity, budget, age" },
   { type: "choice", label: "Multiple choice", hint: "Pick one" },
   { type: "ticks", label: "Tick boxes", hint: "Pick any" },
@@ -43,6 +46,31 @@ export const QTYPES: { type: QType; label: string; hint: string }[] = [
   { type: "time", label: "Time", hint: "Pick a time" },
   { type: "file", label: "File upload", hint: "A photo or a document" },
 ];
+/** Currencies a form's Amount question can take (the same three Rink uses everywhere). */
+export const FORM_CURRENCIES: { code: string; symbol: string; label: string }[] = [
+  { code: "GHS", symbol: "GH₵", label: "Ghana cedis" },
+  { code: "NGN", symbol: "₦", label: "Nigerian naira" },
+  { code: "USD", symbol: "US$", label: "US dollars" },
+];
+export const currencyChoices = (q: Pick<Question, "currencies">): string[] => {
+  const ok = (q.currencies ?? []).filter((c) => FORM_CURRENCIES.some((x) => x.code === c));
+  return ok.length ? ok : FORM_CURRENCIES.map((c) => c.code);
+};
+/** "GHS 500" from a currency and what was typed ("" when nothing is typed). */
+export const amountAnswer = (code: string, typed: string): string => (typed.trim() ? `${code} ${typed.trim()}` : "");
+/** Splits a stored amount answer, or null when it is not one. */
+export function parseAmount(a: string): { code: string; value: string } | null {
+  const m = /^([A-Z]{3}) (\d{1,12}(?:\.\d{1,2})?)$/.exec(a.replace(/(?<=\d),(?=\d{3}\b)/g, ""));
+  return m ? { code: m[1], value: m[2] } : null;
+}
+/** "GH₵1,500.00" for showing on screen. */
+export function prettyAmount(a: string): string {
+  const p = parseAmount(a);
+  const c = p && FORM_CURRENCIES.find((x) => x.code === p.code);
+  if (!p || !c) return a;
+  return `${c.symbol}${Number(p.value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 export const QTYPE_LABEL = Object.fromEntries(QTYPES.map((t) => [t.type, t.label])) as Record<QType, string>;
 export const hasOptions = (t: QType) => t === "choice" || t === "ticks" || t === "dropdown";
 
@@ -204,6 +232,10 @@ export function cleanQuestions(raw: unknown): Question[] {
       if (q.whole === true) item.whole = true;
     }
     if (type === "date" && q.notPast === true) item.notPast = true;
+    if (type === "amount" && Array.isArray(q.currencies)) {
+      const cur = FORM_CURRENCIES.map((c) => c.code).filter((c) => (q.currencies as unknown[]).includes(c));
+      if (cur.length && cur.length < FORM_CURRENCIES.length) item.currencies = cur;
+    }
     out.push(item);
   }
   return out;
@@ -363,6 +395,11 @@ export function problemWith(q: Question, a: unknown, today: string = earliestTod
       return typeof a === "string" && PHONE.test(a.trim()) && digits >= 9 && digits <= 15 ? null : "Enter a phone number, with the country code if you can.";
     }
     case "url": return typeof a === "string" && webLink(a) ? null : "Enter a web address like https://example.com.";
+    case "amount": {
+      const p = typeof a === "string" ? parseAmount(a.trim()) : null;
+      if (!p || !currencyChoices(q).includes(p.code)) return "Pick a currency and enter an amount, like 1,500 or 25.50.";
+      return Number(p.value) > 0 ? null : "Enter an amount more than zero.";
+    }
     case "number": return numberProblem(q, a);
     case "choice": case "dropdown": return typeof a === "string" && q.options.includes(a) ? null : "Pick one of the choices.";
     case "ticks": return Array.isArray(a) && a.length <= q.options.length && new Set(a).size === a.length && a.every((x) => typeof x === "string" && q.options.includes(x)) ? null : "Pick from the choices.";
@@ -478,6 +515,7 @@ export function shownAnswer(q: Question, a: Answer | undefined): string {
   if (!t) return "";
   if (q.type === "date") return prettyDay(t);
   if (q.type === "time") return prettyTime(t);
+  if (q.type === "amount") return prettyAmount(t);
   if (q.type === "rating") return `${t} out of 5`;
   return t;
 }
