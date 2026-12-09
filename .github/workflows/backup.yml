@@ -68,7 +68,7 @@ jobs:
           psql "$NEON_DB_URL" -v ON_ERROR_STOP=1 -c "drop database if exists restore_check" -c "create database restore_check"
           psql "$CHECK" -v ON_ERROR_STOP=1 -q -f supabase/backup/neon-prepare.sql
           psql "$TARGET" -v ON_ERROR_STOP=1 -c "\copy (select id, email, created_at from auth.users) to 'users2.copy'"
-          pg_dump "$TARGET" --schema=public --no-owner --no-privileges -f restore.sql
+          pg_dump "$TARGET" --schema=public --no-owner --no-privileges --clean --if-exists -f restore.sql
           psql "$CHECK" -v ON_ERROR_STOP=1 -q --single-transaction -c "\copy auth.users (id, email, created_at) from 'users2.copy'" -f restore.sql
           bad=0
           for t in $(psql "$TARGET" -tAc "select tablename from pg_tables where schemaname='public' order by 1"); do
