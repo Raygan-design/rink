@@ -455,3 +455,6 @@ Six read-only reviews (short links, editor, Insights, invoices, security, plans/
 - Direct clicks on a card's short link count as page taps (no marker separates them from card taps, and old cached pages would lose real taps if one were added). Insights help text now says so. Revisit only with a marker plus a migration.
 - Old guessable invoice links (`name-0014`) stay; guessing is slowed by `src/lib/miss-limit.ts`. Owners can switch to private links.
 - Migrations to run on LIVE before pushing `staging` to `main`: 0034, 0035, 0036, 0037.
+- Old invoice links: migration 0038 turns every guessable slug (`name-0014`) into a random one (links already sent stop working; fine with no active users). Run on staging; also run on LIVE.
+- Google Safe Browsing: `src/lib/safe-browsing.ts`, checked when a destination is saved (`assertDestination`) and on every redirect (10-minute cache, fails open). Needs `SAFE_BROWSING_API_KEY` in Vercel (owner enters it); without it nothing changes.
+- Migrations to run on LIVE: 0034, 0035, 0036, 0037, 0038.

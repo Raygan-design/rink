@@ -2,6 +2,7 @@ import { isPendingDeletion } from "@/lib/pending-deletion";
 import { after, NextResponse, type NextRequest } from "next/server";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { isBlockedDomain, SAMPLE_LINK_SLUGS } from "@/lib/safe-url";
+import { isUnsafeByGoogle } from "@/lib/safe-browsing";
 import { campaignFrom, countsAsVisit, logClick, requestMeta } from "@/lib/track";
 import { isOwnVisit } from "@/lib/visitor";
 import type { LinkRow } from "@/lib/types";
@@ -40,7 +41,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   if (!link.active) return await go("paused");
   if (link.expires_at && new Date(link.expires_at).getTime() < Date.now()) return await go("expired");
 
-  if (await isBlockedDomain(link.destination)) return await go("blocked");
+  if ((await isBlockedDomain(link.destination)) || (await isUnsafeByGoogle(link.destination))) return await go("blocked");
 
   const tag = req.nextUrl.searchParams.get("t");
   const via = req.nextUrl.searchParams.get("s");

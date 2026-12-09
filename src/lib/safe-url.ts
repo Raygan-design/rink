@@ -71,6 +71,8 @@ async function blockedDomains(): Promise<Set<string>> {
   return blocked.domains;
 }
 
+import { isUnsafeByGoogle } from "@/lib/safe-browsing";
+
 export async function isBlockedDomain(raw: string): Promise<boolean> {
   if (!hasAdmin()) return false;
   try {
@@ -91,5 +93,6 @@ export async function assertDestination(raw: string, opts: { email?: boolean } =
   if (msg) return msg;
   if (/^mailto:/i.test(raw.trim())) return null;
   if (await isBlockedDomain(raw)) return "That website has been blocked on Rink because it was used for harm.";
+  if (await isUnsafeByGoogle(raw.trim())) return "Google lists that website as unsafe (scams or harmful software), so Rink cannot shorten it.";
   return null;
 }
