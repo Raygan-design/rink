@@ -10,6 +10,7 @@ import { cssUrl, hostOf, readableOn } from "@/lib/utils";
 import { BRAND, BrandGlyph, BrandTile, brandKeyForUrl, RealBrandIcon } from "@/components/BrandIcon";
 import { Countdown, type CountdownStyle } from "@/components/public/Countdown";
 import { SeenMarker } from "@/components/public/SeenMarker";
+import { EmbedPlayer } from "@/components/public/EmbedPlayer";
 import { SmartMessage } from "@/components/public/SmartMessage";
 import type { MsgStyle } from "@/lib/smart";
 import { embedFor } from "@/lib/embeds";
@@ -123,7 +124,7 @@ export function Tile({ b, page, tag, visit, preview, edit }: {
         "relative min-w-0 max-w-full rounded-2xl", editCls,
       ].join(" ")} {...editProps}>
         {badge}{tools}
-        {b.data.title && <p className="mb-1.5 text-sm font-semibold">{b.data.title}</p>}
+        {b.data.title && <p dir="auto" className="mb-1.5 break-words text-sm font-semibold">{b.data.title}</p>}
         <div className="relative grid w-full place-items-center overflow-hidden bg-ink text-white"
           style={{ borderRadius: Math.min(t.radius, 20), aspectRatio: embed.ratio ?? "16/9", maxHeight: embed.ratio === "9/16" ? 520 : undefined }}>
           {poster && (
@@ -143,18 +144,14 @@ export function Tile({ b, page, tag, visit, preview, edit }: {
         "relative min-w-0 max-w-full rounded-2xl", editCls,
       ].join(" ")} {...editProps}>
         {badge}{tools}
-        {b.data.title && <p className="mb-1.5 text-sm font-semibold">{b.data.title}</p>}
-        <iframe
-          src={embed.src} title={b.data.title || "Player"} loading="lazy" allowFullScreen
-          allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-          className="w-full overflow-hidden border-0 bg-black/5"
-          style={{ borderRadius: Math.min(t.radius, 20), aspectRatio: embed.ratio, height: embed.ratio ? undefined : embed.height, pointerEvents: preview ? "none" : undefined, maxHeight: embed.ratio === "9/16" ? 520 : undefined }}
-        />
+        {b.data.title && <p dir="auto" className="mb-1.5 break-words text-sm font-semibold">{b.data.title}</p>}
+        <EmbedPlayer embed={embed} title={b.data.title || ""} poster={videoThumb(b.link?.destination ?? b.data.url)} radius={Math.min(t.radius, 20)} music={b.kind === "music"} />
       </div>
     );
   }
   const href = hrefFor(b, tag, visit);
-  const title = b.data.title || b.link?.title || (b.kind === "form" ? b.form?.title ?? "" : "");
+  const siteName = b.kind === "link" ? hostOf(b.link?.destination ?? b.data.url ?? "") : "";
+  const title = b.data.title || b.link?.title || (b.kind === "form" ? b.form?.title ?? "" : "") || siteName;
   const sub = b.data.subtitle || (b.link ? hostOf(b.link.destination) : b.data.url ? hostOf(b.data.url) : "");
   const look = b.data.look;
   // "classic" is the slim button row, "card" the big tile, "bold" the accent button. Unset is the slim row.
@@ -243,7 +240,7 @@ export function Tile({ b, page, tag, visit, preview, edit }: {
       break;
     case "photo":
       bg = "#14130F"; fg = "#FFFFFF";
-      if (b.data.image) extra = { backgroundImage: `url(${b.data.image})`, backgroundSize: "cover", backgroundPosition: "center" };
+      if (b.data.image) extra = { backgroundImage: cssUrl(b.data.image), backgroundSize: "cover", backgroundPosition: "center" };
       body = <><Stack icon={<ImageIcon size={22} />} title={title} sub={sub} compact={compact} half={half} />{b.data.alt && <span className="sr-only">{b.data.alt}</span>}</>;
       break;
     case "now":
@@ -253,7 +250,7 @@ export function Tile({ b, page, tag, visit, preview, edit }: {
           <div className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.14em] opacity-60"><Clock size={13} /> NOW</div>
           <div>
             <div className="mb-2 flex items-end gap-[3px]">{[10, 18, 13, 22].map((h, i) => <i key={i} className="block w-1 rounded-sm" style={{ height: h, background: t.accent }} />)}</div>
-            <p className="text-[13px] font-semibold leading-snug">{b.data.text || title}</p>
+            <p dir="auto" className="break-words text-[13px] font-semibold leading-snug">{b.data.text || title}</p>
           </div>
         </div>
       );
@@ -276,7 +273,7 @@ export function Tile({ b, page, tag, visit, preview, edit }: {
       body = (
         <div className={["flex h-full flex-col justify-center gap-1", align === "centre" ? "items-center text-center" : align === "right" ? "items-end text-right" : "items-start text-left"].join(" ")}>
           {quoteMark && <span className="font-bold leading-none" style={{ color: t.accent, opacity: 0.32, fontSize: Math.round(sizePx * 2.2) }}>&ldquo;</span>}
-          <p className={["whitespace-pre-line break-words leading-snug", bold ? "font-bold" : "font-medium", b.data.italic === "1" ? "italic" : ""].join(" ")}
+          <p dir="auto" className={["whitespace-pre-line break-words leading-snug", bold ? "font-bold" : "font-medium", b.data.italic === "1" ? "italic" : ""].join(" ")}
             style={{ fontSize: sizePx, letterSpacing: sizePx >= 22 ? "-0.02em" : undefined }}>{linkify(b.data.text || title)}</p>
           {b.data.subtitle && <p className="text-xs opacity-65">{b.data.subtitle}</p>}
         </div>
@@ -287,14 +284,14 @@ export function Tile({ b, page, tag, visit, preview, edit }: {
       const dest = b.link?.destination ?? b.data.url ?? "";
       const brand = dest ? brandKeyForUrl(dest) : null;
       const icon = brand ? <BrandTile k={brand} size={26} radius={8} /> : dest ? (
-         
-        <img src={`https://www.google.com/s2/favicons?domain=${hostOf(dest)}&sz=64`} alt="" width={24} height={24} className="h-6 w-6 rounded-md bg-white/60 object-contain" />
+        // no outside lookups from a visitor's phone: a plain round tile with the site's first letter
+        <span aria-hidden className="grid h-6 w-6 place-items-center rounded-full bg-white/60 text-[12px] font-bold uppercase leading-none text-ink">{hostOf(dest).slice(0, 1) || "?"}</span>
       ) : null;
       body = compact ? <CompactRow icon={icon} title={title} half={half} /> : (
         <div className="flex h-full flex-col justify-between">
           <div className="flex items-start">{icon}<ArrowUpRight size={18} className="ml-auto opacity-50" /></div>
           <div>
-            <p className="text-base font-semibold leading-snug">{title}</p>
+            <p dir="auto" className="break-words text-base font-semibold leading-snug">{title}</p>
             {sub && <p className="mt-0.5 text-xs opacity-60">{sub}</p>}
           </div>
         </div>
@@ -316,16 +313,16 @@ export function Tile({ b, page, tag, visit, preview, edit }: {
         <div className="flex items-center gap-3 text-left">
           { }
           <img src={picture} alt="" loading="lazy" decoding="async" width={48} height={48} className="h-12 w-12 shrink-0 rounded-xl object-cover" />
-          <div className="min-w-0"><p className="truncate text-[15px] font-semibold">{title}</p>{sub && <p className="truncate text-xs opacity-60">{sub}</p>}</div>
+          <div className="min-w-0"><p dir="auto" className="truncate text-[15px] font-semibold">{title}</p>{sub && <p className="truncate text-xs opacity-60">{sub}</p>}</div>
         </div>
       );
     } else {
       fg = "#FFFFFF";
-      extra = { backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(0,0,0,0.72)), url(${picture})`, backgroundSize: "cover", backgroundPosition: "center" };
+      extra = { backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(0,0,0,0.72)), ${cssUrl(picture)}`, backgroundSize: "cover", backgroundPosition: "center" };
       body = (
         <div className="flex h-full min-h-[130px] flex-col justify-between">
           {isVideo ? <span className="mx-auto mt-2 grid h-11 w-11 place-items-center rounded-full bg-white/90 text-[#FF1A1A]"><Play size={18} fill="currentColor" /></span> : <span />}
-          <div><p className="text-base font-bold leading-snug">{title}</p>{sub && <p className="mt-0.5 text-xs opacity-75">{sub}</p>}</div>
+          <div><p dir="auto" className="break-words text-base font-bold leading-snug">{title}</p>{sub && <p className="mt-0.5 text-xs opacity-75">{sub}</p>}</div>
         </div>
       );
     }
@@ -387,13 +384,13 @@ function CompactRow({ icon, title, half }: { icon: ReactNode; title: string; hal
   if (half) return (
     <div className="flex flex-col items-center justify-center gap-2 text-center">
       {icon && <span className="grid shrink-0 place-items-center">{icon}</span>}
-      <p className="text-[14px] font-semibold leading-snug">{title}</p>
+      <p dir="auto" className="break-words text-[14px] font-semibold leading-snug">{title}</p>
     </div>
   );
   return (
     <div className="flex items-center justify-center gap-2.5">
       {icon && <span className="grid shrink-0 place-items-center">{icon}</span>}
-      <p className="min-w-0 text-[15px] font-semibold leading-snug">{title}</p>
+      <p dir="auto" className="min-w-0 break-words text-[15px] font-semibold leading-snug">{title}</p>
     </div>
   );
 }
@@ -404,7 +401,7 @@ function Stack({ icon, title, sub, compact, half }: { icon: ReactNode; title: st
     <div className="flex h-full flex-col justify-between">
       {icon}
       <div>
-        <p className="text-[15px] font-bold leading-snug">{title}</p>
+        <p dir="auto" className="break-words text-[15px] font-bold leading-snug">{title}</p>
         {sub && <p className="mt-0.5 text-xs opacity-60">{sub}</p>}
       </div>
     </div>
@@ -434,7 +431,7 @@ export function PublicPage({ page, blocks, tag, visit, preview, greeting, greeti
   const iconAlign = t.iconAlign ?? (centred ? "centre" : "left");
 
   const renderHeading = (b: BlockRow) => (
-    <h2 key={b.id} className={["col-span-2 mt-3 rounded-lg font-bold leading-tight", HEADING_SIZE[b.data.hsize] ?? "text-lg", b.data.align === "centre" ? "text-center" : "", edit ? "cursor-pointer outline-offset-4 " + (edit.selected === b.id ? "outline outline-[3px] outline-accent" : "hover:outline hover:outline-2 hover:outline-ink/25") : ""].join(" ")}
+    <h2 key={b.id} dir="auto" className={["col-span-2 mt-3 break-words rounded-lg font-bold leading-tight", HEADING_SIZE[b.data.hsize] ?? "text-lg", b.data.align === "centre" ? "text-center" : "", edit ? "cursor-pointer outline-offset-4 " + (edit.selected === b.id ? "outline outline-[3px] outline-accent" : "hover:outline hover:outline-2 hover:outline-ink/25") : ""].join(" ")}
       style={{ letterSpacing: "-0.02em", color: safeColour(b.data.fg), fontFamily: cardFont(b) }} onClick={edit ? () => edit.onSelect(b.id) : undefined}
       {...(edit ? { "data-card": b.id, ...(edit.dragging === b.id ? { "data-dragging": "" } : {}) } : {})}>{b.data.title || b.data.text}</h2>
   );
@@ -485,8 +482,8 @@ export function PublicPage({ page, blocks, tag, visit, preview, greeting, greeti
           ))}
           <div className="min-w-0">
             {/* the name and bio can have their own colours (Figma B · Header colours), e.g. over a photo */}
-            <Heading className={`text-[22px] font-bold leading-tight ${headStyle === "row" ? "truncate" : ""}`} style={{ letterSpacing: "-0.03em", color: safeColour(t.nameColor) }}>{page.display_name || `@${page.username}`}</Heading>
-            {page.bio && <p className={`mt-1 text-[13px] leading-snug ${safeColour(t.bioColor) ? "" : "opacity-70"}`} style={{ color: safeColour(t.bioColor) }}>{page.bio}</p>}
+            <Heading dir="auto" className="break-words text-[22px] font-bold leading-tight" style={{ letterSpacing: "-0.03em", color: safeColour(t.nameColor) }}>{page.display_name || `@${page.username}`}</Heading>
+            {page.bio && <p dir="auto" className={`mt-1 break-words text-[13px] leading-snug ${safeColour(t.bioColor) ? "" : "opacity-70"}`} style={{ color: safeColour(t.bioColor) }}>{page.bio}</p>}
           </div>
         </header>
         {socials.length > 0 && (
