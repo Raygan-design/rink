@@ -9,6 +9,8 @@ export async function purgeAccount(admin: ReturnType<typeof createAdmin>, userId
     for (const f of forms ?? []) await removeFormFiles(admin, f.id as string);
     const mine = await admin.storage.from("avatars").list(userId, { limit: 1000 });
     if (mine.data?.length) await admin.storage.from("avatars").remove(mine.data.map((x) => `${userId}/${x.name}`));
+    const shots = await admin.storage.from("feedback").list(userId, { limit: 1000 });
+    if (shots.data?.length) await admin.storage.from("feedback").remove(shots.data.map((x) => `${userId}/${x.name}`));
   } catch { return false; }
   const { error } = await admin.auth.admin.deleteUser(userId);
   return !error;
