@@ -421,3 +421,11 @@ Ten tester agents ran about 300 scenarios. All findings, what is fixed, and what
 - Env: `NEXT_PUBLIC_POSTHOG_KEY` (public project key, US region, "Default project") and `NEXT_PUBLIC_POSTHOG_HOST`. **Set for Preview · branch staging only. Not yet set for Production**, so live sends nothing until it is added in Vercel.
 - Startup plan: $50,000 credits for 12 months from 2026-12-09. Every product has a **$0 billing limit** in PostHog → Billing, so nothing is charged beyond the free allowance (1M events, 5K recordings, 1M flag requests a month).
 - Privacy page mentions PostHog; the security policy (Report-Only) allows its addresses.
+
+## Safety round (2026-12-09, on `staging`, not yet on `main`)
+- **Sentry** (project `rink` in org team-raygan): server-side error alerts via `src/instrumentation.ts` (no client SDK, no cookies/bodies/IP sent, no tracing). `SENTRY_DSN` is set in Vercel for Preview·staging and Production. The reminder cron also reports caught errors. Set up alert emails in Sentry → Alerts if the default is not enough.
+- **Reminder cap:** at most 25 automatic reminder emails per account per daily run (`OWNER_DAILY_CAP` in the cron route).
+- **PostHog:** events now also sent for `link_added`, `short_link_created`, `form_created`, `invoice_created` (server side, `src/lib/posthog-server.ts`); web-vitals and flag checks switched off.
+- **Backup:** the nightly job now also does a **restore test** (rebuilds the copy into a throwaway Neon database and compares every table's row count) and, once `SUPABASE_URL` + `SUPABASE_SERVICE_KEY` secrets exist (`scripts/set-storage-backup-secrets.sh`, owner runs it), copies the Storage pictures into a 30-day GitHub artifact. Restore test passed on 2026-12-09.
+- **Staging database** now has migrations through 0032.
+- Still open: switch the Report-Only security policy to enforcing after a few weeks without warnings.
