@@ -6,6 +6,7 @@ import { unreadAnswers } from "@/lib/form-data";
 import { viewerTimeZone } from "@/lib/stats-load";
 import { pageUrl } from "@/lib/brand";
 import { getPlan, PLAN_NAME } from "@/lib/plan-limits";
+import { keepAccount } from "@/app/dashboard/settings/actions";
 import { requirePage } from "@/lib/session";
 import { hasSupabase } from "@/lib/supabase/server";
 
@@ -26,5 +27,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
   ]);
   const counts = { "/dashboard/invoices": count ?? 0, "/dashboard/forms": forms };
   const navUser = { name: page.display_name || page.username, avatar: page.avatar_url, accent: page.theme.accent, plan: PLAN_NAME[plan] };
-  return <DashShell pageUrl={url} user={navUser} counts={counts}><TimeZoneCookie used={await viewerTimeZone()} /><PostHogDash userId={user.id} />{children}</DashShell>;
+  return <DashShell pageUrl={url} user={navUser} counts={counts}><TimeZoneCookie used={await viewerTimeZone()} /><PostHogDash userId={user.id} />{page.delete_requested_at && (
+    <form action={keepAccount} className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-[#F3C9C2] bg-[#FEF3F2] p-4 text-sm">
+      <p className="min-w-[220px] flex-1"><b>Your account is set to be deleted on {new Date(new Date(page.delete_requested_at).getTime() + 14 * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.</b> Your page is hidden. Press Keep my account to stop it.</p>
+      <button className="h-10 rounded-[10px] bg-ink px-4 text-[13px] font-semibold text-white">Keep my account</button>
+    </form>
+  )}{children}</DashShell>;
 }

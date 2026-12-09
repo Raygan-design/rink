@@ -71,6 +71,8 @@ export interface PageRow {
   username: string;
   /** when the link was last changed (once every 21 days); missing until migration 0008 */
   username_changed_at?: string | null;
+  /** set when the owner asked to delete the account; removed for good 14 days later (migration 0033) */
+  delete_requested_at?: string | null;
   display_name: string;
   bio: string;
   avatar_url: string | null;

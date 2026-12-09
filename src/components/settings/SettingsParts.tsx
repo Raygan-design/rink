@@ -772,7 +772,7 @@ export function DeleteAccount({ username, hasPassword = true, phone, demo }: { u
     return (
       <div>
         <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="block w-full px-4 py-3.5 text-left text-sm font-semibold text-danger">Delete account</button>
-        {open && <p className="px-4 pb-2 text-xs text-muted">Removes your page, cards, short links and click history, your forms with every answer and uploaded file, your invoices and clients, and your plan. This cannot be undone.</p>}
+        {open && <p className="px-4 pb-2 text-xs text-muted">Removes your page, cards, short links and click history, your forms with every answer and uploaded file, your invoices and clients, and your plan. Your page is hidden straight away; everything is removed for good after 14 days. Log in before then and press Keep my account to change your mind.</p>}
         {form}
       </div>
     );
@@ -780,7 +780,7 @@ export function DeleteAccount({ username, hasPassword = true, phone, demo }: { u
   return (
     <section id="delete" className="flex flex-col items-start gap-2 rounded-[20px] border border-[#F3C9C2] p-5">
       <h2 className="text-[15px] font-semibold text-danger">Delete account</h2>
-      <p className="text-[13px] text-muted">Removes your page, cards, short links and click history, your forms with every answer and uploaded file, your invoices and clients, and your plan. This cannot be undone.</p>
+      <p className="text-[13px] text-muted">Removes your page, cards, short links and click history, your forms with every answer and uploaded file, your invoices and clients, and your plan. Your page is hidden straight away; everything is removed for good after 14 days. Log in before then and press Keep my account to change your mind.</p>
       {!open && <button type="button" onClick={() => setOpen(true)} className={btn}>Delete my account</button>}
       {form}
     </section>

@@ -225,19 +225,11 @@ export async function deleteAccount(_: SettingsState, formData: FormData): Promi
   if (wrong) return { error: wrong };
   if (!hasAdmin()) return { error: "Deleting isn't available right now. Contact support." };
   const admin = createAdmin();
-  // files people attached to the forms, and the account's own pictures, are removed first: the database rows go with the account, files do not
-  try {
-    const { data: forms } = await admin.from("forms").select("id").eq("owner", user.id);
-    for (const f of forms ?? []) await removeFormFiles(admin, f.id as string);
-    const mine = await admin.storage.from("avatars").list(user.id, { limit: 1000 });
-    if (mine.data?.length) await admin.storage.from("avatars").remove(mine.data.map((x) => `${user.id}/${x.name}`));
-  } catch {
-    return { error: "We couldn't delete everything. Nothing was removed. Please try again, or write to support." };
-  }
-  const { error } = await admin.auth.admin.deleteUser(user.id);
+  // not deleted yet: the page is hidden at once and everything is removed for good after 14 days (daily job), unless the owner presses "Keep my account"
+  const { error } = await admin.from("pages").update({ delete_requested_at: new Date().toISOString() }).eq("owner", user.id);
   if (error) return { error: "We couldn't delete your account. Please try again, or write to support." };
-  sendSecurityAlert(user.email, "account_deleted");
-  try { const supabase = await createClient(); await supabase.auth.signOut(); } catch { /* the account is gone either way */ }
+  sendSecurityAlert(user.email, "account_deletion_scheduled");
+  try { const supabase = await createClient(); await supabase.auth.signOut(); } catch { /* signed out or not, the page is hidden */ }
   redirect("/");
 }
 
@@ -365,4 +357,11 @@ export async function verifyPhone(_: SettingsState, formData: FormData): Promise
   sendSecurityAlert(user.email, "phone_added");
   revalidatePath("/dashboard", "layout");
   return { message: "Your number is added.", changed: phone };
+}
+
+/** "Keep my account": cancels a deletion that was asked for (within the 14 days). */
+export async function keepAccount(): Promise<void> {
+  const { user } = await requirePage();
+  if (hasAdmin()) await createAdmin().from("pages").update({ delete_requested_at: null }).eq("owner", user.id);
+  revalidatePath("/dashboard", "layout");
 }

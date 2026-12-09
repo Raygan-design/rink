@@ -8,7 +8,7 @@ import { maskEmail } from "@/lib/mask";
  * a screen down or break it. With no RESEND_API_KEY set (in Vercel) nothing is sent and the
  * screen works exactly the same. The owner adds that key; it is never kept in the code.
  */
-export type AlertKind = "email_changed" | "email_change_started" | "password_changed" | "two_step_on" | "two_step_off" | "account_deleted" | "phone_added" | "backup_code_used" | "backup_codes_made";
+export type AlertKind = "email_changed" | "email_change_started" | "password_changed" | "two_step_on" | "two_step_off" | "account_deleted" | "account_deletion_scheduled" | "phone_added" | "backup_code_used" | "backup_codes_made";
 
 const SUPPORT = process.env.SUPPORT_EMAIL ?? "dev@rinkbio.com";
 const FROM = process.env.ALERT_FROM_EMAIL ?? "Rink <dev@rinkbio.com>";
@@ -22,6 +22,7 @@ const WORDS: Record<AlertKind, { subject: string; line: (d: { newEmail?: string 
   phone_added: { subject: "A phone number was added to your Rink account", line: () => "A phone number was added to your Rink account. It can now be used to get a code if you forget your password." },
   backup_code_used: { subject: "A backup code was used to log in to your Rink account", line: () => "Someone logged in to your Rink account with a two-step backup code instead of your authenticator app. Each backup code works once." },
   backup_codes_made: { subject: "New backup codes were made for your Rink account", line: () => "New two-step backup codes were made for your Rink account. The old ones no longer work." },
+  account_deletion_scheduled: { subject: "Your Rink account will be deleted in 14 days", line: () => "Someone asked to delete your Rink account. Your page is hidden now, and everything will be removed for good in 14 days. To keep your account, log in to Rink and press Keep my account." },
   account_deleted: { subject: "Your Rink account was deleted", line: () => "Your Rink account, with its page, links and history, was deleted." },
 };
 

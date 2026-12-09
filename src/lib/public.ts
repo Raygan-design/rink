@@ -9,7 +9,7 @@ export const loadPublicPage = cache(async (username: string) => {
   const admin = createAdmin();
   const { data: page } = await admin
     .from("pages").select("*").eq("username", username.toLowerCase()).eq("published", true).maybeSingle();
-  if (!page) return null;
+  if (!page || page.delete_requested_at) return null; // an account waiting to be deleted shows nothing
   const { data: blocks } = await admin
     .from("blocks").select("*, link:links(slug,destination,title)")
     .eq("page_id", page.id).eq("visible", true).order("position");
