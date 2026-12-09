@@ -24,7 +24,7 @@ export async function checkUsername(raw: string): Promise<{ ok: boolean; reason?
   if (!hasAdmin()) return { ok: true };
   const { data } = await createAdmin().from("pages").select("id").eq("username", name).maybeSingle();
   if (data) return { ok: false, reason: `${BRAND.host}/${name} is already taken.` };
-  // a name someone gave up is kept (30 days after a change of link, 7 after a deleted account) for them (everyone else is told it is taken)
+  // a name someone gave up is kept (22 days after a change of link, 7 after a deleted account) for them (everyone else is told it is taken)
   const { data: held } = await createAdmin().from("retired_usernames").select("owner").eq("username", name).gt("held_until", new Date().toISOString()).maybeSingle();
   if (held) {
     const { data: auth } = await (await createClient()).auth.getUser();

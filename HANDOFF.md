@@ -457,5 +457,5 @@ Six read-only reviews (short links, editor, Insights, invoices, security, plans/
 - Migrations to run on LIVE before pushing `staging` to `main`: 0034, 0035, 0036, 0037.
 - Old invoice links: migration 0038 turns every guessable slug (`name-0014`) into a random one (links already sent stop working; fine with no active users). Run on staging; also run on LIVE.
 - Google Safe Browsing: `src/lib/safe-browsing.ts`, checked when a destination is saved (`assertDestination`) and on every redirect (10-minute cache, fails open). Needs `SAFE_BROWSING_API_KEY` in Vercel (owner enters it); without it nothing changes.
-- Old link names: migration 0039 keeps a link name for its previous owner after it is changed (30 days, see 0040) (table `retired_usernames` + trigger on pages). Migration 0040 adds `held_until`: 30 days after a change of link, 7 days after an account is deleted for good.
+- Old link names: migration 0039 keeps a link name for its previous owner after it is changed (22 days, see 0040) (table `retired_usernames` + trigger on pages). Migration 0040 adds `held_until`: 22 days after a change of link, 7 days after an account is deleted for good.
 - Migrations to run on LIVE: 0034, 0035, 0036, 0037, 0038, 0039, 0040.

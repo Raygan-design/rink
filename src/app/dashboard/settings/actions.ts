@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { checkUsername } from "@/app/onboarding/actions";
 import { emailChangeStartedHere, endEmailChange, startEmailChange } from "@/lib/email-change-flow";
+import { BRAND } from "@/lib/brand";
 import { dayMonth, LINK_EVERY_DAYS, nextLinkChange } from "@/lib/link-rule";
 import { tooMany } from "@/lib/auth-limit";
 import { removeFormFiles } from "@/lib/form-files";
@@ -223,7 +224,8 @@ export async function changeUsername(_: SettingsState, formData: FormData): Prom
     return { error: "We couldn't change that. Try another name, or try again in a minute." };
   }
   revalidatePath("/dashboard", "layout");
-  return { message: `Saved. Share your new link from now on. You can change it again in ${LINK_EVERY_DAYS} days.` };
+  const back = dayMonth(new Date(Date.now() + LINK_EVERY_DAYS * 86_400_000));
+  return { message: `Saved. Share your new link from now on. Your old link, ${BRAND.host}/${page.username}, no longer opens your page. We keep that name for you: you can change back to it from ${back}, and if you don't it becomes free for anyone a day later.` };
 }
 
 export async function deleteAccount(_: SettingsState, formData: FormData): Promise<SettingsState> {
