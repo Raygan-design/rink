@@ -23,7 +23,14 @@ export async function checkUsername(raw: string): Promise<{ ok: boolean; reason?
   if (RESERVED_USERNAMES.has(name)) return { ok: false, reason: "That name is reserved." };
   if (!hasAdmin()) return { ok: true };
   const { data } = await createAdmin().from("pages").select("id").eq("username", name).maybeSingle();
-  return data ? { ok: false, reason: `${BRAND.host}/${name} is already taken.` } : { ok: true };
+  if (data) return { ok: false, reason: `${BRAND.host}/${name} is already taken.` };
+  // a name someone gave up in the last 90 days is kept for them (everyone else is told it is taken)
+  const { data: held } = await createAdmin().from("retired_usernames").select("owner").eq("username", name).gt("retired_at", new Date(Date.now() - 90 * 86_400_000).toISOString()).maybeSingle();
+  if (held) {
+    const { data: auth } = await (await createClient()).auth.getUser();
+    if (held.owner !== auth.user?.id) return { ok: false, reason: `${BRAND.host}/${name} was used recently and is kept for its owner for a while.` };
+  }
+  return { ok: true };
 }
 
 export interface OnboardingInput {
@@ -75,7 +82,7 @@ export async function completeOnboarding(input: OnboardingInput): Promise<{ erro
     .select()
     .single();
   if (error || !page) {
-    return { error: error?.code === "23505" ? "Someone just took that link name. Try another." : "We couldn't create your page. Please try again." };
+    return { error: error?.code === "23505" || /username_reserved/.test(error?.message ?? "") ? "Someone just took that link name. Try another." : "We couldn't create your page. Please try again." };
   }
 
   let position = 0;

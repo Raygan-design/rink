@@ -217,6 +217,7 @@ export async function changeUsername(_: SettingsState, formData: FormData): Prom
   const { error } = await supabase.from("pages").update({ username }).eq("id", page.id);
   if (error) {
     if (error.code === "23505") return { error: "Someone already has that link." };
+    if (/username_reserved/.test(error.message)) return { error: "That link was used by someone else recently and is kept for them for a while. Try another." };
     if (/username_cooldown/.test(error.message)) return { error: `You can change your link once every ${LINK_EVERY_DAYS} days.` };
     console.error("[settings] username:", error.message);
     return { error: "We couldn't change that. Try another name, or try again in a minute." };
