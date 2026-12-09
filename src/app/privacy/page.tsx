@@ -64,12 +64,13 @@ export default function Privacy() {
           <li>A small cookie in your own browser that remembers your time zone, so your charts start each day at your midnight. It holds nothing else.</li>
           <li>A small cookie that remembers a form has already been answered from that browser, when a creator allows only one answer per person.</li>
           <li>Only if you press &ldquo;Accept all&rdquo; in the cookie notice: a small cookie on a visitor&apos;s browser that remembers they have seen a page, so a creator&apos;s Smart page can welcome them back. It holds no personal details. &ldquo;Essential only&rdquo; leaves it off.</li>
+          <li>Inside your signed-in dashboard only, we use PostHog to count which screens and features are used, so we can improve Rink. It keeps a small identifier in your browser and sees an anonymous account number, not your name, email, phone number or invoice details. It is never used on public pages, short links or forms.</li>
           <li>One cookie that remembers your choice in the notice, for 12 months. <CookieChoicesLink /></li>
         </ul> },
         { title: "Who we share it with", body: <>
           <p>We do not sell personal information. We share it only like this:</p>
           <ul className={ul}>
-            <li><b className={b}>Services that help us run Rink.</b> Supabase stores accounts, pages and answers. Vercel hosts the website. Resend sends our emails. Our payment provider takes payments. They handle data only to do that job for us.</li>
+            <li><b className={b}>Services that help us run Rink.</b> Supabase stores accounts, pages and answers. Vercel hosts the website. Resend sends our emails. PostHog counts feature use inside the dashboard. Our payment provider takes payments. They handle data only to do that job for us.</li>
             <li><b className={b}>Creators.</b> Form answers go to the creator whose form it is. Your public page is visible to everyone.</li>
             <li><b className={b}>The law and safety.</b> If the law or a court says we must, or if we need to protect people from harm or fraud.</li>
             <li><b className={b}>If Rink is sold or joins another business.</b> Your information may move with it, and we will tell you first.</li>

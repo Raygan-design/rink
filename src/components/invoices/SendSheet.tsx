@@ -1,5 +1,6 @@
 "use client";
 
+import { track as posthogTrack } from "@/lib/posthog";
 import { useRef, useState } from "react";
 import { Download, Mail, MessageCircle, X } from "lucide-react";
 import { markSent } from "@/app/dashboard/invoices/actions";
@@ -39,7 +40,7 @@ export function SendSheet({ info, onClose, onSent, demo }: { info: SendInfo; onC
     setDone(true); setSendError("");
     try {
       const r = await markSent(info.id);
-      if (r.ok) onSent?.();
+      if (r.ok) { posthogTrack("invoice_sent"); onSent?.(); }
       else { setDone(false); setSendError("It is shared, but we couldn’t mark it as sent. Tap Mark it as sent again when you are back online."); }
     } catch {
       setDone(false); setSendError("It is shared, but we couldn’t mark it as sent. Check your connection and try again.");

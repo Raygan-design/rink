@@ -1,5 +1,6 @@
 "use client";
 
+import { track as posthogTrack } from "@/lib/posthog";
 import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Loader2, X } from "lucide-react";
@@ -37,6 +38,7 @@ export function MarkPaid({ info, onClose, demo }: { info: MarkPaidInfo; onClose:
     try {
       const r = await recordPayment({ invoice_id: info.id, amount: n, paid_on: date, method: by, note });
       if (!r.ok) { setError(r.error); setBusy(false); return; }
+      posthogTrack("payment_recorded");
       router.refresh();
       onClose();
     } catch {

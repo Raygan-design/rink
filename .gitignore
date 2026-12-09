@@ -13,3 +13,4 @@ next-env.d.ts
 # screen-size tester screenshots
 scripts/screen-test/shots/
 *.screen.json
+.env*
