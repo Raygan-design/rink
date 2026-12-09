@@ -1,3 +1,4 @@
+# (test run)
 # Nightly copy of Rink's live database into Neon (a different company's Postgres), so one provider failing,
 # a bad migration or a deleted account never means losing everything.
 #   - 7 rolling copies: backup_mon ... backup_sun (each night replaces the same weekday of last week)
