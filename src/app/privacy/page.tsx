@@ -53,7 +53,7 @@ export default function Privacy() {
             <li>to make your account, keep you signed in and give you the service;</li>
             <li>to show your page, take people to your short links, and give you stats;</li>
             <li>to take payments for paid plans and keep records;</li>
-            <li>to email you about your account, security and changes, and to send the emails you ask for, such as form answers and invoice reminders;</li>
+            <li>to email you about your account, security and changes, and to send the emails you ask for, such as form answers and invoice reminders. If a creator switches on automatic reminders, we email their client on the creator&apos;s behalf, using the email the creator entered;</li>
             <li>to keep Rink secure, stop spam, scams and abuse, and enforce our <a className="font-semibold text-ink underline" href="/terms">terms</a>;</li>
             <li>to fix problems and improve Rink;</li>
             <li>to follow the law.</li>
@@ -70,7 +70,7 @@ export default function Privacy() {
         { title: "Who we share it with", body: <>
           <p>We do not sell personal information. We share it only like this:</p>
           <ul className={ul}>
-            <li><b className={b}>Services that help us run Rink.</b> Supabase stores accounts, pages and answers. Vercel hosts the website. Resend sends our emails. PostHog counts feature use inside the dashboard. Our payment provider takes payments. They handle data only to do that job for us.</li>
+            <li><b className={b}>Services that help us run Rink.</b> Supabase stores accounts, pages and answers. Vercel hosts the website. Resend sends our emails. PostHog counts feature use inside the dashboard. Sentry tells us when something breaks (error reports with the page address and the technical details of the error, never your password, cookies or what you typed). Neon and GitHub hold our private backup copies (see &ldquo;How long we keep it&rdquo;). Our payment provider takes payments. They handle data only to do that job for us.</li>
             <li><b className={b}>Creators.</b> Form answers go to the creator whose form it is. Your public page is visible to everyone.</li>
             <li><b className={b}>The law and safety.</b> If the law or a court says we must, or if we need to protect people from harm or fraud.</li>
             <li><b className={b}>If Rink is sold or joins another business.</b> Your information may move with it, and we will tell you first.</li>
@@ -78,7 +78,7 @@ export default function Privacy() {
           <p>Links on a page take people to other sites and apps. We do not control them, so please read their own privacy policies.</p>
         </> },
         { title: "Where the data is kept", body: <p>Rink&apos;s service providers keep and process data on servers that may be outside Ghana. When data leaves Ghana, we use providers that protect it under written terms, and we take care that it is still looked after properly.</p> },
-        { title: "How long we keep it", body: <p>We keep your account, your page and the visit and click history for as long as you have your account. When you delete your account, your page is hidden at once and you have 14 days to change your mind by logging in; after that we delete your page, links, forms, answers and that history, apart from short-lived backups (kept up to 7 days) and records we must keep by law, such as payment receipts. Form answers a creator deletes are deleted for good too. Visitor stats older than your plan shows may be removed.</p> },
+        { title: "How long we keep it", body: <p>We keep your account, your page and the visit and click history for as long as you have your account. When you delete your account, your page is hidden at once and you have 14 days to change your mind by logging in; after that we delete your page, links, forms, answers and that history, apart from private backup copies and records we must keep by law, such as payment receipts. Backups: we keep a nightly copy of the database with a separate provider for 7 days, and a copy of uploaded pictures for 30 days, so we can recover from a failure. Deleted data can stay in those copies until they expire, and is not used for anything else. Form answers a creator deletes are deleted for good too. Visitor stats older than your plan shows may be removed.</p> },
         { title: "How we keep it safe", body: <p>We protect data with sign-in checks, optional two-step sign-in, scrambled passwords, encrypted connections and limits that stop people from guessing or flooding. No service is perfectly safe, so please use a strong password that you use nowhere else. If something goes wrong that puts your information at risk, we will tell you and the right authority as the law requires.</p> },
         { title: "Your choices and rights", body: <>
           <p>You can ask us to:</p>

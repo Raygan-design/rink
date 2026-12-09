@@ -5,7 +5,7 @@ import { LinkButton } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
 
 export const SUPPORT_EMAIL = `support@${BRAND.host}`;
-export const LEGAL_UPDATED = "7 December 2026";
+export const LEGAL_UPDATED = "9 December 2026";
 
 export interface LegalSection { title: string; body: ReactNode }
 
