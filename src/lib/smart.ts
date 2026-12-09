@@ -125,6 +125,22 @@ export function applyRules(rules: SmartRule[] | undefined, v: Visitor, blocks: B
 
 const ABBR: Record<string, string> = { ig: "Instagram", tt: "TikTok", yt: "YouTube", tw: "X", x: "X", fb: "Facebook", wa: "WhatsApp", li: "LinkedIn", sc: "Snapchat", tg: "Telegram" };
 
+/** The app a visit came from, read from the in-app browser's name. Many apps (especially on Android) send no referrer but still name themselves here. */
+export function inAppSource(ua: string): string | null {
+  const u = ua.toLowerCase();
+  // In-app browser user-agents. Many apps (especially on Android) put their name here
+  // even when they send no referrer, so this is our most reliable signal for real traffic.
+  if (/tiktok|musical_ly|bytedance|trill/.test(u)) return "TikTok";
+  if (/instagram/.test(u)) return "Instagram";
+  if (/fban|fbav|fb_iab|fbios|\bfb_/.test(u)) return "Facebook";
+  if (/whatsapp/.test(u)) return "WhatsApp";
+  if (/telegram/.test(u)) return "Telegram";
+  if (/snapchat|snap /.test(u)) return "Snapchat";
+  if (/linkedinapp|linkedin/.test(u)) return "LinkedIn";
+  if (/twitter|twitterandroid/.test(u)) return "X";
+  return null;
+}
+
 /** Works out where a visitor came from: ?ref=, a bio link tag, the referrer, or the in-app browser. */
 export function detectSource(opts: { ref?: string | null; tag?: string | null; referrer?: string | null; ua?: string | null }): string | null {
   const norm = (s?: string | null) => {
@@ -132,21 +148,7 @@ export function detectSource(opts: { ref?: string | null; tag?: string | null; r
     const k = s.toLowerCase();
     return SOURCES.find((x) => x.toLowerCase() === k) ?? ABBR[k] ?? null;
   };
-  const fromUA = (ua: string) => {
-    const u = ua.toLowerCase();
-    // In-app browser user-agents. Many apps (especially on Android) put their name here
-    // even when they send no referrer, so this is our most reliable signal for real traffic.
-    if (/tiktok|musical_ly|bytedance|trill/.test(u)) return "TikTok";
-    if (/instagram/.test(u)) return "Instagram";
-    if (/fban|fbav|fb_iab|fbios|\bfb_/.test(u)) return "Facebook";
-    if (/whatsapp/.test(u)) return "WhatsApp";
-    if (/telegram/.test(u)) return "Telegram";
-    if (/snapchat|snap /.test(u)) return "Snapchat";
-    if (/linkedinapp|linkedin/.test(u)) return "LinkedIn";
-    if (/twitter|twitterandroid/.test(u)) return "X";
-    return null;
-  };
-  return norm(opts.ref) ?? norm(opts.tag) ?? norm(opts.referrer) ?? (opts.ua ? fromUA(opts.ua) : null);
+  return norm(opts.ref) ?? norm(opts.tag) ?? norm(opts.referrer) ?? (opts.ua ? inAppSource(opts.ua) : null);
 }
 
 export const newRuleId = () => Math.random().toString(36).slice(2, 10);

@@ -18,7 +18,7 @@ export default function Privacy() {
       sections={[
         { title: "The short version", body: <ul className={ul}>
           <li>We collect only what Rink needs to work.</li>
-          <li>We do not sell your data, we do not run ads, and we do not store anyone&apos;s IP address.</li>
+          <li>We do not sell your data, we do not run ads, and Rink does not store anyone&apos;s IP address with their visits or clicks. Our hosting providers keep their own short-term technical logs, under their own policies.</li>
           <li>Your page is public. Anything you put on it can be seen by anyone who opens it.</li>
           <li>If you collect answers with a form, the answers go to you. You are in charge of them, and we look after them for you.</li>
         </ul> },
@@ -40,7 +40,7 @@ export default function Privacy() {
         { title: "What we collect about visitors", body: <>
           <p>When someone opens a page, taps a card or opens a short link, we record the time, the country and city their network points to, their device, browser and operating system, the site or app they came from, and whether they came from a link or from a scanned QR code.</p>
           <p>Some cards on a page show content from other services, such as YouTube, Spotify, SoundCloud, Apple Music, Vimeo or TikTok. These load only when a visitor taps play, and then that service sees the visitor’s connection (including their IP address) under its own privacy policy. Video cards may also show a small picture that comes from the video service.</p>
-          <p>We do not store the IP address. To count people we turn the IP address and browser details into a one-way code that changes every day, so a person cannot be followed from one day to the next or identified from it.</p>
+          <p>Rink does not store the IP address with a visit or a click. (Our hosting providers keep their own server logs.) To count people we turn the IP address and browser details into a one-way code that changes every day, so a person cannot be followed from one day to the next or identified from it. The free link shortener on the homepage does the same with the address of whoever makes a link, only to apply its daily limit.</p>
           <p>We do not count robots, link previews (like the small picture a chat app makes when a link is pasted) or your own visits while you are signed in. You see all of this as stats for your own page and links, and you can download it as a spreadsheet on plans that include it.</p>
         </> },
         { title: "What we hold for forms and invoices", body: <ul className={ul}>

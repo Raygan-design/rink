@@ -155,6 +155,8 @@ export function PageEditor({
 
   /** Runs a server call and keeps the "Saving… / Saved" indicator honest. */
   const failed = useRef(false);
+  /** page-level saves (name, look, icons, order) that did not reach the server: kept and tried again, so a later success cannot hide them */
+  const lost = useRef(new Map<string, () => Promise<{ ok: boolean; error?: string }>>());
   /** read out by screen readers: what just happened to the cards */
   const [live, setLive] = useState("");
   const track = useCallback<Track>(async (p) => {
@@ -169,9 +171,20 @@ export function PageEditor({
     inflight.current--;
     const r = res as unknown as { ok: boolean; error?: string };
     if (!r.ok) { failed.current = true; setStatus("error"); setError(r.error ?? "Something went wrong."); }
-    else if (inflight.current === 0) { failed.current = false; setStatus("saved"); setError(""); }
+    else if (inflight.current === 0 && lost.current.size === 0) { failed.current = false; setStatus("saved"); setError(""); }
     return res;
   }, []);
+
+  const lostTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const keep = useCallback(async (key: string, fn: () => Promise<{ ok: boolean; error?: string }>) => {
+    lost.current.delete(key);
+    const r = await track(fn());
+    if (!r.ok) {
+      lost.current.set(key, fn);
+      if (!lostTimer.current) lostTimer.current = setTimeout(() => { lostTimer.current = null; const all = [...lost.current]; all.forEach(([k, f]) => { void keep(k, f); }); }, 5000);
+    } else if (lost.current.size === 0 && inflight.current === 0) { failed.current = false; setStatus("saved"); setError(""); }
+    return r;
+  }, [track]);
 
   const saveBlock = useCallback((id: string, p: BlockPatch) => {
     const run = async () => {
@@ -193,10 +206,10 @@ export function PageEditor({
 
   // the connection came back: send what could not be sent
   useEffect(() => {
-    const back = () => { retryQ.current.forEach((q, k) => { retryQ.current.delete(k); saveBlock(k, q); }); };
+    const back = () => { lost.current.forEach((f, k) => { void keep(k, f); }); retryQ.current.forEach((q, k) => { retryQ.current.delete(k); saveBlock(k, q); }); };
     window.addEventListener("online", back);
     return () => window.removeEventListener("online", back);
-  }, [saveBlock]);
+  }, [saveBlock, keep]);
 
   /** Waits a moment before saving, so typing doesn't send a request per letter. */
   const later = useCallback((key: string, fn: () => void, ms = 600) => {
@@ -243,8 +256,8 @@ export function PageEditor({
     const next = { ...pageRef.current, ...patch };
     pageRef.current = next;
     setPage(next);
-    if (kind === "profile") later("profile", () => track(saveProfile({ display_name: pageRef.current.display_name, bio: pageRef.current.bio })), 700);
-    else later("design", () => track(saveDesign({ theme: pageRef.current.theme })), 350);
+    if (kind === "profile") later("profile", () => keep("profile", () => saveProfile({ display_name: pageRef.current.display_name, bio: pageRef.current.bio })), 700);
+    else later("design", () => keep("design", () => saveDesign({ theme: pageRef.current.theme })), 350);
   };
   const setSocials = (socials: Social[]) => {
     const before = pageRef.current.socials;
@@ -252,7 +265,7 @@ export function PageEditor({
     const next = { ...pageRef.current, socials };
     pageRef.current = next;
     setPage(next);
-    track(saveSocials(socials));
+    void keep("socials", () => saveSocials(socials));
   };
   const changeRules = (next: SmartRule[]) => {
     const before = rules;
@@ -387,7 +400,7 @@ export function PageEditor({
     hist.record({ label: "moving a card", undo: () => setOrder(before), redo: () => setOrder(after) });
   };
 
-  const persistOrder = (list: BlockRow[]) => track(reorderBlocks(list.map((b) => b.id)));
+  const persistOrder = (list: BlockRow[]) => keep("order", () => reorderBlocks((blocksRef.current.length ? blocksRef.current : list).map((b) => b.id)));
 
   const move = (id: string, dir: -1 | 1) => {
     const list = blocksRef.current;

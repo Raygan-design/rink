@@ -1,3 +1,4 @@
+import { inAppSource } from "@/lib/smart";
 import { createHmac } from "node:crypto";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 
@@ -178,7 +179,7 @@ export function requestMeta(h: { get(name: string): string | null }, bioTag?: st
     country: h.get("x-vercel-ip-country"),
     city: cityName,
     ...parseUA(ua),
-    referrer: campaignSource(campaign) ?? sourceFromReferrer(h.get("referer")) ?? cleanSource(visitSource),
+    referrer: campaignSource(campaign) ?? sourceFromReferrer(h.get("referer")) ?? cleanSource(visitSource) ?? inAppSource(ua),
     bio_tag: bioTag && /^[a-z0-9_-]{1,20}$/.test(bioTag) ? bioTag : null,
     visitor_hash: visitorId(ip, ua, lang, day),
     via: via === "qr" ? "qr" : "link",
