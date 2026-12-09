@@ -100,6 +100,14 @@ export function SettingsScreen({ d, tab = "account", phoneList, base = "/dashboa
                 <CountryRow country={d.billing.country} demo={demo} />
                 <ChecklistRow />
               </section>
+              <section className="flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-5">
+                <h2 className="text-base font-semibold leading-[19px]">Emails from Rink</h2>
+                <ul className="flex flex-col gap-3 text-sm leading-[19px]">
+                  <li><b>Security and account emails.</b> Codes, password and email changes, two-step login. These are always sent and can’t be turned off, so you hear about anything odd on your account.</li>
+                  <li><b>New form answers.</b> Switch “Email me new answers” on or off for each form, in the form’s Settings.</li>
+                  <li><b>Invoice reminders to your clients.</b> Rink only sends them for an invoice where you switched on the reminder switch. Your client can also stop them from the link in the email.</li>
+                </ul>
+              </section>
               <SearchableRow on={d.searchable !== false} address={link} demo={demo} />
               <DeleteAccount username={d.username} hasPassword={d.hasPassword} demo={demo} />
               {/* phones: Log out lives here, the computer has it in the list on the left */}

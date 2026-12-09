@@ -43,6 +43,7 @@ export function emailFeedback(a: { from: string | null | undefined; username: st
     heading: "We got your message",
     body: para("Thanks for writing. A person on the Rink team will read it. If it needs an answer, we will reply to this email address.") + para("To add something, just reply to this email."),
     note: "The Rink team",
+    why: "You are getting this because you sent a message from Rink.",
   });
   after(async () => {
     await send({ from: FROM, to: [TO], reply_to: a.from ? [a.from] : undefined, subject, html, text, ...(n ? { attachments: a.shots } : {}) }, "support copy");

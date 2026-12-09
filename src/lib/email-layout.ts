@@ -38,7 +38,7 @@ export const LOGO_URL = "https://rinkbio.com/email-logo.png";
  * `note` is the small print under the content (already-safe html).
  * Plain white page, the logo top left, one hairline above a quiet footer: no card, no coloured bar.
  */
-export function emailShell(o: { preheader?: string; heading?: string; body: string; note?: string }): string {
+export function emailShell(o: { preheader?: string; heading?: string; body: string; note?: string; /** why this person got it and how to stop it (already-safe html) */ why?: string }): string {
   const pre = o.preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#FFFFFF">${esc(o.preheader)}</div>` : "";
   const h = o.heading ? `<h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;font-weight:700;letter-spacing:-0.4px;color:${INK}">${esc(o.heading)}</h1>` : "";
   const note = o.note ? `<p style="margin:0 0 4px;font-size:13px;line-height:1.6;color:${FAINT}">${o.note}</p>` : "";
@@ -46,6 +46,6 @@ export function emailShell(o: { preheader?: string; heading?: string; body: stri
     + `<table role="presentation" width="100%" style="max-width:520px;border-collapse:collapse">`
     + `<tr><td style="padding:0 0 32px"><a href="https://rinkbio.com" style="text-decoration:none"><table role="presentation" style="border-collapse:collapse"><tr><td style="padding:0 10px 0 0;vertical-align:middle"><img src="${LOGO_URL}" width="36" height="36" alt="Rink" style="display:block;border:0;border-radius:9px"></td><td style="vertical-align:middle;font-size:22px;font-weight:700;letter-spacing:-0.5px;color:${INK}">Rink</td></tr></table></a></td></tr>`
     + `<tr><td>${h}${o.body}${note}</td></tr>`
-    + `<tr><td style="padding:28px 0 0"><div style="border-top:1px solid ${LINE};padding-top:16px;font-size:12px;line-height:1.6;color:${FAINT}">Rink, link in bio, forms and invoices for creators in Africa.<br><a href="https://rinkbio.com" style="color:${FAINT}">rinkbio.com</a></div></td></tr>`
+    + `<tr><td style="padding:28px 0 0"><div style="border-top:1px solid ${LINE};padding-top:16px;font-size:12px;line-height:1.6;color:${FAINT}">${o.why ? `${o.why}<br><br>` : ""}Rink, link in bio, forms and invoices for creators in Africa.<br><a href="https://rinkbio.com" style="color:${FAINT}">rinkbio.com</a> · <a href="https://rinkbio.com/privacy" style="color:${FAINT}">Privacy</a> · <a href="https://rinkbio.com/terms" style="color:${FAINT}">Terms</a></div></td></tr>`
     + `</table></td></tr></table></div>`;
 }

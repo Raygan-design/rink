@@ -27,7 +27,7 @@ export function newAnswerEmail(a: NewAnswer): { subject: string; html: string; t
     preheader: rows[0] ? `${rows[0].label}: ${rows[0].value}` : count,
     heading: subject,
     body: facts(rows) + para(count, { small: true }) + button("See the answer", link),
-    note: "To stop these emails, turn off \u201cEmail me new answers\u201d in the form\u2019s Settings.",
+    why: `You are getting this because \u201cEmail me new answers\u201d is on for this form. <a href="${BRAND.siteUrl}/dashboard/forms/${a.formId}?tab=share" style="color:#717680">Turn it off in the form\u2019s Settings</a>.`,
   });
   return { subject, html, text };
 }

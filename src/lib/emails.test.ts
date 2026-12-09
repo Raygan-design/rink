@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { stopLink, stopTokenOk } from "@/lib/stop-token";
 import { newAnswerEmail } from "@/lib/form-alert";
 import { reminderEmail } from "@/lib/reminder-email";
 import { securityAlertEmail, type AlertKind } from "@/lib/security-alert";
@@ -28,6 +29,23 @@ describe("emails", () => {
       expect(e.html, e.name).not.toMatch(/undefined|\[object|\$\{/);
     }
   });
+  it("every email says why it was sent and links to Privacy and Terms", () => {
+    for (const e of samples()) {
+      expect(e.html, e.name).toContain("rinkbio.com/privacy");
+      expect(e.html, e.name).toContain("rinkbio.com/terms");
+      expect(e.html, e.name).toMatch(/You are getting this because|asked Rink to send you this reminder/);
+    }
+  });
+  it("the stop-reminders link only works for its own invoice", () => {
+    process.env.CRON_SECRET = "test-secret";
+    const url = stopLink("https://rinkbio.com", "inv-abc")!;
+    const t = new URL(url).searchParams.get("t")!;
+    expect(stopTokenOk("inv-abc", t)).toBe(true);
+    expect(stopTokenOk("inv-other", t)).toBe(false);
+    expect(stopTokenOk("inv-abc", "x".repeat(32))).toBe(false);
+    delete process.env.CRON_SECRET;
+    expect(stopLink("https://rinkbio.com", "inv-abc")).toBeNull();
+  });
   it("visitor text in a new-answer email is escaped", () => {
     const a = newAnswerEmail({ to: "x", formId: "abc", title: "T", total: 1, questions: [q("a", "short", "Name")], answers: { a: "<script>alert(1)</script>" } });
     expect(a.html).not.toContain("<script>");
@@ -35,6 +53,7 @@ describe("emails", () => {
   it("writes a preview page when asked (EMAIL_PREVIEW_OUT)", () => {
     const out = process.env.EMAIL_PREVIEW_OUT;
     if (!out) return;
+    process.env.CRON_SECRET = "preview";
     const sup = ["confirm-signup", "change-email", "reset-password"].map((f) => ({
       name: `Account (sent by Supabase): ${f}`, subject: f,
       html: readFileSync(`supabase/email-templates/${f}.html`, "utf8").replace(/\{\{ \.Email \}\}/g, "ama@example.com").replace(/\{\{ \.NewEmail \}\}/g, "ama.new@example.com").replace(/\{\{ \.Token \}\}/g, "482 917").replace(/\{\{ \.SiteURL \}\}/g, "https://rinkbio.com").replace(/\{\{ \.TokenHash \}\}/g, "x"),

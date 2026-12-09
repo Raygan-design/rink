@@ -36,6 +36,7 @@ export function securityAlertEmail(kind: AlertKind, detail: { newEmail?: string 
     ? `If you didn't ask for this, write to us at ${SUPPORT}.`
     : `If this was you, you don't need to do anything. If it wasn't, change your password now (log in, then press Forgot password) and write to us at ${SUPPORT}.`;
   const html = emailShell({
+    why: "You are getting this because it is about your Rink account. Security emails are always sent, so they can't be turned off.",
     preheader: line,
     heading: w.subject,
     body: para(esc(line), { muted: false }) + callout(gone

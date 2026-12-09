@@ -1,5 +1,6 @@
 import { BRAND } from "@/lib/brand";
 import { button, emailShell, esc, para } from "@/lib/email-layout";
+import { stopLink } from "@/lib/stop-token";
 import { reminderWords, type ReminderKey } from "@/lib/reminders";
 
 const FROM_ADDRESS = (process.env.ALERT_FROM_EMAIL ?? "Rink <dev@rinkbio.com>").match(/<([^>]+)>/)?.[1] ?? "dev@rinkbio.com";
@@ -15,13 +16,15 @@ type Reminder = { to: string; key: ReminderKey; owner: string; clientName: strin
 export function reminderEmail(a: Reminder): { subject: string; html: string; text: string } {
   const words = reminderWords(a.key, { who: a.owner, number: a.number, amount: a.amount, due: a.due, days: a.days });
   const link = `${BRAND.siteUrl}/i/${a.slug}`;
+  const stop = stopLink(BRAND.siteUrl, a.slug);
   const hi = a.clientName ? `Hi ${a.clientName},` : "Hi,";
   const tail = `This reminder was sent for ${a.owner} through Rink. If you've already paid, thank you, and you can ignore it.`;
-  const text = `${hi}\n\n${words.lead}\n\nSee the invoice and how to pay: ${link}\n\n${tail}`;
+  const text = `${hi}\n\n${words.lead}\n\nSee the invoice and how to pay: ${link}\n\n${tail}${stop ? `\nStop reminders for this invoice: ${stop}` : ""}`;
   const html = emailShell({
     preheader: words.lead,
     body: para(esc(hi), { muted: false }) + para(esc(words.lead)) + button("See the invoice and pay", link),
     note: esc(tail),
+    why: `${esc(a.owner)} asked Rink to send you this reminder about invoice ${esc(a.number)}.${stop ? ` <a href="${stop}" style="color:#717680">Stop reminders for this invoice</a>.` : ""}`,
   });
   return { subject: words.subject, html, text };
 }
