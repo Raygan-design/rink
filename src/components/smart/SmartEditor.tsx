@@ -1,9 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
 import {
-  applyRules, blockLabel, COUNTRIES, countryLabel, newRuleId, SOURCES,
+  applyRules, blockLabel, COUNTRIES, countryLabel, fmtWhen, MAX_ACTIONS, MAX_CONDS, MAX_RULES, neverMatchReason, newRuleId, PAID_PLANS_OPEN, ruleNotes, SOURCES,
   type Action, type Cond, type MsgStyle, type SmartRule,
 } from "@/lib/smart";
 import { SmartMessage } from "@/components/public/SmartMessage";
@@ -11,8 +11,6 @@ import { FONTS } from "@/lib/font-stacks";
 import type { BlockRow, PageRow } from "@/lib/types";
 import { cx } from "@/lib/utils";
 import { useModal } from "@/components/useModal";
-
-const fmtWhen = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 export function condText(c: Cond) {
   switch (c.t) {
@@ -58,29 +56,68 @@ export function PreviewAs({ v, onChange, matched }: { v: Visitor; onChange: (v: 
 
 /** The Smart tab of the editor: rules written as sentences. */
 export function SmartPanel({
-  rules, onRules, blocks, suggestion, cap, theme,
+  rules, onRules, blocks, suggestion, cap, theme, onSaveRule, matchedIds, message, onDismissMessage,
 }: {
   rules: SmartRule[]; onRules: (r: SmartRule[]) => void; blocks: BlockRow[]; suggestion: { source: string; pct: number } | null; cap: number | null;
+  /** saves right now and says what went wrong (null when it saved); the rule window stays open on a problem */
+  onSaveRule?: (next: SmartRule[]) => Promise<string | null>;
+  /** the rules that apply to the visitor being previewed */
+  matchedIds?: string[];
+  /** something to tell the owner about the last save (a problem, or a rule that was tidied) */
+  message?: { kind: "error" | "info"; text: string } | null; onDismissMessage?: () => void;
   /** the page's theme, so a message's preview looks the way it will on the page */
   theme?: PageRow["theme"];
 }) {
   const [editing, setEditing] = useState<SmartRule | null>(null);
   const label = (id: string) => { const b = blocks.find((x) => x.id === id); return b ? blockLabel(b) : "a card that was deleted"; };
-  const full = cap !== null && rules.length >= cap;
-  const save = (r: SmartRule) => {
-    onRules(rules.some((x) => x.id === r.id) ? rules.map((x) => (x.id === r.id ? r : x)) : [...rules, r]);
+  const limit = Math.min(cap ?? MAX_RULES, MAX_RULES);
+  const full = rules.length >= limit;
+  const over = cap !== null && rules.length > cap;
+  const notes = ruleNotes(rules);
+  const save = async (r: SmartRule): Promise<string | null> => {
+    const next = rules.some((x) => x.id === r.id) ? rules.map((x) => (x.id === r.id ? r : x)) : [...rules, r];
+    if (onSaveRule) {
+      const err = await onSaveRule(next);
+      if (err) return err;
+    } else onRules(next);
     setEditing(null);
+    return null;
   };
+  const move = (n: number, d: -1 | 1) => {
+    const next = [...rules];
+    [next[n], next[n + d]] = [next[n + d], next[n]];
+    onRules(next);
+  };
+  const hit = matchedIds ? rules.filter((x) => matchedIds.includes(x.id)) : [];
 
   return (
     <div className="space-y-4">
-      <p className="text-[13px] leading-relaxed text-muted">Show different things to different visitors. Rules only change what they see, never your page itself.</p>
+      <p className="text-[13px] leading-relaxed text-muted">Show different things to different visitors. Rules only change what they see, never your page itself. If two rules disagree, the one higher up is used first.</p>
+
+      {message && (
+        <div role={message.kind === "error" ? "alert" : "status"} className={cx("flex items-start gap-2 rounded-xl p-3 text-xs font-medium", message.kind === "error" ? "bg-danger/10 text-danger" : "bg-app text-ink")}>
+          <span className="min-w-0 flex-1">{message.text}</span>
+          {onDismissMessage && <button type="button" aria-label="Dismiss" onClick={onDismissMessage} className="shrink-0"><X size={14} /></button>}
+        </div>
+      )}
+
+      {hit.length > 0 && (
+        <div className="rounded-2xl border border-accent bg-accent-soft p-3.5">
+          <p className="text-[12px] font-semibold">This visitor gets</p>
+          <ul className="mt-1 space-y-0.5 text-xs leading-relaxed">
+            {hit.map((x) => <li key={x.id}><b>Rule {rules.indexOf(x) + 1}:</b> {x.then.map((a) => a.t === "greeting" ? "says a greeting" : a.t === "pin" ? `pins ${label(a.v)}` : `hides ${label(a.v)}`).join(", ")}</li>)}
+          </ul>
+        </div>
+      )}
 
       {rules.map((r, n) => (
-        <article key={r.id} className={cx("rounded-2xl border border-line bg-surface p-4", !r.enabled && "opacity-60")}>
+        <article key={r.id} className={cx("rounded-2xl border bg-surface p-4", matchedIds?.includes(r.id) ? "border-accent ring-1 ring-accent" : "border-line", !r.enabled && "opacity-60")}>
           <div className="mb-2 flex items-center gap-2">
             <span className="text-xs font-semibold text-muted">Rule {n + 1}</span>
+            {matchedIds?.includes(r.id) && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-white">Matches this visitor</span>}
             <span className="flex-1" />
+            <button type="button" aria-label={`Move rule ${n + 1} up`} disabled={n === 0} onClick={() => move(n, -1)} className="rounded-lg p-1.5 text-muted hover:bg-app hover:text-ink disabled:opacity-30"><ArrowUp size={15} /></button>
+            <button type="button" aria-label={`Move rule ${n + 1} down`} disabled={n === rules.length - 1} onClick={() => move(n, 1)} className="rounded-lg p-1.5 text-muted hover:bg-app hover:text-ink disabled:opacity-30"><ArrowDown size={15} /></button>
             <Switch on={r.enabled} onChange={(v) => onRules(rules.map((x) => (x.id === r.id ? { ...x, enabled: v } : x)))} label={r.enabled ? "Turn off" : "Turn on"} />
             <button type="button" aria-label="Delete rule" onClick={() => onRules(rules.filter((x) => x.id !== r.id))} className="rounded-lg p-1.5 text-muted hover:bg-app hover:text-danger"><Trash2 size={15} /></button>
           </div>
@@ -97,6 +134,8 @@ export function SmartPanel({
             ))}
             <span className="block pt-1 text-xs font-semibold text-accent">Edit rule</span>
           </button>
+          {neverMatchReason(r.when) && <p className="mt-2 text-xs font-medium text-danger">{neverMatchReason(r.when)}</p>}
+          {(notes[r.id] ?? []).map((t) => <p key={t} className="mt-2 text-xs font-medium text-muted">{t}</p>)}
         </article>
       ))}
 
@@ -110,8 +149,14 @@ export function SmartPanel({
 
       {full ? (
         <div className="rounded-2xl bg-app p-4">
-          <p className="text-sm font-semibold">You’re using all {cap} {cap === 1 ? "rule" : "rules"} on your plan</p>
-          <p className="mt-0.5 text-xs text-muted">Starter gives you 3 and Pro has no limit. Paid plans are coming soon.</p>
+          {over ? (
+            <p className="text-sm font-semibold">You have {rules.length} rules but your plan includes {cap}. Extra rules still work. Remove some to add new ones.</p>
+          ) : cap === null || cap >= MAX_RULES ? (
+            <p className="text-sm font-semibold">You’re using the most rules we allow ({MAX_RULES}).</p>
+          ) : (
+            <p className="text-sm font-semibold">You’re using all {cap} {cap === 1 ? "rule" : "rules"} on your plan</p>
+          )}
+          {cap !== null && cap < MAX_RULES && <p className="mt-0.5 text-xs text-muted">{cap < 3 ? `Starter includes 3 rules and Pro up to ${MAX_RULES}.` : `Pro includes up to ${MAX_RULES}.`} {PAID_PLANS_OPEN ? "You can change your plan in Settings." : "Paid plans are coming soon."}</p>}
         </div>
       ) : (
         <button onClick={() => setEditing({ id: newRuleId(), enabled: true, when: [], then: [] })}
@@ -162,16 +207,19 @@ const ACTION_KINDS: { key: Action["t"]; label: string }[] = [
   { key: "greeting", label: "Show a greeting" }, { key: "pin", label: "Put a card at the top" }, { key: "hide", label: "Hide a card" },
 ];
 
+/** Dates are picked and shown in West Africa time (Lagos, UTC+1 all year), whatever the browser's own time zone. */
 const toLocal = (iso: string) => {
   const d = new Date(iso); if (Number.isNaN(d.getTime())) return "";
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  return new Date(d.getTime() + 3_600_000).toISOString().slice(0, 16);
 };
+const fromLocal = (v: string) => new Date(`${v}:00+01:00`);
 
-function RuleModal({ rule, blocks, theme, onClose, onSave }: { rule: SmartRule; blocks: BlockRow[]; theme?: PageRow["theme"]; onClose: () => void; onSave: (r: SmartRule) => void }) {
+function RuleModal({ rule, blocks, theme, onClose, onSave }: { rule: SmartRule; blocks: BlockRow[]; theme?: PageRow["theme"]; onClose: () => void; onSave: (r: SmartRule) => Promise<string | null> }) {
   const [when, setWhen] = useState<Cond[]>(rule.when);
   const [then, setThen] = useState<Action[]>(rule.then.length ? rule.then : [{ t: "greeting", v: "" }]);
   const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const never = neverMatchReason(when);
   const first = blocks[0]?.id ?? "";
   const box = useRef<HTMLDivElement>(null);
   useModal(true, box, onClose);
@@ -179,14 +227,22 @@ function RuleModal({ rule, blocks, theme, onClose, onSave }: { rule: SmartRule; 
   const addCond = (t: Cond["t"]) => {
     const soon = new Date(Date.now() + 7 * 86_400_000).toISOString();
     const c: Cond = t === "source" ? { t, v: SOURCES[0] } : t === "country" ? { t, v: "NG" } : t === "returning" ? { t, v: "yes" } : t === "device" ? { t, v: "phone" } : { t, v: soon };
+    if (when.length >= MAX_CONDS) return setErr(`A rule can have up to ${MAX_CONDS} conditions. Make a second rule for the rest.`);
+    setErr("");
     setWhen([...when, c]);
   };
-  const addAction = (t: Action["t"]) => setThen([...then, t === "greeting" ? { t, v: "" } : { t, v: first }]);
+  const addAction = (t: Action["t"]) => then.length >= MAX_ACTIONS ? setErr(`A rule can do up to ${MAX_ACTIONS} things. Make a second rule for the rest.`) : setThen([...then, t === "greeting" ? { t, v: "" } : { t, v: first }]);
 
-  const submit = () => {
+  const submit = async () => {
+    if (busy) return;
     if (!then.length) return setErr("Add at least one thing to show.");
     if (then.some((a) => a.t === "greeting" && !a.v.trim())) return setErr("Write the greeting, or remove it.");
-    onSave({ ...rule, when, then });
+    setErr("");
+    setBusy(true);
+    let msg: string | null;
+    try { msg = await onSave({ ...rule, when, then }); } catch { msg = "Check your internet, then try again."; }
+    setBusy(false);
+    if (msg) setErr(msg);
   };
 
   return (
@@ -207,12 +263,16 @@ function RuleModal({ rule, blocks, theme, onClose, onSave }: { rule: SmartRule; 
                   {c.t === "country" && <select className={input} value={c.v} onChange={(e) => setWhen(when.map((x, j) => (j === i ? { t: "country", v: e.target.value } : x)))}>{COUNTRIES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>}
                   {c.t === "returning" && <select className={input} value={c.v} onChange={(e) => setWhen(when.map((x, j) => (j === i ? { t: "returning", v: e.target.value as "yes" | "no" } : x)))}><option value="yes">Has visited before</option><option value="no">Is here for the first time</option></select>}
                   {c.t === "device" && <select className={input} value={c.v} onChange={(e) => setWhen(when.map((x, j) => (j === i ? { t: "device", v: e.target.value as "phone" | "computer" } : x)))}><option value="phone">Is on a phone</option><option value="computer">Is on a computer</option></select>}
-                  {(c.t === "before" || c.t === "after") && <input type="datetime-local" className={input} value={toLocal(c.v)} onChange={(e) => { const d = new Date(e.target.value); if (!Number.isNaN(d.getTime())) setWhen(when.map((x, j) => (j === i ? { t: c.t, v: d.toISOString() } as Cond : x))); }} />}
+                  {(c.t === "before" || c.t === "after") && <input type="datetime-local" className={input} value={toLocal(c.v)} onChange={(e) => { const d = fromLocal(e.target.value); if (!Number.isNaN(d.getTime())) setWhen(when.map((x, j) => (j === i ? { t: c.t, v: d.toISOString() } as Cond : x))); }} />}
                 </div>
                 <button type="button" aria-label="Remove condition" onClick={() => setWhen(when.filter((_, j) => j !== i))} className="rounded-lg p-1.5 text-muted hover:text-ink"><X size={16} /></button>
               </div>
             ))}
           </div>
+          {never && <p role="alert" className="mt-3 text-xs font-medium text-danger">{never}</p>}
+          {when.some((c) => c.t === "returning") && <p className="mt-3 text-xs leading-relaxed text-muted">Only visitors who accepted cookies are counted as returning. Everyone else counts as new.</p>}
+          {when.some((c) => c.t === "country") && <p className="mt-3 text-xs leading-relaxed text-muted">Based on the visitor’s network, so it can be wrong for people using a VPN.</p>}
+          {when.some((c) => c.t === "before" || c.t === "after") && <p className="mt-3 text-xs leading-relaxed text-muted">Times are West Africa time (Lagos).</p>}
           <Adder label="Add condition" options={COND_KINDS} onPick={(k) => addCond(k as Cond["t"])} />
         </section>
 
@@ -243,7 +303,7 @@ function RuleModal({ rule, blocks, theme, onClose, onSave }: { rule: SmartRule; 
         {err && <p role="alert" className="mt-3 text-xs font-medium text-danger">{err}</p>}
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" onClick={onClose} className="rounded-xl px-5 py-3 text-sm font-semibold hover:bg-app">Cancel</button>
-          <button type="button" onClick={submit} className="inline-flex items-center gap-2 rounded-xl bg-ink px-6 py-3 text-sm font-semibold text-white"><Loader2 className="hidden" size={14} />Save rule</button>
+          <button type="button" onClick={submit} disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-ink px-6 py-3 text-sm font-semibold text-white disabled:opacity-70">{busy && <Loader2 className="animate-spin" size={14} />}{busy ? "Saving…" : "Save rule"}</button>
         </div>
       </div>
     </div>

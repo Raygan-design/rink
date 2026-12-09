@@ -138,6 +138,8 @@ export function PageEditor({
   const [sharing, setSharing] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const [rules, setRules] = useState<SmartRule[]>(initialRules);
+  /** what to tell the owner about the last Smart save: a problem, or a rule that was tidied up */
+  const [ruleMsg, setRuleMsg] = useState<{ kind: "error" | "info"; text: string } | null>(null);
   const [visitor, setVisitor] = useState<Visitor>({ source: "", country: "", returning: false });
 
   const pageRef = useRef(page);
@@ -256,10 +258,23 @@ export function PageEditor({
     const before = rules;
     hist.record({ label: "Smart rules", key: "rules", undo: () => changeRules(before), redo: () => changeRules(next) });
     setRules(next);
+    setRuleMsg(null);
     later("rules", async () => {
       const res = await track(saveRules(next));
-      if (!res.ok) setRules(before);
+      if (!res.ok) { setRules(before); setRuleMsg({ kind: "error", text: `${res.error} Your last change was not saved.` }); }
+      else if (res.notice) { setRules(res.rules); setRuleMsg({ kind: "info", text: res.notice }); }
     }, 300);
+  };
+  /** Saves the rules right now (from the rule window), and says what went wrong so the window can stay open. */
+  const saveRulesNow = async (next: SmartRule[]): Promise<string | null> => {
+    const before = rules;
+    cancel("rules");
+    const res = await track(saveRules(next));
+    if (!res.ok) return res.error;
+    hist.record({ label: "Smart rules", key: "rules", undo: () => changeRules(before), redo: () => changeRules(res.rules) });
+    setRules(res.rules);
+    setRuleMsg(res.notice ? { kind: "info", text: res.notice } : null);
+    return null;
   };
   const patchTheme = (patch: Partial<Theme>) => {
     const next = { ...pageRef.current.theme, ...patch };
@@ -747,8 +762,8 @@ export function PageEditor({
     />
   );
 
-  const smartPanel = <SmartPanel rules={rules} onRules={changeRules} blocks={blocks} suggestion={suggestion} cap={ruleCap} theme={page.theme} />;
   const smartView = mode === "smart" ? previewFor(rules, visitor, blocks) : null;
+  const smartPanel = <SmartPanel rules={rules} onRules={changeRules} onSaveRule={saveRulesNow} matchedIds={smartView?.matchedIds} message={ruleMsg} onDismissMessage={() => setRuleMsg(null)} blocks={blocks} suggestion={suggestion} cap={ruleCap} theme={page.theme} />;
   // Form cards show the form they open (it can change in the card's settings, so it is looked up here each time)
   const attach = (list: BlockRow[]) => list.map((b) => (b.kind === "form" ? { ...b, form: forms.find((f) => f.id === b.data.form_id) ?? null } : b));
 
