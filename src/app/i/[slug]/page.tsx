@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { maskEmail, maskPhone } from "@/lib/mask";
+import { guessingBlocked, noteMiss } from "@/lib/miss-limit";
 import { BRAND } from "@/lib/brand";
 import { shareText } from "@/lib/invoice-share";
 import { PublicInvoice } from "@/components/invoices/PublicInvoice";
@@ -14,9 +15,10 @@ export const dynamic = "force-dynamic";
 
 async function load(slug: string) {
   if (!hasAdmin() || !/^[a-z0-9-]{3,60}$/.test(slug)) return null;
+  if (await guessingBlocked()) return null; // an address that keeps asking for links that do not exist gets "not found" for a while
   const admin = createAdmin();
   const { data } = await admin.from("invoices").select(INVOICE_SELECT).eq("slug", slug).maybeSingle();
-  if (!data) return null;
+  if (!data) { await noteMiss(); return null; }
   const inv = shapeInvoice(data as Record<string, unknown>);
   const { data: page } = await admin.from("pages").select("username,display_name,avatar_url,billing,delete_requested_at").eq("owner", inv.owner).maybeSingle();
   if (!page || page.delete_requested_at) return null; // an account waiting to be deleted shows nothing
