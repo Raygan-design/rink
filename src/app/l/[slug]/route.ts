@@ -26,7 +26,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   };
   if (!hasAdmin()) return await go("not-found");
 
-  const { data } = await createAdmin().from("links").select("*").eq("slug", slug.toLowerCase()).maybeSingle();
+  const { data, error: readError } = await createAdmin().from("links").select("*").eq("slug", slug.toLowerCase()).maybeSingle();
+  // the database could not answer: say so (503, try again) instead of telling people a good link does not exist
+  if (readError) {
+    console.error("[l] link lookup failed:", readError.message);
+    return new NextResponse("This link can't open right now. Please try again in a minute.", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "retry-after": "30", "cache-control": "no-store" } });
+  }
   const link = data as LinkRow | null;
   if (!link) return await go("not-found");
   if (link.locked) return await go(link.disabled_reason === "reported" ? "reported" : "paused");

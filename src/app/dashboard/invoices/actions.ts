@@ -188,6 +188,14 @@ export async function saveInvoice(id: string, patch: InvoicePatch): Promise<Resu
   if (patch.pay_ids !== undefined) update.pay_ids = patch.pay_ids.map(String).slice(0, INVOICE_LIMITS.payMethods);
   if (patch.look !== undefined) update.look = cleanLook(patch.look);
   if (!Object.keys(update).length) return { ok: true };
+  // once money has been recorded, what the invoice adds up to must not change: that would quietly rewrite what was paid
+  if ("items" in update || "currency" in update || "discount" in update || "discount_percent" in update || "tax_percent" in update || "deposit_percent" in update) {
+    const { data: cur } = await supabase.from("invoices").select("status, payments:invoice_payments(id)").eq("id", id).maybeSingle();
+    const hasPayments = Array.isArray((cur as { payments?: unknown[] } | null)?.payments) && ((cur as { payments: unknown[] }).payments.length > 0);
+    if (cur && (cur.status === "paid" || cur.status === "cancelled" || hasPayments)) {
+      return fail(cur.status === "cancelled" ? "This invoice is cancelled, so its amounts can’t change." : "Money has already been recorded on this invoice, so its amounts can’t change. Cancel it and make a new one, or remove the payment first.");
+    }
+  }
   let { error } = await supabase.from("invoices").update(update).eq("id", id);
   // the database may not have the discount_percent column yet (migration 0023): a plain 0 can be left out, a real percentage cannot
   if (error && /discount_percent/.test(error.message) && !update.discount_percent) {

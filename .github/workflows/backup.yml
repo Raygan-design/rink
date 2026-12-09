@@ -1,0 +1,56 @@
+# Nightly copy of Rink's live database into Neon (a different company's Postgres), so one provider failing,
+# a bad migration or a deleted account never means losing everything.
+#   - 7 rolling copies: backup_mon ... backup_sun (each night replaces the same weekday of last week)
+#   - needs two repository secrets, set by the owner: SUPABASE_DB_URL and NEON_DB_URL (see HANDOFF.md → Backups)
+#   - run it by hand any time: GitHub → Actions → backup → Run workflow
+name: backup
+on:
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      NEON_DB_URL: ${{ secrets.NEON_DB_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the two secrets exist
+        run: |
+          [ -n "$SUPABASE_DB_URL" ] || { echo "::error::SUPABASE_DB_URL is not set (repo → Settings → Secrets → Actions)"; exit 1; }
+          [ -n "$NEON_DB_URL" ] || { echo "::error::NEON_DB_URL is not set (repo → Settings → Secrets → Actions)"; exit 1; }
+      - name: Install Postgres 17 tools
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $VERSION_CODENAME-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+      - name: Copy live → Neon
+        run: |
+          set -euo pipefail
+          DAY="backup_$(date -u +%a | tr A-Z a-z)"
+          # same server and login as NEON_DB_URL, different database name (the part after the last "/" and before "?")
+          TARGET="$(echo "$NEON_DB_URL" | sed -E "s#/[^/?]+(\?|\$)#/${DAY}\1#")"
+          # make today's database if it is not there yet
+          psql "$NEON_DB_URL" -v ON_ERROR_STOP=1 -tAc "select 1 from pg_database where datname='${DAY}'" | grep -q 1 \
+            || psql "$NEON_DB_URL" -v ON_ERROR_STOP=1 -c "create database ${DAY}"
+          psql "$TARGET" -v ON_ERROR_STOP=1 -q -f supabase/backup/neon-prepare.sql
+          # the people (ids and emails only: passwords never leave Supabase), then every table in the public schema
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "\copy (select id, email, created_at from auth.users) to 'users.copy'"
+          pg_dump "$SUPABASE_DB_URL" --schema=public --no-owner --no-privileges --clean --if-exists -f public.sql
+          # all or nothing: if anything fails, the previous copy of this weekday is left as it was
+          psql "$TARGET" -v ON_ERROR_STOP=1 -q --single-transaction \
+            -c "truncate auth.users" \
+            -c "\copy auth.users (id, email, created_at) from 'users.copy'" \
+            -f public.sql
+          echo "Copied into ${DAY}"
+          for t in pages links invoices invoice_clients forms form_responses; do
+            a=$(psql "$SUPABASE_DB_URL" -tAc "select count(*) from public.$t")
+            b=$(psql "$TARGET" -tAc "select count(*) from public.$t")
+            echo "$t: live=$a backup=$b"
+            if [ "$a" != "0" ] && [ "$b" = "0" ]; then echo "::error::$t copied empty"; exit 1; fi
+          done

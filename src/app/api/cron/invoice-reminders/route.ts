@@ -6,6 +6,8 @@ import { planReminder } from "@/lib/reminders";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+const MAX_PER_RUN = 150; // what is left is picked up tomorrow
 
 /**
  * The daily run for automatic invoice reminders (see vercel.json). Vercel calls it with
@@ -33,20 +35,38 @@ export async function GET(request: NextRequest) {
   const { data: pages } = owners.length ? await admin.from("pages").select("owner,display_name,username").in("owner", owners) : { data: [] };
   const nameOf = new Map((pages ?? []).map((p) => [String(p.owner), String(p.display_name || p.username)]));
 
-  let sent = 0, skipped = 0, failed = 0;
+  let sent = 0, skipped = 0, failed = 0, tried = 0;
   for (const inv of rows) {
-    const plan = planReminder(inv, today);
-    if (!plan || !inv.due_date || !inv.client?.email) continue;
-    const left = Math.max(0, round2(totals(inv).total - paidSoFar(inv)));
-    const ok = await sendReminderEmail({
-      to: inv.client.email, key: plan.send, owner: nameOf.get(inv.owner) ?? "Your supplier", clientName: inv.client.name,
-      number: inv.number, amount: money(inv.currency, left), due: niceDate(inv.due_date), days: Math.abs(daysBetween(inv.due_date, today)), slug: inv.slug,
-    });
-    if (!ok) { failed++; continue; } // tried again tomorrow
-    const now = new Date().toISOString();
-    const log: ReminderLogEntry[] = [...(inv.reminder_log ?? []), ...plan.skip.map((k) => ({ k, at: now, skipped: true })), { k: plan.send, at: now }];
-    await admin.from("invoices").update({ reminder_log: log }).eq("id", inv.id);
-    sent++; skipped += plan.skip.length;
+    try {
+      const plan = planReminder(inv, today);
+      if (!plan || !inv.due_date || !inv.client?.email) continue;
+      if (tried >= MAX_PER_RUN) break;
+      tried++;
+      const left = Math.max(0, round2(totals(inv).total - paidSoFar(inv)));
+      // 1. claim it first: the log is written BEFORE the email, and only if this reminder is not in it yet,
+      //    so a retried or overlapping run can never send the same reminder twice
+      const now = new Date().toISOString();
+      const before = inv.reminder_log ?? [];
+      const log: ReminderLogEntry[] = [...before, ...plan.skip.map((k) => ({ k, at: now, skipped: true })), { k: plan.send, at: now }];
+      const { data: claimed, error: claimError } = await admin.from("invoices").update({ reminder_log: log }).eq("id", inv.id)
+        .not("reminder_log", "cs", JSON.stringify([{ k: plan.send }])).select("id");
+      if (claimError || !claimed?.length) { if (claimError) console.error("[cron] claim failed:", claimError.message); continue; }
+      // 2. send; if it fails, give the claim back so tomorrow tries again
+      const ok = await sendReminderEmail({
+        to: inv.client.email, key: plan.send, owner: nameOf.get(inv.owner) ?? "Your supplier", clientName: inv.client.name,
+        number: inv.number, amount: money(inv.currency, left), due: niceDate(inv.due_date), days: Math.abs(daysBetween(inv.due_date, today)), slug: inv.slug,
+      });
+      if (!ok) {
+        failed++;
+        await admin.from("invoices").update({ reminder_log: before }).eq("id", inv.id);
+        continue;
+      }
+      sent++; skipped += plan.skip.length;
+    } catch (e) {
+      failed++;
+      console.error("[cron] reminder failed for one invoice:", e instanceof Error ? e.message : e);
+    }
   }
-  return NextResponse.json({ ok: true, today, sent, skipped, failed });
+  if (failed) console.error(`[cron] invoice reminders: ${failed} failed, ${sent} sent`);
+  return NextResponse.json({ ok: true, today, sent, skipped, failed, left: Math.max(0, rows.length - tried) });
 }

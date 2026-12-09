@@ -1,0 +1,23 @@
+# Runs on every push and pull request: types, logic tests, lint and a full build.
+# A red check means "do not push this to main".
+name: check
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run lint
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_SITE_URL: https://example.com
