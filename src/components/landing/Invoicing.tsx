@@ -92,7 +92,7 @@ export function Invoicing() {
         <div className="flex items-start">
           <div><p className="text-[10px] font-semibold text-muted">Billed to</p><p key={who.name} className="rk-pop text-sm font-semibold">{who.name}</p>{who.email && <p className="text-[10px] text-muted">{who.email}</p>}</div>
           <div className="ml-auto text-right"><p className="text-[10px] text-muted">Sent 18 Nov 2026</p><p className="text-xs font-semibold">Due 2 Dec 2026</p>
-            {sent && <span className="rk-pop mt-1 inline-block rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent">Sent</span>}</div>
+            {sent && <span className="rk-pop mt-1 inline-block rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-ink">Sent</span>}</div>
         </div>
         <div className="flex gap-2 pb-1.5 text-[10px] font-semibold text-muted"><span>Description</span><span className="ml-auto">Qty</span><span className="w-[72px] text-right">Amount</span></div>
         {lines.map((l, i) => (

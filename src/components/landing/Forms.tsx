@@ -171,7 +171,7 @@ export function Forms() {
           <p className="font-display text-[15px] font-bold leading-[19px]">Answers</p>
           <p className="mt-0.5 truncate text-[11px] leading-[13px] text-muted">{start.title} · {total} answers</p>
         </div>
-        <span key={fresh} className="rk-pop rounded-full bg-accent-soft px-[9px] py-1 text-[11px] font-semibold text-accent">{fresh} new</span>
+        <span key={fresh} className="rk-pop rounded-full bg-accent-soft px-[9px] py-1 text-[11px] font-semibold text-ink">{fresh} new</span>
       </div>
       <div aria-live="polite" className="flex flex-col gap-2.5">
         {answers.map((a) => {
@@ -183,7 +183,7 @@ export function Forms() {
                 <span className="block truncate text-xs font-semibold leading-[15px]">{a.name}</span>
                 <span className="mt-px block truncate text-[11px] leading-[13px] text-muted">{a.line}</span>
               </span>
-              <span className={cx("shrink-0 text-[10px]", isNew ? "font-semibold text-accent" : "font-medium text-muted")}>{a.at}</span>
+              <span className={cx("shrink-0 text-[10px]", isNew ? "font-semibold text-ink" : "font-medium text-muted")}>{a.at}</span>
             </div>
           );
         })}

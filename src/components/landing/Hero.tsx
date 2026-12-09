@@ -40,7 +40,7 @@ export function Hero({ sample }: { sample: { page: PageRow; blocks: BlockRow[]; 
       {/* words */}
       <div className="flex w-full flex-col items-start gap-5 xl:w-[600px] xl:shrink-0 xl:gap-6">
         <span className="rk-after inline-flex items-center gap-2 rounded-full border border-line bg-surface py-[5px] pl-[5px] pr-3 text-xs font-medium xl:pr-3.5 xl:text-[13px]" style={{ ["--d" as string]: "0ms" }}>
-          <span className="rounded-full bg-accent px-2 py-[3px] text-[10px] font-semibold text-white xl:text-[11px]">New</span>
+          <span className="rounded-full bg-ink px-2 py-[3px] text-[10px] font-semibold text-white xl:text-[11px]">New</span>
           <span className="xl:hidden">Invoices are here</span><span className="hidden xl:inline">Invoices are here. Make one in a minute.</span>
         </span>
         <h1 className="font-display text-[42px] font-bold leading-[44px] tracking-[-0.02em] md:text-[58px] md:leading-[60px] xl:text-[72px] xl:leading-[74px]">
