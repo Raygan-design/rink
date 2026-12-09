@@ -30,7 +30,7 @@ export function MarketingFooter() {
           </div>
         </div>
         <div className="flex text-xs text-muted">
-          <span>© 2026 Rink · {BRAND.host}</span>
+          <span>© {new Date().getFullYear()} Rink · {BRAND.host}</span>
           <span className="ml-auto hidden lg:block">Built for creators and small businesses across Africa</span>
         </div>
       </div>

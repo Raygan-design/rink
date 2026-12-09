@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies, headers } from "next/headers";
 import type { Filters, Selection } from "@/lib/range";
@@ -16,12 +17,14 @@ export async function viewerTimeZone() {
 /** null when the reporting functions are not installed yet (migration 0012 not run), so the screens fall back to the older counting. */
 export async function loadLinkStats(supabase: SupabaseClient, linkId: string, days: number, tz: string): Promise<RawLinkStats | null> {
   const { data, error } = await supabase.rpc("link_stats", { p_link: linkId, p_days: days, p_tz: tz });
+  if (error) reportStatsError("link_stats_range", error);
   if (error || !data) return null;
   return data as RawLinkStats;
 }
 
 export async function loadPageStats(supabase: SupabaseClient, pageId: string, days: number, tz: string): Promise<RawPageStats | null> {
   const { data, error } = await supabase.rpc("page_stats", { p_page: pageId, p_days: days, p_tz: tz });
+  if (error) reportStatsError("page_stats_range", error);
   if (error || !data) return null;
   return data as RawPageStats;
 }
@@ -36,6 +39,13 @@ export async function loadPlaces(supabase: SupabaseClient, pageId: string): Prom
  * The same, for any period and filters (migration 0014). null until that migration has been run; callers then fall back
  * to the 7/30/90-day functions above. The period must already have been checked against the plan (see range.ts).
  */
+/** A stats query that fails (not just "that function is not installed yet") is written to the server log and Sentry, so partial numbers never appear without anyone knowing. */
+function reportStatsError(fn: string, error: { code?: string; message: string }) {
+  if (error.code === "PGRST202" || error.code === "42883") return; // the function is not installed yet: the old way is expected
+  console.error(`[stats] ${fn} failed:`, error.message);
+  Sentry.captureMessage(`stats query failed: ${fn}: ${error.message}`, "error");
+}
+
 export async function loadLinkStatsRange(supabase: SupabaseClient, linkId: string, sel: Selection, filters: Filters, tz: string): Promise<RawLinkStats | null> {
   const { data, error } = await supabase.rpc("link_stats_range", { p_link: linkId, p_from: sel.from, p_to: sel.to, p_tz: tz, p_filters: filters });
   if (error || !data) return null;
