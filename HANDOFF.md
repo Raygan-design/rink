@@ -414,3 +414,10 @@ Ten tester agents ran about 300 scenarios. All findings, what is fixed, and what
 - **The owner sets two secrets** (GitHub repo → Settings → Secrets and variables → Actions): `SUPABASE_DB_URL` (Supabase → Connect → **Session pooler** connection string, with the database password filled in) and `NEON_DB_URL` (Neon → rink-backup → Connect → connection string, database `neondb`). Never paste them into files or chat.
 - A backup you have never restored is not a backup: once a month open a `backup_*` database in Neon (SQL editor) and check the tables have rows.
 - Supabase's own backups are **not** included on the free plan; this is the only copy.
+
+## PostHog (added 2026-12-09)
+- Product analytics, **signed-in dashboard only** (`src/components/dashboard/PostHogDash.tsx`, `src/lib/posthog.ts`). Never on public bio pages, short links or forms. Autocapture off; sends dashboard page views plus the named events in `RinkEvent` (only `invoice_sent` and `payment_recorded` are wired so far; add the rest where each action succeeds, and keep the list short). Sends only the anonymous account id, no email, phone, name or amounts.
+- Recordings are off; set `NEXT_PUBLIC_POSTHOG_REPLAY=on` to sample them (all text masked).
+- Env: `NEXT_PUBLIC_POSTHOG_KEY` (public project key, US region, "Default project") and `NEXT_PUBLIC_POSTHOG_HOST`. **Set for Preview · branch staging only. Not yet set for Production**, so live sends nothing until it is added in Vercel.
+- Startup plan: $50,000 credits for 12 months from 2026-12-09. Every product has a **$0 billing limit** in PostHog → Billing, so nothing is charged beyond the free allowance (1M events, 5K recordings, 1M flag requests a month).
+- Privacy page mentions PostHog; the security policy (Report-Only) allows its addresses.
