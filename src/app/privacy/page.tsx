@@ -39,6 +39,7 @@ export default function Privacy() {
         </ul> },
         { title: "What we collect about visitors", body: <>
           <p>When someone opens a page, taps a card or opens a short link, we record the time, the country and city their network points to, their device, browser and operating system, the site or app they came from, and whether they came from a link or from a scanned QR code.</p>
+          <p>Some cards on a page show content from other services, such as YouTube, Spotify, SoundCloud, Apple Music, Vimeo or TikTok. These load only when a visitor taps play, and then that service sees the visitor’s connection (including their IP address) under its own privacy policy. Video cards may also show a small picture that comes from the video service.</p>
           <p>We do not store the IP address. To count people we turn the IP address and browser details into a one-way code that changes every day, so a person cannot be followed from one day to the next or identified from it.</p>
           <p>We do not count robots, link previews (like the small picture a chat app makes when a link is pasted) or your own visits while you are signed in. You see all of this as stats for your own page and links, and you can download it as a spreadsheet on plans that include it.</p>
         </> },
