@@ -15,6 +15,8 @@ export const DEMO_QUESTIONS: Question[] = [
   q("hear", "dropdown", "How did you hear about me?", { options: ["Instagram", "TikTok", "A friend", "Somewhere else"] }),
   q("worked", "yesno", "Have we worked together before?"),
   q("people", "number", "How many people?"),
+  q("budget", "amount", "Your budget"),
+  q("site", "url", "Your website"),
   q("day", "date", "Preferred date"),
   q("time", "time", "Preferred time"),
   q("rate", "rating", "How was your last visit?"),
