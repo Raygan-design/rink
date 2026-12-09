@@ -44,7 +44,7 @@ jobs:
           pg_dump "$SUPABASE_DB_URL" --schema=public --no-owner --no-privileges --clean --if-exists -f public.sql
           # all or nothing: if anything fails, the previous copy of this weekday is left as it was
           psql "$TARGET" -v ON_ERROR_STOP=1 -q --single-transaction \
-            -c "truncate auth.users" \
+            -c "truncate auth.users cascade" \
             -c "\copy auth.users (id, email, created_at) from 'users.copy'" \
             -f public.sql
           echo "Copied into ${DAY}"

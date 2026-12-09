@@ -406,3 +406,11 @@ Goal: Rink ranks as a product, and every creator's page can be found in Google t
 
 ## QA round (Forms, link in bio, short links, Settings, payments, landing + sign in)
 Ten tester agents ran about 300 scenarios. All findings, what is fixed, and what still needs the owner's decision are in `QA-ROUND.md` at the repo root. Read that first before continuing the round. First batch of small fixes is in `staging`; the BIG list has not been built and goes to the owner as questions.
+
+## Backups (added 2026-12-09)
+
+- **Nightly copy to Neon** (a different company from Supabase): `.github/workflows/backup.yml`, every night at 02:30 UTC, also runnable by hand (GitHub → Actions → backup → Run workflow). Neon project **`rink-backup`** (Frankfurt). It keeps **7 rolling databases** (`backup_mon` … `backup_sun`), each night replacing the same weekday of last week, and a failed night leaves the earlier copy untouched.
+- It copies every table in the `public` schema and the people's ids and emails (never passwords). It does **not** copy files in storage (avatars, logos, form uploads).
+- **The owner sets two secrets** (GitHub repo → Settings → Secrets and variables → Actions): `SUPABASE_DB_URL` (Supabase → Connect → **Session pooler** connection string, with the database password filled in) and `NEON_DB_URL` (Neon → rink-backup → Connect → connection string, database `neondb`). Never paste them into files or chat.
+- A backup you have never restored is not a backup: once a month open a `backup_*` database in Neon (SQL editor) and check the tables have rows.
+- Supabase's own backups are **not** included on the free plan; this is the only copy.
