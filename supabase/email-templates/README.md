@@ -1,6 +1,6 @@
 # Email templates
 
-Supabase sends Rink's account emails (through Resend). Their wording lives in
+All Rink emails share one look (`src/lib/email-layout.ts`). Supabase sends the three account emails below (through Resend). Their wording lives in
 the Supabase dashboard, not in this code, so copy these in by hand:
 
 Supabase → Authentication → Emails → Templates

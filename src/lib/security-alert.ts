@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { maskEmail } from "@/lib/mask";
+import { callout, emailShell, esc, para } from "@/lib/email-layout";
 
 /**
  * "Was this you?" emails, for the things that could mean someone else is in an account:
@@ -26,20 +27,30 @@ const WORDS: Record<AlertKind, { subject: string; line: (d: { newEmail?: string 
   account_deleted: { subject: "Your Rink account was deleted", line: () => "Your Rink account, with its page, links and history, was deleted." },
 };
 
+/** The words and look of one alert. Also used by the email preview page. */
+export function securityAlertEmail(kind: AlertKind, detail: { newEmail?: string } = {}): { subject: string; html: string; text: string } {
+  const w = WORDS[kind];
+  const line = w.line(detail);
+  const tail = `If this was you, you don't need to do anything. If it wasn't, change your password straight away (Log in, then Forgot password) and contact us at ${SUPPORT}.`;
+  const html = emailShell({
+    preheader: line,
+    heading: w.subject,
+    body: para(esc(line), { muted: false }) + callout(`<b>Wasn't you?</b> Change your password straight away (Log in, then Forgot password) and write to us at <a href="mailto:${esc(SUPPORT)}" style="color:inherit">${esc(SUPPORT)}</a>.`, "alert") + para("If this was you, you don't need to do anything.", { small: true }),
+  });
+  return { subject: w.subject, html, text: `${w.subject}\n\n${line}\n\n${tail}` };
+}
+
 export function sendSecurityAlert(to: string | null | undefined, kind: AlertKind, detail: { newEmail?: string } = {}) {
   if (!to) return;
   const key = process.env.RESEND_API_KEY;
   if (!key) { console.warn(`[security alert] RESEND_API_KEY is not set, so no email was sent (${kind}).`); return; }
-  const w = WORDS[kind];
-  const line = w.line(detail);
-  const tail = `If this was you, you don't need to do anything. If it wasn't, change your password straight away (Log in, then Forgot password) and contact us at ${SUPPORT}.`;
-  const html = `<div style="background:#F9FAFB;padding:32px 16px;font-family:Inter,Helvetica,Arial,sans-serif;color:#181D27"><div style="max-width:480px;margin:0 auto;background:#FFFFFF;border:1px solid #E9EAEB;border-radius:20px;padding:32px 28px"><p style="margin:0 0 24px;font-size:22px;font-weight:800;letter-spacing:-0.5px;color:#FF5A36">rink</p><h1 style="margin:0 0 10px;font-size:22px;line-height:1.25">${w.subject}</h1><p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:#535862">${line}</p><p style="margin:0;font-size:15px;line-height:1.55;color:#535862">${tail}</p></div></div>`;
+  const mail = securityAlertEmail(kind, detail);
   after(async () => {
     try {
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${key}`, "content-type": "application/json" },
-        body: JSON.stringify({ from: FROM, to: [to], subject: w.subject, html, text: `${w.subject}\n\n${line}\n\n${tail}` }),
+        body: JSON.stringify({ from: FROM, to: [to], subject: mail.subject, html: mail.html, text: mail.text }),
       });
       if (!res.ok) console.error(`[security alert] Resend answered ${res.status} for ${kind}`);
     } catch (e) {
