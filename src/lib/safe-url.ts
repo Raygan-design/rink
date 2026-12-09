@@ -51,7 +51,8 @@ export function checkDestination(raw: string, { email = false }: { email?: boole
   const host = u.hostname.toLowerCase().replace(/\.$/, "");
   if (u.username || u.password) return "Links with a username or password inside them aren't allowed.";
   if (!host.includes(".") || host === "localhost" || /\.(local|internal|localhost|test)$/.test(host)) return "That link isn't valid.";
-  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith("[")) return "Use a web address with a name, not a number.";
+  // 127.0.0.1, short forms like 127.1, and anything ending in a number (no real web address does)
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || /\.\d+$/.test(host) || host.startsWith("[")) return "Use a web address with a name, not a number.";
   if (host.split(".").some((p) => p.startsWith("xn--"))) return "That address uses look-alike characters and can't be shortened.";
   if (hostMatches(host, SHORTENERS)) return "Paste the full web address, not another short link.";
   if (pointsAtOwnShortLink(u)) return `A ${BRAND.displayName} short link can't point to another one.`;

@@ -49,6 +49,8 @@ describe("link safety", () => {
   it("accepts normal links and rejects risky ones", () => {
     expect(checkDestination("https://example.com/a")).toBeNull();
     expect(checkDestination("javascript:alert(1)")).not.toBeNull();
+    expect(checkDestination("http://127.1/")).not.toBeNull();
+    expect(checkDestination("https://example.com.123")).not.toBeNull();
     expect(checkDestination("http://localhost:3000")).not.toBeNull();
     expect(checkDestination("http://192.168.0.1")).not.toBeNull();
     expect(checkDestination("https://user:pw@example.com")).not.toBeNull();
