@@ -6,6 +6,7 @@ import { cancelInvoice, deleteInvoice, deletePayment, reopenInvoice } from "@/ap
 import { DashPage } from "@/components/dashboard/DashPage";
 import { CopyButton } from "@/components/CopyButton";
 import { ConfirmButton } from "@/components/invoices/ConfirmButton";
+import { CLIENT_REMINDER_EMAILS } from "@/lib/reminders";
 import { AutoRemind } from "@/components/invoices/AutoRemind";
 import { DeleteInvoice } from "@/components/invoices/DeleteInvoice";
 import { EditInvoiceLink } from "@/components/invoices/EditInvoiceLink";
@@ -223,7 +224,7 @@ export function InvoiceDetail({
             </div>
           </section>
 
-          {open && <AutoRemind id={inv.id} on={Boolean(inv.auto_remind)} name={name} email={inv.client?.email ?? ""} demo={demo} />}
+          {CLIENT_REMINDER_EMAILS && open && <AutoRemind id={inv.id} on={Boolean(inv.auto_remind)} name={name} email={inv.client?.email ?? ""} demo={demo} />}
 
           {clientStat && (
             <section className={cx(card, "space-y-3 p-[18px]")}>

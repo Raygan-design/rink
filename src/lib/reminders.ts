@@ -54,3 +54,10 @@ export function reminderWords(key: ReminderKey, a: { who: string; number: string
     lead: `Invoice ${a.number} for ${a.amount} was due on ${a.due} and we can't see a payment yet.`,
   };
 }
+
+/**
+ * Version 1: Rink does NOT email anybody's clients on its own. The owner is reminded of unpaid invoices on Home
+ * and in Invoices, and sends the reminder themselves with the WhatsApp or Email buttons on the invoice.
+ * Flip to true to bring the daily reminder emails back (the code, the cron and the stop page are all still here).
+ */
+export const CLIENT_REMINDER_EMAILS = false;

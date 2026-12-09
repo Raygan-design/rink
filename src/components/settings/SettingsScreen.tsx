@@ -105,7 +105,6 @@ export function SettingsScreen({ d, tab = "account", phoneList, base = "/dashboa
                 <ul className="flex flex-col gap-3 text-sm leading-[19px]">
                   <li><b>Security and account emails.</b> Codes, password and email changes, two-step login. These are always sent and can’t be turned off, so you hear about anything odd on your account.</li>
                   <li><b>New form answers.</b> Switch “Email me new answers” on or off for each form, in the form’s Settings.</li>
-                  <li><b>Invoice reminders to your clients.</b> Rink only sends them for an invoice where you switched on the reminder switch. Your client can also stop them from the link in the email.</li>
                 </ul>
               </section>
               <SearchableRow on={d.searchable !== false} address={link} demo={demo} />

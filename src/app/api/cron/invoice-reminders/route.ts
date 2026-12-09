@@ -3,7 +3,7 @@ import * as Sentry from "@sentry/nextjs";
 import { NextResponse, type NextRequest } from "next/server";
 import { daysBetween, money, niceDate, shapeInvoice, totals, paidSoFar, round2, type ReminderLogEntry } from "@/lib/invoices";
 import { sendReminderEmail } from "@/lib/reminder-email";
-import { planReminder } from "@/lib/reminders";
+import { CLIENT_REMINDER_EMAILS, planReminder } from "@/lib/reminders";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +24,7 @@ export async function GET(request: NextRequest) {
   const want = `Bearer ${secret}`;
   if (given.length !== want.length || !timingSafeEqual(Buffer.from(given), Buffer.from(want))) return NextResponse.json({ error: "no" }, { status: 401 });
   if (!hasAdmin()) return NextResponse.json({ error: "not configured" }, { status: 503 });
+  if (!CLIENT_REMINDER_EMAILS) return NextResponse.json({ ok: true, off: "automatic client reminders are switched off for version 1" });
 
   const admin = createAdmin();
   const today = new Date().toISOString().slice(0, 10);

@@ -1,5 +1,6 @@
 "use server";
 
+import { CLIENT_REMINDER_EMAILS } from "@/lib/reminders";
 import { sniffImage, EXT_OF } from "@/lib/image-bytes";
 import { trackServer } from "@/lib/posthog-server";
 import { viewerTimeZone } from "@/lib/stats-load";
@@ -368,6 +369,7 @@ export async function recordPayment(input: NewPayment): Promise<Result<{ status:
  * with a link to the invoice), and only a sent invoice can have them. Nothing goes out until the next daily run.
  */
 export async function setAutoRemind(id: string, on: boolean): Promise<Result> {
+  if (!CLIENT_REMINDER_EMAILS) return fail("Automatic reminders aren’t available yet. Use the WhatsApp or Email reminder buttons on the invoice.");
   const { supabase } = await requirePage();
   const { data } = await supabase.from("invoices").select("status, client:invoice_clients(email)").eq("id", id).maybeSingle();
   if (!data) return fail("That invoice is gone. Refresh the page.");

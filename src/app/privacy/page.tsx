@@ -54,7 +54,7 @@ export default function Privacy() {
             <li>to make your account, keep you signed in and give you the service;</li>
             <li>to show your page, take people to your short links, and give you stats;</li>
             <li>to take payments for paid plans and keep records;</li>
-            <li>to email you about your account, security and changes, and to send the emails you ask for, such as form answers and invoice reminders. If a creator switches on automatic reminders, we email their client on the creator&apos;s behalf, using the email the creator entered;</li>
+            <li>to email you about your account, security and changes, and to send the emails you ask for, such as form answers;</li>
             <li>to keep Rink secure, stop spam, scams and abuse, and enforce our <a className="font-semibold text-ink underline" href="/terms">terms</a>;</li>
             <li>to fix problems and improve Rink;</li>
             <li>to follow the law.</li>
