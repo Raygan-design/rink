@@ -110,8 +110,12 @@ async function upload(formData: FormData, prefix: string): Promise<Result<{ url:
 export async function uploadAvatar(formData: FormData): Promise<Result<{ url: string }>> {
   const res = await upload(formData, "avatar");
   if (!res.ok) return res;
-  const { supabase, page } = await requirePage();
-  await supabase.from("pages").update({ avatar_url: res.url }).eq("id", page.id);
+  const { supabase, page, user } = await requirePage();
+  const { error } = await supabase.from("pages").update({ avatar_url: res.url }).eq("id", page.id);
+  if (error) return fail("The photo uploaded but couldn’t be saved to your page. Please try again.");
+  // the photo it replaces is no longer used anywhere: remove that file (only ever one of this account's own)
+  const old = typeof page.avatar_url === "string" ? page.avatar_url.split("/avatars/")[1]?.split("?")[0] : undefined;
+  if (old && old.startsWith(`${user.id}/`)) await supabase.storage.from("avatars").remove([decodeURIComponent(old)]).catch(() => {});
   touch();
   return res;
 }

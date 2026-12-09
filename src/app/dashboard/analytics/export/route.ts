@@ -93,15 +93,15 @@ export async function GET(req: NextRequest) {
   } else {
     const { data: page } = await supabase.from("pages").select("id,username").maybeSingle();
     if (!page) return new NextResponse("Not found", { status: 404 });
-    const { data: blocks } = await supabase.from("blocks").select("link_id").eq("page_id", page.id).not("link_id", "is", null);
-    const ids = (blocks ?? []).map((b) => b.link_id as string);
-    const { data: titles } = ids.length ? await supabase.from("links").select("id,title,destination").in("id", ids) : { data: [] };
-    const nameOf = new Map((titles ?? []).map((l) => [l.id as string, (l.title as string) || (l.destination as string)]));
     const [views, taps] = await Promise.all([
       readAll<Record<string, string | null>>(() => within(supabase.from("page_views").select(cols).eq("page_id", page.id), filters).order("ts", { ascending: false }) as never),
-      ids.length ? readAll<Record<string, string | null>>(() => within(supabase.from("clicks").select(cols + ",link_id").in("link_id", ids), filters).order("ts", { ascending: false }) as never) : Promise.resolve({ data: [], error: null }),
+      // by the page the tap came from (like the screen), so a card that was removed or moved still counts its taps
+      readAll<Record<string, string | null>>(() => within(supabase.from("clicks").select(cols + ",link_id").eq("page_id", page.id), filters).order("ts", { ascending: false }) as never),
     ]);
     if (views.error || taps.error) return new NextResponse("Could not read your data", { status: 500 });
+    const ids = [...new Set(((taps.data ?? []) as { link_id?: string | null }[]).map((r) => r.link_id).filter((x): x is string => !!x))];
+    const { data: titles } = ids.length ? await supabase.from("links").select("id,title,destination").in("id", ids.slice(0, 500)) : { data: [] };
+    const nameOf = new Map((titles ?? []).map((l) => [l.id as string, (l.title as string) || (l.destination as string)]));
     body += line(["What", "Date and time (" + tz + ")", "Card", "Country", "City", "Device", "Browser", "System", "Source", "Opened by"]);
     type Row = { ts: string; country: string | null; city: string | null; device: string | null; browser: string | null; os: string | null; referrer: string | null; bio_tag: string | null; via: string | null };
     const all: (Row & { kind: string; card: string })[] = [
