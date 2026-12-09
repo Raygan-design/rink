@@ -1,5 +1,6 @@
 "use server";
 
+import { sniffImage, EXT_OF } from "@/lib/image-bytes";
 import { trackServer } from "@/lib/posthog-server";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
@@ -91,11 +92,12 @@ async function upload(formData: FormData, prefix: string): Promise<Result<{ url:
   const { supabase, user } = await requirePage();
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return fail("Choose a photo first.");
-  if (file.size > 5_000_000) return fail("That photo is over 5 MB.");
+  if (file.size > 4_000_000) return fail("That photo is over 4 MB.");
   if (!IMAGE_TYPES.includes(file.type)) return fail("Use a PNG, JPG, WebP or GIF.");
-  const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const path = `${user.id}/${prefix}-${Date.now()}.${ext}`;
-  const { error } = await supabase.storage.from("avatars").upload(path, file, { contentType: file.type, upsert: true });
+  const kind = await sniffImage(file); // the real type, not what the browser says
+  if (!kind || !IMAGE_TYPES.includes(kind)) return fail("That file isn’t a picture we can use. Use a PNG, JPG, WebP or GIF.");
+  const path = `${user.id}/${prefix}-${Date.now()}.${EXT_OF[kind]}`;
+  const { error } = await supabase.storage.from("avatars").upload(path, file, { contentType: kind, upsert: true });
   if (error) return fail(error.message);
   return { ok: true, url: supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl };
 }

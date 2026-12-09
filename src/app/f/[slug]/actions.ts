@@ -1,5 +1,6 @@
 "use server";
 
+import { isPendingDeletion } from "@/lib/pending-deletion";
 import { randomUUID } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import {
@@ -27,7 +28,7 @@ export async function submitForm(formData: FormData): Promise<SubmitResult> {
 
   const admin = createAdmin();
   const { data: form } = await admin.from("forms").select("id,owner,title,status,questions,max_answers,close_on,one_per_person,notify_email").eq("slug", slug).maybeSingle();
-  if (!form) return { ok: false, error: "This form isn’t available right now." };
+  if (!form || (await isPendingDeletion(admin, form.owner as string))) return { ok: false, error: "This form isn’t available right now." };
   if (form.status !== "open") return { ok: false, closed: true };
   // closes on a day, or after a number of answers
   if (pastCloseDay(form.close_on)) return { ok: false, closed: true };

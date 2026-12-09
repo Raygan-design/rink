@@ -27,7 +27,9 @@ export async function shortenPublic(raw: string): Promise<ShortenResult> {
   if (!hasAdmin()) return { ok: false, error: NOT_READY };
 
   const h = await headers();
-  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "0.0.0.0";
+  const rawIp = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "0.0.0.0";
+  // an IPv6 user can switch addresses freely inside their /64, so that whole block counts as one maker
+  const ip = rawIp.includes(":") ? rawIp.split(":").slice(0, 4).join(":") : rawIp;
   const day = new Date().toISOString().slice(0, 10);
   const maker = createHash("sha256").update(`free|${ip}|${day}`).digest("hex").slice(0, 24);
 

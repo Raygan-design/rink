@@ -17,8 +17,8 @@ async function load(slug: string) {
   const { data } = await admin.from("invoices").select(INVOICE_SELECT).eq("slug", slug).maybeSingle();
   if (!data) return null;
   const inv = shapeInvoice(data as Record<string, unknown>);
-  const { data: page } = await admin.from("pages").select("username,display_name,avatar_url,billing").eq("owner", inv.owner).maybeSingle();
-  if (!page) return null;
+  const { data: page } = await admin.from("pages").select("username,display_name,avatar_url,billing,delete_requested_at").eq("owner", inv.owner).maybeSingle();
+  if (!page || page.delete_requested_at) return null; // an account waiting to be deleted shows nothing
   return { admin, inv, page };
 }
 

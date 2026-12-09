@@ -19,8 +19,8 @@ const load = cache(async (slug: string) => {
   const { data } = await admin.from("forms").select(FORM_SELECT).eq("slug", slug).maybeSingle();
   if (!data) return null;
   const form = shapeForm(data as Record<string, unknown>);
-  const { data: page } = await admin.from("pages").select("username,display_name,avatar_url,theme").eq("owner", form.owner).maybeSingle();
-  if (!page) return null;
+  const { data: page } = await admin.from("pages").select("username,display_name,avatar_url,theme,delete_requested_at").eq("owner", form.owner).maybeSingle();
+  if (!page || page.delete_requested_at) return null; // an account waiting to be deleted shows nothing
   const { count } = form.max_answers ? await admin.from("form_responses").select("id", { count: "exact", head: true }).eq("form_id", form.id) : { count: 0 };
   const plan = await getPlan(admin, form.owner);
   return { form, page, answers: count ?? 0, plan };

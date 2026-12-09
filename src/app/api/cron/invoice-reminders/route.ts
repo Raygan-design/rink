@@ -34,15 +34,19 @@ export async function GET(request: NextRequest) {
 
   const rows = (data ?? []).map((r) => shapeInvoice(r as Record<string, unknown>));
   const owners = [...new Set(rows.map((r) => r.owner))];
-  const { data: pages } = owners.length ? await admin.from("pages").select("owner,display_name,username").in("owner", owners) : { data: [] };
+  const { data: pages } = owners.length ? await admin.from("pages").select("owner,display_name,username,created_at,delete_requested_at").in("owner", owners) : { data: [] };
   const nameOf = new Map((pages ?? []).map((p) => [String(p.owner), String(p.display_name || p.username)]));
 
+  // accounts waiting to be deleted, and brand-new accounts (a throwaway account could otherwise email strangers on day one), send nothing
+  const NEW_ACCOUNT_DAYS = 3;
+  const blocked = new Set((pages ?? []).filter((p) => p.delete_requested_at || (p.created_at && Date.now() - new Date(String(p.created_at)).getTime() < NEW_ACCOUNT_DAYS * 86_400_000)).map((p) => String(p.owner)));
   let sent = 0, skipped = 0, failed = 0, tried = 0, capped = 0;
   const perOwner = new Map<string, number>();
   for (const inv of rows) {
     try {
       const plan = planReminder(inv, today);
       if (!plan || !inv.due_date || !inv.client?.email) continue;
+      if (blocked.has(inv.owner)) continue;
       if (tried >= MAX_PER_RUN) break;
       if ((perOwner.get(inv.owner) ?? 0) >= OWNER_DAILY_CAP) { capped++; continue; }
       tried++;

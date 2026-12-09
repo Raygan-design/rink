@@ -1,3 +1,4 @@
+import { isPendingDeletion } from "@/lib/pending-deletion";
 import { after, NextResponse, type NextRequest } from "next/server";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { isBlockedDomain } from "@/lib/safe-url";
@@ -34,6 +35,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   }
   const link = data as LinkRow | null;
   if (!link) return await go("not-found");
+  if (link.owner && (await isPendingDeletion(createAdmin(), link.owner as string))) return await go("not-found");
   if (link.locked) return await go(link.disabled_reason === "reported" ? "reported" : "paused");
   if (!link.active) return await go("paused");
   if (link.expires_at && new Date(link.expires_at).getTime() < Date.now()) return await go("expired");

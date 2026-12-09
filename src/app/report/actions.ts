@@ -11,6 +11,27 @@ export interface ReportState { ok?: boolean; error?: string }
 const PAUSE_AT = 3;
 const PER_PERSON_PER_DAY = 5;
 
+/** IPv6 addresses: one home or phone gets a whole /64, so count that block as one person. */
+function networkOf(ip: string) {
+  if (!ip.includes(":")) return ip;
+  return ip.split(":").slice(0, 4).join(":");
+}
+
+/** Tell the support inbox about a report. Nothing is sent when the email key or address is missing. */
+async function tellSupport(slug: string, reason: string, details: string, paused: boolean) {
+  const key = process.env.RESEND_API_KEY;
+  const to = process.env.SUPPORT_EMAIL;
+  if (!key || !to) return;
+  const from = process.env.ALERT_FROM_EMAIL ?? "Rink <dev@rinkbio.com>";
+  const text = `A short link was reported.\n\nLink: rinkbio.com/l/${slug}\nReason: ${reason}\n${details ? `Details: ${details.slice(0, 300)}\n` : ""}${paused ? "\nIt now has enough reports and has been paused." : ""}`;
+  try {
+    await fetch("https://api.resend.com/emails", {
+      method: "POST", headers: { Authorization: `Bearer ${key}`, "content-type": "application/json", "User-Agent": "rink-reports/1.0" },
+      body: JSON.stringify({ from, to: [to], subject: `${paused ? "Paused: " : "Reported: "}rinkbio.com/l/${slug}`, text }),
+    });
+  } catch { /* a failed alert must never fail the report */ }
+}
+
 /** "rinkbio.com/l/abc", "https://rinkbio.com/l/abc?t=ig" or just "abc" → "abc" */
 function slugFrom(input: string) {
   const v = input.trim().toLowerCase();
@@ -32,7 +53,8 @@ export async function reportLink(_: ReportState, formData: FormData): Promise<Re
 
   const h = await headers();
   const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "0.0.0.0";
-  const reporter = createHash("sha256").update(`report|${ip}|${h.get("user-agent") ?? ""}`).digest("hex").slice(0, 24);
+  // one person = one network address. The browser name is NOT part of it: anyone can change that on every request.
+  const reporter = createHash("sha256").update(`report|${networkOf(ip)}`).digest("hex").slice(0, 24);
 
   const admin = createAdmin();
   const dayAgo = new Date(Date.now() - 86_400_000).toISOString();
@@ -43,6 +65,7 @@ export async function reportLink(_: ReportState, formData: FormData): Promise<Re
   const { error } = await admin.from("reports").insert({ link_id: link?.id ?? null, slug, reason, details, contact, reporter_hash: reporter });
   if (error) return { error: "Couldn't send that. Please try again." };
 
+  let paused = false;
   // several different people reporting the same link: pause it until someone looks
   if (link?.id) {
     const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
@@ -50,7 +73,9 @@ export async function reportLink(_: ReportState, formData: FormData): Promise<Re
     const people = new Set((rows ?? []).map((r) => r.reporter_hash as string)).size;
     if (people >= PAUSE_AT && link.active) {
       await admin.from("links").update({ active: false, locked: true, disabled_reason: "reported" }).eq("id", link.id);
+      paused = true;
     }
   }
+  await tellSupport(slug, reason, details, paused);
   return { ok: true };
 }

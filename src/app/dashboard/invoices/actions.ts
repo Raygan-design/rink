@@ -1,5 +1,6 @@
 "use server";
 
+import { sniffImage, EXT_OF } from "@/lib/image-bytes";
 import { trackServer } from "@/lib/posthog-server";
 import { viewerTimeZone } from "@/lib/stats-load";
 import { todayIn } from "@/lib/range";
@@ -526,9 +527,10 @@ export async function uploadInvoiceLogo(formData: FormData): Promise<Result<{ ur
   if (!(file instanceof File) || file.size === 0) return fail("Choose a picture first.");
   if (file.size > 3_000_000) return fail("That picture is over 3 MB.");
   if (!IMAGE_TYPES.includes(file.type)) return fail("Use a PNG, JPG or WebP.");
-  const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
-  const path = `${user.id}/invoice-logo-${Date.now()}.${ext}`;
-  const { error } = await supabase.storage.from("avatars").upload(path, file, { contentType: file.type, upsert: true });
+  const kind = await sniffImage(file); // the real type, not what the browser says
+  if (!kind || !IMAGE_TYPES.includes(kind)) return fail("That file isn’t a picture we can use. Use a PNG, JPG or WebP.");
+  const path = `${user.id}/invoice-logo-${Date.now()}.${EXT_OF[kind]}`;
+  const { error } = await supabase.storage.from("avatars").upload(path, file, { contentType: kind, upsert: true });
   if (error) return fail(error.message);
   return { ok: true, url: supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl };
 }

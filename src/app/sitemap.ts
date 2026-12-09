@@ -17,7 +17,7 @@ async function creators(): Promise<Row[]> {
   const admin = createAdmin();
   const rows: Row[] = [];
   for (let from = 0; from < MAX; from += PAGE) {
-    const base = admin.from("pages").select("username,created_at").eq("published", true).order("created_at", { ascending: true }).range(from, from + PAGE - 1);
+    const base = admin.from("pages").select("username,created_at").eq("published", true).is("delete_requested_at", null).order("created_at", { ascending: true }).range(from, from + PAGE - 1);
     let { data, error } = await base.neq("searchable", false);
     if (error) ({ data, error } = await admin.from("pages").select("username,created_at").eq("published", true).order("created_at", { ascending: true }).range(from, from + PAGE - 1));
     if (error || !data) break;

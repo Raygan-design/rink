@@ -36,7 +36,7 @@ export async function sendReminderEmail(a: Reminder): Promise<boolean> {
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST", headers: { Authorization: `Bearer ${key}`, "content-type": "application/json" },
-      body: JSON.stringify({ from: `${a.owner.replace(/[<>"]/g, "")} via Rink <${FROM_ADDRESS}>`, to: [a.to], subject: mail.subject, html: mail.html, text: mail.text }),
+      body: JSON.stringify({ from: `Rink <${FROM_ADDRESS}>`, to: [a.to], subject: mail.subject, html: mail.html, text: mail.text }),
     });
     if (!res.ok) console.error(`[invoice reminder] Resend answered ${res.status}`);
     return res.ok;
