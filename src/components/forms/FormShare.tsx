@@ -122,8 +122,8 @@ export function FormShare({ siteUrl, ownerName, onPage, canQr = true, billing = 
       </section>
 
       <section className={card}>
-        <Head icon={Lock} title="Taking answers" sub="Close the form when you have enough, or reopen it any time."
-          right={<span className="flex shrink-0 items-center gap-3"><StatusPill status={draft.status} /><Switch on={open} onChange={(v) => change("status", v ? "open" : draft.status === "draft" ? "draft" : "closed")} label="Taking answers" /></span>} />
+        <Head icon={Lock} title="When the form is closed" sub={draft.status === "draft" ? "Not published yet. Press Publish at the top when you are ready." : "Turn answers on or off with the switch at the top of the page."}
+          right={<StatusPill status={draft.status} />} />
         <label className="flex flex-col gap-2">
           <span className={label}>If it is closed, people see</span>
           <AutoText value={draft.closed_message} maxLength={300} onChange={(v) => change("closed_message", v)} className={cx(input, "min-h-12 h-auto resize-none py-3.5 leading-[17px]")} />
