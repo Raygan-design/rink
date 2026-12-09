@@ -43,10 +43,10 @@ export function planReminder(inv: Candidate, today: string): ReminderPlan | null
 export function reminderWords(key: ReminderKey, a: { who: string; number: string; amount: string; due: string; days: number }): { subject: string; lead: string } {
   if (key === "before3") return {
     subject: `Reminder: invoice ${a.number} from ${a.who} is due ${a.days <= 1 ? "tomorrow" : `in ${a.days} days`}`,
-    lead: `A friendly reminder that invoice ${a.number} for ${a.amount} is due on ${a.due}.`,
+    lead: `Invoice ${a.number} for ${a.amount} is due on ${a.due}.`,
   };
   return {
     subject: `Invoice ${a.number} from ${a.who} is overdue`,
-    lead: `Invoice ${a.number} for ${a.amount} was due on ${a.due} and hasn't been paid yet. If you have already paid, thank you, and please ignore this.`,
+    lead: `Invoice ${a.number} for ${a.amount} was due on ${a.due} and we can't see a payment yet.`,
   };
 }

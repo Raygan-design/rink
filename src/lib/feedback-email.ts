@@ -37,11 +37,11 @@ export function emailFeedback(a: { from: string | null | undefined; username: st
     }
   };
   // the automatic reply: only ever to the address on the logged-in account, so it can't be pointed at anyone else
-  const replyText = `Hi,\n\nThanks for writing to Rink. We got your message and we are looking at it. We will get back to you as soon as we can.\n\nYou can reply to this email if you want to add anything.\n\nThe Rink team`;
+  const replyText = `Hi,\n\nThanks for writing. A person on the Rink team will read it. If it needs an answer, we will reply to this email address.\n\nTo add something, just reply to this email.\n\nThe Rink team`;
   const replyHtml = emailShell({
-    preheader: "We are looking at it and will get back to you as soon as we can.",
+    preheader: "A person on the Rink team will read it.",
     heading: "We got your message",
-    body: para("Thanks for writing to Rink. We are looking at it and will get back to you as soon as we can.") + para("You can reply to this email if you want to add anything."),
+    body: para("Thanks for writing. A person on the Rink team will read it. If it needs an answer, we will reply to this email address.") + para("To add something, just reply to this email."),
     note: "The Rink team",
   });
   after(async () => {
