@@ -52,12 +52,33 @@ export interface Visitor { source: string | null; country: string | null; return
 
 export const SOURCES = ["TikTok", "Instagram", "YouTube", "X", "Facebook", "WhatsApp", "LinkedIn", "Snapchat", "Telegram", "Google"];
 
-export const COUNTRIES: [string, string][] = [
+/** The limits a rule set has. The editor and the server both use these, so they always agree. */
+export const MAX_RULES = 20;
+export const MAX_CONDS = 5;
+export const MAX_ACTIONS = 6;
+export const MAX_GREETING = 140;
+
+/** Paid plans can't be bought yet (see BillingPlans). Flip this when they open. */
+export const PAID_PLANS_OPEN = false;
+
+/** The ones we know best come first (they stay where they were), then the rest of Africa, A to Z. */
+const FIRST: [string, string][] = [
   ["NG", "Nigeria"], ["GH", "Ghana"], ["KE", "Kenya"], ["ZA", "South Africa"], ["UG", "Uganda"], ["TZ", "Tanzania"],
   ["RW", "Rwanda"], ["SN", "Senegal"], ["CI", "Côte d'Ivoire"], ["CM", "Cameroon"], ["EG", "Egypt"], ["ET", "Ethiopia"],
   ["GB", "United Kingdom"], ["US", "United States"], ["CA", "Canada"], ["DE", "Germany"], ["FR", "France"], ["AE", "United Arab Emirates"],
   ["IN", "India"], ["BR", "Brazil"],
 ];
+const MORE_AFRICA: [string, string][] = ([
+  ["DZ", "Algeria"], ["AO", "Angola"], ["BJ", "Benin"], ["BW", "Botswana"], ["BF", "Burkina Faso"], ["BI", "Burundi"],
+  ["CV", "Cape Verde"], ["CF", "Central African Republic"], ["TD", "Chad"], ["KM", "Comoros"], ["CG", "Congo"],
+  ["CD", "Congo (DR)"], ["DJ", "Djibouti"], ["GQ", "Equatorial Guinea"], ["ER", "Eritrea"], ["SZ", "Eswatini"],
+  ["GA", "Gabon"], ["GM", "Gambia"], ["GN", "Guinea"], ["GW", "Guinea-Bissau"], ["LS", "Lesotho"], ["LR", "Liberia"],
+  ["LY", "Libya"], ["MG", "Madagascar"], ["MW", "Malawi"], ["ML", "Mali"], ["MR", "Mauritania"], ["MU", "Mauritius"],
+  ["MA", "Morocco"], ["MZ", "Mozambique"], ["NA", "Namibia"], ["NE", "Niger"], ["ST", "São Tomé and Príncipe"],
+  ["SC", "Seychelles"], ["SL", "Sierra Leone"], ["SO", "Somalia"], ["SS", "South Sudan"], ["SD", "Sudan"],
+  ["TG", "Togo"], ["TN", "Tunisia"], ["ZM", "Zambia"], ["ZW", "Zimbabwe"],
+] as [string, string][]).sort((x, y) => x[1].localeCompare(y[1], "en"));
+export const COUNTRIES: [string, string][] = [...FIRST, ...MORE_AFRICA];
 
 export const countryLabel = (code: string) => COUNTRIES.find(([c]) => c === code)?.[1] ?? code;
 
@@ -134,10 +155,112 @@ export function blockLabel(b: Pick<BlockRow, "data" | "link" | "kind">) {
   return b.data.title || b.link?.title || b.data.text?.slice(0, 40) || b.kind;
 }
 
+/** A date for people: "Thu 31 Dec, 9:00 am", always in West Africa time so the server and the browser agree. */
+export function fmtWhen(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hourCycle: "h12" }).formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.weekday} ${p.day} ${p.month}, ${p.hour}:${p.minute} ${String(p.dayPeriod).toLowerCase()}`;
+}
+
 /** A rule in plain words for a list: "TikTok visitors · “Hey TikTok fam”". */
 export function ruleLabel(r: SmartRule): string {
-  const parts = r.when.map((c) => c.t === "source" ? `${c.v} visitors` : c.t === "country" ? `Visitors in ${countryLabel(c.v)}` : c.t === "returning" ? (c.v === "yes" ? "Returning visitors" : "New visitors") : c.t === "device" ? (c.v === "phone" ? "People on a phone" : "People on a computer") : c.t === "before" ? `Before ${c.v}` : `After ${c.v}`);
+  const parts = r.when.map((c) => c.t === "source" ? `${c.v} visitors` : c.t === "country" ? `Visitors in ${countryLabel(c.v)}` : c.t === "returning" ? (c.v === "yes" ? "Returning visitors" : "New visitors") : c.t === "device" ? (c.v === "phone" ? "People on a phone" : "People on a computer") : c.t === "before" ? `Before ${fmtWhen(c.v)}` : `After ${fmtWhen(c.v)}`);
   const g = r.then.find((a): a is Extract<Action, { t: "greeting" }> => a.t === "greeting" && !!a.v.trim());
   const base = parts.join(" · ") || "Everyone";
   return g ? `${base} · “${g.v.trim().length > 28 ? g.v.trim().slice(0, 27) + "…" : g.v.trim()}”` : base;
+}
+
+/** Why a rule can never match, in plain words, or null if it can. All conditions must be true together (AND). */
+export function neverMatchReason(when: Cond[]): string | null {
+  for (const t of ["source", "country", "returning", "device"] as const) {
+    const vals = new Set(when.filter((c) => c.t === t).map((c) => (c as { v: string }).v.toLowerCase()));
+    if (vals.size > 1) return "This can never match. Make a second rule to cover both.";
+  }
+  const befores = when.filter((c) => c.t === "before").map((c) => new Date(c.v).getTime());
+  const afters = when.filter((c) => c.t === "after").map((c) => new Date(c.v).getTime());
+  if (befores.length && afters.length && Math.min(...befores) <= Math.max(...afters)) return "This can never match. The “after” date is not earlier than the “before” date.";
+  return null;
+}
+
+/**
+ * Plain notes about rules that get in each other's way, by rule id.
+ * A hidden card always wins over a pin, and the first matching greeting wins.
+ */
+export function ruleNotes(rules: SmartRule[]): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  const add = (id: string, t: string) => { const l = (out[id] ??= []); if (!l.includes(t)) l.push(t); };
+  const may = (r: SmartRule) => r.enabled && !neverMatchReason(r.when);
+  rules.forEach((r, i) => {
+    if (!may(r)) return;
+    for (const a of r.then) {
+      if (a.t === "pin") {
+        const j = rules.findIndex((s) => may(s) && s.then.some((b) => b.t === "hide" && b.v === a.v));
+        if (j >= 0) add(r.id, j === i ? "This rule also hides that card, so it stays hidden." : `Hidden by rule ${j + 1}, so this pin is skipped when both apply.`);
+      }
+      if (a.t === "greeting" && a.v.trim()) {
+        const j = rules.findIndex((s, k) => k < i && may(s) && s.then.some((b) => b.t === "greeting" && b.v.trim()));
+        if (j >= 0) add(r.id, `Rule ${j + 1} decides the greeting first when both apply.`);
+      }
+    }
+  });
+  return out;
+}
+
+const SOURCE_SET = new Set(SOURCES);
+const COUNTRY_SET = new Set(COUNTRIES.map(([c]) => c));
+const validCond = (c: unknown): c is Cond => {
+  if (!c || typeof c !== "object") return false;
+  const x = c as { t?: unknown; v?: unknown };
+  if (typeof x.v !== "string") return false;
+  switch (x.t) {
+    case "source": return SOURCE_SET.has(x.v);
+    case "country": return COUNTRY_SET.has(x.v);
+    case "before": case "after": return !Number.isNaN(new Date(x.v).getTime());
+    case "returning": return x.v === "yes" || x.v === "no";
+    case "device": return x.v === "phone" || x.v === "computer";
+    default: return false;
+  }
+};
+
+export type CleanResult = { ok: true; rules: SmartRule[]; notices: string[] } | { ok: false; error: string };
+
+/**
+ * Checks a rule list before it is saved. It never widens a rule: a condition we do not
+ * recognise rejects the whole save. Actions that point at deleted cards are dropped (and
+ * reported); a rule left with nothing to do is dropped (and reported).
+ */
+export function cleanRules(input: unknown, blockIds: ReadonlySet<string>, fonts: readonly string[]): CleanResult {
+  if (!Array.isArray(input)) return { ok: false, error: "We couldn't read those rules. Reload the page and try again." };
+  if (input.length > MAX_RULES) return { ok: false, error: `You can have up to ${MAX_RULES} rules. Remove some and try again.` };
+  const out: SmartRule[] = [];
+  const notices: string[] = [];
+  const seen = new Set<string>();
+  for (let n = 0; n < input.length; n++) {
+    const r = input[n] as Partial<SmartRule> | null;
+    const name = `Rule ${n + 1}`;
+    if (!r || typeof r !== "object" || !Array.isArray(r.when) || !Array.isArray(r.then)) return { ok: false, error: `${name} could not be read. Reload the page and try again.` };
+    if (r.when.length > MAX_CONDS) return { ok: false, error: `${name} has more than ${MAX_CONDS} conditions. Remove some or split it into two rules.` };
+    if (r.then.length > MAX_ACTIONS) return { ok: false, error: `${name} does more than ${MAX_ACTIONS} things. Remove some or split it into two rules.` };
+    if (!r.when.every(validCond)) return { ok: false, error: `${name} has a condition we don't recognise. Open it, fix or remove that condition, and save again.` };
+    const id = String(r.id ?? "").slice(0, 12);
+    if (!id || seen.has(id)) return { ok: false, error: `${name} could not be read. Reload the page and try again.` };
+    seen.add(id);
+    const then: Action[] = [];
+    for (const a of r.then as unknown[]) {
+      const x = a as { t?: unknown; v?: unknown; s?: unknown } | null;
+      if (!x || typeof x.v !== "string") return { ok: false, error: `${name} has an action we don't recognise.` };
+      if (x.t === "greeting") {
+        if (!x.v.trim()) { notices.push(`${name}: an empty greeting was removed.`); continue; }
+        const st = cleanMsgStyle(x.s, fonts);
+        then.push({ t: "greeting", v: x.v.trim().slice(0, MAX_GREETING), ...(st ? { s: st } : {}) });
+      } else if (x.t === "pin" || x.t === "hide") {
+        if (!blockIds.has(x.v)) { notices.push(`${name}: a card it pointed at was deleted, so that step was removed.`); continue; }
+        then.push({ t: x.t, v: x.v });
+      } else return { ok: false, error: `${name} has an action we don't recognise.` };
+    }
+    if (!then.length) { notices.push(`${name} had nothing left to do, so it was removed.`); continue; }
+    out.push({ id, enabled: !!r.enabled, when: r.when as Cond[], then });
+  }
+  return { ok: true, rules: out, notices };
 }
