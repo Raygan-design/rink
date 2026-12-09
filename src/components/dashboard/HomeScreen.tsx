@@ -38,11 +38,17 @@ export interface HomeTile {
   /** plain words under the number when there is no change to show */
   note?: string;
   noteTone?: "muted" | "bad";
+  /** a small line under the number (money in another currency) */
+  foot?: string;
 }
 
 export interface HomeMoney {
   /** any invoice made yet */
   any: boolean;
+  /** the invoices could not be loaded: say so instead of showing zeros */
+  failed?: boolean;
+  /** money in other currencies, already formatted */
+  others?: string[];
   paid: string; waiting: string; late: string;
   /** the bar: how much of the whole each part is, 0–1 */
   parts: { paid: number; waiting: number; late: number };
@@ -67,6 +73,12 @@ export interface HomeData {
   clicks: { title: string; meta: string; ago: string; brand: string | null }[];
   idea: { title: string; cta: string; href: string };
   money: HomeMoney;
+  /** new answers to your forms, nobody has opened yet */
+  forms?: { unread: number };
+  /** the latest taps could not be loaded */
+  clicksFailed?: boolean;
+  /** the newest tap is under 10 minutes old */
+  fresh?: boolean;
   /** a brand-new account with nothing happening yet: the first-time Home (Figma D1 · Home · First time) */
   first?: { steps: SetupStep[]; igUrl: string };
 }
@@ -118,7 +130,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
             <span className="w-fit rounded-full bg-ok-soft px-2 py-[3px] text-xs font-semibold text-ok-ink">● Live</span>
             <p className="font-display text-base font-bold leading-tight">Your page is live</p>
             <a href={d.url} target="_blank" rel="noopener noreferrer" className="-my-3.5 truncate py-3.5 text-sm font-semibold hover:underline">{d.url.replace(/^https?:\/\//, "")}</a>
-            <p className="text-xs text-muted">{d.cardsLine.split(" · ")[0]} · {d.tiles[0]?.value ?? "0"} visits this week</p>
+            <p className="text-xs text-muted">{d.cardsLine.split(" · ")[0]} · {d.tiles[0]?.value ?? "0"} {d.tiles[0]?.value === "1" ? "visit" : "visits"} this week</p>
             <Link href={`${base}/editor`} className="mt-1 inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] bg-ink px-3 text-[13px] font-semibold text-white hover:bg-ink/90"><Palette size={15} /> Edit page</Link>
             <div className="grid grid-cols-2 gap-2">
               <CopyBtn text={d.url} className={ghostBtn} />
@@ -132,9 +144,19 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
           {first
             ? FIRST_TILES.map(([label, hint]) => <StatCard key={label} empty label={label} value="—" note={hint} href={tileLink(label)?.href} more={tileLink(label)?.more} />)
             : d.tiles.map((t) => (
-              <StatCard key={t.label} label={t.label} value={t.value} full={t.full} change={t.delta ?? null} note={t.note} noteTone={t.noteTone} href={tileLink(t.label)?.href} more={tileLink(t.label)?.more} />
+              <StatCard key={t.label} label={t.label} value={t.value} full={t.full} change={t.delta ?? null} note={t.note} noteTone={t.noteTone} href={tileLink(t.label)?.href} more={tileLink(t.label)?.more}
+                foot={t.foot} tall={d.tiles.some((x) => x.foot)} />
             ))}
         </div>
+
+        {/* new answers to your forms */}
+        {!first && !!d.forms?.unread && (
+          <Link href={`${base}/forms`} className="row-tap flex min-h-11 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-2.5 text-[13px]">
+            <span className="grid h-7 min-w-7 place-items-center rounded-full bg-accent-soft px-2 text-xs font-bold text-accent">{d.forms.unread}</span>
+            <span className="min-w-0 flex-1 truncate font-semibold">{d.forms.unread === 1 ? "1 new answer to your forms" : `${d.forms.unread} new answers to your forms`}</span>
+            <span className="shrink-0 text-xs font-semibold text-muted">See answers</span>
+          </Link>
+        )}
 
         {/* 2 · the chart and your page */}
         <div className="grid gap-4 min-[1180px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -156,7 +178,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
               </div>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {([["Top card", d.topCard], ["Top place", d.topPlace]] as const).map(([k, v]) => (
+              {([["Top card", d.topCard], ["Biggest source", d.topPlace]] as const).map(([k, v]) => (
                 <div key={k} className="min-w-0 rounded-xl bg-app px-3 py-2.5">
                   <p className="text-xs font-medium text-muted">{k}</p>
                   <p className="truncate text-xs font-semibold">{v ?? (first ? "Nothing yet" : "Shows after a few visits")}</p>
@@ -175,13 +197,15 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
         <div className="grid gap-4 min-[880px]:grid-cols-2 min-[1180px]:grid-cols-3">
           <section className={cx(card, "flex min-w-0 flex-col gap-3 p-[18px]", first ? "min-[1180px]:h-[276px]" : "min-[1180px]:h-[300px]")}>
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold">Live clicks</h2>
-              {d.clicks.length > 0 && <span className="rounded-full bg-ok-soft px-2 py-[3px] text-xs font-semibold text-ok-ink">● now</span>}
+              <h2 className="text-sm font-semibold">Latest taps</h2>
+              {d.clicks.length > 0 && d.fresh && <span className="rounded-full bg-ok-soft px-2 py-[3px] text-xs font-semibold text-ok-ink">● now</span>}
               {first
                 ? <span className="ml-auto rounded-full bg-subtle px-2 py-[3px] text-[11px] font-semibold text-muted">Quiet</span>
                 : <Link href={`${base}/analytics`} className="hit -my-2.5 ml-auto py-2.5 pl-3 text-xs font-semibold text-muted hover:text-ink">See all</Link>}
             </div>
-            {d.clicks.length === 0 ? (
+            {d.clicks.length === 0 && d.clicksFailed ? (
+              <p className="my-auto text-center text-xs text-muted">Couldn&apos;t load this right now. Refresh to try again.</p>
+            ) : d.clicks.length === 0 ? (
               <>
                 <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 text-center">
                   <Illustration name="live-clicks" className="w-28" />
@@ -212,7 +236,9 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
               <h2 className="text-sm font-semibold">Invoices</h2>
               {d.money.any && <Link href={inv} className="hit -my-2.5 ml-auto py-2.5 pl-3 text-xs font-semibold text-accent hover:underline">See all</Link>}
             </div>
-            {d.money.any ? (
+            {d.money.failed ? (
+              <p className="my-auto text-center text-xs text-muted">Couldn&apos;t load this right now. Refresh to try again.</p>
+            ) : d.money.any ? (
               <>
                 <div className="flex h-3 gap-[3px] overflow-hidden rounded" aria-label="Paid, waiting and late">
                   {d.money.parts.paid > 0 && <i className="block h-full rounded bg-ok" style={{ flexGrow: d.money.parts.paid }} />}
@@ -221,13 +247,13 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
                   {d.money.parts.paid + d.money.parts.waiting + d.money.parts.late === 0 && <i className="block h-full flex-1 rounded bg-subtle" />}
                 </div>
                 <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs font-medium text-muted">
-                  <span className="flex items-center gap-1.5"><i className="block h-[7px] w-[7px] rounded-full bg-ok" /> Paid {d.money.paid}</span>
-                  <span className="flex items-center gap-1.5"><i className="block h-[7px] w-[7px] rounded-full bg-accent" /> Waiting {d.money.waiting}</span>
+                  <span className="flex items-center gap-1.5"><i className="block h-[7px] w-[7px] rounded-full bg-ok" /> Paid this month {d.money.paid}</span>
+                  <span className="flex items-center gap-1.5"><i className="block h-[7px] w-[7px] rounded-full bg-accent" /> Not due yet {d.money.waiting}</span>
                   <span className="flex items-center gap-1.5"><i className="block h-[7px] w-[7px] rounded-full bg-danger" /> Late {d.money.late}</span>
                 </p>
                 {d.money.owing.length === 0
                   ? <p className="text-xs text-muted">Nobody owes you right now.</p>
-                  : d.money.owing.map((o) => (
+                  : d.money.owing.slice(0, 3).map((o) => (
                     <Link key={o.id} href={`${inv}/${o.id}`} className="row-tap -mx-2 flex min-h-11 items-center gap-2.5 rounded-[10px] px-2 py-1 md:min-h-0">
                       <ClientDot name={o.name} size={28} />
                       <span className="min-w-0 flex-1">
@@ -237,6 +263,9 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
                       <span className="text-[13px] font-semibold">{o.amount}</span>
                     </Link>
                   ))}
+                {d.money.owing.length > 3 && (
+                  <p className="text-xs text-muted">and {d.money.owing.length - 3} more. <Link href={inv} className="hit font-semibold text-accent hover:underline">See all</Link></p>
+                )}
               </>
             ) : (
               <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 text-center">
@@ -268,7 +297,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
                 </div>
               </div>
             )}
-            <Link href={d.idea.href} className={cx("hit inline-flex h-[34px] w-fit items-center rounded-[10px] bg-accent px-3 text-[13px] font-semibold text-white hover:brightness-95", !next && "mt-auto")}>{d.idea.cta}</Link>
+            <Link href={d.idea.href} className={cx("hit inline-flex h-11 md:h-[34px] w-fit items-center rounded-[10px] bg-accent px-3 text-[13px] font-semibold text-white hover:brightness-95", !next && "mt-auto")}>{d.idea.cta}</Link>
           </section>)}
         </div>
       </div>

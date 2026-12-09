@@ -48,6 +48,6 @@ export function StatCard({ label, value, full, change, note, noteTone = "muted",
     </>
   );
   return href
-    ? <Link href={href} aria-label={`${label}: ${value}. ${more ?? "See the detail"}`} title={more} className={cls}>{inner}</Link>
+    ? <Link href={href} aria-label={`${label}: ${full ?? value}. ${more ?? "See the detail"}`} title={more} className={cls}>{inner}</Link>
     : <div title={full && full !== value ? full : undefined} className={cls}>{inner}</div>;
 }

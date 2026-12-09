@@ -12,7 +12,18 @@ type Ev = { ts: string; referrer: string | null; bio_tag: string | null; city: s
 type Click = Ev & { link?: { title: string; destination?: string } | null };
 
 /** The Invoices card and the two money tiles on Home, from the invoice summary. */
-export function homeMoney(s: Summary | null): { money: HomeMoney; tiles: HomeData["tiles"] } {
+export function homeMoney(s: Summary | null, o: { failed?: boolean; any?: boolean } = {}): { money: HomeMoney; tiles: HomeData["tiles"] } {
+  const FAILED = "Couldn't load this right now. Refresh to try again.";
+  if (o.failed) {
+    return {
+      money: { any: false, failed: true, paid: "—", waiting: "—", late: "—", parts: { paid: 0, waiting: 0, late: 0 }, owing: [], others: [] },
+      tiles: [
+        { label: "Money in this month", value: "—", note: FAILED },
+        { label: "Waiting to be paid", value: "—", note: FAILED },
+      ],
+    };
+  }
+  const others = s?.others ?? [];
   const m = (n: number) => (s ? money(s.currency, n) : "—");
   const mc = (n: number) => (s ? moneyCompact(s.currency, n) : "—");
   const onTime = s ? Math.max(0, s.waiting - s.overdue) : 0;
@@ -20,7 +31,7 @@ export function homeMoney(s: Summary | null): { money: HomeMoney; tiles: HomeDat
   const lateCount = s?.overdueCount ?? 0;
   return {
     money: {
-      any: Boolean(s && (s.allTime > 0 || s.waitingCount > 0 || s.owing.length > 0)),
+      any: Boolean(s && (o.any || s.allTime > 0 || s.waitingCount > 0 || s.owing.length > 0)), others,
       paid: m(s?.paidThisMonth ?? 0), waiting: m(onTime), late: m(s?.overdue ?? 0),
       parts: total ? { paid: s!.paidThisMonth / total, waiting: onTime / total, late: s!.overdue / total } : { paid: 0, waiting: 0, late: 0 },
       owing: (s?.owing ?? []).map((o) => ({ id: o.id, name: o.name, when: o.when, late: o.late, amount: m(o.amount) })),
@@ -29,7 +40,8 @@ export function homeMoney(s: Summary | null): { money: HomeMoney; tiles: HomeDat
       { label: "Money in this month", value: mc(s?.paidThisMonth ?? 0), full: m(s?.paidThisMonth ?? 0),
         ...(s && s.change !== null
           ? { delta: { text: `${s.change >= 0 ? "+" : ""}${s.change}%`, good: s.change >= 0, after: "vs last month" } }
-          : { note: "Marked paid on your invoices" }) },
+          : { note: "Marked paid on your invoices" }),
+        ...(others.length ? { foot: `+ ${others.join(", ")} in ${others.length === 1 ? "another currency" : "other currencies"}` } : {}) },
       { label: "Waiting to be paid", value: mc(s?.waiting ?? 0), full: m(s?.waiting ?? 0),
         note: s?.waitingCount ? `${s.waitingCount === 1 ? "1 invoice" : `${s.waitingCount} invoices`}${lateCount ? ` · ${lateCount} late` : ""}` : "Nothing out right now",
         noteTone: lateCount ? "bad" : "muted" },
@@ -46,6 +58,8 @@ export function homeData(x: {
   stats?: HomeStats;
   /** how many days back the plan may look (locks the chart tabs); leave out for all open */
   historyDays?: number;
+  /** the events could not be loaded: say so instead of showing zeros */
+  eventsFailed?: boolean;
 }): Omit<HomeData, "title" | "url" | "name" | "page" | "blocks" | "money"> {
   const base = x.base ?? "/dashboard";
   const weekAgo = Date.now() - 7 * 86_400_000;
@@ -70,8 +84,9 @@ export function homeData(x: {
   const statTop = S ? groupSources(S.week.sources, S.places, "platform").filter((g) => g.label !== "Opened your link directly" && g.label !== "QR code")[0] : undefined;
   const top = S ? (statTop ? ([statTop.label, statTop.n] as [string, number]) : undefined) : [...srcCounts.entries()].sort((a, b) => b[1] - a[1])[0];
 
-  const change = (now: number, before: number): Pick<HomeData["tiles"][number], "delta" | "note"> => {
-    if (before <= 0) return { note: now > 0 ? "Your first week" : "No visits yet" };
+  const change = (now: number, before: number, none = "No visits yet"): Pick<HomeData["tiles"][number], "delta" | "note"> => {
+    if (x.eventsFailed && !S) return { note: "Couldn't load this right now. Refresh to try again." };
+    if (before <= 0) return { note: now > 0 ? "Your first week" : none };
     // a handful of visits is too few for a percentage: say the plain numbers
     if (before < MIN_CHANGE_BASE) return { note: now === before ? `Same as last week (${before})` : `${now > before ? "Up" : "Down"} from ${before} last week` };
     const p = Math.round(((now - before) / before) * 100);
@@ -94,7 +109,7 @@ export function homeData(x: {
     { done: x.avatar, label: "Add your photo", action: { kind: "link", label: "Add photo", href: `${base}/editor` } },
     { done: x.blocks.length >= 3, label: "Add at least 3 cards", action: { kind: "link", label: "Add cards", href: `${base}/editor` } },
     { done: x.themed, label: "Pick a look", action: { kind: "link", label: "Choose", href: `${base}/editor?mode=design` } },
-    { done: x.bios.some((b) => b.platform === "instagram") || x.allViews.some((r) => r.bio_tag === igTag), label: "Put your link in your Instagram bio", action: { kind: "copy", label: "Copy link", text: `${x.url}/${igTag}` } },
+    { done: x.bios.some((b) => b.platform === "instagram") || x.allViews.some((r) => r.bio_tag === igTag) || (S?.month.sources ?? []).some((r) => r.tag === igTag), label: "Put your link in your Instagram bio", action: { kind: "copy", label: "Copy link", text: `${x.url}/${igTag}` } },
     { done: x.everClicked, label: "Get your first click", action: { kind: "share", label: "Share" } },
   ];
 
@@ -115,9 +130,11 @@ export function homeData(x: {
     maxDays: x.historyDays,
     steps,
     tiles: [
-      { label: "Page views", value: compactNumber(viewsTotal), full: fmtNumber(viewsTotal), ...change(viewsTotal, prevViewsN) },
-      { label: "Card taps", value: compactNumber(tapsTotal), full: fmtNumber(tapsTotal), ...change(tapsTotal, prevTapsN) },
+      { label: "Page views", value: x.eventsFailed && !S ? "—" : compactNumber(viewsTotal), full: fmtNumber(viewsTotal), ...change(viewsTotal, prevViewsN) },
+      { label: "Card taps", value: x.eventsFailed && !S ? "—" : compactNumber(tapsTotal), full: fmtNumber(tapsTotal), ...change(tapsTotal, prevTapsN, "No taps yet") },
     ],
+    clicksFailed: Boolean(x.eventsFailed),
+    fresh: Boolean(feed[0] && Date.now() - new Date(feed[0].ts).getTime() < 10 * 60_000),
     clicks: feed.slice(0, 5).map((r) => ({
       title: r.link?.title || (r.link?.destination ? hostOf(r.link.destination) : "A link"),
       meta: `${[r.city, r.country ? countryName(r.country) : null].filter(Boolean).join(", ") || "Somewhere"} · ${r.referrer ? `from ${r.referrer}` : "direct"}`,

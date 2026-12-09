@@ -18,5 +18,14 @@ export async function loadEvents(supabase: SupabaseClient, days: number, linkId?
   return {
     clicks: (c.data ?? []) as unknown as ClickRow[],
     views: (v.data ?? []) as unknown as EventRow[],
+    /** true when either load failed: the empty lists then mean "unknown", not "nothing happened" */
+    failed: Boolean(c.error || (v as { error?: unknown }).error),
   };
+}
+
+/** Only the newest few taps (for the live feed on Home), so Home does not pull thousands of rows when the totals come from the database. */
+export async function loadLatestClicks(supabase: SupabaseClient, limit: number, days: number) {
+  const { data, error } = await supabase.from("clicks").select(`${EVENT_COLS},link:links(id,slug,title,destination)`)
+    .gte("ts", sinceIso(days)).order("ts", { ascending: false }).limit(limit);
+  return { clicks: (data ?? []) as unknown as ClickRow[], failed: Boolean(error) };
 }
