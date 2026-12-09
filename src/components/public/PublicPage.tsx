@@ -1,3 +1,4 @@
+import { linkify } from "@/lib/linkify";
 import type { CSSProperties, ReactNode } from "react";
 import { ArrowUpRight, ChevronRight, ClipboardList, Clock, Globe, Heart, Image as ImageIcon, MapPin, MessageCircle, Music, Play } from "lucide-react";
 import { BRAND as SITE, pageUrl } from "@/lib/brand";
@@ -414,15 +415,6 @@ export function pageBackground(t: PageRow["theme"]) {
   return t.bgMode === "gradient" && t.bg2 ? `linear-gradient(160deg, ${t.bg}, ${t.bg2})`
     : t.bgMode === "image" && t.bgImage ? `${t.bg} ${cssUrl(t.bgImage)} center / cover`
     : t.bg;
-}
-
-/** Web addresses typed in a note become links (web addresses only: https://… or www.…). */
-function linkify(text: string): ReactNode {
-  const parts = text.split(/((?:https?:\/\/|www\.)[^\s<>"]+[^\s<>".,;:!?)\]])/gi);
-  if (parts.length === 1) return text;
-  return parts.map((p, i) => i % 2 === 1
-    ? <a key={i} href={/^https?:\/\//i.test(p) ? p : `https://${p}`} target="_blank" rel="noopener noreferrer nofollow ugc" className="underline underline-offset-2">{p}</a>
-    : p);
 }
 
 export function PublicPage({ page, blocks, tag, visit, preview, greeting, greetingStyle, edit }: Props) {
