@@ -429,3 +429,6 @@ Ten tester agents ran about 300 scenarios. All findings, what is fixed, and what
 - **Backup:** the nightly job now also does a **restore test** (rebuilds the copy into a throwaway Neon database and compares every table's row count) and, once `SUPABASE_URL` + `SUPABASE_SERVICE_KEY` secrets exist (`scripts/set-storage-backup-secrets.sh`, owner runs it), copies the Storage pictures into a 30-day GitHub artifact. Restore test passed on 2026-12-09.
 - **Staging database** now has migrations through 0032.
 - Still open: switch the Report-Only security policy to enforcing after a few weeks without warnings.
+
+## Pricing proposal (2026-12-09)
+See `PRICING-PROPOSAL.md` (three plans with limits, prices, open questions, research) and the interactive page https://claude.ai/artifact/S1Ly2jEyhmfYKSp7SDvsYh. Proposal only, not built, waiting for the owner to review.
