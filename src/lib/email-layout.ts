@@ -15,7 +15,7 @@ export const para = (html: string, o: { muted?: boolean; small?: boolean } = {})
 
 /** The big six-digit code box. */
 export const codeBox = (code: string) =>
-  `<p style="margin:0 0 20px;text-align:center;font-size:36px;font-weight:700;letter-spacing:8px;color:${INK};background:${APP};border-radius:12px;padding:20px 0;font-family:ui-monospace,Menlo,Consolas,monospace">${esc(code)}</p>`;
+  `<p style="margin:0 0 20px;text-align:center;font-size:36px;font-weight:700;letter-spacing:8px;color:${INK};background:${APP};border-radius:12px;padding:20px 0;font-family:ui-monospace,Menlo,Consolas,monospace;-webkit-user-select:all;user-select:all">${esc(code)}</p><p style="margin:-8px 0 20px;text-align:center;font-size:12px;line-height:1.5;color:${FAINT}">Double-tap the code to select it, then tap Copy.</p>`;
 
 /** A highlighted note. "alert" for "if this wasn't you", "info" for gentle context. */
 export const callout = (html: string, tone: "alert" | "info" = "info") => {
