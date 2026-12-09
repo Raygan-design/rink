@@ -16,7 +16,7 @@ export const SAMPLE_LINK_SLUGS = new Set(["zuribloom-video", "zuribloom-spotify"
 
 /** Endings nobody can take: the reserved names (brand.ts), our own paths, and the sample page's endings. */
 export const RESERVED_ENDINGS = new Set<string>([...RESERVED_USERNAMES, "l", "link", "api", ...SAMPLE_LINK_SLUGS]);
-export const isReservedEnding = (slug: string) => RESERVED_ENDINGS.has(slug.trim().toLowerCase());
+export const isReservedEnding = (slug: string) => { const s = slug.trim().toLowerCase(); return RESERVED_ENDINGS.has(s) || s.startsWith("zuribloom-"); };
 export const RESERVED_MESSAGE = "That ending is kept for Rink. Try another.";
 
 /** True when the address points at one of our own short links, however it is spelled (www., any subdomain, %-encoded letters, backslashes, extra slashes). */
@@ -64,7 +64,9 @@ let blocked: { at: number; domains: Set<string> } | null = null;
 
 async function blockedDomains(): Promise<Set<string>> {
   if (blocked && Date.now() - blocked.at < 60_000) return blocked.domains;
-  const { data } = await createAdmin().from("blocked_domains").select("domain").limit(5000);
+  const { data, error } = await createAdmin().from("blocked_domains").select("domain").limit(5000);
+  // the database could not answer: keep the last good list (and try again at once) instead of caching an empty one
+  if (error) { console.error("[blocked domains] could not read the list:", error.message); return blocked?.domains ?? new Set(); }
   blocked = { at: Date.now(), domains: new Set((data ?? []).map((r) => String(r.domain).toLowerCase())) };
   return blocked.domains;
 }

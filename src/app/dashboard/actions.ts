@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { guessTitle } from "@/lib/blocks";
 import { insertShortLink } from "@/lib/links";
-import { assertDestination } from "@/lib/safe-url";
+import { assertDestination, isReservedEnding, RESERVED_MESSAGE } from "@/lib/safe-url";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { withDone } from "@/lib/done";
 import { hashPassword } from "@/lib/password";
@@ -31,6 +31,7 @@ export async function createShortLink(formData: FormData) {
   if (!isHttpUrl(destination)) return done("/dashboard/links", "That link isn't valid.");
   const slug = str(formData, "slug");
   if (slug && !/^[a-z0-9_-]{1,40}$/i.test(slug)) return done("/dashboard/links", "Use letters, numbers, dashes or underscores for the short name.");
+  if (slug && isReservedEnding(slug)) return done("/dashboard/links", RESERVED_MESSAGE);
   const expires = str(formData, "expires_at");
   const password = str(formData, "password");
   if ((expires || password) && !PLAN_LIMITS[await getPlan(supabase, user.id)].linkProtection) {
@@ -58,7 +59,7 @@ export async function createShortLink(formData: FormData) {
 export async function checkEnding(raw: string, exceptId?: string): Promise<{ state: "free" | "taken" | "bad" | "unknown" }> {
   await requirePage();
   const slug = String(raw ?? "").trim().toLowerCase();
-  if (!/^[a-z0-9_-]{1,40}$/.test(slug)) return { state: "bad" };
+  if (!/^[a-z0-9_-]{1,40}$/.test(slug) || isReservedEnding(slug)) return { state: "bad" };
   if (!hasAdmin()) return { state: "unknown" };
   const { data, error } = await createAdmin().from("links").select("id").eq("slug", slug).limit(1);
   if (error) return { state: "unknown" };
@@ -83,6 +84,7 @@ export async function updateLink(formData: FormData) {
   const slug = str(formData, "slug").toLowerCase();
   if (slug) {
     if (!/^[a-z0-9_-]{1,40}$/.test(slug)) return done("/dashboard/links", "Use letters, numbers, dashes or underscores for the short name.");
+    if (isReservedEnding(slug)) return done("/dashboard/links", RESERVED_MESSAGE);
     patch.slug = slug;
   }
   if (!Object.keys(patch).length) return done("/dashboard/links");

@@ -216,6 +216,9 @@ export async function saveInvoice(id: string, patch: InvoicePatch): Promise<Resu
 /** Marks a draft as sent. Sending it again changes nothing. */
 export async function markSent(id: string): Promise<Result> {
   const { supabase } = await requirePage();
+  const { data: full } = await supabase.from("invoices").select("*, payments:invoice_payments(amount,paid_on)").eq("id", id).maybeSingle();
+  // an invoice for nothing could never be marked paid, and would sit there as overdue for ever
+  if (full && !(totals(shapeInvoice(full)).total > 0)) return fail("This invoice comes to 0, so there is nothing to ask for. Add a price first.");
   const { error } = await supabase.from("invoices").update({ status: "sent", sent_at: new Date().toISOString() }).eq("id", id).eq("status", "draft");
   if (error) return fail(friendly(error.message));
   touch();

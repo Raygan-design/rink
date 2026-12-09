@@ -171,6 +171,8 @@ export async function verifyEmailCode(_: SettingsState, formData: FormData): Pro
   // with "Secure email change" on, the new address alone isn't enough: nothing has changed yet
   if (!data.session && data.user?.email !== waiting) return { error: "Almost: your account also wants a code from your old email. Please contact support." };
   await endEmailChange();
+  // anyone else signed in on another device is signed out: whoever changes the email, the other devices must not stay in
+  await supabase.auth.signOut({ scope: "others" }).catch(() => {});
   // tell the OLD address: if this wasn't them, that inbox is where they will see it
   sendSecurityAlert(user.email, "email_changed", { newEmail: waiting });
   revalidatePath("/dashboard", "layout");

@@ -1,7 +1,7 @@
 import { isPendingDeletion } from "@/lib/pending-deletion";
 import { after, NextResponse, type NextRequest } from "next/server";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
-import { isBlockedDomain } from "@/lib/safe-url";
+import { isBlockedDomain, SAMPLE_LINK_SLUGS } from "@/lib/safe-url";
 import { campaignFrom, countsAsVisit, logClick, requestMeta } from "@/lib/track";
 import { isOwnVisit } from "@/lib/visitor";
 import type { LinkRow } from "@/lib/types";
@@ -14,7 +14,7 @@ import type { LinkRow } from "@/lib/types";
 export async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   // the made-up short links in the examples (rinkbio.com/l/zuribloom-video)
-  if (slug.toLowerCase().startsWith("zuribloom-")) return NextResponse.redirect(new URL("/zuribloom", req.url));
+  if (SAMPLE_LINK_SLUGS.has(slug.toLowerCase())) return NextResponse.redirect(new URL("/zuribloom", req.url));
   // a link that cannot open shows its explanation at the SAME address with a real status (404 / 410 / 403),
   // not a redirect to a page that says 200: search engines and link checkers then know it is gone
   const STATUS: Record<string, number> = { "not-found": 404, paused: 404, expired: 410, reported: 403, blocked: 403 };

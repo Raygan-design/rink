@@ -80,6 +80,11 @@ export async function saveDesign(input: { theme: Theme }): Promise<Result> {
 export async function saveSocials(list: Social[]): Promise<Result> {
   const { supabase, page } = await requirePage();
   const clean = cleanSocials(list);
+  // the same checks as a card: blocked sites, other short links, over-long addresses
+  for (const s of clean) {
+    const unsafe = await assertDestination(s.url, { email: true });
+    if (unsafe) return fail(unsafe);
+  }
   const { error } = await supabase.from("pages").update({ socials: clean }).eq("id", page.id);
   if (error) return fail(error.message);
   touch();

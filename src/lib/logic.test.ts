@@ -135,3 +135,12 @@ describe("trust this device (two-step)", () => {
     expect(await isTrusted(`${u}.${f}.${Date.now() - 1000}.${m}`, "user-1", ["factor-1"])).toBe(false);
   });
 });
+
+import { isReservedEnding } from "@/lib/safe-url";
+describe("reserved link endings", () => {
+  it("keeps names for Rink and anything starting with zuribloom-", () => {
+    expect(isReservedEnding("zuribloom-shop")).toBe(true);
+    expect(isReservedEnding("ZuriBloom-Video")).toBe(true);
+    expect(isReservedEnding("my-promo")).toBe(false);
+  });
+});

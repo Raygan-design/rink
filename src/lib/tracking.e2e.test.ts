@@ -15,7 +15,7 @@ vi.mock("next/server", async (orig) => {
   const m = await orig<typeof import("next/server")>();
   return { ...m, after: (fn: () => unknown) => { pending.push(Promise.resolve().then(fn)); } };
 });
-vi.mock("@/lib/safe-url", () => ({ isBlockedDomain: async () => false }));
+vi.mock("@/lib/safe-url", () => ({ isBlockedDomain: async () => false, SAMPLE_LINK_SLUGS: new Set(["zuribloom-video"]) }));
 let asOwner = false;
 vi.mock("@/lib/visitor", () => ({ isOwnVisit: async () => asOwner }));
 
