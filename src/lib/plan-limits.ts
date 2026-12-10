@@ -53,6 +53,7 @@ const upgradeLine = (plan: PlanKey) => {
 export function friendlyDbError(message: string, plan: PlanKey = "free"): string | null {
   if (message.includes("plan_limit:smart_rules")) return `Your ${PLAN_NAME[plan]} plan includes ${fmtLimit(PLAN_LIMITS[plan].smartRules)} Smart page ${PLAN_LIMITS[plan].smartRules === 1 ? "rule" : "rules"}.${upgradeLine(plan)}`;
   if (message.includes("plan_feature:link_protection")) return "Passwords and expiry dates on short links are not available.";
+  if (message.includes("rate_limit:links_day")) return "You've made 300 links today, which is the most for one day. Try again tomorrow.";
   if (message.includes("rate_limit:links")) return "You're creating links very quickly. Please wait a little and try again.";
   if (message.includes("link_locked")) return "This link was paused after reports and can't be turned back on. Write to support if you think that's a mistake.";
   return null;

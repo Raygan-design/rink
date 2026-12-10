@@ -74,6 +74,8 @@ describe("plans", () => {
   });
   it("turns database limit errors into plain words", () => {
     expect(friendlyDbError("plan_limit:smart_rules")).toMatch(/Free plan includes 1 Smart page rule\./);
+    expect(friendlyDbError("rate_limit:links_day")).toMatch(/300 links today/);
+    expect(friendlyDbError("rate_limit:links")).toMatch(/very quickly/);
     expect(friendlyDbError("rate_limit:links")).toMatch(/quickly/);
     expect(friendlyDbError("something else")).toBeNull();
   });
