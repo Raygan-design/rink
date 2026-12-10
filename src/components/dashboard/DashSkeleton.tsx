@@ -7,7 +7,7 @@ import { cx } from "@/lib/utils";
  * same places as the real ones. The real screen replaces it when it's ready.
  * The sidebar and the tab bar stay as they are, with the tapped item already on.
  */
-export type SkeletonKind = "home" | "list" | "links" | "invoices" | "clients" | "detail" | "editor" | "settings" | "insights" | "linkdata" | "forms";
+export type SkeletonKind = "home" | "list" | "links" | "invoices" | "clients" | "detail" | "editor" | "settings" | "insights" | "linkdata" | "forms" | "invoiceAnalytics";
 
 const bar = "rounded-md bg-[#F2F4F7]";
 const card = "rounded-[20px] border border-line bg-surface";
@@ -63,10 +63,10 @@ function Block({ h, className }: { h: number; className?: string }) {
   );
 }
 
-function Tabs({ n = 2 }: { n?: number }) {
+function Tabs({ n = 2, active = 0 }: { n?: number; active?: number }) {
   return (
     <div className="flex gap-1 rounded-xl bg-[#F2F4F7]/70 p-1" style={{ width: n * 104 }}>
-      {Array.from({ length: n }, (_, i) => <span key={i} className={cx("h-8 flex-1 rounded-lg", i === 0 && "bg-surface")} />)}
+      {Array.from({ length: n }, (_, i) => <span key={i} className={cx("h-8 flex-1 rounded-lg", i === active && "bg-surface")} />)}
     </div>
   );
 }
@@ -158,7 +158,7 @@ function EditorSkeleton() {
  * The same widths and blocks as the real screens (all full width, like
  * Invoices), so nothing jumps when the real screen arrives.
  */
-export function DashSkeleton({ title, kind = "list", tabs, action, back }: { title: string; kind?: SkeletonKind; tabs?: number;
+export function DashSkeleton({ title, kind = "list", tabs, activeTab = 0, action, back }: { title: string; kind?: SkeletonKind; tabs?: number; /** which tab is the current one (0 = the first) */ activeTab?: number;
   /** a "‹ Link shortener" word in front of the title bar, for a screen inside another one */
   back?: string;
   /** a main button on the right of the bar (New invoice) */
@@ -169,7 +169,7 @@ export function DashSkeleton({ title, kind = "list", tabs, action, back }: { tit
     <div aria-busy="true" aria-label={`Loading ${title}`}>
       <header className="sticky top-0 z-30 flex h-14 items-center gap-x-2 border-b border-line bg-surface pl-5 pr-4 md:h-16 md:gap-x-3 md:px-7">
         {/* tabs sit in the middle of the bar, like the real one */}
-        {tabs && <span className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 md:block"><Tabs n={tabs} /></span>}
+        {tabs && <span className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 md:block"><Tabs n={tabs} active={activeTab} /></span>}
         {back
           ? <h1 className="flex min-w-0 flex-1 items-center gap-3"><span className="flex shrink-0 items-center gap-1 font-sans text-[13px] font-medium text-muted"><ChevronLeft size={16} /> {back}</span><span className="block h-5 w-[180px] max-w-[45%] rounded-md bg-[#F2F4F7]" /><span className="sr-only">{title}</span></h1>
           : <h1 className="min-w-0 flex-1 truncate font-display text-xl font-bold">{title}</h1>}
@@ -177,7 +177,7 @@ export function DashSkeleton({ title, kind = "list", tabs, action, back }: { tit
         <span className="h-9 w-9 rounded-[10px] bg-[#F2F4F7]/70" />
         <span className="h-8 w-8 rounded-full bg-[#F2F4F7] md:hidden" />
       </header>
-      {tabs && <div className="px-5 pt-3 md:hidden"><Tabs n={tabs} /></div>}
+      {tabs && <div className="px-5 pt-3 md:hidden"><Tabs n={tabs} active={activeTab} /></div>}
       <div className="skeleton-shimmer px-5 pb-12 pt-5 md:px-7 md:pt-7">
         <div className="mx-auto flex max-w-[1680px] flex-col gap-4">
           {kind === "home" && <>
@@ -243,6 +243,20 @@ export function DashSkeleton({ title, kind = "list", tabs, action, back }: { tit
               </div>
               <div className="grid gap-4 md:grid-cols-2 2xl:flex 2xl:flex-col"><Block h={150} /><Block h={180} className="bg-[#2A2925]" /></div>
             </div>
+          </>}
+          {kind === "invoiceAnalytics" && <>
+            <div className="flex items-center gap-3">
+              <span className="flex flex-1 flex-col gap-2"><Bar w="180px" h={20} /></span>
+              <span className="h-10 w-[96px] rounded-xl border border-line bg-surface" />
+              <span className="hidden h-10 w-[150px] rounded-xl border border-line bg-surface md:block" />
+            </div>
+            <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
+              {Array.from({ length: 4 }, (_, i) => (
+                <div key={i} className={cx(card, "flex h-[112px] flex-col justify-between p-3.5 md:h-[182px] md:px-5 md:py-[18px]")}><Bar w="40%" h={9} /><span className="flex flex-col gap-1.5"><Bar w="55%" h={24} /><Bar w="45%" h={9} /></span></div>
+              ))}
+            </div>
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_328px]"><Block h={360} /><Block h={360} /></div>
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_328px]"><Block h={230} /><Block h={190} className="bg-[#2A2925]" /></div>
           </>}
           {kind === "clients" && (
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
