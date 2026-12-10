@@ -9,7 +9,7 @@ export function embedFor(raw: string | undefined): Embed | null {
   const parts = u.pathname.split("/").filter(Boolean);
 
   if (host === "youtu.be" && parts[0]) return { src: `https://www.youtube-nocookie.com/embed/${parts[0]}`, ratio: "16/9" };
-  if (host.endsWith("youtube.com")) {
+  if (host === "youtube.com" || host.endsWith(".youtube.com")) {
     const id = u.searchParams.get("v") ?? (["shorts", "embed", "live"].includes(parts[0]) ? parts[1] : null);
     if (id) return { src: `https://www.youtube-nocookie.com/embed/${id}`, ratio: parts[0] === "shorts" ? "9/16" : "16/9" };
     const list = u.searchParams.get("list");

@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isTrusted, TRUST_COOKIE } from "@/lib/trusted-device";
+import { TRUST_COOKIE } from "@/lib/trusted-device";
+import { twoStepPending } from "@/lib/supabase/two-step";
 
 /**
  * The verified user, handed from the middleware to the screen so the screen
@@ -43,14 +44,8 @@ export async function updateSession(request: NextRequest) {
     return { data: { user: null } };
   });
   // two-step login: an account with an authenticator app is only let in once this login has passed it
-  let mfaPending = false;
-  const factorIds = (data.user?.factors ?? []).filter((f) => f.factor_type === "totp" && f.status === "verified").map((f) => f.id);
-  if (data.user && factorIds.length) {
-    const { data: aal } = await withTimeout(supabase.auth.mfa.getAuthenticatorAssuranceLevel(), 5000).catch(() => ({ data: null }));
-    mfaPending = aal ? aal.currentLevel !== "aal2" : true; // cannot check? stay on the safe side: ask for the code
-    // a device that already passed the code in the last 30 days (and asked not to be asked again) goes straight in
-    if (mfaPending && (await isTrusted(request.cookies.get(TRUST_COOKIE)?.value, data.user.id, factorIds))) mfaPending = false;
-  }
+  // (or this browser has a valid "don't ask again" cookie made after the account's last password change)
+  const mfaPending = data.user ? await twoStepPending(supabase, data.user, request.cookies.get(TRUST_COOKIE)?.value) : false;
   if (data.user) {
     // pass the checked user on to the screen, keeping any refreshed cookies
     const headers = new Headers(request.headers);

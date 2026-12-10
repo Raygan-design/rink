@@ -1,4 +1,4 @@
-import { CODE_COUNT, hashCode, makeCodes } from "@/lib/backup-codes";
+import { CODE_COUNT, hashCandidates, hashCode, makeCodes } from "@/lib/backup-codes";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 
 /** Where the backup codes live (the `backup_codes` table, server only). Every function is safe to call before migration 0027 is run: it just does nothing. */
@@ -34,6 +34,6 @@ export async function backupCodesLeft(userId: string): Promise<number> {
 export async function spendBackupCode(userId: string, typed: string): Promise<boolean> {
   if (!hasAdmin()) return false;
   const { data } = await createAdmin().from("backup_codes").update({ used_at: new Date().toISOString() })
-    .eq("user_id", userId).eq("code_hash", hashCode(userId, typed)).is("used_at", null).select("id");
-  return (data?.length ?? 0) === 1;
+    .eq("user_id", userId).in("code_hash", hashCandidates(userId, typed)).is("used_at", null).select("id");
+  return (data?.length ?? 0) >= 1;
 }

@@ -67,5 +67,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     const meta = requestMeta(req.headers, tag, via, handedOn, smart, campaign);
     after(() => logClick(link.id, meta));
   }
-  return NextResponse.redirect(link.destination, { status: 302, headers: { "Cache-Control": "no-store" } });
+  // a destination too long or odd for a redirect header must never turn into a 500
+  try {
+    if (link.destination.length > 8000) return await go("not-found");
+    return NextResponse.redirect(link.destination, { status: 302, headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return await go("not-found");
+  }
 }

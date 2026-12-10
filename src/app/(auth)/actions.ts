@@ -9,6 +9,8 @@ import { maskEmail } from "@/lib/mask";
 import { looksLikeBackupCode } from "@/lib/backup-codes";
 import { spendBackupCode } from "@/lib/backup-codes-store";
 import { cameFromResetLink } from "@/lib/recovery";
+import { notePendingLink } from "@/lib/pending-link";
+import { forgetTrustedDevices } from "@/lib/trust-epoch";
 import { sendSecurityAlert } from "@/lib/security-alert";
 import { weakPassword } from "@/lib/password-strength";
 import { SLOW_DOWN, tooMany } from "@/lib/auth-limit";
@@ -69,10 +71,12 @@ export async function login(_: FormState, formData: FormData): Promise<FormState
 export async function resendConfirmation(_: FormState, formData: FormData): Promise<FormState> {
   if (!hasSupabase()) return NOT_CONFIGURED;
   if (await tooMany("resend", 5)) return { error: SLOW_DOWN };
+  const resendTo = String(formData.get("email") ?? "").trim();
+  await notePendingLink(resendTo);
   // links from linkClient work in any browser or app (see lib/supabase/links)
   const { error } = await linkClient().auth.resend({
     type: "signup",
-    email: String(formData.get("email") ?? "").trim(),
+    email: resendTo,
     options: { emailRedirectTo: linkTo("/onboarding") },
   });
   if (error) return { error: plainProblem(error.message) };
@@ -114,6 +118,8 @@ export async function signup(_: FormState, formData: FormData): Promise<FormStat
   // a plan picked on the landing page is kept on the account too, so it survives confirming in another browser
   const rawPlan = String(formData.get("plan") ?? "");
   const planPick = /^(starter|pro):(monthly|yearly)$/.test(rawPlan) ? rawPlan : "";
+  // this browser asked for a link for this email (see lib/pending-link)
+  await notePendingLink(email);
   // the confirm link works in any browser or app (see lib/supabase/links)
   const { data, error } = await linkClient().auth.signUp({
     email,
@@ -142,6 +148,7 @@ export async function requestReset(_: FormState, formData: FormData): Promise<Fo
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   if (!EMAIL_OK.test(email)) return { error: "Type the email you signed up with.", email };
   if (await tooMany("reset", 5)) return { error: SLOW_DOWN, email };
+  await notePendingLink(email);
   // the answer is the same whether or not an account uses this email, so nobody can use this to find out who is on Rink
   // the reset link works in any browser or app (see lib/supabase/links)
   const { error } = await linkClient().auth.resetPasswordForEmail(email, { redirectTo: linkTo("/reset-password") });
@@ -166,6 +173,8 @@ export async function updatePassword(_: FormState, formData: FormData): Promise<
   // a reset is usually done because something felt wrong: sign every other device out, and tell the owner
   await supabase.auth.signOut({ scope: "others" }).catch(() => {});
   const { data: who } = await supabase.auth.getUser();
+  // "don't ask again" devices must type the two-step code again (this browser keeps its place)
+  if (who.user) await forgetTrustedDevices(who.user);
   if (who.user?.email) sendSecurityAlert(who.user.email, "password_changed");
   redirect("/dashboard");
 }

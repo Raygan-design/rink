@@ -81,7 +81,7 @@ export function Shortener({ sample }: { sample?: ShortenResult }) {
       )}
 
       {res && !res.ok && (
-        <p role="alert" className="rk-down w-full rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{res.error}</p>
+        <p role="alert" className="rk-down w-full rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{res.error}{/blocked|harm/i.test(res.error) && <> <Link href="/report" className="underline">Report a link</Link></>}</p>
       )}
 
       {res && res.ok && (

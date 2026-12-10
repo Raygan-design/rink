@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Calendar, Check, ChevronDown, ChevronUp, Copy, Download, ImageIcon, Inbox, List, Lock, Mail, MailOpen, Search, Star, Trash2 } from "lucide-react";
-import { deleteResponses, markResponses } from "@/app/dashboard/forms/actions";
+import { bulkResponses, countResponses, deleteResponses, markResponses } from "@/app/dashboard/forms/actions";
 import { TYPE_ICON } from "@/components/forms/ui";
 import { lastAnswerLabel, sentLabel } from "@/lib/form-labels";
 import { dayIn, isEmpty, QTYPE_LABEL, webLink, shownAnswer, SUMMARY_PERIODS, summaryFor, type Answer, type FileAnswer, type FormRow, type Question, type ResponseRow, type SummaryPeriod } from "@/lib/forms";
@@ -42,7 +42,20 @@ function gist(form: FormRow, r: ResponseRow) {
     .filter((x) => x !== named && !isEmpty(r.answers[x.id]) && ["choice", "dropdown", "yesno", "date", "time", "number"].includes(x.type))
     .slice(0, 2).map((x) => shownAnswer(x, r.answers[x.id]).replace(/^(\w{3}) \d{1,2} /, "$1 "))
     .concat(!named ? [] : [])
-    .join(" · ");
+    .join(" · ") || contact(form, r);
+}
+/** A waitlist answer has only a name and a way to reach them: show the email or phone instead of "No other answers". */
+function contact(form: FormRow, r: ResponseRow) {
+  const q = form.questions.find((x) => x.type === "email" && !isEmpty(r.answers[x.id])) ?? form.questions.find((x) => x.type === "phone" && !isEmpty(r.answers[x.id]));
+  return q ? String(r.answers[q.id]) : "";
+}
+/** sends ids to the server 500 at a time (what one call takes) */
+async function inChunks(ids: string[], run: (part: string[]) => Promise<{ ok: boolean; error?: string }>) {
+  for (let i = 0; i < ids.length; i += 500) {
+    const r = await run(ids.slice(i, i + 500));
+    if (!r.ok) return r;
+  }
+  return { ok: true };
 }
 
 const dateLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -70,7 +83,7 @@ const tabBand = (here: string, view: "inbox" | "summary", hideOnPhone?: boolean)
 const subTabs = (here: string, view: "inbox" | "summary", full?: boolean) => (
   <div role="tablist" className={cx("flex gap-0.5 rounded-xl bg-subtle p-1", full ? "w-full" : "w-fit")}>
     {([["inbox", "Answers"], ["summary", "Summary"]] as const).map(([k, label]) => (
-      <Link key={k} role="tab" aria-selected={view === k} href={k === "inbox" ? here : `${here}?view=summary`} replace
+      <Link key={k} role="tab" aria-selected={view === k} href={k === "inbox" ? here : `${here}?view=summary`}
         className={cx("flex h-8 items-center justify-center rounded-[9px] px-4 text-[13px]", full && "flex-1", view === k ? "bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>{label}</Link>
     ))}
   </div>
@@ -101,6 +114,35 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
   const [filter, setFilter] = useState<"all" | "new" | "done">("all");
   const [shown, setShown] = useState(8);
   const [copied, setCopied] = useState(false);
+  // the open answer, the filter and the search live in the address, so a refresh or Back keeps them
+  const [fromUrl, setFromUrl] = useState(false);
+  useEffect(() => {
+    const u = new URLSearchParams(window.location.search);
+    const f = u.get("f");
+    if (f === "new" || f === "done") setFilter(f);
+    if (u.get("q")) setQ(u.get("q") ?? "");
+    if (u.get("a")) { setOpenId(u.get("a")); if (!window.matchMedia("(min-width: 1024px)").matches) setMobileOpen(true); }
+    setFromUrl(true);
+  }, []);
+  useEffect(() => {
+    if (!fromUrl) return;
+    const u = new URLSearchParams(window.location.search);
+    const put = (k: string, v: string | null) => { if (v) u.set(k, v); else u.delete(k); };
+    put("f", filter === "all" ? null : filter);
+    put("q", q.trim() ? q : null);
+    put("a", openId && (mobileOpen || window.matchMedia("(min-width: 1024px)").matches) ? openId : null);
+    const qs = u.toString();
+    const next = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
+    if (next !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(window.history.state, "", next);
+  }, [fromUrl, filter, q, openId, mobileOpen]);
+  // the inbox holds the newest 2,000; past that, the real totals come from the server
+  const [totals, setTotals] = useState<{ total: number; unread: number } | null>(null);
+  useEffect(() => {
+    if (demo || initial.length < 2000) { setTotals(null); return; }
+    let live = true;
+    countResponses(form.id).then((r) => { if (live && r.ok) setTotals({ total: r.total, unread: r.unread }); }).catch(() => {});
+    return () => { live = false; };
+  }, [demo, form.id, initial.length]);
   const [, start] = useTransition();
   const billing = demo ? "/demo/dash/settings?tab=billing" : "/dashboard/settings?tab=billing";
 
@@ -131,27 +173,42 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
   }, [rows, filter, q, form.questions]);
   // the open answer is always one in the list as filtered, so the pane never shows "Answer 0 of N"
   useModal(ask, askBox, () => { setAsk(false); if (!picking) setPicked(new Set()); });
+  useEffect(() => { if (!ask) return; const t = setTimeout(() => askBox.current?.querySelector<HTMLElement>("[data-dialog-title]")?.focus({ preventScroll: true }), 40); return () => clearTimeout(t); }, [ask]);
   const open = list.find((r) => r.id === openId) ?? list[0] ?? null;
   const at = open ? list.findIndex((r) => r.id === open.id) : -1;
 
-  const setRead = (ids: string[], read: boolean) => {
+  // every answer under this filter is picked, and there are more than the 2,000 loaded: the change goes to all of them on the server
+  const beyond = totals && !q.trim() ? (filter === "all" ? totals.total : filter === "new" ? totals.unread : totals.total - totals.unread) : 0;
+  const everyOne = beyond > list.length && list.length > 0 && picked.size === list.length;
+  const setRead = (ids: string[], read: boolean, all = false) => {
     // the open answer is leaving the list (handled under New, or new under Handled): open the next one
     if (open && ids.includes(open.id) && filter !== "all") {
       const rest = list.filter((r) => !ids.includes(r.id));
       setOpenId((rest[at] ?? rest[at - 1] ?? null)?.id ?? null);
       if (!rest.length) setMobileOpen(false);
+    } else if (open && read && ids.length === 1 && ids[0] === open.id && list[at + 1]) {
+      // handled one answer under All: on to the next, like an inbox
+      setOpenId(list[at + 1].id);
     }
-    setRows((rs) => rs.map((r) => (ids.includes(r.id) ? { ...r, read_at: read ? r.read_at ?? new Date().toISOString() : null } : r)));
-    // refresh after saving, so the "Responses" count in the top bar and the sidebar goes down too
-    if (!demo) start(async () => { const r = await markResponses(ids, read); if (!r.ok) setErr(r.error); else router.refresh(); });
+    const set = new Set(ids);
+    setRows((rs) => rs.map((r) => (set.has(r.id) ? { ...r, read_at: read ? r.read_at ?? new Date().toISOString() : null } : r)));
+    // refresh after saving, so the "Answers" count in the top bar and the sidebar goes down too
+    if (!demo) start(async () => {
+      const r = all ? await bulkResponses(form.id, read ? "done" : "new", filter) : await inChunks(ids, (part) => markResponses(part, read));
+      if (!r.ok) setErr(r.error ?? "Couldn’t save that. Check your connection and try again."); else { setErr(""); router.refresh(); }
+    });
   };
   const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const remove = () => {
     const ids = [...picked];
     setRows((rs) => rs.filter((r) => !picked.has(r.id)));
     if (openId && picked.has(openId)) setOpenId(null);
+    const all = everyOne;
     setPicked(new Set()); setPicking(false); setAsk(false); setMobileOpen(false);
-    if (!demo) start(async () => { const r = await deleteResponses(ids); if (!r.ok) setErr(r.error); });
+    if (!demo) start(async () => {
+      const r = all ? await bulkResponses(form.id, "delete", filter) : await inChunks(ids, (part) => deleteResponses(part));
+      if (!r.ok) setErr(r.error ?? "Couldn’t delete those. Check your connection and try again."); else { setErr(""); router.refresh(); }
+    });
   };
   const go = (by: number) => { const n = list[at + by]; if (n) setOpenId(n.id); };
 
@@ -172,15 +229,15 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
     <div className={cx("flex flex-col bg-surface lg:w-[380px] lg:shrink-0 lg:border-r lg:border-line xl:w-[500px]", mobileOpen ? "hidden lg:flex" : "flex")}>
       {picking && picked.size > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5 px-4 pb-3 pt-4 md:px-[18px]">
-          <span className="mr-auto text-[15px] font-semibold" aria-live="polite">{picked.size} picked</span>
-          <button type="button" onClick={() => { setRead([...picked], true); setPicked(new Set()); setPicking(false); }} className={line}><Check size={15} /> Handled</button>
-          <button type="button" onClick={() => { setRead([...picked], false); setPicked(new Set()); setPicking(false); }} className={line}><Mail size={15} /> New</button>
+          <span className="mr-auto text-[15px] font-semibold" aria-live="polite">{(everyOne ? beyond : picked.size).toLocaleString("en-GB")} picked</span>
+          <button type="button" onClick={() => { setRead([...picked], true, everyOne); setPicked(new Set()); setPicking(false); }} className={line}><Check size={15} /> Mark handled</button>
+          <button type="button" onClick={() => { setRead([...picked], false, everyOne); setPicked(new Set()); setPicking(false); }} className={line}><Mail size={15} /> Mark new</button>
           <button type="button" onClick={() => setAsk(true)} className="hit inline-flex h-9 items-center gap-1.5 rounded-[11px] bg-danger px-3 text-[13px] font-semibold text-white"><Trash2 size={15} /> Delete</button>
         </div>
       ) : (
         <div className="flex items-center gap-2.5 px-4 pb-3 pt-[18px] md:px-[18px]">
           <h2 className="text-[15px] font-semibold">Answers</h2>
-          <span className="rounded-full bg-subtle px-2 py-0.5 text-xs font-semibold">{rows.length}</span>
+          <span className="rounded-full bg-subtle px-2 py-0.5 text-xs font-semibold">{(totals?.total ?? rows.length).toLocaleString("en-GB")}</span>
           <span className="flex-1" />
           <CsvButton csv={csv} href={`${base}/${form.id}/export`} demo={demo} billing={billing} />
         </div>
@@ -194,7 +251,7 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
       </div>
       {picking && (
         <div className="flex items-center gap-2 px-4 pb-3 md:px-[18px]">
-          <button type="button" onClick={() => setPicked(new Set(list.map((r) => r.id)))} className={line}>Select all {list.length}</button>
+          <button type="button" onClick={() => setPicked(new Set(list.map((r) => r.id)))} className={line}>Select all {(beyond > list.length ? beyond : list.length).toLocaleString("en-GB")}</button>
           {picked.size > 0 && <button type="button" onClick={() => setPicked(new Set())} className={line}>Clear</button>}
         </div>
       )}
@@ -206,6 +263,11 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
           </button>
         ))}
       </div>
+      {totals && totals.total > rows.length && (
+        <p role="status" className="border-t border-line bg-[#FFFAEB] px-4 py-2.5 text-[12.5px] leading-[17px] text-[#93370D] md:px-[18px]">
+          Showing the newest {rows.length.toLocaleString("en-GB")} of {totals.total.toLocaleString("en-GB")}. Search and filters look at these; the CSV has every answer.
+        </p>
+      )}
       <ul className="border-t border-[#D5D7DA]">
         {list.slice(0, shown).map((r, i) => {
           const name = who(form, r);
@@ -232,9 +294,9 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
         {list.length === 0 && <li className="border-t border-line px-5 py-10 text-center text-sm text-muted">No answers match.</li>}
       </ul>
       <p className="bg-app px-4 py-3 text-xs leading-[15px] text-muted md:px-[18px]">
-        Showing {Math.min(shown, list.length)} of {list.length}
-        {shown < list.length && <> · <button type="button" onClick={() => setShown((n) => n + 20)} className="font-medium text-ink underline-offset-2 hover:underline">Show more</button></>}
-        {rows.length >= 2000 ? " (the newest 2,000)" : ""}
+        Showing {Math.min(shown, list.length).toLocaleString("en-GB")} of {list.length.toLocaleString("en-GB")}
+        {shown < list.length && <> · <button type="button" onClick={() => setShown((n) => n + 50)} className="hit font-medium text-ink underline-offset-2 hover:underline">Show 50 more</button>
+          {" · "}<button type="button" onClick={() => setShown(list.length)} className="hit font-medium text-ink underline-offset-2 hover:underline">Show all</button></>}
       </p>
     </div>
   );
@@ -242,19 +304,19 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
   const pane = open && (
     <div className={cx("min-w-0 flex-1 flex-col gap-3.5 bg-subtle px-4 pb-24 pt-3.5 lg:flex lg:px-7 lg:pb-7 lg:pt-[22px]", mobileOpen ? "flex" : "hidden")}>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => setMobileOpen(false)} aria-label="Back to the answers" className="grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-surface lg:hidden"><ArrowLeft size={16} /></button>
+        <button type="button" onClick={() => setMobileOpen(false)} aria-label="Back to the answers" className="hit grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-surface lg:hidden"><ArrowLeft size={16} /></button>
         <span className="text-[13px] font-medium text-muted">Answer {at + 1} of {list.length}</span>
         <span className="flex-1" />
-        <button type="button" aria-label="Previous answer" disabled={at <= 0} onClick={() => go(-1)} className="grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-line bg-surface hover:bg-app disabled:opacity-40"><ChevronUp size={16} /></button>
-        <button type="button" aria-label="Next answer" disabled={at >= list.length - 1} onClick={() => go(1)} className="grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-line bg-surface hover:bg-app disabled:opacity-40"><ChevronDown size={16} /></button>
-        <button type="button" onClick={() => setRead([open.id], true)} className="hit hidden h-[34px] items-center gap-[7px] rounded-[11px] bg-ink px-3.5 text-[13px] font-semibold text-white hover:brightness-110 whitespace-nowrap lg:inline-flex"><Check size={16} /> Mark as handled</button>
+        <button type="button" aria-label="Previous answer" disabled={at <= 0} onClick={() => go(-1)} className="hit grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-line bg-surface hover:bg-app disabled:opacity-40"><ChevronUp size={16} /></button>
+        <button type="button" aria-label="Next answer" disabled={at >= list.length - 1} onClick={() => go(1)} className="hit grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-line bg-surface hover:bg-app disabled:opacity-40"><ChevronDown size={16} /></button>
+        <button type="button" disabled={!!open.read_at} onClick={() => setRead([open.id], true)} className="hit hidden h-[34px] items-center gap-[7px] rounded-[11px] bg-ink px-3.5 text-[13px] font-semibold text-white hover:brightness-110 whitespace-nowrap disabled:opacity-60 disabled:hover:brightness-100 lg:inline-flex"><Check size={16} /> {open.read_at ? "Handled ✓" : "Mark as handled"}</button>
         <button type="button" onClick={() => setRead([open.id], false)} className={cx(line.replace("inline-flex", "hidden"), "whitespace-nowrap lg:inline-flex")}><MailOpen size={16} /> Mark as new</button>
-        <button type="button" aria-label="Delete this answer" onClick={() => { setPicked(new Set([open.id])); setAsk(true); }} className="grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-line bg-surface text-danger hover:bg-[#FEF3F2]"><Trash2 size={16} /></button>
+        <button type="button" aria-label="Delete this answer" onClick={() => { setPicked(new Set([open.id])); setAsk(true); }} className="hit grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-line bg-surface text-danger hover:bg-[#FEF3F2]"><Trash2 size={16} /></button>
       </div>
       <Detail form={form} r={open} demo={demo} tz={tz} copied={copied} onCopy={() => { setCopied(true); setTimeout(() => setCopied(false), 1400); }} />
       {/* a phone: the two buttons that do not fit above sit in a bar at the bottom */}
       <div className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t border-line bg-surface px-4 pb-[max(env(safe-area-inset-bottom),24px)] pt-3 md:left-[232px] lg:hidden">
-        <button type="button" onClick={() => setRead([open.id], true)} className="hit inline-flex h-10 flex-1 items-center justify-center gap-[7px] rounded-[11px] bg-ink text-[13px] font-semibold text-white"><Check size={16} /> Mark as handled</button>
+        <button type="button" disabled={!!open.read_at} onClick={() => setRead([open.id], true)} className="hit inline-flex h-10 flex-1 items-center justify-center gap-[7px] rounded-[11px] bg-ink text-[13px] font-semibold text-white disabled:opacity-60"><Check size={16} /> {open.read_at ? "Handled ✓" : "Mark as handled"}</button>
         <button type="button" onClick={() => setRead([open.id], false)} className="hit inline-flex h-10 flex-1 items-center justify-center gap-[7px] rounded-[11px] border border-line bg-surface text-[13px] font-semibold"><MailOpen size={16} /> Mark as new</button>
       </div>
     </div>
@@ -272,7 +334,7 @@ function InboxView({ form, rows: initial, demo, base, csv, view, tz = "UTC" }: R
           <button type="button" aria-label="Close" onClick={() => setAsk(false)} className="absolute inset-0 bg-ink/35" />
           <div ref={askBox} className="relative flex w-full max-w-[440px] flex-col gap-[18px] rounded-3xl bg-surface p-7 shadow-[0_16px_40px_rgba(0,0,0,0.14)]">
             <span className="grid h-11 w-11 place-items-center rounded-full bg-[#FEF3F2] text-danger"><Trash2 size={20} /></span>
-            <div><h2 className="font-display text-[22px] font-bold">Delete {picked.size === 1 ? "this answer" : `${picked.size} answers`}?</h2>
+            <div><h2 tabIndex={-1} data-dialog-title className="outline-none font-display text-[22px] font-bold">Delete {picked.size === 1 && !everyOne ? "this answer" : `${(everyOne ? beyond : picked.size).toLocaleString("en-GB")} answers`}?</h2>
               <p className="mt-1.5 text-sm text-muted">They are removed for good, with any files people attached. It can’t be undone.</p></div>
             <div className="flex justify-end gap-2.5">
               <button type="button" onClick={() => { setAsk(false); if (!picking) setPicked(new Set()); }} className="inline-flex h-11 items-center rounded-[11px] border border-line px-5 text-sm font-semibold hover:bg-app">Keep</button>
@@ -423,12 +485,14 @@ function SummaryView({ form, rows: allRows, view, base, csv, demo, tz = "UTC" }:
   const max = Math.max(1, ...days.map((d) => d.count));
   const periodWords = period === "all" ? "all time" : `last ${period} days`;
   const change = sum.before === null ? `since ${dateLabel(sum.from)}`
-    : sum.before === 0 ? (total ? `none in the ${period} days before` : "none before either")
+    : sum.before === 0 ? (total ? `No answers in the ${period} days before` : "None before either")
     : total > sum.before ? `${total - sum.before} more than the ${period} days before`
     : total < sum.before ? `${sum.before - total} fewer than the ${period} days before`
     : `same as the ${period} days before`;
   const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const byDay = weekdays.map((n, i) => ({ n, c: rows.filter((r) => new Date(r.created_at).getDay() === i).length }));
+  // the weekday in the owner's time zone, like the other charts (not the browser's)
+  const weekdayOf = (ts: string) => new Date(`${dayIn(ts, tz)}T12:00:00Z`).getUTCDay();
+  const byDay = weekdays.map((n, i) => ({ n, c: rows.filter((r) => weekdayOf(r.created_at) === i).length }));
   const busiest = byDay.reduce((a, b) => (b.c > a.c ? b : a), byDay[0]);
   const rate = form.questions.find((x) => x.type === "rating");
   const rated = rate ? rows.map((r) => Number(r.answers[rate.id])).filter((n) => n >= 1 && n <= 5) : [];
@@ -446,7 +510,7 @@ function SummaryView({ form, rows: allRows, view, base, csv, demo, tz = "UTC" }:
       {tabBand(here, view)}
       <div className="mx-auto flex max-w-[1240px] flex-col gap-4 px-4 pb-10 pt-3.5 md:px-7 md:pt-[22px]">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
-          <div className="min-w-0 flex-1"><h2 className="font-display text-xl font-bold leading-[26px]">Summary</h2><p className="text-[13px] leading-4 text-muted">{plural(total, "answer")} · {periodWords}</p></div>
+          <div className="min-w-0 flex-1"><h2 className="font-display text-xl font-bold leading-[26px]">Summary</h2><p className="text-[13px] leading-4 text-muted">{plural(total, "answer")} · {periodWords}{period !== "all" && allRows.length > total ? ` (${allRows.length.toLocaleString("en-GB")} in all, pick All time to see every one)` : ""}</p></div>
           {allRows.length > 0 && <PeriodMenu period={period} onPick={setPeriod} />}
           <span className="flex items-center gap-2">
             <span className="hidden md:contents"><button type="button" disabled title="Coming soon" className={cx(line, "h-[36px] opacity-100")}><List size={16} /> Google Sheets <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">Soon</span></button></span>

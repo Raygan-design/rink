@@ -8,6 +8,7 @@ import { insertShortLink } from "@/lib/links";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { Social, Theme } from "@/lib/types";
+import { checkTheme } from "@/lib/theme-check";
 import { cleanSocials, MAX_START_CARDS } from "@/lib/socials";
 import { isHttpUrl, normaliseUrl } from "@/lib/utils";
 
@@ -67,6 +68,9 @@ export async function completeOnboarding(input: OnboardingInput): Promise<{ erro
   const socials = cleanSocials(input.socials ?? []);
   if (socials.length < (input.socials ?? []).length) return { error: "One of your icons doesn't look right. Go back and check the usernames." };
 
+  const checked = checkTheme(input.theme);
+  if ("error" in checked) return { error: checked.error };
+
   const { data: page, error } = await supabase
     .from("pages")
     .insert({
@@ -76,7 +80,7 @@ export async function completeOnboarding(input: OnboardingInput): Promise<{ erro
       bio: input.bio.trim().slice(0, 160),
       layout: "list",
       use_case: input.use_case || null,
-      theme: input.theme,
+      theme: checked.theme,
       socials,
     })
     .select()

@@ -42,7 +42,7 @@ function ColourPicker({ colours, value, onPick, round, label, auto }: {
       <div className="flex flex-wrap gap-2.5">
         {auto && (
           <button type="button" aria-label={`${label}: automatic`} aria-pressed={auto.on} onClick={auto.onPick}
-            className={cx("inline-flex h-9 items-center rounded-[10px] border-2 px-3 text-[13px] font-semibold", auto.on ? "border-ink" : "border-line text-muted hover:text-ink")}>Auto</button>
+            className={cx("hit inline-flex h-9 items-center rounded-[10px] border-2 px-3 text-[13px] font-semibold", auto.on ? "border-ink" : "border-line text-muted hover:text-ink")}>Auto</button>
         )}
         {colours.map((c) => {
           const on = !auto?.on && same(c, value);
@@ -90,7 +90,7 @@ function Segments<T extends string>({ value, options, onChange }: { value: T; op
     <div role="tablist" className="flex w-fit gap-0.5 rounded-xl bg-subtle p-1">
       {options.map(([k, label]) => (
         <button key={k} type="button" role="tab" aria-selected={value === k} onClick={() => onChange(k)}
-          className={cx("h-8 rounded-[9px] px-4 text-[13px]", value === k ? "bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>{label}</button>
+          className={cx("hit h-8 rounded-[9px] px-4 text-[13px]", value === k ? "bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>{label}</button>
       ))}
     </div>
   );
@@ -169,7 +169,7 @@ export function FormLookTab({ theme, owner, canHideCredit = true, billing }: { t
           <div className="flex items-center gap-2.5 rounded-xl bg-app px-3 py-2.5">
             {[theme.accent, theme.bg, theme.text].map((c, i) => <i key={i} className="block h-[18px] w-[18px] rounded-full border border-line" style={{ background: c }} />)}
             <span className="min-w-0 flex-1 truncate text-[13px] text-muted">Your page · {FONTS[theme.font]?.label}</span>
-            <a href="/dashboard/editor?mode=design" className="text-[13px] font-semibold text-accent">Edit page</a>
+            <a href="/dashboard/editor?mode=design" className="hit text-[13px] font-semibold text-accent">Edit page</a>
           </div>
         </Section>
         <Rule />
@@ -221,7 +221,7 @@ export function FormLookTab({ theme, owner, canHideCredit = true, billing }: { t
         <Section title="Thank-you message" sub="What people see after they send.">
           <textarea value={draft.thank_you} rows={3} maxLength={300} onChange={(e) => change("thank_you", e.target.value)} aria-label="Thank-you message"
             className="min-h-[84px] w-full resize-none rounded-xl border border-[#D5D7DA] bg-surface px-3.5 py-3 text-sm leading-[17px] focus:border-ink" />
-          <button type="button" onClick={() => { setThanks((v) => !v); if (preview.current) preview.current.scrollTop = 0; if (window.matchMedia("(max-width: 767px)").matches) preview.current?.scrollIntoView({ block: "start", behavior: "smooth" }); }} className="w-fit text-[13px] font-semibold text-accent">{thanks ? "Back to the form" : "See the thank-you screen"}</button>
+          <button type="button" onClick={() => { setThanks((v) => !v); if (preview.current) preview.current.scrollTop = 0; if (window.matchMedia("(max-width: 767px)").matches) preview.current?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }} className="hit w-fit text-[13px] font-semibold text-accent">{thanks ? "Back to the form" : "See the thank-you screen"}</button>
         </Section>
         <Rule />
         {canHideCredit
@@ -230,7 +230,7 @@ export function FormLookTab({ theme, owner, canHideCredit = true, billing }: { t
             <div className="flex items-center gap-3">
               <span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-[17px]">Made with Rink</span>
                 <span className="mt-0.5 block text-[12.5px] leading-[15px] text-muted">Small note under your form. Hide it on the Starter plan and above.</span></span>
-              <a href={billing ?? "#"} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-subtle px-3 text-xs font-semibold text-muted hover:text-ink"><Lock size={12} aria-hidden /> Starter</a>
+              <a href={billing ?? "#"} className="hit inline-flex h-8 items-center gap-1.5 rounded-full bg-subtle px-3 text-xs font-semibold text-muted hover:text-ink"><Lock size={12} aria-hidden /> Starter</a>
             </div>
           )}
         <span hidden>{form.id}</span>

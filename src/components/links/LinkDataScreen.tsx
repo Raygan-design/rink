@@ -33,7 +33,7 @@ export function LinkDataScreen({ d, base = "/dashboard", error, demo, controls, 
     <DashPage demo={demo}
       title={<span className="flex min-w-0 items-center gap-3">
         <Link href={`${base}/links`} className="-my-3 flex shrink-0 items-center gap-1 py-3 pr-1 font-sans text-[13px] font-medium text-muted hover:text-ink">
-          <ChevronLeft size={16} /> Link shortener
+          <ChevronLeft size={16} aria-hidden /> <span className="hidden min-[400px]:inline">Link shortener</span><span className="sr-only min-[400px]:hidden">Back to Link shortener</span>
         </Link>
         <span className="truncate">{d.title}</span>
         <RenameButton id={d.id} title={d.title} back={back} demo={demo} />
@@ -43,14 +43,14 @@ export function LinkDataScreen({ d, base = "/dashboard", error, demo, controls, 
         {notice && <PageAlert tone="notice" param="notice" message={notice} />}
 
         <section className="flex flex-col gap-4 rounded-[20px] border border-line bg-surface p-5 xl:flex-row xl:items-center">
-          <div className="flex min-w-0 flex-1 items-center gap-3.5">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3.5 gap-y-2 sm:flex-nowrap">
             {d.tile ? <BrandTile k={d.tile} size={44} radius={12} />
               : <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#3B82F6] text-white"><Globe size={22} /></span>}
-            <div className="min-w-0">
-              <p className="truncate font-display text-[22px] font-bold leading-tight sm:text-2xl">{d.short.replace(/^https?:\/\//, "")}</p>
-              <p className="mt-0.5 truncate text-xs text-muted">{d.line}</p>
+            <div className="min-w-0 flex-1 basis-[140px]">
+              <p className="line-clamp-2 break-all font-display text-[20px] font-bold leading-tight sm:truncate sm:text-2xl" title={d.short}>{d.short.replace(/^https?:\/\//, "")}</p>
+              <p className="mt-0.5 line-clamp-2 break-all text-xs text-muted sm:truncate">{d.line}</p>
             </div>
-            <span className="ml-auto flex shrink-0 items-center gap-1.5 xl:ml-4">
+            <span className="flex shrink-0 items-center gap-1.5 sm:ml-auto xl:ml-4">
               {d.protected && <span className="inline-flex items-center gap-1 rounded-full bg-subtle px-2 py-[3px] text-xs font-semibold leading-[13px] text-muted"><Lock size={11} /> Password</span>}
               <span className={cx("rounded-full px-2 py-[3px] text-xs font-semibold leading-[13px]", STATUS[d.status])}>{d.status}</span>
             </span>

@@ -25,7 +25,7 @@ import { PublicPage } from "@/components/public/PublicPage";
 import { PreviewAs, previewFor, SmartPanel, type Visitor } from "@/components/smart/SmartEditor";
 import { saveRules } from "@/app/dashboard/smart/actions";
 import type { SmartRule } from "@/lib/smart";
-import { FIELDS, LOOKS } from "@/lib/blocks";
+import { COUNTRY_CODES, FIELDS, isUnfinished, LOOKS, normalisePhone } from "@/lib/blocks";
 import { embedFor } from "@/lib/embeds";
 import { videoThumb, wantsSitePreview } from "@/lib/thumbs";
 import { shortUrl } from "@/lib/brand";
@@ -667,7 +667,7 @@ export function PageEditor({
 
   const toolbar = (b: BlockRow) => {
     const i = blocks.indexOf(b);
-    const btn = "grid h-7 w-7 place-items-center rounded-md text-white hover:bg-white/15 disabled:opacity-30";
+    const btn = "relative grid h-7 w-7 place-items-center rounded-md text-white before:absolute before:-inset-1 before:content-[''] text-white hover:bg-white/15 disabled:opacity-30";
     return (
       <div className="flex items-center rounded-[10px] bg-ink p-0.5 shadow-lg">
         <button type="button" title="Move up" aria-label={`Move ${titleOf(b)} up`} disabled={i === 0} onClick={() => move(b.id, -1)} className={btn}><ArrowUp size={14} /></button>
@@ -931,7 +931,7 @@ function ViewingAs({ onPick }: { onPick: (v: Visitor) => void }) {
     ["Someone coming back", { source: "", country: "", returning: true }],
   ];
   return (
-    <label className="relative inline-flex items-center gap-1.5 rounded-full border border-line bg-surface py-1.5 pl-3 pr-2.5 text-xs font-semibold text-ink">
+    <label className="relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface py-1.5 pl-3 pr-2.5 text-xs font-semibold text-ink">
       <Eye size={14} /> Viewing as: Everyone <ChevronDown size={13} className="text-muted" />
       <select aria-label="Viewing as" value="0" onChange={(e) => { const o = opts[Number(e.target.value)]; if (o) onPick(o[1]); }}
         className="absolute inset-0 cursor-pointer opacity-0">
@@ -1064,7 +1064,7 @@ function PagePanel({
         <PanelTitle title="Profile" />
         <AvatarUpload url={page.avatar_url} name={page.display_name || page.username} accent={page.theme.accent} onUploaded={onAvatar} track={track} />
         <label className="block">
-          <span className="mb-1.5 block text-xs font-semibold">Name</span>
+          <span className="mb-1.5 flex text-xs font-semibold">Name <span className="ml-auto font-normal text-muted">{page.display_name.length} / 60</span></span>
           <input value={page.display_name} maxLength={60} placeholder="Your name" onChange={(e) => onPatchPage({ display_name: e.target.value })} className={inputCls} />
         </label>
         <label className="block">
@@ -1091,7 +1091,7 @@ function PagePanel({
                 onDragEnter={() => onDragEnter(b.id)} onDragOver={(e) => e.preventDefault()} onDragEnd={onDragEnd}
                 className="row-tap flex items-center gap-2.5 rounded-xl border border-line bg-surface py-2 pl-1.5 pr-2.5">
                 <button type="button" aria-label={`Move ${titleOf(b)}. Use the up and down arrow keys, or drag.`} onKeyDown={(e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); onMove(b.id, e.key === "ArrowUp" ? -1 : 1); } }} onMouseDown={() => onArm(b.id)} onMouseUp={() => onArm(null)} onTouchStart={() => onArm(null)}
-                  className="cursor-grab rounded-md p-1 text-muted/60 hover:text-ink active:cursor-grabbing"><GripVertical size={16} /></button>
+                  className="-my-2 grid h-11 w-9 shrink-0 cursor-grab place-items-center rounded-md text-muted/60 hover:text-ink active:cursor-grabbing"><GripVertical size={16} /></button>
                 <button type="button" onClick={() => onSelect(b.id)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
                   <CardIcon b={b} />
                   <span className="min-w-0 flex-1">
@@ -1163,12 +1163,16 @@ function CardInspector({
         {tab === "content" && (
           <>
             {b.kind === "form" && <FormCardContent b={b} forms={forms} onPatch={onPatch} />}
-            {b.kind !== "form" && (b.kind === "link" || titleField) && (
+            {b.kind !== "form" && (b.kind === "link" || titleField) && (<>
               <label className="block">
                 <span className="mb-1.5 flex text-xs font-semibold">Title <span className="ml-auto font-normal text-muted">shown on the card</span></span>
-                <input value={b.data.title ?? ""} onChange={(e) => onPatch({ title: e.target.value })} placeholder={titleField?.label ?? "Title"} className={inputCls} />
+                <input value={b.data.title ?? ""} maxLength={80} onChange={(e) => onPatch({ title: e.target.value })} placeholder={titleField?.label ?? "Title"} className={inputCls} />
+                <span className="mt-1 block text-right text-[11px] text-muted">{(b.data.title ?? "").length} / 80</span>
               </label>
-            )}
+              {isUnfinished(b) && (
+                <p role="status" className="rounded-xl bg-[#FEF0C7] px-3 py-2 text-xs font-semibold text-[#93370D]">Unfinished card: it has no address yet, so visitors don’t see it on your page.</p>
+              )}
+            </>)}
             {b.kind === "link" && (
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold">Link</span>
@@ -1180,7 +1184,7 @@ function CardInspector({
               </label>
             )}
             {b.kind !== "form" && restFields.map((f) => (
-              <FieldInput key={f.key} def={f} value={b.data[f.key] ?? ""} onChange={(v) => onPatch({ data: { [f.key]: v } })} track={track}
+              <FieldInput key={f.key} def={f} value={b.data[f.key] ?? ""} onChange={(v) => onPatch({ data: f.type === "phone" ? { phone: normalisePhone(v, b.data.cc || "233"), cc: b.data.cc || "233" } : { [f.key]: v } })} cc={b.data.cc || "233"} onCc={(c) => onPatch({ data: { cc: c, phone: normalisePhone(localPart(b.data.phone, b.data.cc || "233"), c) } })} track={track}
                 cropAs={b.kind === "photo" && f.key === "image" ? {
                   shape: b.data.look === "square" ? "square" : b.data.look === "round" ? "circle" : "wide",
                   shapes: ["wide", "square", "circle"],
@@ -1234,7 +1238,7 @@ function CardInspector({
             <div className="space-y-3 rounded-2xl border border-line p-4">
               <div className="flex items-center gap-2">
                 <div className="min-w-0 flex-1"><p className="text-sm font-semibold">Schedule</p><p className="text-xs text-muted">Show it only for a while, then it hides itself.</p></div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-[#FF5A36]"><Lock size={11} /> Starter · soon</span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-[#FF5A36]"><Lock size={11} /> Coming soon on Starter</span>
               </div>
               <div className="grid grid-cols-2 gap-2 opacity-60">
                 <span className="rounded-xl bg-app px-3 py-2.5 text-xs text-muted">Show from: now</span>
@@ -1288,7 +1292,7 @@ function Swatches({ label, value, options, onPick }: { label: string; value?: st
       <span className="w-[84px] text-xs font-semibold">{label}</span>
       {options.map((c) => (
         <button key={c} type="button" aria-label={`${label} ${c}`} onClick={() => onPick(c)}
-          className={cx("h-7 w-7 rounded-full border", (value ?? "").toUpperCase() === c ? "border-[3px] border-ink" : "border-line")} style={{ background: c }} />
+          className={cx("relative h-7 w-7 rounded-full border before:absolute before:-inset-2 before:content-['']", (value ?? "").toUpperCase() === c ? "border-[3px] border-ink" : "border-line")} style={{ background: c }} />
       ))}
       <label className="flex cursor-pointer items-center gap-1.5 rounded-full border border-line bg-surface py-1 pl-1.5 pr-3 text-xs font-semibold">
         <span className="relative h-[18px] w-[18px] overflow-hidden rounded-full" style={{ background: value || "conic-gradient(#ff4d4d, #ffd23f, #1ed760, #3b82f6, #8b5cf6, #ff4d4d)" }}>
@@ -1560,9 +1564,35 @@ function TimeZoneNote({ value }: { value: string }) {
   );
 }
 
+/** The part of a stored full number after its country code, for the box. */
+function localPart(phone: string | undefined, cc: string) {
+  const p = (phone ?? "").replace(/\D/g, "");
+  return p.startsWith(cc) && p.length > cc.length ? p.slice(cc.length) : p;
+}
+
+/** WhatsApp number: pick the country, then type the number the way you dial it (0801… is fine). */
+function PhoneField({ value, cc, onChange, onCc, cls, label, placeholder }: { value: string; cc: string; onChange: (v: string) => void; onCc?: (c: string) => void; cls: string; label: string; placeholder?: string }) {
+  const [raw, setRaw] = useState(() => localPart(value, cc));
+  const digits = normalisePhone(raw, cc);
+  return (
+    <div className="block">
+      <span className="mb-1.5 block text-xs font-semibold">{label}</span>
+      <div className="flex gap-2">
+        <select aria-label="Country" value={cc} onChange={(e) => { onCc?.(e.target.value); }} className={cls + " !w-auto max-w-[44%] shrink-0"}>
+          {COUNTRY_CODES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+        </select>
+        <input value={raw} inputMode="tel" autoComplete="off" placeholder={placeholder} aria-label="Number" onChange={(e) => { setRaw(e.target.value); onChange(e.target.value); }} className={cls + " min-w-0 flex-1"} />
+      </div>
+      <span className="mt-1 block text-xs text-muted">{digits.length >= 8 ? `People will message +${digits}` : "Type your number. Starting with 0 is fine."}</span>
+    </div>
+  );
+}
+
 function FieldInput({
-  def, value, onChange, track, cropAs,
+  def, value, onChange, track, cropAs, cc, onCc,
 }: {
+  /** a WhatsApp card: the country the number is in */
+  cc?: string; onCc?: (c: string) => void;
   def: (typeof FIELDS)[BlockKind][number]; value: string; onChange: (v: string) => void; track: <T extends { ok: boolean }>(p: Promise<T>) => Promise<T>;
   /** a photo card: the shapes match its styles, and the one they pick becomes the card's style */
   cropAs?: { shape: CropShape; shapes: CropShape[]; onShape: (s: CropShape) => void };
@@ -1570,6 +1600,7 @@ function FieldInput({
   const cls = "w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm focus:border-ink";
   const [busy, setBusy] = useState(false);
   const [cropDialog, crop] = useCrop();
+  if (def.type === "phone") return <PhoneField value={value} cc={cc ?? "233"} onChange={onChange} onCc={onCc} cls={cls} label={def.label} placeholder={def.placeholder} />;
   return (
     <label className="block">
       {cropDialog}
@@ -1609,7 +1640,8 @@ function FieldInput({
           </span>
         </span>
       ) : (
-        <input value={value} placeholder={def.placeholder} onChange={(e) => onChange(e.target.value)} className={cls} />
+        <input value={value} placeholder={def.placeholder} onChange={(e) => onChange(e.target.value)}
+          onBlur={def.key === "url" && value.trim() && !/^https?:\/\//i.test(value.trim()) ? () => onChange(`https://${value.trim()}`) : undefined} className={cls} />
       )}
     </label>
   );

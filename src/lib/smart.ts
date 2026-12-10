@@ -46,7 +46,7 @@ export type Action =
   | { t: "pin"; v: string }
   | { t: "hide"; v: string };
 
-export interface SmartRule { id: string; enabled: boolean; when: Cond[]; then: Action[] }
+export interface SmartRule { id: string; enabled: boolean; when: Cond[]; then: Action[]; /** set by the plan: this rule is over the plan's limit after a downgrade, so it is off until the plan allows it again */ paused_by_plan?: boolean }
 
 export interface Visitor { source: string | null; country: string | null; returning: boolean; now: number; /** the kind of device, from the browser name; unknown counts as a computer */ device?: "phone" | "computer" | null }
 
@@ -93,7 +93,7 @@ const matches = (c: Cond, v: Visitor) => {
   }
 };
 
-export const ruleMatches = (r: SmartRule, v: Visitor) => r.enabled && r.when.every((c) => matches(c, v));
+export const ruleMatches = (r: SmartRule, v: Visitor) => r.enabled && !r.paused_by_plan && r.when.every((c) => matches(c, v));
 
 /** Applies every matching rule: pins go to the top, hidden blocks disappear, the first greeting wins. */
 export function applyRules(rules: SmartRule[] | undefined, v: Visitor, blocks: BlockRow[]): { greeting?: string; greetingStyle?: MsgStyle; blocks: BlockRow[]; matched: number; /** the ids of the rules that matched, in order */ matchedIds: string[] } {

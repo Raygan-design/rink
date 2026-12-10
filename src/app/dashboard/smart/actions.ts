@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { pauseOverCap } from "@/lib/billing-rules";
 import { cleanRules, type SmartRule } from "@/lib/smart";
 import { FONTS } from "@/lib/font-stacks";
 import { friendlyDbError, getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
@@ -14,8 +15,9 @@ export async function saveRules(rules: SmartRule[]): Promise<{ ok: true; rules: 
   const ids = new Set((blocks ?? []).map((b) => b.id as string));
   const res = cleanRules(rules, ids, Object.keys(FONTS));
   if (!res.ok) return res;
-  const clean = res.rules;
   const cap = PLAN_LIMITS[plan].smartRules;
+  // rules over the plan's limit stay saved but switched off ("paused"), so a downgrade never deletes anything
+  const clean = pauseOverCap(res.rules, cap);
   const had = Array.isArray(page.smart_rules) ? page.smart_rules.length : 0;
   if (cap !== null && clean.length > cap && clean.length > had) return { ok: false, error: friendlyDbError("plan_limit:smart_rules", plan) ?? "You've reached your rule limit." };
   const { error } = await supabase.from("pages").update({ smart_rules: clean }).eq("id", page.id);

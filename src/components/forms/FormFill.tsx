@@ -9,7 +9,7 @@ import { FONTS } from "@/lib/font-stacks";
 import { shrinkImage } from "@/lib/shrink-image";
 import { fileIssue, fileProblem, FILE_HINT, FILE_SHORT, phoneAnswer, FILE_ACCEPT, MAX_FILE_BYTES, problemsFor, type FormLook, type FormStatus, type Question, amountAnswer, currencyChoices, FORM_CURRENCIES } from "@/lib/forms";
 import type { Theme } from "@/lib/types";
-import { cx, mixHex, readableOn, readableTextOn } from "@/lib/utils";
+import { cssUrl, cx, mixHex, readableOn, readableTextOn } from "@/lib/utils";
 
 export interface FillForm {
   title: string;
@@ -42,7 +42,7 @@ export function resolveLook(theme: Theme, look: FormLook) {
   return {
     bg, mode, text, accent, button, buttonText, font, radius, field, style, shape,
     cover: look.cover !== false, credit: look.credit !== false, thanksButton: look.thanksButton !== false,
-    background: mode === "gradient" && theme.bg2 ? `linear-gradient(160deg, ${bg}, ${theme.bg2})` : mode === "image" && theme.bgImage ? `${bg} url(${theme.bgImage}) center / cover` : bg,
+    background: mode === "gradient" && theme.bg2 ? `linear-gradient(160deg, ${bg}, ${theme.bg2})` : mode === "image" && theme.bgImage ? `${bg} ${cssUrl(theme.bgImage)} center / cover` : bg,
   };
 }
 
@@ -92,27 +92,30 @@ const Owner = ({ owner, accent }: { owner: FillOwner; accent: string }) => (
  * Also used as the preview on the Look tab, where sending is switched off. It sizes itself to the room it is given
  * (a phone, or the computer frame), not to the screen.
  */
-export function FormFill({ form, slug, theme, owner, preview = false, forceState }: { form: FillForm; slug: string; theme: Theme; owner: FillOwner; preview?: boolean; forceState?: "done" | "closed" }) {
+export function FormFill({ form, slug, theme, owner, preview = false, forceState, alreadySent = false }: { form: FillForm; slug: string; theme: Theme; owner: FillOwner; preview?: boolean; forceState?: "done" | "closed"; /** this browser sent the form before (one answer for each person) */ alreadySent?: boolean }) {
   const L = resolveLook(theme, form.look);
   const [values, setValues] = useState<Values>({});
   const [codes, setCodes] = useState<Record<string, string>>({});
   const [files, setFiles] = useState<Record<string, File | null>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
+  // the questions named in the message at the top ("Please fix: Your email, Phone number"), each a link to its box
+  const [fixList, setFixList] = useState<{ id: string; label: string }[]>([]);
   const [state, setState] = useState<"fill" | "sending" | "done" | "closed">("fill");
   const top = useRef<HTMLFormElement>(null);
 
-  const set = (id: string, v: string | string[]) => { setValues((s) => ({ ...s, [id]: v })); setErrors((e) => { if (!e[id]) return e; const { [id]: _gone, ...rest } = e; return rest; }); };
+  const busy = state === "sending";
+  const set = (id: string, v: string | string[]) => { if (busy) return; setValues((s) => ({ ...s, [id]: v })); setErrors((e) => { if (!e[id]) return e; const { [id]: _gone, ...rest } = e; return rest; }); };
   // what was typed in the number box, shown as typed; the answer saved is tidied (see phoneAnswer)
   const [curs, setCurs] = useState<Record<string, string>>({});
   const [typedAmt, setTypedAmt] = useState<Record<string, string>>({});
-  const setAmount = (id: string, code: string, typed: string) => { setCurs((c) => ({ ...c, [id]: code })); setTypedAmt((l) => ({ ...l, [id]: typed })); set(id, amountAnswer(code, typed)); };
+  const setAmount = (id: string, code: string, typed: string) => { if (busy) return; setCurs((c) => ({ ...c, [id]: code })); setTypedAmt((l) => ({ ...l, [id]: typed })); set(id, amountAnswer(code, typed)); };
   const [locals, setLocals] = useState<Record<string, string>>({});
-  const setPhone = (id: string, code: string, local: string) => { setCodes((c) => ({ ...c, [id]: code })); setLocals((l) => ({ ...l, [id]: local })); set(id, phoneAnswer(code, local)); };
+  const setPhone = (id: string, code: string, local: string) => { if (busy) return; setCodes((c) => ({ ...c, [id]: code })); setLocals((l) => ({ ...l, [id]: local })); set(id, phoneAnswer(code, local)); };
   // how many pictures are still being made smaller: Send waits for them, so a photo is never left out
   const [shrinking, setShrinking] = useState(0);
   const pickFile = async (id: string, picked: File | undefined) => {
-    if (!picked) return;
+    if (!picked || busy) return;
     // a phone photo over the limit is made smaller here instead of being refused
     setShrinking((n) => n + 1);
     let f = picked;
@@ -122,11 +125,25 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
     setErrors((e) => { const { [id]: _gone, ...rest } = e; return p ? { ...rest, [id]: p } : rest; });
   };
 
+  /** Marks the boxes with problems and names them at the top: "Please fix: Your email, Phone number". */
+  const showProblems = (found: Record<string, string>) => {
+    setErrors(found);
+    const list = form.questions.filter((q) => found[q.id]).map((q) => ({ id: q.id, label: q.label.trim() || "Untitled question" }));
+    setFixList(list);
+    setFormError(list.length ? "Please fix:" : `Please fix ${Object.keys(found).length === 1 ? "1 thing" : `${Object.keys(found).length} things`} before you send.`);
+  };
+  /** Moves the keyboard to a question's box (from the list at the top). */
+  const goTo = (qid: string) => {
+    const box = top.current?.querySelector<HTMLElement>(`[data-q="${qid}"]`);
+    box?.scrollIntoView({ block: "center", behavior: "smooth" });
+    box?.querySelector<HTMLElement>('input:not([type=hidden]):not([tabindex="-1"]), textarea, select, button:not([tabindex="-1"])')?.focus({ preventScroll: true });
+  };
+
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     if (preview || state === "sending") return;
     if (shrinking) { setFormError("Your picture is still being made smaller. Please wait a moment and press Send again."); return; }
-    setFormError("");
+    setFormError(""); setFixList([]);
     const forCheck: Record<string, unknown> = { ...values };
     for (const q of form.questions) if (q.type === "file" && files[q.id]) forCheck[q.id] = { name: files[q.id]!.name, path: "", size: files[q.id]!.size };
     // the visitor's own today (not UTC), so "today or later" is right for them
@@ -134,9 +151,14 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
     const localToday = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
     const found = problemsFor(form.questions, forCheck, localToday);
     for (const q of form.questions) if (q.type === "file" && files[q.id]) { const p = fileProblem(files[q.id]!); if (p) found[q.id] = p; }
+    // a date or time typed only half way reads as empty: say so instead of sending it blank
+    for (const q of form.questions) {
+      if (q.type !== "date" && q.type !== "time") continue;
+      const el = document.getElementById(`q-${q.id}`) as HTMLInputElement | null;
+      if (el?.validity.badInput) found[q.id] = q.type === "date" ? "Finish the date, or clear it." : "Finish the time, or clear it.";
+    }
     if (Object.keys(found).length) {
-      setErrors(found);
-      setFormError(`Please fix ${Object.keys(found).length === 1 ? "1 thing" : `${Object.keys(found).length} things`} before you send.`);
+      showProblems(found);
       const first = form.questions.find((q) => found[q.id]);
       if (first) top.current?.querySelector<HTMLElement>(`[data-q="${first.id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
       // and move the keyboard there, so the problem is what is read out next
@@ -145,7 +167,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
     }
     // each file may be 3 MB, but one send carries at most about 4 MB in all: say so, instead of a failure that blames the connection
     const total = Object.values(files).reduce((n, f) => n + (f?.size ?? 0), 0);
-    if (total > 3_800_000) { setFormError("Your files together are too big to send at once. Keep them under 4 MB in total, or send a smaller picture."); return; }
+    if (total > 3_800_000) { setFixList([]); setFormError("Your files together are too big to send at once. Keep them under 4 MB in total, or send a smaller picture."); return; }
     setState("sending");
     const fd = new FormData();
     fd.set("slug", slug);
@@ -157,15 +179,15 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
     if (r.ok) { setState("done"); return; }
     if (r.closed) { setState("closed"); return; }
     setState("fill");
-    if (r.errors) { setErrors(r.errors); setFormError(`Please fix ${Object.keys(r.errors).length === 1 ? "1 thing" : `${Object.keys(r.errors).length} things`} before you send.`); }
-    else setFormError(r.error ?? "");
+    if (r.errors) showProblems(r.errors);
+    else { setFixList([]); setFormError(r.error ?? ""); }
     // the message is at the top of the form: on a phone the person is looking at the Send button, so bring it into view
     setTimeout(() => { const el = document.getElementById("form-error"); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.focus({ preventScroll: true }); }, 50);
   };
 
   const shown = forceState ?? (state === "closed" ? "closed" : state === "done" ? "done" : form.status !== "open" && !preview ? "closed" : "fill");
   const sending = state === "sending";
-  const fieldCls = "flex min-h-[46px] w-full items-center gap-2.5 border border-[#D5D7DA] bg-white px-3.5 text-[15px] text-[#181D27] placeholder:text-[#666C77] focus-within:border-[var(--fa)] focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-[#181D27] aria-[invalid=true]:border-[#C9261A]";
+  const fieldCls = "flex min-h-[46px] w-full items-center gap-2.5 border border-[#A4A7AE] bg-white px-3.5 text-[15px] text-[#181D27] placeholder:text-[#666C77] focus-within:border-[var(--fa)] focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-[#181D27] aria-[invalid=true]:border-[#C9261A]";
   const fieldR = { borderRadius: L.field };
   const dim = sending ? "bg-[#F9FAFB]" : "";
 
@@ -180,13 +202,15 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
     return { title: m ? m[1] : t, body: m?.[2]?.trim() ?? "" };
   })();
   const first = owner.name.split(" ")[0] || owner.name;
+  // the page's main heading on the thank-you and closed screens (the form's own title is not shown there); the preview sits inside the dashboard, which has its own
+  const Heading = preview ? "h2" : "h1";
 
   const body = (() => {
     if (shown === "closed") {
       return (
         <div role="status" className="flex flex-col gap-3 px-5 pb-10 pt-2 @md:px-8">
           <span className="grid h-14 w-14 place-items-center rounded-full bg-[#F2F4F7] text-[#535862]"><Lock size={26} strokeWidth={1.7} /></span>
-          <h2 className="font-[family-name:var(--fh)] text-[26px] font-bold leading-[33px] text-[#181D27] @md:text-[30px] @md:leading-[38px]">This form is closed</h2>
+          <Heading className="font-[family-name:var(--fh)] text-[26px] font-bold leading-[33px] text-[#181D27] @md:text-[30px] @md:leading-[38px]">This form is closed</Heading>
           <p className="whitespace-pre-line text-[15px] leading-[18px] text-[#535862]">{linkify(form.closed_message, "font-medium text-[#181D27] underline underline-offset-2")}</p>
           {!preview && <a href={`/${owner.username}`} className={cx(mainBtn, "mt-1 w-fit border border-[#E9EAEB] bg-white text-[#181D27] hover:bg-[#F9FAFB]")} style={{ borderRadius: L.radius }}>Visit {first}’s page</a>}
         </div>
@@ -196,11 +220,12 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
       return (
         <div role="status" className="flex flex-col gap-3 px-5 pb-10 pt-2 @md:px-8">
           <span className="grid h-14 w-14 place-items-center rounded-full bg-[#ECFDF3] text-[#067647]"><Check size={28} strokeWidth={2.2} /></span>
-          <h2 className="font-[family-name:var(--fh)] text-[26px] font-bold leading-[33px] text-[#181D27] @md:text-[30px] @md:leading-[38px]">{thanks.title}</h2>
+          <Heading className="font-[family-name:var(--fh)] text-[26px] font-bold leading-[33px] text-[#181D27] @md:text-[30px] @md:leading-[38px]">{thanks.title}</Heading>
+          {alreadySent && <p className="text-[15px] leading-[18px] text-[#535862]">You already sent this form from this browser. Only one answer is allowed for each person.</p>}
           {thanks.body && <p className="whitespace-pre-line text-[15px] leading-[18px] text-[#535862]">{linkify(thanks.body, "font-medium text-[#181D27] underline underline-offset-2")}</p>}
           <div className="mt-1 flex flex-wrap gap-2.5">
             {L.thanksButton && <a href={preview ? undefined : `/${owner.username}`} className={mainBtn} style={{ ...btnStyle, borderRadius: L.radius }}>Back to {first}’s page</a>}
-            {!form.one_per_person && <button type="button" onClick={() => { setValues({}); setFiles({}); setErrors({}); setCodes({}); setLocals({}); setFormError(""); setState("fill"); }} disabled={preview}
+            {!form.one_per_person && <button type="button" onClick={() => { setValues({}); setFiles({}); setErrors({}); setCodes({}); setLocals({}); setFormError(""); setFixList([]); setState("fill"); }} disabled={preview}
               className={cx(mainBtn, "border border-[#E9EAEB] bg-white text-[#181D27] hover:bg-[#F9FAFB]")} style={{ borderRadius: L.radius }}>Send another answer</button>}
           </div>
         </div>
@@ -212,7 +237,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
         <input type="text" name="contact_pref" tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
         <div className="flex flex-col gap-[26px] px-5 pb-5 pt-[26px] @md:px-8 @md:pb-8">
           {formError && (
-            <p id="form-error" tabIndex={-1} role="alert" className="-mb-1 flex items-center gap-2.5 outline-none rounded-xl bg-[#FEF3F2] px-3.5 py-3 text-sm font-semibold leading-[17px] text-[#C9261A]"><AlertCircle size={18} className="shrink-0" /> {formError}</p>
+            <p id="form-error" tabIndex={-1} role="alert" className="-mb-1 flex items-center gap-2.5 outline-none rounded-xl bg-[#FEF3F2] px-3.5 py-3 text-sm font-semibold leading-[17px] text-[#C9261A]"><AlertCircle size={18} className="shrink-0" /> <span>{formError}{fixList.length > 0 && <> {fixList.map((x, i) => <span key={x.id}>{i > 0 && ", "}<a href={`#q-${x.id}`} onClick={(ev) => { ev.preventDefault(); goTo(x.id); }} className="underline underline-offset-2">{x.label}</a></span>)}</>}</span></p>
           )}
           {form.questions.length === 0 && <p className="rounded-xl bg-[#F9FAFB] p-4 text-sm text-[#535862]">No questions yet. Add one in the builder.</p>}
           {form.questions.map((q) => {
@@ -220,7 +245,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
             const v = values[q.id];
             const id = `q-${q.id}`;
             const bad = err ? { borderColor: RED } : undefined;
-            const inputProps = { id, "aria-invalid": err ? true : undefined, "aria-describedby": err ? `${id}-err` : undefined, disabled: sending } as const;
+            const inputProps = { id, "aria-invalid": err ? true : undefined, "aria-describedby": err ? `${id}-err` : undefined, readOnly: sending } as const;
             // choice, ticks, yes/no and stars are groups of buttons: they take their name from the label by its id
             const groupProps = { "aria-labelledby": `${id}-label`, "aria-invalid": err ? true : undefined, "aria-describedby": err ? `${id}-err` : undefined } as const;
             return (
@@ -240,7 +265,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                       return (
                         <span className={cx(fieldCls, dim, "flex-wrap")} style={{ ...fieldR, ...bad }}>
                           <span className="relative flex shrink-0 items-center gap-1.5 border-r border-[#E9EAEB] pr-2.5">
-                            <select aria-label="Country code" value={code} disabled={sending} onChange={(e) => setPhone(q.id, e.target.value, local)} className="-my-3 appearance-none bg-transparent py-3 pr-4">
+                            <select aria-label="Country code" value={code} aria-disabled={sending || undefined} onChange={(e) => setPhone(q.id, e.target.value, local)} className="-my-3 appearance-none bg-transparent py-3 pr-4">
                               {CODES.map((c) => <option key={c} value={c}>{c}</option>)}
                             </select>
                             <ChevronDown size={14} className="pointer-events-none absolute right-2.5 text-[#535862]" />
@@ -259,7 +284,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                         <span className={cx(fieldCls, dim)} style={{ ...fieldR, ...bad }}>
                           {choices.length > 1 ? (
                             <span className="relative flex shrink-0 items-center gap-1.5 border-r border-[#E9EAEB] pr-2.5">
-                              <select aria-label="Currency" value={code} disabled={sending} onChange={(e) => setAmount(q.id, e.target.value, typed)} className="-my-3 appearance-none bg-transparent py-3 pr-4">
+                              <select aria-label="Currency" value={code} aria-disabled={sending || undefined} onChange={(e) => setAmount(q.id, e.target.value, typed)} className="-my-3 appearance-none bg-transparent py-3 pr-4">
                                 {choices.map((c) => <option key={c} value={c}>{c}</option>)}
                               </select>
                               <ChevronDown size={14} className="pointer-events-none absolute right-2.5 text-[#535862]" />
@@ -270,7 +295,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                         </span>
                       );
                     }
-                    case "number": return <span className={cx(fieldCls, dim)} style={{ ...fieldR, ...bad }}><input {...inputProps} inputMode="decimal" value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className="h-11 min-w-0 flex-1 bg-transparent" /></span>;
+                    case "number": return <span className={cx(fieldCls, dim)} style={{ ...fieldR, ...bad }}><input {...inputProps} inputMode={q.whole && !(q.min !== undefined && q.min < 0) ? "numeric" : "decimal"} autoComplete="off" value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className="h-11 min-w-0 flex-1 bg-transparent" /></span>;
                     case "date": return <span className={cx(fieldCls, dim, "relative")} style={{ ...fieldR, ...bad }}><Calendar size={17} className="shrink-0 text-[#535862]" /><input {...inputProps} type="date" min={q.notPast ? new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) : undefined} value={(v as string) ?? ""} onClick={(e) => e.currentTarget.showPicker?.()} onChange={(e) => set(q.id, e.target.value)} className="h-11 min-w-0 flex-1 bg-transparent [&::-webkit-calendar-picker-indicator]:hidden" /></span>;
                     case "time": return <span className={cx(fieldCls, dim, "relative")} style={{ ...fieldR, ...bad }}><Clock size={17} className="shrink-0 text-[#535862]" /><input {...inputProps} type="time" value={(v as string) ?? ""} onClick={(e) => e.currentTarget.showPicker?.()} onChange={(e) => set(q.id, e.target.value)} className="h-11 min-w-0 flex-1 bg-transparent [&::-webkit-calendar-picker-indicator]:hidden" /></span>;
                     case "dropdown":
@@ -289,8 +314,8 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                           {q.options.map((o, oi) => {
                             const on = v === o;
                             return (
-                              <button key={o} type="button" role="radio" aria-checked={on} tabIndex={on || (!q.options.includes(v as string) && oi === 0) ? 0 : -1} disabled={sending} onClick={() => set(q.id, o)} className="-my-[5px] flex min-h-5 w-full items-center gap-3 py-[5px] text-left text-[15px] leading-5 text-[#181D27] pointer-coarse:my-0 pointer-coarse:min-h-11 pointer-coarse:py-2.5">
-                                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border-[1.5px]" style={{ borderColor: on ? L.accent : err ? RED : "#D5D7DA" }}>{on && <i className="block h-2.5 w-2.5 rounded-full" style={{ background: L.accent }} />}</span>
+                              <button key={o} type="button" role="radio" aria-checked={on} tabIndex={on || (!q.options.includes(v as string) && oi === 0) ? 0 : -1} aria-disabled={sending || undefined} onClick={() => set(q.id, o)} className="-my-[5px] flex min-h-5 w-full items-center gap-3 py-[5px] text-left text-[15px] leading-5 text-[#181D27] pointer-coarse:my-0 pointer-coarse:min-h-11 pointer-coarse:py-2.5">
+                                <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border-[1.5px]" style={{ borderColor: on ? L.accent : err ? RED : "#A4A7AE" }}>{on && <i className="block h-2.5 w-2.5 rounded-full" style={{ background: L.accent }} />}</span>
                                 {o}
                               </button>
                             );
@@ -306,8 +331,8 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                               const list = Array.isArray(v) ? v : [];
                               const on = list.includes(o);
                               return (
-                                <button key={o} type="button" role="checkbox" aria-checked={on} disabled={sending} onClick={() => set(q.id, on ? list.filter((x) => x !== o) : [...list, o])} className="-my-[5px] flex min-h-5 w-full items-center gap-3 py-[5px] text-left text-[15px] leading-5 text-[#181D27] pointer-coarse:my-0 pointer-coarse:min-h-11 pointer-coarse:py-2.5">
-                                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-[5px] border-[1.5px]" style={{ borderColor: on ? L.accent : err ? RED : "#D5D7DA", background: on ? L.accent : "transparent", color: readableOn(L.accent) }}>{on && <Check size={13} strokeWidth={3} />}</span>
+                                <button key={o} type="button" role="checkbox" aria-checked={on} aria-disabled={sending || undefined} onClick={() => set(q.id, on ? list.filter((x) => x !== o) : [...list, o])} className="-my-[5px] flex min-h-5 w-full items-center gap-3 py-[5px] text-left text-[15px] leading-5 text-[#181D27] pointer-coarse:my-0 pointer-coarse:min-h-11 pointer-coarse:py-2.5">
+                                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-[5px] border-[1.5px]" style={{ borderColor: on ? L.accent : err ? RED : "#A4A7AE", background: on ? L.accent : "transparent", color: readableOn(L.accent) }}>{on && <Check size={13} strokeWidth={3} />}</span>
                                   {o}
                                 </button>
                               );
@@ -321,8 +346,8 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                           {["Yes", "No"].map((o, oi) => {
                             const on = v === o;
                             return (
-                              <button key={o} type="button" role="radio" aria-checked={on} tabIndex={on || (v !== "Yes" && v !== "No" && oi === 0) ? 0 : -1} disabled={sending} onClick={() => set(q.id, o)}
-                                className="h-11 w-24 border text-sm font-semibold" style={{ borderRadius: L.field, borderColor: on ? L.accent : err ? RED : "#D5D7DA", background: on ? L.accent : "#fff", color: on ? readableOn(L.accent) : "#181D27" }}>{o}</button>
+                              <button key={o} type="button" role="radio" aria-checked={on} tabIndex={on || (v !== "Yes" && v !== "No" && oi === 0) ? 0 : -1} aria-disabled={sending || undefined} onClick={() => set(q.id, o)}
+                                className="h-11 w-24 border text-sm font-semibold" style={{ borderRadius: L.field, borderColor: on ? L.accent : err ? RED : "#A4A7AE", background: on ? L.accent : "#fff", color: on ? readableOn(L.accent) : "#181D27" }}>{o}</button>
                             );
                           })}
                         </div>
@@ -334,8 +359,8 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                             {[1, 2, 3, 4, 5].map((n) => {
                               const on = Number(v ?? 0) >= n;
                               return (
-                                <button key={n} type="button" role="radio" aria-checked={Number(v) === n} tabIndex={Number(v) === n || (!Number(v) && n === 1) ? 0 : -1} aria-label={`${n} ${n === 1 ? "star" : "stars"}`} disabled={sending} onClick={() => set(q.id, String(n))} className="-mx-1 -my-1.5 grid h-11 w-8 place-items-center pointer-coarse:w-10">
-                                  <Star size={26} strokeWidth={1.8} fill={on ? L.accent : "none"} color={on ? L.accent : "#D5D7DA"} />
+                                <button key={n} type="button" role="radio" aria-checked={Number(v) === n} tabIndex={Number(v) === n || (!Number(v) && n === 1) ? 0 : -1} aria-label={`${n} ${n === 1 ? "star" : "stars"}`} aria-disabled={sending || undefined} onClick={() => set(q.id, String(n))} className="-mx-1 -my-1.5 grid h-11 w-8 place-items-center pointer-coarse:-mx-1.5 pointer-coarse:w-11">
+                                  <Star size={26} strokeWidth={1.8} fill={on ? L.accent : "none"} color={on ? L.accent : "#A4A7AE"} />
                                 </button>
                               );
                             })}
@@ -348,7 +373,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                       const mb = Math.round(MAX_FILE_BYTES / 1024 / 1024);
                       return (
                         <div className="flex flex-col gap-2.5">
-                          <label className={cx("flex cursor-pointer flex-col items-center gap-1.5 border-[1.5px] border-dashed bg-[#F9FAFB] px-4 py-[18px] text-center hover:bg-[#F2F4F7]", sending && "pointer-events-none")} style={{ borderRadius: 14, borderColor: err ? RED : "#D5D7DA" }}>
+                          <label className={cx("flex cursor-pointer flex-col items-center gap-1.5 border-[1.5px] border-dashed bg-[#F9FAFB] px-4 py-[18px] text-center hover:bg-[#F2F4F7] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#181D27]", sending && "pointer-events-none")} style={{ borderRadius: 14, borderColor: err ? RED : "#A4A7AE" }}>
                             <Upload size={20} className="text-[#535862]" />
                             <span className="text-[13px] font-medium text-[#181D27]">Choose a file or drop it here</span>
                             <span className="text-xs text-[#535862]">{FILE_HINT}, up to {mb} MB. Big photos are made smaller for you.</span>
@@ -358,7 +383,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                             <div className="flex items-center gap-3 border bg-white px-3 py-2.5" style={{ borderRadius: 12, borderColor: err ? RED : "#E9EAEB" }}>
                               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[#FFF1EC]" style={{ color: err ? RED : "#FF5A36" }}><ImageIcon size={17} /></span>
                               <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium leading-4 text-[#181D27]">{f.name}</span><span className="block text-xs leading-[15px]" style={{ color: err ? RED : "#666C77" }}>{f.size === 0 ? "0 KB" : bytes(f.size)}{err ? ` · ${FILE_SHORT[fileIssue(f) ?? "big"]}` : " · ready"}</span></span>
-                              <button type="button" aria-label="Remove the file" onClick={() => { setFiles((s) => ({ ...s, [q.id]: null })); setErrors((x) => { const { [q.id]: _g, ...rest } = x; return rest; }); }} className="grid h-8 w-8 place-items-center text-[#535862]"><X size={16} /></button>
+                              <button type="button" aria-label="Remove the file" onClick={() => { if (sending) return; setFiles((s) => ({ ...s, [q.id]: null })); setErrors((x) => { const { [q.id]: _g, ...rest } = x; return rest; }); document.getElementById(id)?.focus(); }} className="-my-1 -mr-1.5 grid h-11 w-11 shrink-0 place-items-center text-[#535862]"><X size={16} /></button>
                             </div>
                           )}
                         </div>
@@ -372,7 +397,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
           })}
         </div>
         <div className="flex flex-col gap-2.5 px-5 pb-5 @md:px-8 @md:pb-8">
-          <button type="submit" disabled={sending || preview || shrinking > 0 || form.questions.length === 0} aria-busy={sending || shrinking > 0} className={cx(mainBtn, "w-full disabled:opacity-100", (sending || shrinking > 0) && "cursor-progress")} style={{ ...btnStyle, borderRadius: L.radius }}>
+          <button type="submit" disabled={preview || form.questions.length === 0} aria-disabled={sending || shrinking > 0 || undefined} aria-busy={sending || shrinking > 0} className={cx(mainBtn, "w-full disabled:opacity-100", (sending || shrinking > 0) && "cursor-progress")} style={{ ...btnStyle, borderRadius: L.radius }}>
             {sending ? <><Loader2 size={16} className="animate-spin" /> Sending…</> : shrinking > 0 ? <><Loader2 size={16} className="animate-spin" /> Making your picture smaller…</> : form.button_label || "Send"}
           </button>
           <p className="text-center text-xs leading-[15px] text-[#666C77]">{sending ? "Please wait. Do not close this page." : preview ? "Preview. Nothing is sent from here." : `Your answers go to ${owner.name}. Never share passwords in a form.`}</p>
@@ -402,7 +427,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
       </div>
       {L.credit && (
         // a small pill with its own white background, so the real Rink mark and the words show on any colour or picture
-        <a href="/" className="mx-auto mt-4 flex w-fit items-center gap-2 rounded-full border border-black/10 bg-white py-1.5 pl-1.5 pr-3.5 text-[13px] font-semibold text-[#181D27] shadow-[0_1px_3px_rgba(16,24,40,0.12)] hover:bg-[#F9FAFB]">
+        <a href="/" className="mx-auto mt-4 flex min-h-11 w-fit items-center gap-2 rounded-full border border-black/10 bg-white py-1.5 pl-1.5 pr-3.5 text-[13px] font-semibold text-[#181D27] shadow-[0_1px_3px_rgba(16,24,40,0.12)] hover:bg-[#F9FAFB]">
           <LogoMark size={22} tile /> Made with Rink
         </a>
       )}

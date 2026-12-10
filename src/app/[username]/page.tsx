@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { after } from "next/server";
 import { JsonLd } from "@/components/JsonLd";
 import { PublicPage } from "@/components/public/PublicPage";
@@ -24,6 +24,12 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 export default async function Public({ params, searchParams }: { params: Params; searchParams: Search }) {
   const { username } = await params;
   const q = await searchParams;
+  // /Zuribloom and /zuribloom are the same page: send capitals to the lowercase address (308)
+  if (username !== username.toLowerCase()) {
+    const rest = new URLSearchParams();
+    for (const [k, v] of Object.entries(q)) for (const x of Array.isArray(v) ? v : v === undefined ? [] : [v]) rest.append(k, x);
+    permanentRedirect(`/${encodeURIComponent(username.toLowerCase())}${rest.toString() ? `?${rest}` : ""}`);
+  }
   const data = await loadPublicPage(username);
   if (!data) notFound();
   const h = await headers();

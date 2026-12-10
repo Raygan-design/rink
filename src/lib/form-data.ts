@@ -3,26 +3,33 @@ import { FORM_SELECT, type FormStatus, missingForms, NOT_SWITCHED_ON, shapeForm,
 
 export interface FormListItem extends FormRow { answers: number; unread: number; last: string | null; onPage: boolean }
 
-/** Every form of the signed-in owner (newest first) with how many answers it has and how many are still unread. */
+/**
+ * Every form of the signed-in owner (newest first) with how many answers it has and how many are still unread.
+ * The numbers are counted by the database (three small questions per form), so they stay right however many
+ * answers there are; nothing is capped.
+ */
 export async function loadForms(supabase: SupabaseClient): Promise<{ forms: FormListItem[]; notice: string | null; error?: string }> {
-  const [f, r, b] = await Promise.all([
+  const [f, b] = await Promise.all([
     supabase.from("forms").select(FORM_SELECT).order("created_at", { ascending: false }),
-    supabase.from("form_responses").select("form_id,read_at,created_at").order("created_at", { ascending: false }).limit(20000),
     supabase.from("blocks").select("data").eq("kind", "form"),
   ]);
   const onPage = new Set((b.data ?? []).map((x) => (x.data as Record<string, string> | null)?.form_id).filter(Boolean));
-  const err = f.error?.message || r.error?.message;
+  if (f.error) return { forms: [], notice: missingForms(f.error.message) ? NOT_SWITCHED_ON : null, error: missingForms(f.error.message) ? undefined : f.error.message };
+  const rows = f.data ?? [];
+  const stats = await Promise.all(rows.map(async (row) => {
+    const id = row.id as string;
+    const [all, fresh, last] = await Promise.all([
+      supabase.from("form_responses").select("id", { count: "exact", head: true }).eq("form_id", id),
+      supabase.from("form_responses").select("id", { count: "exact", head: true }).eq("form_id", id).is("read_at", null),
+      supabase.from("form_responses").select("created_at").eq("form_id", id).order("created_at", { ascending: false }).limit(1),
+    ]);
+    const err = all.error?.message;
+    return { err, answers: all.count ?? 0, unread: fresh.count ?? 0, last: (last.data?.[0]?.created_at as string | undefined) ?? null };
+  }));
+  const err = stats.find((s) => s.err)?.err;
   if (err) return { forms: [], notice: missingForms(err) ? NOT_SWITCHED_ON : null, error: missingForms(err) ? undefined : err };
-  const stats = new Map<string, { answers: number; unread: number; last: string | null }>();
-  for (const x of r.data ?? []) {
-    const s = stats.get(x.form_id as string) ?? { answers: 0, unread: 0, last: null };
-    s.answers++;
-    if (!x.read_at) s.unread++;
-    if (!s.last) s.last = x.created_at as string;
-    stats.set(x.form_id as string, s);
-  }
   return {
-    forms: (f.data ?? []).map((row) => ({ ...shapeForm(row as Record<string, unknown>), ...(stats.get(row.id as string) ?? { answers: 0, unread: 0, last: null }), onPage: onPage.has(row.id as string) })),
+    forms: rows.map((row, i) => ({ ...shapeForm(row as Record<string, unknown>), answers: stats[i].answers, unread: stats[i].unread, last: stats[i].last, onPage: onPage.has(row.id as string) })),
     notice: null,
   };
 }

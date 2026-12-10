@@ -8,7 +8,8 @@ type View =
   | { k: "working" }
   | { k: "half" }
   | { k: "moved" }
-  | { k: "expired" };
+  | { k: "expired" }
+  | { k: "browser" };
 
 /**
  * Reads what the email link brought (after the `#`), saves the login and goes
@@ -35,6 +36,7 @@ export function LinkDone({ next, queryError, queryMessage }: { next: string; que
     if (access && refresh) {
       fetch("/auth/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ access_token: access, refresh_token: refresh }) })
         .then((r) => {
+          if (r.status === 409) { setView({ k: "browser" }); return; }
           if (!r.ok) throw new Error();
           const to = type === "recovery" ? "/reset-password" : type === "email_change" ? "/dashboard/settings?changed=email" : next;
           window.location.replace(to);
@@ -71,6 +73,13 @@ export function LinkDone({ next, queryError, queryMessage }: { next: string; que
     return box(<MailCheck size={22} />, "One more step",
       "This email is confirmed. We also sent a link to your other email address. Open that one too, and your email changes.",
       <Link href="/dashboard/settings" className={primary}>Go to Settings</Link>);
+  }
+  if (view.k === "browser") {
+    return box(<AlertCircle size={22} />, "Open this link where you asked for it",
+      "For your safety, this kind of link only works in the browser you used to ask for it. Open the email there, or ask for a new link here.",
+      isReset
+        ? <><Link href="/forgot-password" className={primary}>Send a new link</Link><Link href="/login" className={secondary}>Log in</Link></>
+        : <><Link href="/login" className={primary}>Log in</Link><Link href="/signup" className={secondary}>Create account</Link></>);
   }
   if (view.k === "moved") {
     return box(<MailCheck size={22} />, "Your email is probably changed",

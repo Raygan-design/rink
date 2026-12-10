@@ -1,6 +1,7 @@
+import { headers } from "next/headers";
 import { after } from "next/server";
 import { maskEmail } from "@/lib/mask";
-import { callout, emailShell, esc, para } from "@/lib/email-layout";
+import { callout, emailShell, esc, facts, para } from "@/lib/email-layout";
 
 /**
  * "Was this you?" emails, for the things that could mean someone else is in an account:
@@ -14,8 +15,16 @@ export type AlertKind = "email_changed" | "email_change_started" | "password_cha
 const SUPPORT = process.env.SUPPORT_EMAIL ?? "dev@rinkbio.com";
 const FROM = process.env.ALERT_FROM_EMAIL ?? "Rink <dev@rinkbio.com>";
 
-const WORDS: Record<AlertKind, { subject: string; line: (d: { newEmail?: string }) => string }> = {
-  email_changed: { subject: "Your Rink email was changed", line: (d) => `The email you use to log in to Rink was changed${d.newEmail ? ` to ${maskEmail(d.newEmail)}` : ""}.` },
+/**
+ * What else goes in an alert. `to`: for an email change, which of the two addresses this copy goes to.
+ * `when`, `device`, `place`: filled in from the request (time, browser and system, rough place from Vercel).
+ */
+export interface AlertDetail { newEmail?: string; to?: "old" | "new"; when?: string; device?: string; place?: string }
+
+const WORDS: Record<AlertKind, { subject: string; line: (d: AlertDetail) => string }> = {
+  email_changed: { subject: "Your Rink email was changed", line: (d) => d.to === "new"
+    ? "This is now the email you use to log in to Rink."
+    : `The email you use to log in to Rink was changed${d.newEmail ? ` to ${maskEmail(d.newEmail)}` : ""}. This address no longer logs in.` },
   email_change_started: { subject: "Someone is changing your Rink email", line: (d) => `Someone started changing the email on your Rink account${d.newEmail ? ` to ${maskEmail(d.newEmail)}` : ""}. Nothing changes until the code we sent to that address is entered.` },
   password_changed: { subject: "Your Rink password was changed", line: () => "The password for your Rink account was just changed." },
   two_step_on: { subject: "Two-step login is on for your Rink account", line: () => "Two-step login is now on. From now on, logging in needs a code from your authenticator app." },
@@ -27,32 +36,69 @@ const WORDS: Record<AlertKind, { subject: string; line: (d: { newEmail?: string 
   account_deleted: { subject: "Your Rink account was deleted", line: () => "Your account is deleted, with its page, links and history." },
 };
 
+/** "Chrome on Android" from a browser's user agent; "" when it can't tell. */
+export function deviceWords(ua: string | null | undefined): string {
+  const u = ua ?? "";
+  if (!u) return "";
+  const browser = /Edg\//.test(u) ? "Edge" : /OPR\/|Opera/.test(u) ? "Opera" : /SamsungBrowser/.test(u) ? "Samsung Internet" : /Firefox\//.test(u) ? "Firefox"
+    : /Chrome\/|CriOS\//.test(u) ? "Chrome" : /Safari\//.test(u) ? "Safari" : "";
+  const system = /Android/.test(u) ? "Android" : /iPhone|iPad|iPod/.test(u) ? "iPhone or iPad" : /Windows/.test(u) ? "Windows" : /Mac OS X|Macintosh/.test(u) ? "Mac" : /Linux/.test(u) ? "Linux" : "";
+  return browser && system ? `${browser} on ${system}` : browser || system;
+}
+
 /** The words and look of one alert. Also used by the email preview page. */
-export function securityAlertEmail(kind: AlertKind, detail: { newEmail?: string } = {}): { subject: string; html: string; text: string } {
+export function securityAlertEmail(kind: AlertKind, detail: AlertDetail = {}): { subject: string; html: string; text: string } {
   const w = WORDS[kind];
   const line = w.line(detail);
   const gone = kind === "account_deleted";
-  const tail = gone
+  // after an email change the OLD address can no longer get a reset link (it goes to the new one), so it is told to write to us
+  const oldInbox = kind === "email_changed" && detail.to !== "new";
+  const wasnt = gone
     ? `If you didn't ask for this, write to us at ${SUPPORT}.`
-    : `If this was you, you don't need to do anything. If it wasn't, change your password now (log in, then press Forgot password) and write to us at ${SUPPORT}.`;
+    : oldInbox
+      ? `If this wasn't you, write to us at ${SUPPORT} now and we will help you get your account back. A reset link would now go to the new address, so Forgot password won't help here.`
+      : `If this wasn't you, reset your password now: on the Rink log in page press Forgot password. Then write to us at ${SUPPORT}.`;
+  const tail = gone ? wasnt : `If this was you, you don't need to do anything. ${wasnt}`;
+  const rows = [
+    detail.when ? { label: "When", value: detail.when } : null,
+    detail.device ? { label: "Device", value: detail.device } : null,
+    detail.place ? { label: "Roughly where", value: detail.place } : null,
+  ].filter((r): r is { label: string; value: string } => !!r);
   const html = emailShell({
     why: "You are getting this because it is about your Rink account.",
     preheader: line,
     heading: w.subject,
-    body: para(esc(line), { muted: false }) + callout(gone
-      ? `<b>Didn't ask for this?</b> Write to us at <a href="mailto:${esc(SUPPORT)}" style="color:inherit">${esc(SUPPORT)}</a>.`
-      : `<b>Wasn't you?</b> Change your password now (log in, then press Forgot password) and write to us at <a href="mailto:${esc(SUPPORT)}" style="color:inherit">${esc(SUPPORT)}</a>.`, "alert") + (gone ? "" : para("If this was you, you don't need to do anything.", { small: true })),
+    body: para(esc(line), { muted: false }) + (rows.length ? facts(rows) : "") + callout(`<b>${gone ? "Didn't ask for this?" : "Wasn't you?"}</b> ${esc(wasnt).replace(esc(SUPPORT), `<a href="mailto:${esc(SUPPORT)}" style="color:inherit">${esc(SUPPORT)}</a>`)}`, "alert")
+      + (gone ? "" : para("If this was you, you don't need to do anything.", { small: true })),
   });
-  return { subject: w.subject, html, text: `${w.subject}\n\n${line}\n\n${tail}` };
+  const factsText = rows.map((r) => `${r.label}: ${r.value}`).join("\n");
+  return { subject: w.subject, html, text: `${w.subject}\n\n${line}${factsText ? `\n\n${factsText}` : ""}\n\n${tail}` };
 }
 
-export function sendSecurityAlert(to: string | null | undefined, kind: AlertKind, detail: { newEmail?: string } = {}) {
+/** Time, device and rough place of the request that caused the alert (Vercel's own headers; nothing is stored). */
+async function requestFacts(): Promise<Pick<AlertDetail, "when" | "device" | "place">> {
+  const when = `${new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} (UTC)`;
+  try {
+    const h = await headers();
+    const city = decodeURIComponent(h.get("x-vercel-ip-city") ?? "").slice(0, 60);
+    const country = (h.get("x-vercel-ip-country") ?? "").slice(0, 2).toUpperCase();
+    let countryName = country;
+    try { if (country) countryName = new Intl.DisplayNames(["en"], { type: "region" }).of(country) ?? country; } catch { /* keep the code */ }
+    return { when, device: deviceWords(h.get("user-agent")), place: [city, countryName].filter(Boolean).join(", ") };
+  } catch {
+    return { when };
+  }
+}
+
+export function sendSecurityAlert(to: string | null | undefined, kind: AlertKind, detail: AlertDetail = {}) {
   if (!to) return;
   const key = process.env.RESEND_API_KEY;
   if (!key) { console.warn(`[security alert] RESEND_API_KEY is not set, so no email was sent (${kind}).`); return; }
-  const mail = securityAlertEmail(kind, detail);
+  // read while the request is still here (the email itself goes after the answer)
+  const factsP = requestFacts();
   after(async () => {
     try {
+      const mail = securityAlertEmail(kind, { ...(await factsP), ...detail });
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${key}`, "content-type": "application/json" },

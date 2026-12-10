@@ -8,7 +8,7 @@ import {
   type Answer, type FileAnswer,
 } from "@/lib/forms";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
-import { emailNewAnswer } from "@/lib/form-alert";
+import { alertKind, emailMoreAnswers, emailNewAnswer } from "@/lib/form-alert";
 import { requestMeta } from "@/lib/track";
 
 export type SubmitResult =
@@ -21,7 +21,8 @@ export type SubmitResult =
  * bots. Fields: slug, answers (JSON), contact_pref (must be empty), and one file field per file question: "file:<question id>".
  */
 export async function submitForm(formData: FormData): Promise<SubmitResult> {
-  const slug = String(formData.get("slug") ?? "");
+  // links don't care about capitals: /f/Mini-Sessions is /f/mini-sessions
+  const slug = String(formData.get("slug") ?? "").trim().toLowerCase();
   if (!hasAdmin() || !SLUG_OK.test(slug)) return { ok: false, error: "This form isn’t available right now." };
   // a bot filled the hidden box: say thanks and keep nothing
   if (String(formData.get("contact_pref") ?? "")) return { ok: true };
@@ -36,9 +37,9 @@ export async function submitForm(formData: FormData): Promise<SubmitResult> {
     const { count } = await admin.from("form_responses").select("id", { count: "exact", head: true }).eq("form_id", form.id);
     if ((count ?? 0) >= form.max_answers) return { ok: false, closed: true };
   }
-  // one answer for each person: this phone or browser remembers it already sent
+  // one answer for each person: this browser remembers it already sent (checked before any file is saved)
   const sentKey = `rink_sent_${String(form.id).slice(0, 8)}`;
-  if (form.one_per_person && (await cookies()).get(sentKey)) return { ok: false, error: "You have already sent this form. Thank you." };
+  if (form.one_per_person && (await cookies()).get(sentKey)) return { ok: false, error: "You have already sent this form from this browser. Thank you." };
 
   const questions = cleanQuestions(form.questions);
   let raw: Record<string, unknown> = {};
@@ -96,7 +97,7 @@ export async function submitForm(formData: FormData): Promise<SubmitResult> {
       return { ok: false, error: "We couldn’t save your file. Please try again." };
     }
     saved.push(path);
-    answers[id] = { name: file.name.slice(0, 120), path, size: file.size } satisfies FileAnswer;
+    answers[id] = { name: safe.slice(0, 120), path, size: file.size } satisfies FileAnswer;
   }
 
   if (!Object.keys(answers).length) return { ok: false, error: "Please answer at least one question." };
@@ -135,24 +136,25 @@ export async function submitForm(formData: FormData): Promise<SubmitResult> {
 
 /**
  * Emails the owner about a new answer. Never throws: the visitor's answer is already saved. To stop one busy form
- * flooding an inbox, nothing is sent once 10 answers have come in within the last hour (the answers are all still in the dashboard).
+ * flooding an inbox, the 11th answer within an hour sends one "More answers are coming in" email instead, and
+ * nothing more is sent until that hour calms down (the answers are all still in the dashboard).
  */
 async function alertOwner(admin: ReturnType<typeof createAdmin>, form: { id: string; owner: string; title: string }, questions: ReturnType<typeof cleanQuestions>, answers: Record<string, Answer>, knownRecent?: number, knownTotal?: number) {
   try {
-    if (knownRecent !== undefined && knownTotal !== undefined) {
-      if (knownRecent > 10) return;
-      const { data } = await admin.auth.admin.getUserById(form.owner);
-      emailNewAnswer({ to: data.user?.email, formId: form.id, title: form.title, questions, answers, total: knownTotal });
-      return;
+    let recent = knownRecent, total = knownTotal;
+    if (recent === undefined || total === undefined) {
+      const hourAgo = new Date(Date.now() - 3_600_000).toISOString();
+      const [r, t] = await Promise.all([
+        admin.from("form_responses").select("id", { count: "exact", head: true }).eq("form_id", form.id).gte("created_at", hourAgo),
+        admin.from("form_responses").select("id", { count: "exact", head: true }).eq("form_id", form.id),
+      ]);
+      recent = r.count ?? 0; total = t.count ?? 1;
     }
-    const hourAgo = new Date(Date.now() - 3_600_000).toISOString();
-    const [{ count: recent }, { count: total }] = await Promise.all([
-      admin.from("form_responses").select("id", { count: "exact", head: true }).eq("form_id", form.id).gte("created_at", hourAgo),
-      admin.from("form_responses").select("id", { count: "exact", head: true }).eq("form_id", form.id),
-    ]);
-    if ((recent ?? 0) > 10) return;
+    const kind = alertKind(recent);
+    if (kind === "none") return;
     const { data } = await admin.auth.admin.getUserById(form.owner);
-    emailNewAnswer({ to: data.user?.email, formId: form.id, title: form.title, questions, answers, total: total ?? 1 });
+    if (kind === "more") emailMoreAnswers({ to: data.user?.email, formId: form.id, title: form.title, total });
+    else emailNewAnswer({ to: data.user?.email, formId: form.id, title: form.title, questions, answers, total });
   } catch (e) {
     console.error("[form alert] skipped", e);
   }

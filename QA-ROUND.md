@@ -170,3 +170,25 @@ Migrations 0029, 0030, 0031 are run on **staging only** (rink-staging). Run all 
 ## QA round 3 (landing, sign-in, sign-up, forgot password, devices) — 7 Dec 2026
 Fixed: monthly-first pricing, active Choose Starter/Pro buttons (-> /signup?plan=…), plan pick saved on the account (savePlanInterest, no charge while payments are off), "Choose your plan" row in the welcome window, Terms + Privacy rewritten, cookie notice vs menu, claim box focus ring/paste cleanup, repeated ?claim= crash, rate limit no longer extends its own lock, offline message on auth forms (works before JS loads), reset signs out other devices + security email, same reply for repeated reset requests, "Already have an account?" on Check your email, 72-char password cap, no-JS claim form fallback, Log in in footer.
 Open (owner): orange #FF5A36 contrast (3.1:1); /reset-password accepts any logged-in session (should it need the old password?); one-time email links used up by mail scanners; per-email limits (limits are per IP, in memory); /link/not-found and bad links return 200; /favicon.ico 404; CSP is report-only; invoice times use the server zone; large-text (150–200%) clipping at 320px; ~90 tab stops in landing mocks; shortener success path untested (no service key locally).
+
+
+## QA round 4 — "fix everything" (10 Dec 2026): what changed
+Seven fix agents re-checked the repo first and only did what was still open. Backup of the code before they started: local branch `backup-before-fix-agents-2026-12-10`.
+Migrations run on **staging only**: 0042 (reorder_blocks), 0045 (billing safety), and the `links_overview` function that is part of 0030. **Not on live yet.** Run 0029–0045 (everything after 0028) on live when the owner says go to main.
+- **Google reCAPTCHA v3 on the free shortener** (keys in Vercel for Production and Preview). Seen working on staging.
+- **Link in bio:** exact YouTube host check, shared theme check, 60-card cap, one-call reorder, WhatsApp country picker, "Unfinished card" warning, counters, social icon names and 44px size, `/Zuribloom` redirects to lowercase.
+- **Short links:** list uses `links_overview` (no per-click counting), search/sort/Show more, forms keep typed text after an error, dialogs trap focus, no 500 on a bad destination.
+- **Forms public:** hidden forms send nothing but the closed message, lowercase redirect, "from this browser" wording, half-typed date/time message, named error summary, focus kept while sending, alert email wording and the one "More answers are coming in" email.
+- **Forms owner:** list sort / multi-select / Rename / QR, "Full"/"Ended" pills, Undo for deleted questions, Move up/down, Needs-a-label warnings, counters, inbox state kept in the address, bulk actions across 500+, Read column and ISO dates in CSV (export route now uses `formCsv`), unread badge counts all answers.
+- **Settings and sign-in:** two-step checked on every dashboard screen (middleware and requirePage), backup code works for new codes and turning two-step off, trusted devices cancelled by a password change plus "Forget trusted devices", AUTH_SECRET support, email-change alert to both addresses, login links only sign in the browser that asked, log out everywhere or this device only, delete-account wording plus "Download my data first".
+- **Billing (pretend flow made safe):** needs `ENABLE_TEST_PAYMENTS=1`, one-transaction charge, daily billing cron (07:30), retries on day 1/3/6, MoMo reminder emails, upgrade pays the difference and downgrade waits for period end, receipts with number and printable page, webhook signature helper ready. Smart rules over a plan's limit are now paused (`paused_by_plan`) after a downgrade.
+- Fixed by hand: form background image uses `cssUrl()`, the 60-card constant could not be exported from a server file (build error), unused import removed.
+
+### Owner to-dos before main
+1. Run migrations 0029–0045 on live (rink project) in order.
+2. Vercel env: `AUTH_SECRET` (different for live and staging; do not change later), `ENABLE_TEST_PAYMENTS=1` on Preview/staging only, `CRON_SECRET` (both), `RESEND_API_KEY` (both), reCAPTCHA keys (done), `SAFE_BROWSING_API_KEY` (if wanted).
+3. Decide: brand orange contrast (suggested `#E0431F` or `#D93A17`; green badge text `#0F6B49`), real payment provider, prices (proposal 4f3b6d0), counting social-icon taps, caching public pages (not possible with per-visitor greetings), saving a half-filled public form, database-level two-step (SQL is in a comment in src/lib/session.ts).
+4. Figma needs updating for all the UI changes above (Figma first rule).
+
+### Not done on purpose (feature ideas / decisions)
+CSV/bulk import and UTM builder for links, tags/folders, QR as SVG or 1024px, "x spots left"/waitlist, per-form share image, salon booking template variant, notification preferences, sessions list.

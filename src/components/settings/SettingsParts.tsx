@@ -10,7 +10,7 @@ import { connectGoogle } from "@/app/(auth)/actions";
 import { FeedbackDialog } from "@/components/FeedbackDialog";
 import { LogOutDialog } from "@/components/LogOutDialog";
 import { reloginGoogle } from "@/app/(auth)/actions";
-import { addPhone, cancelEmailChange, changeEmail, changePassword, deleteAccount, finishTwoStep, newBackupCodes, resendEmailChange, sendPasswordLink, startTwoStep, stopTwoStep, verifyEmailCode, verifyPhone, type SettingsState, type TwoStepStart } from "@/app/dashboard/settings/actions";
+import { addPhone, cancelEmailChange, changeEmail, changePassword, deleteAccount, finishTwoStep, forgetDevices, newBackupCodes, resendEmailChange, sendPasswordLink, startTwoStep, stopTwoStep, verifyEmailCode, verifyPhone, type SettingsState, type TwoStepStart } from "@/app/dashboard/settings/actions";
 import { maskEmail, maskPhone } from "@/lib/mask";
 import { GoogleIcon } from "@/components/GoogleIcon";
 import type { Currency } from "@/lib/currency";
@@ -520,7 +520,7 @@ const codeBox = "h-14 w-full rounded-xl border border-line bg-surface text-cente
  */
 export function TwoStepField({ on, hasPassword, backupLeft = 0, demo }: { on: boolean; hasPassword: boolean; /** unused backup codes this account still has */ backupLeft?: number; demo?: boolean }) {
   // which window is open is fixed when it opens: turning it on flips `on` behind the window, and the window must not change under the person
-  const [open, setOpen] = useState<null | "on" | "off" | "codes">(null);
+  const [open, setOpen] = useState<null | "on" | "off" | "codes" | "devices">(null);
   return (
     <div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-1 sm:flex-nowrap">
@@ -539,9 +539,17 @@ export function TwoStepField({ on, hasPassword, backupLeft = 0, demo }: { on: bo
           <button type="button" onClick={() => setOpen("codes")} className={btn}>New codes</button>
         </div>
       )}
+      {on && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-1 sm:flex-nowrap">
+          <span className="w-full shrink-0 text-[13px] font-semibold sm:w-[120px]">Trusted devices</span>
+          <span className="min-w-0 flex-1 text-[13px] text-muted">Phones and computers where you ticked &ldquo;Don&apos;t ask again&rdquo; skip the code for 30 days</span>
+          <button type="button" onClick={() => setOpen("devices")} className={btn}>Forget them</button>
+        </div>
+      )}
       {open === "off" && <TwoStepOff hasPassword={hasPassword} demo={demo} onClose={() => setOpen(null)} />}
       {open === "on" && <TwoStepOn demo={demo} onClose={() => setOpen(null)} />}
       {open === "codes" && <NewCodes hasPassword={hasPassword} demo={demo} onClose={() => setOpen(null)} />}
+      {open === "devices" && <ForgetDevices hasPassword={hasPassword} demo={demo} onClose={() => setOpen(null)} />}
     </div>
   );
 }
@@ -646,9 +654,10 @@ function CodesList({ codes }: { codes: string[] }) {
 
 /** Make ten new backup codes (the old ones stop working). Asks for the password and a code from the app first. */
 function NewCodes({ hasPassword, demo, onClose }: { hasPassword: boolean; demo?: boolean; onClose: () => void }) {
-  const demoAct: Act = async (_, f) => (/^\d{6}$/.test(String(f.get("code") ?? "")) ? { message: "New codes made.", codes: DEMO_CODES } : { error: "Type the 6 numbers from your authenticator app." });
+  const demoAct: Act = async (_, f) => (/^(\d{6}|[A-Z0-9]{5}-?[A-Z0-9]{5})$/.test(String(f.get("code") ?? "")) ? { message: "New codes made.", codes: DEMO_CODES } : { error: "Type the 6 numbers from your authenticator app." });
   const [state, action, pending] = useActionState(demo ? demoAct : newBackupCodes, none);
   const [code, setCode] = useState("");
+  const [lost, setLost] = useState(false);
   const router = useRouter();
   useEffect(() => { if (state.codes) router.refresh(); }, [state, router]);
   const input = "h-12 w-full rounded-xl border border-line bg-surface px-3.5 text-[15px] outline-none focus:border-ink";
@@ -667,7 +676,7 @@ function NewCodes({ hasPassword, demo, onClose }: { hasPassword: boolean; demo?:
         <form action={action} className="flex flex-col gap-4">
           <div>
             <h2 className="font-display text-[24px] font-bold leading-tight">Make new backup codes</h2>
-            <p className="mt-1 text-sm text-muted">You get 10 new codes. Any codes you have now stop working.</p>
+            <p className="mt-1 text-sm text-muted">You get 10 new codes. Any codes you have now stop working. Lost your phone? You can use one of your unused backup codes instead of the app.</p>
           </div>
           {hasPassword && (
             <label className="block">
@@ -676,14 +685,61 @@ function NewCodes({ hasPassword, demo, onClose }: { hasPassword: boolean; demo?:
             </label>
           )}
           <label className="block">
-            <span className="mb-1.5 block text-[13px] font-semibold">A code from your authenticator app</span>
-            <input name="code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" required
-              aria-label="6-digit code from your authenticator app" placeholder="••••••" className={codeBox} />
+            <span className="mb-1.5 block text-[13px] font-semibold">{lost ? "One of your backup codes" : "A code from your authenticator app"}</span>
+            {lost ? (
+              <input name="code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 11))} type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} required
+                aria-label="One of your backup codes" placeholder="K7QX2-M9HPD" className={codeBox} />
+            ) : (
+              <input name="code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="one-time-code" required
+                aria-label="6-digit code from your authenticator app" placeholder="••••••" className={codeBox} />
+            )}
           </label>
+          <button type="button" onClick={() => { setLost((v) => !v); setCode(""); }} className="-mt-2 min-h-11 self-start text-[13px] font-semibold text-accent">
+            {lost ? "Use my authenticator app instead" : "I lost my phone: use a backup code"}
+          </button>
           {state.error && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{state.error}</p>}
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button type="button" onClick={onClose} className="min-h-12 rounded-xl px-4 text-sm font-semibold text-muted hover:bg-app hover:text-ink">Cancel</button>
-            <button disabled={pending || code.length < 6} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white disabled:opacity-50">{pending ? "Making…" : "Make new codes"}</button>
+            <button disabled={pending || code.replace(/-/g, "").length < (lost ? 10 : 6)} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white disabled:opacity-50">{pending ? "Making…" : "Make new codes"}</button>
+          </div>
+        </form>
+      )}
+    </Dialog>
+  );
+}
+
+/** "Forget trusted devices": every browser that skipped the code with "Don't ask again" asks for it next time. */
+function ForgetDevices({ hasPassword, demo, onClose }: { hasPassword: boolean; demo?: boolean; onClose: () => void }) {
+  const [state, action, pending] = useActionState(demo ? noop : forgetDevices, none);
+  const input = "h-12 w-full rounded-xl border border-line bg-surface px-3.5 text-[15px] outline-none focus:border-ink";
+  return (
+    <Dialog label="Forget trusted devices" onClose={onClose}>
+      {state.message ? (
+        <div className="flex flex-col gap-4">
+          <span className="grid h-12 w-12 place-items-center rounded-full bg-ok-soft text-ok-ink"><Check size={22} strokeWidth={2.6} /></span>
+          <div>
+            <h2 className="font-display text-[24px] font-bold leading-tight">Devices forgotten</h2>
+            <p role="status" className="mt-1 text-sm text-muted">{state.message}</p>
+          </div>
+          <button type="button" onClick={onClose} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white">Done</button>
+        </div>
+      ) : (
+        <form action={action} className="flex flex-col gap-4">
+          <div>
+            <h2 className="font-display text-[24px] font-bold leading-tight">Forget trusted devices?</h2>
+            <p className="mt-1 text-sm text-muted">Every phone or computer where you ticked &ldquo;Don&apos;t ask again&rdquo; will ask for a code from your app next time. This device stays as it is. Changing your password does this too.</p>
+          </div>
+          {hasPassword && (
+            <label className="block">
+              <span className="mb-1.5 block text-[13px] font-semibold">Your password</span>
+              <PasswordInput name="password" required autoComplete="current-password" className={input} />
+            </label>
+          )}
+          {!hasPassword && !demo && <GoogleAgain />}
+          {state.error && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{state.error}</p>}
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button type="button" onClick={onClose} className="min-h-12 rounded-xl px-4 text-sm font-semibold text-muted hover:bg-app hover:text-ink">Cancel</button>
+            <button disabled={pending} className="min-h-12 rounded-xl bg-ink px-6 text-sm font-semibold text-white disabled:opacity-50">{pending ? "Forgetting…" : "Forget them"}</button>
           </div>
         </form>
       )}
@@ -766,13 +822,14 @@ export function DeleteAccount({ username, hasPassword = true, phone, demo }: { u
       <button type="button" onClick={() => setOpen(false)} className="h-11 px-1 text-[13px] font-semibold text-muted hover:text-ink">Cancel</button>
       {!hasPassword && !demo && <div className="w-full"><GoogleAgain /></div>}
       <Note s={state} className="w-full" />
+      <a href={demo ? undefined : "/dashboard/settings/export"} download className="inline-flex min-h-11 w-full items-center gap-1.5 text-[13px] font-semibold text-accent hover:underline"><Download size={14} /> Download my data first</a>
     </form>
   );
   if (phone) {
     return (
       <div>
         <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="block w-full px-4 py-3.5 text-left text-sm font-semibold text-danger">Delete account</button>
-        {open && <p className="px-4 pb-2 text-xs text-muted">Removes your page, cards, short links and click history, your forms with every answer and uploaded file, your invoices and clients, and your plan. Your page is hidden straight away; everything is removed for good after 14 days. Log in before then and press Keep my account to change your mind.</p>}
+        {open && <p className="px-4 pb-2 text-xs text-muted">Removes your page and its cards, your short links and all their click history, your forms with every answer and uploaded file, your invoices, clients and receipts, your saved payment methods, and any paid days left on your plan. Your page is hidden straight away; everything is removed for good after 14 days. Log in before then and press Keep my account to change your mind.</p>}
         {form}
       </div>
     );
@@ -780,7 +837,7 @@ export function DeleteAccount({ username, hasPassword = true, phone, demo }: { u
   return (
     <section id="delete" className="flex flex-col items-start gap-2 rounded-[20px] border border-[#F3C9C2] p-5">
       <h2 className="text-[15px] font-semibold text-danger">Delete account</h2>
-      <p className="text-[13px] text-muted">Removes your page, cards, short links and click history, your forms with every answer and uploaded file, your invoices and clients, and your plan. Your page is hidden straight away; everything is removed for good after 14 days. Log in before then and press Keep my account to change your mind.</p>
+      <p className="text-[13px] text-muted">Removes your page and its cards, your short links and all their click history, your forms with every answer and uploaded file, your invoices, clients and receipts, your saved payment methods, and any paid days left on your plan. Your page is hidden straight away; everything is removed for good after 14 days. Log in before then and press Keep my account to change your mind.</p>
       {!open && <button type="button" onClick={() => setOpen(true)} className={btn}>Delete my account</button>}
       {form}
     </section>

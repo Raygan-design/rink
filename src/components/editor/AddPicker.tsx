@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { BrandTile } from "@/components/BrandIcon";
 import { HandleInput } from "@/components/HandleInput";
+import { normalisePhone } from "@/lib/blocks";
 import { embedFor } from "@/lib/embeds";
 import { buildUrl, detectPlatform, LINK_PLATFORMS, platformByKey, titleFor, type LinkPlatform } from "@/lib/platforms";
 import type { BlockKind } from "@/lib/types";
@@ -65,11 +66,16 @@ export interface PickerApi {
 /** Profiles that can sit under your name as a small icon. */
 const ICONABLE = new Set(["instagram", "tiktok", "youtube", "x", "facebook", "linkedin", "snapchat", "threads", "telegram", "pinterest", "twitch", "spotify", "apple-music", "soundcloud", "github", "whatsapp", "substack", "email", "medium", "reddit"]);
 
+/** A phone number pasted on its own (0801 234 5678, +233 24 123 4567): it becomes a WhatsApp card. */
+const looksLikePhone = (v: string) => /^\+?[\d\s().-]{7,20}$/.test(v.trim()) && v.replace(/\D/g, "").length >= 7;
+const phoneCard = (v: string): Record<string, string> => ({ phone: normalisePhone(v, "233"), cc: "233" });
+
 const looksLikeLink = (v: string) => /^https?:\/\//i.test(v) || /^[\w-]+(\.[\w-]+)+(\/|$)/.test(v);
 
 /** Adds whatever link was pasted: a video or music link becomes its own card, the rest a link card. Returns an error message or null. */
 export async function addPasted(api: PickerApi, pasted: string): Promise<string | null> {
   const v = pasted.trim();
+  if (looksLikePhone(v)) return api.addBlock("whatsapp", phoneCard(v));
   if (!looksLikeLink(v)) return "Paste a link, like youtube.com/watch?v=…";
   if (embedFor(v)) {
     const kind: "video" | "music" = /spotify|soundcloud|music\.apple/i.test(v) ? "music" : "video";
@@ -126,7 +132,9 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open:
   const embedKind: "video" | "music" | null = embed ? (/spotify|soundcloud|music\.apple/i.test(pasted) ? "music" : "video") : null;
 
   const submitPasted = () => {
-    if (!pastedIsLink || busy) return;
+    if (busy) return;
+    if (looksLikePhone(pasted) && !linksOnly) return run(() => api.addBlock("whatsapp", phoneCard(pasted)));
+    if (!pastedIsLink) return;
     if (embedKind) return run(() => api.addBlock(embedKind, { url: pasted, title: "" }));
     const hit = LINK_PLATFORMS.find((x) => x.prefix && pasted.toLowerCase().includes(x.prefix.split("/")[0]));
     const p = hit ?? platformByKey("website");
@@ -144,6 +152,7 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open:
   const submitStep = () => {
     if (!step || step.type === "form" || !value.trim() || busy) return;
     if (step.type === "platform") {
+      if (step.p.key === "whatsapp" && value.trim().startsWith("0")) { setError("Start with the country code, like 233 or 234. Or add a WhatsApp card, which lets you pick the country."); return; }
       const url = buildUrl(step.p, value);
       if (asIcon && api.addIcon && ICONABLE.has(step.p.key)) return run(() => api.addIcon!(step.p.key, url));
       return run(() => api.addLink(url, titleFor(step.p, value)));
@@ -256,6 +265,17 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open:
             {error && <p role="alert" className="-mt-2.5 mb-2 text-xs font-medium text-danger">{error}</p>}
 
             <div className="-mx-1 min-h-0 flex-1 space-y-[18px] overflow-y-auto px-1 pb-1">
+              {!pastedIsLink && !linksOnly && looksLikePhone(pasted) && (
+                <button type="button" onClick={submitPasted} disabled={busy}
+                  className="flex w-full items-center gap-3.5 rounded-2xl border-2 border-accent bg-accent-soft p-3 text-left">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent text-white">{busy ? <Loader2 size={18} className="animate-spin" /> : <MessageCircle size={18} />}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-semibold">Add as a WhatsApp chat</span>
+                    <span className="block truncate text-[13px] text-muted">{pasted}</span>
+                  </span>
+                  <span className="text-xs font-semibold text-accent">Enter ↵</span>
+                </button>
+              )}
               {pastedIsLink && (
                 <button type="button" onClick={submitPasted} disabled={busy}
                   className="flex w-full items-center gap-3.5 rounded-2xl border-2 border-accent bg-accent-soft p-3 text-left">

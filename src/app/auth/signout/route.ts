@@ -17,6 +17,10 @@ export async function POST(request: NextRequest) {
   const origin = new URL(request.url).origin;
   if (from && !own.includes(from)) return NextResponse.json({ ok: false }, { status: 403 });
 
+  // "Log out" ends the login on every device (Supabase's default); "Only this device" sends scope=local
+  const form = await request.formData().catch(() => null);
+  const scope = form?.get("scope") === "local" ? "local" : "global";
+
   const response = NextResponse.redirect(`${origin}/`, { status: 303 });
   response.headers.set("cache-control", "no-store");
 
@@ -30,7 +34,7 @@ export async function POST(request: NextRequest) {
           setAll(list) { for (const { name, value, options } of list) response.cookies.set(name, value, options); },
         },
       });
-      await supabase.auth.signOut();
+      await supabase.auth.signOut({ scope });
     } catch {
       // the cookies are removed below either way
     }

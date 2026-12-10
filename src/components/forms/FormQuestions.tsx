@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, ClipboardList, Copy, GripVertical, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, ClipboardList, Copy, GripVertical, Plus, Trash2, X } from "lucide-react";
+import { countResponses } from "@/app/dashboard/forms/actions";
 import { useModal } from "@/components/useModal";
 import { FloatingMenu } from "@/components/FloatingMenu";
 import { useFormDraft } from "@/components/forms/FormDraft";
@@ -10,6 +11,11 @@ import { currencyChoices, FORM_CURRENCIES, hasOptions, MAX_OPTIONS, MAX_QUESTION
 import { cx } from "@/lib/utils";
 
 const row = "flex h-10 items-center gap-3 px-1";
+const smooth = (): ScrollBehavior => (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+/** "152/160" once a box is within 10% of what it holds, so the limit is never a surprise */
+const Count = ({ n, max }: { n: number; max: number }) => (n >= max * 0.9 ? <span className={cx("shrink-0 text-xs tabular-nums", n >= max ? "font-semibold text-danger" : "text-muted")}>{n}/{max}</span> : null);
+/** what is missing for a question to work on the live form (shown in red on its card) */
+const missing = (q: Question) => (!q.label.trim() ? "Needs a label" : hasOptions(q.type) && !q.options.some((o) => o.trim()) ? "Add at least one option" : null);
 
 /** What a question looks like to the person filling it in, drawn quietly (Figma "input preview"). */
 function Sample({ q }: { q: Question }) {
@@ -84,10 +90,32 @@ function TypePicker({ value, onPick }: { value: QType; onPick: (t: QType) => voi
 
 /** The Questions tab (Figma G6): the form's name card, each question as a card, Add question, and what people see after they send. */
 export function FormQuestions() {
-  const { draft, change, form } = useFormDraft();
+  const { draft, change, form, demo } = useFormDraft();
   const [open, setOpen] = useState<string | null>(null);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const qs = draft.questions;
+  // answers already sent: deleting a question or changing its choices hides old answers to it, so it asks first
+  const [answers, setAnswers] = useState(0);
+  useEffect(() => {
+    if (demo) return;
+    let live = true;
+    countResponses(form.id).then((r) => { if (live && r.ok) setAnswers(r.total); }).catch(() => {});
+    return () => { live = false; };
+  }, [form.id, demo]);
+  const [okd, setOkd] = useState<Set<string>>(new Set());
+  const [warn, setWarn] = useState<{ id: string; run: () => void } | null>(null);
+  // only questions the form already had can have old answers (a question added in this visit has none)
+  const old = (id: string) => answers > 0 && form.questions.some((x) => x.id === id);
+  const guard = (id: string, run: () => void) => { if (old(id) && !okd.has(id)) setWarn({ id, run }); else run(); };
+  const oldAnswers = `This form already has ${answers.toLocaleString("en-GB")} ${answers === 1 ? "answer" : "answers"}. Old answers to this question will be hidden from the inbox and the CSV.`;
+  // a deleted question can come back for 6 seconds
+  const [undo, setUndo] = useState<{ q: Question; at: number } | null>(null);
+  useEffect(() => { if (!undo) return; const t = setTimeout(() => setUndo(null), 6000); return () => clearTimeout(t); }, [undo]);
+  // choices kept aside when a question turns into one without choices, so turning it back brings them back
+  const stash = useRef<Record<string, string[]>>({});
+  // where focus goes after a change that redraws a card (opening one, deleting one)
+  const focusNext = useRef<{ id: string; on: "label" | "card" } | null>(null);
+  const [said, setSaid] = useState("");
   const list = useRef<HTMLDivElement>(null);
   const set = (id: string, patch: Partial<Question>) => change("questions", qs.map((q) => (q.id === id ? { ...q, ...patch } : q)));
   const add = () => {
@@ -99,9 +127,31 @@ export function FormQuestions() {
   const retype = (id: string, type: QType) => {
     const q = qs.find((x) => x.id === id);
     if (!q) return;
-    set(id, { type, options: hasOptions(type) ? (q.options.length ? q.options : ["Option one", "Option two"]) : [] });
+    if (hasOptions(q.type) && q.options.length) stash.current[id] = q.options;
+    set(id, { type, options: hasOptions(type) ? (q.options.length ? q.options : stash.current[id] ?? ["Option one", "Option two"]) : [] });
   };
-  const remove = (id: string) => { change("questions", qs.filter((q) => q.id !== id)); if (open === id) setOpen(null); };
+  const remove = (id: string) => {
+    const at = qs.findIndex((q) => q.id === id);
+    if (at < 0) return;
+    const rest = qs.filter((q) => q.id !== id);
+    change("questions", rest);
+    if (open === id) setOpen(null);
+    setUndo({ q: qs[at], at: Date.now() });
+    undoAt.current = at;
+    // focus moves to the next question (or the one before, or Add question)
+    const next = rest[at] ?? rest[at - 1];
+    focusNext.current = next ? { id: next.id, on: "card" } : null;
+    if (!next) requestAnimationFrame(() => [...document.querySelectorAll<HTMLElement>("[data-add-question]")].find((b) => b.offsetParent !== null)?.focus());
+  };
+  const undoAt = useRef(0);
+  const bringBack = () => {
+    if (!undo || qs.length >= MAX_QUESTIONS) return;
+    const next = [...qs];
+    next.splice(Math.min(undoAt.current, next.length), 0, undo.q);
+    change("questions", next);
+    setUndo(null);
+    focusNext.current = { id: undo.q.id, on: "card" };
+  };
   const copy = (id: string) => {
     const i = qs.findIndex((q) => q.id === id);
     if (i < 0 || qs.length >= MAX_QUESTIONS) return;
@@ -116,6 +166,7 @@ export function FormQuestions() {
     const next = [...qs];
     next.splice(to, 0, next.splice(from, 1)[0]);
     change("questions", next);
+    setSaid(`Moved to place ${to + 1} of ${qs.length}.`);
   };
   // dragging by the grip (mouse, finger or the arrow keys). Holding a question near the top or
   // bottom of the screen scrolls the page, so on a phone it can go anywhere in a long form.
@@ -153,8 +204,19 @@ export function FormQuestions() {
   useEffect(() => {
     if (!open) return;
     const el = list.current?.querySelector<HTMLElement>(`[data-q="${open}"]`);
-    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    el?.scrollIntoView({ block: "nearest", behavior: smooth() });
   }, [open]);
+  // the card that was focused is drawn anew (opened, or the one before it deleted): keep focus on it
+  useEffect(() => {
+    const f = focusNext.current;
+    if (!f) return;
+    const el = list.current?.querySelector<HTMLElement>(`[data-q="${f.id}"]`);
+    if (!el) return;
+    focusNext.current = null;
+    const target = f.on === "label" ? el.querySelector<HTMLElement>("textarea") : el.querySelector<HTMLElement>("[data-open-q]") ?? el.querySelector<HTMLElement>("textarea");
+    target?.focus({ preventScroll: true });
+  });
+  const openCard = (id: string) => { setOpen(id); focusNext.current = { id, on: "label" }; };
 
   const accentBar = draft.look.accent ?? "#FF5A36";
   const grip = (id: string, i: number) => (
@@ -181,11 +243,12 @@ export function FormQuestions() {
           const Icon = TYPE_ICON[q.type];
           if (!on) {
             return (
-              <section key={q.id} data-q={q.id} className="scroll-mb-[100px] scroll-mt-[124px] rounded-2xl md:scroll-mb-6 md:scroll-mt-24 border border-line bg-surface px-5 py-[18px]" onClick={() => setOpen(q.id)}>
+              <section key={q.id} data-q={q.id} className="scroll-mb-[100px] scroll-mt-[124px] rounded-2xl md:scroll-mb-6 md:scroll-mt-24 border border-line bg-surface px-5 py-[18px]" onClick={() => openCard(q.id)}>
                 <div className="flex items-center gap-2.5">
                   {grip(q.id, i)}
-                  <button type="button" onClick={() => setOpen(q.id)} className="flex min-w-0 flex-1 items-center gap-1 text-left text-[15px] font-semibold leading-[18px]">
-                    <span className="line-clamp-2 break-words">{q.label || "Untitled question"}{q.required && <span className="text-accent"> *</span>}</span>
+                  <button type="button" data-open-q onClick={(e) => { e.stopPropagation(); openCard(q.id); }} className="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-left text-[15px] font-semibold leading-[18px]">
+                    <span className="line-clamp-2 break-words">{q.label.trim() || "Untitled question"}{q.required && <span className="text-accent"> *</span>}</span>
+                    {missing(q) && <span className="text-xs font-semibold text-danger">{missing(q)}</span>}
                   </button>
                   <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-subtle py-1 pl-2 pr-2.5 text-xs font-medium leading-[15px] text-muted"><Icon size={13} strokeWidth={1.8} />{QTYPE_LABEL[q.type]}</span>
                 </div>
@@ -201,15 +264,20 @@ export function FormQuestions() {
                 <span className="flex-1" />
                 <span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold leading-[15px] text-accent">Selected</span>
               </div>
+              {missing(q) && <p className="-mb-1.5 text-[12.5px] font-semibold text-danger">{missing(q)}{missing(q) === "Needs a label" ? ". Without one it shows as “Untitled question”." : ". Without one this question can’t be answered."}</p>}
               <div className="flex flex-col gap-2.5 md:flex-row">
                 {/* grows onto more lines for a long question, so all of it shows on a phone */}
                 <AutoText value={q.label} maxLength={160} autoFocus={!q.label} onChange={(v) => set(q.id, { label: v.replace(/\s*\n\s*/g, " ") })} placeholder="Type your question" aria-label="Question"
                   onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} enterKeyHint="done"
                   className="block min-h-12 w-full min-w-0 resize-none rounded-xl border-[1.5px] border-accent bg-app px-4 py-[13px] text-base font-semibold leading-[19px] md:flex-1" />
-                <TypePicker value={q.type} onPick={(t) => retype(q.id, t)} />
+                <TypePicker value={q.type} onPick={(t) => (hasOptions(q.type) && !hasOptions(t) ? guard(q.id, () => retype(q.id, t)) : retype(q.id, t))} />
               </div>
-              <input value={q.help} maxLength={200} onChange={(e) => set(q.id, { help: e.target.value })} placeholder="Add a short note under the question (optional)" aria-label="A short note under the question"
-                className="h-8 w-full text-ellipsis border-b border-line bg-transparent px-0.5 text-[13px] placeholder:text-[#666C77]" />
+              {q.label.length >= 144 && <p className="-mt-2 flex justify-end"><Count n={q.label.length} max={160} /></p>}
+              <span className="flex items-center gap-2 border-b border-line">
+                <input value={q.help} maxLength={200} onChange={(e) => set(q.id, { help: e.target.value })} placeholder="Add a short note under the question (optional)" aria-label="A short note under the question"
+                  className="h-8 min-w-0 flex-1 text-ellipsis bg-transparent px-0.5 text-[13px] placeholder:text-[#666C77]" />
+                <Count n={q.help.length} max={200} />
+              </span>
               {hasOptions(q.type) ? (
                 <div className="flex flex-col gap-1">
                   {q.options.map((o, oi) => (
@@ -217,20 +285,22 @@ export function FormQuestions() {
                       {q.type === "dropdown"
                         ? <span className="w-[18px] shrink-0 text-center text-xs font-medium text-muted">{oi + 1}</span>
                         : <i className={cx("block h-[18px] w-[18px] shrink-0 border-[1.5px] border-[#D5D7DA] bg-surface", q.type === "choice" ? "rounded-full" : "rounded-[5px]")} />}
-                      <input value={o} aria-label={`Choice ${oi + 1}`} onChange={(e) => set(q.id, { options: q.options.map((x, j) => (j === oi ? e.target.value.slice(0, 80) : x)) })} className="min-w-0 flex-1 bg-transparent text-[14.5px]" />
-                      <button type="button" aria-label={`Remove choice ${oi + 1}`} disabled={q.options.length <= 1} onClick={() => set(q.id, { options: q.options.filter((_, j) => j !== oi) })}
-                        className="grid h-8 w-8 shrink-0 place-items-center text-ink disabled:opacity-30"><X size={16} /></button>
+                      <input value={o} aria-label={`Choice ${oi + 1}`} onChange={(e) => { const v = e.target.value.slice(0, 80); guard(q.id, () => set(q.id, { options: q.options.map((x, j) => (j === oi ? v : x)) })); }} className="min-w-0 flex-1 bg-transparent text-[14.5px]" />
+                      <Count n={o.length} max={80} />
+                      <button type="button" aria-label={`Remove choice ${oi + 1}`} disabled={q.options.length <= 1} onClick={() => guard(q.id, () => set(q.id, { options: q.options.filter((_, j) => j !== oi) }))}
+                        className="hit grid h-8 w-8 shrink-0 place-items-center text-ink disabled:opacity-30"><X size={16} /></button>
                     </div>
                   ))}
-                  {q.options.some((o, i) => o.trim() && q.options.findIndex((x) => x.trim() === o.trim()) !== i) && (
+                  {q.options.some((o, i) => o.trim() && q.options.findIndex((x) => x.trim().toLowerCase() === o.trim().toLowerCase()) !== i) && (
                     <p role="status" className="px-1 text-[12.5px] text-[#B54708]">Two choices say the same thing. Only one of them will be kept.</p>
                   )}
+                  {q.options.length >= MAX_OPTIONS && <p role="status" className="px-1 text-[12.5px] text-muted">That is the most a question can hold ({MAX_OPTIONS} choices).</p>}
                   {q.options.length < MAX_OPTIONS && (
                     <div className={row}>
                       <i className="block h-[18px] w-[18px] shrink-0 rounded-full border-[1.5px] border-dashed border-[#D5D7DA]" />
-                      <button type="button" onClick={() => set(q.id, { options: [...q.options, `Option ${q.options.length + 1}`] })} className="text-sm text-[#666C77]">Add option</button>
+                      <button type="button" onClick={() => set(q.id, { options: [...q.options, `Option ${q.options.length + 1}`] })} className="hit text-sm text-[#666C77]">Add option</button>
                       {!q.options.includes("Other") && <><span className="text-[13px] text-[#666C77]">or</span>
-                        <button type="button" onClick={() => set(q.id, { options: [...q.options, "Other"] })} className="text-sm font-semibold text-accent">add “Other”</button></>}
+                        <button type="button" onClick={() => set(q.id, { options: [...q.options, "Other"] })} className="hit text-sm font-semibold text-accent">add “Other”</button></>}
                     </div>
                   )}
                 </div>
@@ -272,10 +342,22 @@ export function FormQuestions() {
                   </div>
                 </div>
               )}
+              {warn?.id === q.id && (
+                <div role="alert" className="flex flex-col gap-2 rounded-[10px] bg-[#FFFAEB] px-3 py-2.5 text-[13px] leading-[18px] text-[#93370D]">
+                  <p>{oldAnswers}</p>
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => { setOkd((s) => new Set(s).add(q.id)); warn.run(); setWarn(null); }} className="hit inline-flex h-8 items-center rounded-[10px] bg-ink px-3 text-[13px] font-semibold text-white">Change it anyway</button>
+                    <button type="button" onClick={() => setWarn(null)} className="hit inline-flex h-8 items-center rounded-[10px] border border-line bg-surface px-3 text-[13px] font-semibold text-ink">Keep it as it is</button>
+                  </div>
+                </div>
+              )}
+              {confirmDel === q.id && old(q.id) && <p role="alert" className="rounded-[10px] bg-[#FFFAEB] px-3 py-2.5 text-[13px] leading-[18px] text-[#93370D]">{oldAnswers}</p>}
               <div className="h-px bg-line" />
               <div className="flex items-center gap-2">
-                <button type="button" aria-label="Copy this question" title="Copy this question" onClick={() => copy(q.id)} className="grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-surface hover:bg-app"><Copy size={16} /></button>
-                <button type="button" aria-label="Delete this question" title="Delete this question" onClick={() => { if (confirmDel === q.id) { setConfirmDel(null); remove(q.id); } else setConfirmDel(q.id); }} onBlur={() => setConfirmDel((c) => (c === q.id ? null : c))} className={cx("grid h-9 place-items-center rounded-[10px] border border-line bg-surface text-danger hover:bg-[#FEF3F2]", confirmDel === q.id ? "w-auto px-3 text-[13px] font-semibold" : "w-9")}>{confirmDel === q.id ? "Delete it?" : <Trash2 size={16} />}</button>
+                <button type="button" aria-label="Move this question up" disabled={i === 0} onClick={() => move(i, i - 1)} className="hit hidden h-9 w-9 place-items-center rounded-[10px] border border-line bg-surface disabled:opacity-30 pointer-coarse:grid"><ArrowUp size={16} /></button>
+                <button type="button" aria-label="Move this question down" disabled={i === qs.length - 1} onClick={() => move(i, i + 1)} className="hit hidden h-9 w-9 place-items-center rounded-[10px] border border-line bg-surface disabled:opacity-30 pointer-coarse:grid"><ArrowDown size={16} /></button>
+                <button type="button" aria-label="Copy this question" title="Copy this question" onClick={() => copy(q.id)} className="hit grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-surface hover:bg-app"><Copy size={16} /></button>
+                <button type="button" aria-label="Delete this question" title="Delete this question" onClick={() => { if (confirmDel === q.id) { setConfirmDel(null); remove(q.id); } else setConfirmDel(q.id); }} onBlur={(e) => { if (!e.currentTarget.closest("section")?.contains(e.relatedTarget as Node)) setConfirmDel((c) => (c === q.id ? null : c)); }} className={cx("hit grid h-9 place-items-center rounded-[10px] border border-line bg-surface text-danger hover:bg-[#FEF3F2]", confirmDel === q.id ? "w-auto px-3 text-[13px] font-semibold" : "w-9")}>{confirmDel === q.id ? "Delete it?" : <Trash2 size={16} />}</button>
                 <span className="flex-1" />
                 <span className="text-[13.5px] font-medium">Required</span>
                 <Switch on={q.required} onChange={(v) => set(q.id, { required: v })} label="Required" />
@@ -287,7 +369,14 @@ export function FormQuestions() {
 
       {qs.length === 0 && <p className="rounded-2xl border border-dashed border-line px-5 py-8 text-center text-sm text-muted">No questions yet. Add the first one below.</p>}
 
-      <button type="button" onClick={add} disabled={qs.length >= MAX_QUESTIONS}
+      <p aria-live="polite" className="sr-only">{said}</p>
+      {undo && (
+        <div role="status" className="fixed inset-x-4 bottom-[calc(max(env(safe-area-inset-bottom),30px)+70px)] z-40 mx-auto flex max-w-[420px] items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-sm text-white shadow-[0_12px_32px_rgba(20,19,15,0.2)] md:bottom-6">
+          <span className="min-w-0 flex-1">Question deleted.</span>
+          <button type="button" onClick={bringBack} className="hit inline-flex h-9 items-center rounded-[10px] px-3 font-semibold text-white underline underline-offset-2">Undo</button>
+        </div>
+      )}
+      <button type="button" data-add-question onClick={add} disabled={qs.length >= MAX_QUESTIONS}
         className="hit hidden h-11 items-center justify-center gap-[7px] rounded-[11px] border border-line bg-surface text-sm font-semibold hover:bg-app disabled:opacity-50 md:flex"><Plus size={18} /> Add question</button>
       {qs.length >= MAX_QUESTIONS && <p className="text-center text-xs text-muted">That is the most a form can hold ({MAX_QUESTIONS} questions).</p>}
 
@@ -315,7 +404,7 @@ export function FormQuestions() {
 
       {/* a phone: Add question stays at the bottom (Figma "Bottom bar") */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface px-4 pb-[max(env(safe-area-inset-bottom),30px)] pt-3 md:hidden">
-        <button type="button" onClick={add} disabled={qs.length >= MAX_QUESTIONS} className="hit flex h-[42px] w-full items-center justify-center gap-[7px] rounded-[11px] bg-accent text-sm font-semibold text-white disabled:opacity-50"><Plus size={18} /> Add question</button>
+        <button type="button" data-add-question onClick={add} disabled={qs.length >= MAX_QUESTIONS} className="hit flex h-[42px] w-full items-center justify-center gap-[7px] rounded-[11px] bg-accent text-sm font-semibold text-white disabled:opacity-50"><Plus size={18} /> Add question</button>
       </div>
       <span hidden>{form.id}</span>
     </div>

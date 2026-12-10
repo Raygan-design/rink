@@ -1,6 +1,7 @@
 import { linkify } from "@/lib/linkify";
 import type { CSSProperties, ReactNode } from "react";
 import { ArrowUpRight, ChevronRight, ClipboardList, Clock, Globe, Heart, Image as ImageIcon, MapPin, MessageCircle, Music, Play } from "lucide-react";
+import { LINK_PLATFORMS } from "@/lib/platforms";
 import { BRAND as SITE, pageUrl } from "@/lib/brand";
 import { PageTopBar } from "@/components/public/PageTopBar";
 import { FONTS } from "@/lib/font-stacks";
@@ -59,6 +60,11 @@ export function isLive(b: BlockRow, now = Date.now()) {
 
 /** Cards that do nothing without an address: an unfinished one stays off the live page instead of showing as a dead card. */
 const NEEDS_ADDRESS = new Set<string>(["tip", "video", "music", "whatsapp", "map"]);
+
+/** A social icon's name for screen readers: "Instagram", "Apple Music". */
+function socialLabel(key: string) {
+  return LINK_PLATFORMS.find((p) => p.key === key)?.label ?? key.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
+}
 
 function hrefFor(b: BlockRow, tag?: string, visit?: Props["visit"]): string | null {
   if (b.link) {
@@ -152,7 +158,7 @@ export function Tile({ b, page, tag, visit, preview, edit }: {
   const href = hrefFor(b, tag, visit);
   const siteName = b.kind === "link" ? hostOf(b.link?.destination ?? b.data.url ?? "") : "";
   const title = b.data.title || b.link?.title || (b.kind === "form" ? b.form?.title ?? "" : "") || siteName;
-  const sub = b.data.subtitle || (b.link ? hostOf(b.link.destination) : b.data.url ? hostOf(b.data.url) : "");
+  const sub = b.data.subtitle || (b.kind === "whatsapp" || b.kind === "map" ? "" : b.link ? hostOf(b.link.destination) : b.data.url ? hostOf(b.data.url) : "");
   const look = b.data.look;
   // "classic" is the slim button row, "card" the big tile, "bold" the accent button. Unset is the slim row.
   // A note, a tip jar, a "now" and a map say more than a title, so they never
@@ -257,7 +263,7 @@ export function Tile({ b, page, tag, visit, preview, edit }: {
       break;
     case "countdown":
       bg = b.data.style === "flip" ? `linear-gradient(135deg, ${t.accent}, #7C2D12)` : b.data.style === "simple" ? `linear-gradient(135deg, ${t.accent}, #7C2D12)` : "linear-gradient(160deg, #14130F, #2A2924)";
-      fg = "#FFFFFF";
+      fg = b.data.style === "digital" || !b.data.style ? "#FFFFFF" : readableOn(t.accent);
       body = <Countdown at={b.data.at} label={b.data.label} title={title} accent={t.accent} style={(b.data.style as CountdownStyle) || "digital"} />;
       break;
     case "note": {
@@ -358,7 +364,7 @@ export function Tile({ b, page, tag, visit, preview, edit }: {
   const cls = [
     editCls,
     // min-w-0 and max-w-full: a card can never be wider than its column, whatever is inside it
-    "relative block min-w-0 max-w-full overflow-hidden",
+    "relative block min-w-0 max-w-full overflow-hidden [overflow-wrap:anywhere]",
     b.kind === "form" ? "p-3.5" : "p-4",
     // a form card is always one to a row (Figma G10c)
     isHalfWidth(b.size) && b.kind !== "form" ? "col-span-1" : "col-span-2",
@@ -372,7 +378,7 @@ export function Tile({ b, page, tag, visit, preview, edit }: {
 
   if (edit) return <div className={cls} style={style} {...editProps}>{badge}{tools}{inner}</div>;
   if (!href || preview) return <div className={cls} style={style}>{inner}</div>;
-  return <a href={href} className={cls + " card-tap"} style={style} {...(b.kind === "form" ? {} : { target: "_blank", rel: "noopener noreferrer" })}>{inner}</a>;
+  return <a href={href} className={cls + " card-tap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"} style={style} {...(b.kind === "form" ? {} : { target: "_blank", rel: "noopener noreferrer" })}>{inner}</a>;
 }
 
 /**
@@ -453,7 +459,7 @@ export function PublicPage({ page, blocks, tag, visit, preview, greeting, greeti
   const page_ = (
     <div
       className={[preview ? "page-preview min-h-full px-5 py-9" : "page-preview min-h-dvh px-5 pb-12 pt-[18px] frame:min-h-full", photoFx ? "relative isolate overflow-hidden" : ""].join(" ")}
-      style={{ background: photoFx ? t.bg : background, color: textOnBg, fontFamily: FONTS[t.font]?.stack }}
+      style={{ background: photoFx ? t.bg : background, color: textOnBg, fontFamily: FONTS[t.font]?.stack, ["--ring" as string]: readableOn(t.bg) === "#FFFFFF" ? "#FFFFFF" : "#14130F" }}
     >
       {photoFx && (
         <>
@@ -491,30 +497,30 @@ export function PublicPage({ page, blocks, tag, visit, preview, greeting, greeti
             {socials.map((x, i) => {
               // your theme's buttons (default), or each app's real logo when they chose "Brand colours"
               const brand = t.iconColor === "brand" && BRAND[x.platform];
-              const icon = brand ? <RealBrandIcon k={x.platform} size={40} />
+              const icon = brand ? <RealBrandIcon k={x.platform} size={44} />
                 : BRAND[x.platform] ? <BrandGlyph k={x.platform} size={20} color={t.buttonText} /> : <Globe size={20} color={t.buttonText} aria-hidden />;
-              const cls = "grid h-10 w-10 place-items-center rounded-full";
+              const cls = "grid h-11 w-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]";
               const st = brand ? {} : { background: t.button };
               const iconId = `${x.platform}|${x.url}`;
               return preview
                 ? <span key={iconId + i} className={cls} style={st}
                     {...(edit ? {
                       "data-icon": iconId, ...(edit.iconDragging === iconId ? { "data-dragging": "" } : {}),
-                      role: "button", tabIndex: 0, "aria-label": `Change ${x.platform}`,
+                      role: "button", tabIndex: 0, "aria-label": `Change ${socialLabel(x.platform)}`,
                       onClick: (e: React.MouseEvent) => { e.stopPropagation(); edit.onIcon?.(i); },
                       onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter") { e.stopPropagation(); edit.onIcon?.(i); } },
                     } : {})}>{icon}</span>
                 : /^mailto:/i.test(x.url)
                   // an email icon opens their email app, not a new tab
                   ? <a key={i} href={x.url} aria-label="Email" className={cls} style={st}>{icon}</a>
-                  : <a key={i} href={x.url} target="_blank" rel="noopener noreferrer" aria-label={x.platform} className={cls} style={st}>{icon}</a>;
+                  : <a key={i} href={x.url} target="_blank" rel="noopener noreferrer" aria-label={socialLabel(x.platform)} className={cls} style={st}>{icon}</a>;
             })}
           </div>
         )}
         {greeting && <SmartMessage text={greeting} s={greetingStyle} theme={t} className="mb-3" />}
         {content}
         {!preview && page.id && <SeenMarker pageId={page.id} />}
-        <footer className={["mt-10 text-center text-[11px] font-medium opacity-50", preview ? "" : "frame:hidden"].join(" ")}>Made with {SITE.displayName}</footer>
+        <footer style={{ color: readableOn(t.bg) }} className={["mt-10 text-center text-[11px] font-medium opacity-80", preview ? "" : "frame:hidden"].join(" ")}>Made with {SITE.displayName}</footer>
       </div>
     </div>
   );

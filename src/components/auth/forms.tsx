@@ -386,6 +386,8 @@ export function TwoStepLoginForm({ next }: { next: string }) {
         {useBackup ? "Use my authenticator app instead" : "Lost your phone? Use a backup code"}
       </button>
       <form action="/auth/signout" method="post" className="text-center">
+        {/* only this browser: someone who knows just the password must not be able to log the owner out everywhere */}
+        <input type="hidden" name="scope" value="local" />
         <button className="min-h-11 text-sm font-semibold text-muted hover:text-ink">Log out instead</button>
       </form>
       {!useBackup && <p className="text-center text-xs text-muted">No backup codes? Contact us and we will help you back in.</p>}

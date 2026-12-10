@@ -41,16 +41,17 @@ export function FormTopBar({ on, unread, demo, bell }: { on: FormTab; unread: nu
       onBlur={() => { if (!draft.title.trim()) change("title", "Untitled form"); setEdit(false); }} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { change("title", before.current); e.currentTarget.blur(); } }}
       className="h-8 min-w-0 max-w-[260px] rounded-lg border border-ink bg-surface px-2 font-display text-lg font-bold md:text-xl" />
   ) : (
-    <button type="button" onClick={() => { before.current = draft.title; setEdit(true); }} aria-label="Rename this form" className="flex min-w-0 items-center gap-2.5 text-left">
+    <button type="button" onClick={() => { before.current = draft.title; setEdit(true); }} aria-label="Rename this form" className="flex min-w-0 items-center gap-2.5 text-left pointer-coarse:min-h-11">
       <span className="truncate font-display text-lg font-bold leading-[23px] md:text-xl md:leading-[26px]">{draft.title}</span>
       <Pencil size={15} className="hidden shrink-0 text-muted md:block" />
     </button>
   );
   const preview = demo ? "/demo/f" : `/f/${slug}?preview=1`;
+  // a phone on its side (about 360 tall): the bar scrolls away with the page, so the answers list has room
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-surface">
+    <header className="sticky top-0 z-30 border-b border-line bg-surface [@media(max-height:480px)]:static">
       <h1 className="sr-only">{draft.title}</h1>
-      <div className="flex h-14 items-center gap-2 pl-4 pr-4 md:h-16 md:gap-3 md:pl-5 md:pr-7">
+      <div className="flex min-h-14 flex-wrap items-center gap-2 py-1 pl-4 pr-4 md:min-h-16 md:flex-nowrap md:gap-3 md:pl-5 md:pr-7">
         <Link href={base} aria-label="Back to Forms" className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] pointer-coarse:h-11 pointer-coarse:w-11 md:border md:border-line md:hover:bg-app">
           <ChevronLeft size={22} className="md:hidden" /><ArrowLeft size={18} className="hidden md:block" />
         </Link>
@@ -63,11 +64,10 @@ export function FormTopBar({ on, unread, demo, bell }: { on: FormTab; unread: nu
             : saving === "conflict" ? <span className="text-danger">{error || "Changed in another window."} <button type="button" onClick={() => window.location.reload()} className="font-semibold underline">Reload</button></span>
             : saving === "error" ? <span className="text-danger">{error || "Not saved."} <button type="button" onClick={retry} className="font-semibold underline">Try again</button></span> : null}
         </span>
-        <a href={preview} target="_blank" rel="noopener noreferrer" aria-label="Preview"
+        <a href={preview} target="_blank" rel="noopener noreferrer" aria-label="Preview (opens in a new tab)"
           className="hit grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-line bg-surface hover:bg-app md:inline-flex md:w-auto md:gap-[7px] md:rounded-[11px] md:px-3.5 md:text-[13px] md:font-semibold">
           <Eye size={16} /><span className="hidden md:inline">Preview</span>
         </a>
-        {/* Share opens the share window (copy the link, WhatsApp, QR code...); the Settings tab holds the form's options */}
         {/* Share opens the share window (copy the link, WhatsApp, QR code...); the Settings tab holds accepting answers */}
         <button type="button" onClick={() => setSharing(true)} className="hit inline-flex h-[34px] shrink-0 items-center justify-center gap-[7px] rounded-[11px] pointer-coarse:h-11 bg-accent px-3.5 max-[339px]:px-2.5 text-[13px] font-semibold text-white hover:brightness-95">
           <Share size={16} /> <span className="max-[339px]:sr-only">Share</span>

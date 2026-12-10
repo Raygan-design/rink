@@ -27,11 +27,15 @@ export function LogOutDialog({ open, onClose, demo }: { open: boolean; onClose: 
         <span className="grid h-12 w-12 place-items-center rounded-full bg-[#FEF3F2] text-danger"><LogOut size={22} /></span>
         <div>
           <h2 className="font-display text-[24px] font-bold leading-tight">Log out of Rink?</h2>
-          <p className="mt-2 text-sm text-muted">You will need your email and password (or Google) to get back in. Your page stays live for everyone.</p>
+          <p className="mt-2 text-sm text-muted">This logs you out on every phone and computer where you are logged in. You will need your email and password (or Google) to get back in. Your page stays live for everyone.</p>
         </div>
         <form action="/auth/signout" method="post" onSubmit={(e) => { if (demo) { e.preventDefault(); onClose(); } else setGoing(true); }} className="flex flex-col gap-2 sm:flex-row-reverse">
-          <button disabled={going} className="min-h-12 w-full rounded-xl bg-danger px-5 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-60 sm:flex-1">{going ? "Logging out…" : "Log out"}</button>
+          <button disabled={going} className="min-h-12 w-full rounded-xl bg-danger px-5 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-60 sm:flex-1">{going ? "Logging out…" : "Log out everywhere"}</button>
           <button type="button" onClick={onClose} className="min-h-12 rounded-xl border border-line bg-surface px-5 text-sm font-semibold hover:bg-subtle sm:flex-1">Stay logged in</button>
+        </form>
+        <form action="/auth/signout" method="post" onSubmit={(e) => { if (demo) { e.preventDefault(); onClose(); } else setGoing(true); }} className="-mt-2 text-center">
+          <input type="hidden" name="scope" value="local" />
+          <button disabled={going} className="min-h-11 px-3 text-sm font-semibold text-muted hover:text-ink disabled:opacity-60">Only log out on this device</button>
         </form>
       </div>
     </div>,

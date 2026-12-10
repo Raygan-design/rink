@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { FormPage } from "@/components/forms/FormTabs";
 import { ResponsesView } from "@/components/forms/ResponsesView";
-import { loadForm, loadResponses } from "@/lib/form-data";
+import { loadForm, loadResponses, unreadAnswers } from "@/lib/form-data";
 import { getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
 import { requirePage } from "@/lib/session";
 import { viewerTimeZone } from "@/lib/stats-load";
@@ -13,8 +13,7 @@ export default async function FormResponses({ params, searchParams }: { params: 
   const { supabase, user } = await requirePage();
   const form = await loadForm(supabase, id);
   if (!form) notFound();
-  const [rows, plan, tz] = await Promise.all([loadResponses(supabase, form.id), getPlan(supabase, user.id), viewerTimeZone()]);
-  const unread = rows.filter((r) => !r.read_at).length;
+  const [rows, plan, tz, unread] = await Promise.all([loadResponses(supabase, form.id), getPlan(supabase, user.id), viewerTimeZone(), unreadAnswers(supabase, form.id)]);
   return (
     <FormPage form={form} on="responses" unread={unread}>
       <ResponsesView

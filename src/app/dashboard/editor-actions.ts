@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { DEFAULT_DATA, DEFAULT_SIZE, guessTitle, cardDestination, DIAL_CODES } from "@/lib/blocks";
 import { embedFor } from "@/lib/embeds";
 import { FONTS } from "@/lib/font-stacks";
+import { checkTheme } from "@/lib/theme-check";
 import { insertShortLink } from "@/lib/links";
 import { assertDestination } from "@/lib/safe-url";
 import { findSitePreview } from "@/lib/site-preview";
@@ -14,7 +15,7 @@ import { wantsSitePreview } from "@/lib/thumbs";
 import { requirePage } from "@/lib/session";
 import { cleanSocials } from "@/lib/socials";
 import type { BlockKind, BlockRow, BlockSize, Social, Theme } from "@/lib/types";
-import { isHttpUrl, isLinkUrl, normaliseUrl } from "@/lib/utils";
+import { isLinkUrl, isOwnImage, normaliseUrl } from "@/lib/utils";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -48,29 +49,9 @@ export async function saveProfile(input: { display_name: string; bio: string }):
 /** Saves the look of the page. There is one layout (List), so it is always stored as "list" (the column and its old check stay in the database). */
 export async function saveDesign(input: { theme: Theme }): Promise<Result> {
   const { supabase, page } = await requirePage();
-  const t = input.theme;
-  const colours = [t.bg, t.text, t.accent, t.button, t.buttonText];
-  if (!colours.every((c) => HEX.test(c))) return fail("That colour isn't valid.");
-  if (t.bg2 && !HEX.test(t.bg2)) return fail("That colour isn't valid.");
-  if (t.bgImage && !isHttpUrl(t.bgImage)) return fail("That background photo isn't valid.");
-  const theme: Theme = {
-    ...t,
-    radius: Math.min(40, Math.max(0, Math.round(Number(t.radius) || 0))),
-    font: t.font in FONTS ? t.font : "space-grotesk",
-    bgMode: ["solid", "gradient", "image"].includes(t.bgMode ?? "") ? t.bgMode : "solid",
-    btnStyle: ["solid", "outline", "soft"].includes(t.btnStyle ?? "") ? t.btnStyle : "solid",
-    shadow: ["none", "soft", "hard"].includes(t.shadow ?? "") ? t.shadow : "none",
-    header: ["row", "stacked", "name"].includes(t.header ?? "") ? t.header : "row",
-    avatar: ["circle", "rounded", "none"].includes(t.avatar ?? "") ? t.avatar : "circle",
-    headerAlign: ["left", "centre"].includes(t.headerAlign ?? "") ? t.headerAlign : undefined,
-    iconColor: t.iconColor === "brand" ? "brand" : undefined,
-    shadowColor: t.shadowColor && HEX.test(t.shadowColor) ? t.shadowColor : undefined,
-    outlineColor: t.outlineColor && HEX.test(t.outlineColor) ? t.outlineColor : undefined,
-    nameColor: t.nameColor && HEX.test(t.nameColor) ? t.nameColor : undefined,
-    bioColor: t.bioColor && HEX.test(t.bioColor) ? t.bioColor : undefined,
-    bgBlur: Math.min(20, Math.max(0, Math.round(Number(t.bgBlur) || 0))) || undefined,
-    bgDim: Math.min(0.7, Math.max(0, Number(t.bgDim) || 0)) || undefined,
-  };
+  const checked = checkTheme(input.theme);
+  if ("error" in checked) return fail(checked.error);
+  const theme = checked.theme;
   const { error } = await supabase.from("pages").update({ layout: "list", theme }).eq("id", page.id);
   if (error) return fail(error.message);
   touch();
@@ -125,6 +106,13 @@ export async function uploadBlockImage(formData: FormData): Promise<Result<{ url
 }
 
 // ───────────────────────── blocks
+const MAX_CARDS = 60;
+const CAP_MESSAGE = `You've reached ${MAX_CARDS} cards. Remove one to add another.`;
+async function atCap(supabase: Awaited<ReturnType<typeof requirePage>>["supabase"], pageId: string) {
+  const { count } = await supabase.from("blocks").select("id", { count: "exact", head: true }).eq("page_id", pageId);
+  return (count ?? 0) >= MAX_CARDS;
+}
+
 /** New things go to the top of the page, so people see what they just added. */
 async function nextPosition(supabase: Awaited<ReturnType<typeof requirePage>>["supabase"], pageId: string) {
   const { data } = await supabase.from("blocks").select("position").eq("page_id", pageId).order("position", { ascending: true }).limit(1);
@@ -134,8 +122,10 @@ async function nextPosition(supabase: Awaited<ReturnType<typeof requirePage>>["s
 /** Paste a link, get a block. The title is guessed from the address and can be edited later. */
 export async function addLink(input: { url: string; title?: string; size?: BlockSize }): Promise<Result<{ block: BlockRow }>> {
   const { supabase, user, page } = await requirePage();
+  if (await atCap(supabase, page.id)) return fail(CAP_MESSAGE);
   const destination = normaliseUrl(input.url);
-  if (!isLinkUrl(destination)) return fail("That doesn't look like a link. Try instagram.com/you");
+  if (/^tel:/i.test(input.url.trim())) return fail(explainBadLink(input.url));
+  if (!isLinkUrl(destination)) return fail(/[^\x00-\x7f]/.test(input.url) ? explainBadLink(input.url) : "That doesn't look like a link. Try instagram.com/you");
   const title = (input.title?.trim() || guessTitle(destination) || destination).slice(0, 80);
   const { link, error } = await insertShortLink(supabase, user.id, { title, destination });
   if (!link) return fail(error ?? "Couldn't add that link.");
@@ -158,11 +148,21 @@ function weekFromNow() {
 }
 
 /** A card's own address (Tip, Video, Music, Photo): web links only, https:// added when missing, same blocked-address checks as a Link card. */
+/** Why a pasted address was refused, in plain words. */
+function explainBadLink(raw: string): string {
+  const v = raw.trim();
+  if (/^tel:/i.test(v)) return "A phone number can't be a link here. Use a WhatsApp card for numbers.";
+  let host = "";
+  try { host = new URL(normaliseUrl(v)).hostname; } catch { /* not a web address */ }
+  if (/[^\x00-\x7f]/.test(v) || host.split(".").some((p) => p.startsWith("xn--"))) return "That address uses letters from another alphabet, which Rink can't accept for safety. Use an address written with a to z, numbers and dashes.";
+  return "That link isn't valid.";
+}
+
 async function checkCardUrl(raw: string | undefined): Promise<{ url: string } | { error: string }> {
   const v = (raw ?? "").trim();
   if (!v) return { url: "" };
   const dest = normaliseUrl(v);
-  if (!isLinkUrl(dest) || /^mailto:/i.test(dest)) return { error: "That link isn't valid." };
+  if (!isLinkUrl(dest) || /^mailto:/i.test(dest)) return { error: explainBadLink(v) };
   const unsafe = await assertDestination(dest);
   if (unsafe) return { error: unsafe };
   return { url: dest };
@@ -171,6 +171,7 @@ async function checkCardUrl(raw: string | undefined): Promise<{ url: string } | 
 export async function addBlock(kind: BlockKind, extra?: Record<string, string>): Promise<Result<{ block: BlockRow }>> {
   const { supabase, page, user } = await requirePage();
   if (kind === "link") return fail("Paste a link to add one.");
+  if (await atCap(supabase, page.id)) return fail(CAP_MESSAGE);
   if (extra && typeof extra.url === "string") {
     const c = await checkCardUrl(extra.url);
     if ("error" in c) return fail(c.error);
@@ -206,6 +207,8 @@ export async function updateBlock(id: string, patch: BlockPatch): Promise<Result
     data.url = c.url;
   }
   if (patch.title !== undefined) data.title = patch.title.slice(0, 80);
+  // a card's photo can only be one uploaded to Rink
+  if (typeof data.image === "string" && data.image && !isOwnImage(data.image)) data.image = "";
   // a card's own style: only known values get saved, anything else falls back to the theme
   const pick = (k: string, ok: (v: string) => boolean) => { if (k in data && data[k] !== "" && !ok(data[k])) data[k] = ""; };
   pick("bg", (v) => /^#[0-9a-f]{3,8}$/i.test(v));
@@ -244,7 +247,7 @@ export async function updateBlock(id: string, patch: BlockPatch): Promise<Result
     if (patch.title !== undefined) linkPatch.title = patch.title.slice(0, 80);
     if (patch.url !== undefined) {
       const dest = normaliseUrl(patch.url);
-      if (!isLinkUrl(dest)) return fail("That link isn't valid.");
+      if (!isLinkUrl(dest)) return fail(explainBadLink(patch.url));
       const unsafe = await assertDestination(dest, { email: true });
       if (unsafe) return fail(unsafe);
       linkPatch.destination = dest;
@@ -281,9 +284,13 @@ export async function updateBlock(id: string, patch: BlockPatch): Promise<Result
 
 export async function reorderBlocks(ids: string[]): Promise<Result> {
   const { supabase } = await requirePage();
-  const results = await Promise.all(ids.map((id, i) => supabase.from("blocks").update({ position: i }).eq("id", id)));
-  const bad = results.find((r) => r.error);
-  if (bad?.error) return fail(bad.error.message);
+  // one statement (migration 0042); until it is run, fall back to one update per card
+  const { error: rpcError } = await supabase.rpc("reorder_blocks", { p_ids: ids });
+  if (rpcError) {
+    const results = await Promise.all(ids.map((id, i) => supabase.from("blocks").update({ position: i }).eq("id", id)));
+    const bad = results.find((r) => r.error);
+    if (bad?.error) return fail(bad.error.message);
+  }
   touch();
   return { ok: true };
 }
@@ -363,6 +370,7 @@ export async function loadSitePreview(id: string, choose = false): Promise<Resul
 /** Copies a card. A link card gets its own new short link so the two count clicks separately. */
 export async function duplicateBlock(id: string): Promise<Result<{ block: BlockRow }>> {
   const { supabase, user, page } = await requirePage();
+  if (await atCap(supabase, page.id)) return fail(CAP_MESSAGE);
   const { data: src } = await supabase.from("blocks").select("*, link:links(slug,destination,title)").eq("id", id).maybeSingle();
   if (!src) return fail("That card is gone. Refresh the page.");
   let linkId: string | null = null;

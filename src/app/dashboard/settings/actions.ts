@@ -7,7 +7,6 @@ import { emailChangeStartedHere, endEmailChange, startEmailChange } from "@/lib/
 import { BRAND } from "@/lib/brand";
 import { dayMonth, LINK_EVERY_DAYS, nextLinkChange } from "@/lib/link-rule";
 import { tooMany } from "@/lib/auth-limit";
-import { removeFormFiles } from "@/lib/form-files";
 import { weakPassword } from "@/lib/password-strength";
 import { sendSecurityAlert } from "@/lib/security-alert";
 import { looksLikeBackupCode } from "@/lib/backup-codes";
@@ -18,6 +17,8 @@ import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { linkClient, linkTo } from "@/lib/supabase/links";
 import { createClient } from "@/lib/supabase/server";
 import { LOCKED_MESSAGE, noteWrongCode, wrongCodesLocked } from "@/lib/attempts";
+import { forgetTrustedDevices } from "@/lib/trust-epoch";
+import { notePendingLink } from "@/lib/pending-link";
 
 /** `sent`: the email a change link just went to */
 export interface SettingsState { error?: string; message?: string; sent?: string; /** the email that is now on the account */ changed?: string; /** two-step backup codes, shown once */ codes?: string[] }
@@ -46,11 +47,12 @@ export async function setSearchable(on: boolean): Promise<SettingsState> {
 export async function sendPasswordLink(): Promise<SettingsState> {
   const { user } = await requirePage();
   if (!user.email) return { error: "No email on this account." };
+  await notePendingLink(user.email);
   // the link works in any browser or app (see lib/supabase/links)
   const { error } = await linkClient().auth.resetPasswordForEmail(user.email, { redirectTo: linkTo("/reset-password") });
   // the same answer when Supabase says "ask again later", so this never tells more than it should
   if (error && !/rate|seconds|too many/i.test(error.message)) return { error: "That didn't work. Please try again in a minute." };
-  return { message: `We sent a link to ${maskEmail(user.email)}. It works for 30 minutes.` };
+  return { message: `We sent a link to ${maskEmail(user.email)}. It works for 10 minutes.` };
 }
 
 /**
@@ -97,6 +99,8 @@ export async function changePassword(_: SettingsState, formData: FormData): Prom
     return { error: "That didn't work. Please try again in a minute." };
   }
   await supabase.auth.signOut({ scope: "others" }).catch(() => {});
+  // devices that were told "don't ask again" must ask for the two-step code again (this one keeps its place)
+  await forgetTrustedDevices(user);
   sendSecurityAlert(user.email, "password_changed");
   revalidatePath("/dashboard/settings");
   return { message: "Password changed." };
@@ -138,6 +142,7 @@ export async function changeEmail(_: SettingsState, formData: FormData): Promise
   if (wrong) return { error: wrong };
   const c = await linkClientAsUser();
   if (!c) return { error: "Please log in again, then try." };
+  await notePendingLink(email);
   const { error } = await c.auth.updateUser({ email }, { emailRedirectTo: linkTo("/dashboard/settings?changed=email") });
   if (error) return emailError(error.message);
   await startEmailChange(user.id, email);
@@ -178,8 +183,10 @@ export async function verifyEmailCode(_: SettingsState, formData: FormData): Pro
   await endEmailChange();
   // anyone else signed in on another device is signed out: whoever changes the email, the other devices must not stay in
   await supabase.auth.signOut({ scope: "others" }).catch(() => {});
-  // tell the OLD address: if this wasn't them, that inbox is where they will see it
-  sendSecurityAlert(user.email, "email_changed", { newEmail: waiting });
+  // tell BOTH addresses, with when and from what device: the old inbox is where the real owner sees a takeover,
+  // the new one is where a reset link would now go
+  sendSecurityAlert(user.email, "email_changed", { newEmail: waiting, to: "old" });
+  sendSecurityAlert(waiting, "email_changed", { newEmail: waiting, to: "new" });
   revalidatePath("/dashboard", "layout");
   return { message: "Your email is changed.", changed: waiting };
 }
@@ -192,6 +199,7 @@ export async function resendEmailChange(): Promise<SettingsState> {
   if (!(await emailChangeStartedHere(user.id, waiting))) return { error: "For your safety, please start again: tap Change and type your new email and password." };
   const c = await linkClientAsUser();
   if (!c) return { error: "Please log in again, then try." };
+  await notePendingLink(waiting);
   const { error } = await c.auth.resend({ type: "email_change", email: waiting, options: { emailRedirectTo: linkTo("/dashboard/settings?changed=email") } });
   if (error) return emailError(error.message);
   await startEmailChange(user.id, waiting);
@@ -293,13 +301,16 @@ export async function stopTwoStep(_: SettingsState, formData: FormData): Promise
   if (looksLikeBackupCode(typed) && !/^\d{6}$/.test(appCode)) {
     if (await tooMany("backupoff", 8, 3_600_000, user.id)) return { error: "Too many tries. Please wait a while and try again." };
     if (!hasAdmin()) return { error: "That isn't available right now. Please try again later." };
-    if (!(await spendBackupCode(user.id, typed))) return { error: "That code isn't right, or it has already been used." };
+    if (await wrongCodesLocked(user.id, "backup")) return { error: LOCKED_MESSAGE };
+    if (!(await spendBackupCode(user.id, typed))) { await noteWrongCode(user.id, "backup"); return { error: "That code isn't right, or it has already been used." }; }
     const { error } = await createAdmin().auth.admin.mfa.deleteFactor({ id: factor.id, userId: user.id });
     if (error) return { error: "We couldn't turn it off. Please try again." };
   } else {
     if (appCode.length !== 6) return { error: "Type the 6 numbers from your authenticator app, or one of your backup codes." };
+    if (await wrongCodesLocked(user.id, "mfa")) return { error: LOCKED_MESSAGE };
     const supabase = await createClient();
     const { error: bad } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code: appCode });
+    if (bad) await noteWrongCode(user.id, "mfa");
     if (bad) return { error: /rate|too many|seconds/i.test(bad.message) ? "Too many tries. Please wait a minute and try again." : "That code isn't right. The numbers change every 30 seconds, so type the newest ones." };
     const { error } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
     if (error) { console.error("[settings] two-step off:", error.message); return { error: "That didn't work. Please try again in a minute." }; }
@@ -310,23 +321,46 @@ export async function stopTwoStep(_: SettingsState, formData: FormData): Promise
   return { message: "Two-step login is off." };
 }
 
-/** Makes ten new backup codes. The old ones stop working. Needs the password (if there is one) and a code from the app. */
+/**
+ * Makes ten new backup codes. The old ones stop working. Needs the password (if there is one) and a code: from the
+ * app, or (phone lost) one of the unused backup codes, which is used up.
+ */
 export async function newBackupCodes(_: SettingsState, formData: FormData): Promise<SettingsState> {
   const { user } = await requirePage();
   const factor = (user.factors ?? []).find((f) => f.factor_type === "totp" && f.status === "verified");
   if (!factor) return { error: "Turn on two-step login first." };
   const wrong = await wrongPassword(user, String(formData.get("password") ?? ""));
   if (wrong) return { error: wrong };
-  const code = String(formData.get("code") ?? "").replace(/\D/g, "");
-  if (code.length !== 6) return { error: "Type the 6 numbers from your authenticator app." };
-  const supabase = await createClient();
-  const { error: bad } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
-  if (bad) return { error: /rate|too many|seconds/i.test(bad.message) ? "Too many tries. Please wait a minute and try again." : "That code isn't right. The numbers change every 30 seconds, so type the newest ones." };
+  const typed = String(formData.get("code") ?? "");
+  const appCode = typed.replace(/\D/g, "");
+  if (looksLikeBackupCode(typed) && !/^\d{6}$/.test(appCode)) {
+    if (await wrongCodesLocked(user.id, "backup")) return { error: LOCKED_MESSAGE };
+    if (!(await spendBackupCode(user.id, typed))) { await noteWrongCode(user.id, "backup"); return { error: "That code isn't right, or it has already been used." }; }
+  } else {
+    if (appCode.length !== 6) return { error: "Type the 6 numbers from your authenticator app, or one of your backup codes." };
+    if (await wrongCodesLocked(user.id, "mfa")) return { error: LOCKED_MESSAGE };
+    const supabase = await createClient();
+    const { error: bad } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code: appCode });
+    if (bad) { await noteWrongCode(user.id, "mfa"); return { error: /rate|too many|seconds/i.test(bad.message) ? "Too many tries. Please wait a minute and try again." : "That code isn't right. The numbers change every 30 seconds, so type the newest ones." }; }
+  }
   const codes = await replaceBackupCodes(user.id);
   if (!codes) return { error: "We couldn't make new codes right now. Please try again." };
   sendSecurityAlert(user.email, "backup_codes_made");
   revalidatePath("/dashboard/settings");
   return { message: "New codes made.", codes };
+}
+
+/**
+ * "Forget trusted devices": every browser that was told "don't ask again" asks for the two-step code next time.
+ * This one stays as it is. Needs the password (or a fresh Google login), like the other security changes.
+ */
+export async function forgetDevices(_: SettingsState, formData: FormData): Promise<SettingsState> {
+  const { user } = await requirePage();
+  const wrong = await wrongPassword(user, String(formData.get("password") ?? ""));
+  if (wrong) return { error: wrong };
+  if (!(await forgetTrustedDevices(user))) return { error: "That didn't work. Please try again in a minute." };
+  revalidatePath("/dashboard/settings");
+  return { message: "Done. Other devices will ask for the code next time." };
 }
 
 // ───────────────────────── phone number (a second way back into the account)

@@ -7,7 +7,7 @@ import { Illustration } from "@/components/Illustration";
 import { PageAlert } from "@/components/PageAlert";
 import type { FormListItem } from "@/lib/form-data";
 import { lastAnswerLabel, madeLabel } from "@/lib/form-labels";
-import { TEMPLATES, templateByKey } from "@/lib/forms";
+import { pastCloseDay, TEMPLATES, templateByKey } from "@/lib/forms";
 import { plural, cx } from "@/lib/utils";
 
 export function NewFormButton({ demo, label = "New form", className }: { demo?: boolean; label?: string; className?: string }) {
@@ -78,6 +78,8 @@ export function FormsScreen({ forms, error, notice, demo, tz = "UTC" }: { forms:
   const rows: FormRowView[] = forms.map((f) => ({
     id: f.id, slug: f.slug, title: f.title, status: f.status, template: f.template, templateName: templateByKey(f.template).name,
     answers: f.answers, unread: f.unread, onPage: f.onPage, made: madeLabel(f.created_at, tz), last: lastAnswerLabel(f.last, tz),
+    createdAt: f.created_at,
+    state: f.max_answers !== null && f.answers >= f.max_answers ? "full" : pastCloseDay(f.close_on) ? "ended" : undefined,
   }));
   const unread = forms.reduce((s, f) => s + f.unread, 0);
   return (

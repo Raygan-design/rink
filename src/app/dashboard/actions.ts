@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { guessTitle } from "@/lib/blocks";
 import { insertShortLink } from "@/lib/links";
-import { assertDestination, isReservedEnding, RESERVED_MESSAGE } from "@/lib/safe-url";
+import { assertDestination, isReservedEnding, MAX_DESTINATION, RESERVED_MESSAGE, TOO_LONG } from "@/lib/safe-url";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { withDone } from "@/lib/done";
 import { hashPassword } from "@/lib/password";
@@ -25,17 +25,23 @@ const done = (path: string, error?: string, ok?: string): never => {
 };
 
 // ───────────────────────── short links
-export async function createShortLink(formData: FormData) {
+/** What a form gets back when it did not work: the message, and what was typed so the boxes keep it. */
+export type LinkFormState = { error?: string; values?: Record<string, string> };
+const typed = (f: FormData, ...keys: string[]) => Object.fromEntries(keys.map((k) => [k, String(f.get(k) ?? "")]));
+
+async function makeLink(formData: FormData): Promise<{ error: string } | never> {
   const { supabase, user } = await requirePage();
+  const done = (_path: string, error: string) => ({ error });
   const destination = normaliseUrl(str(formData, "destination"));
-  if (!isHttpUrl(destination)) return done("/dashboard/links", "That link isn't valid.");
+  if (destination.length > MAX_DESTINATION) return done("", TOO_LONG);
+  if (!isHttpUrl(destination)) return done("", "That link isn't valid.");
   const slug = str(formData, "slug");
-  if (slug && !/^[a-z0-9_-]{1,40}$/i.test(slug)) return done("/dashboard/links", "Use letters, numbers, dashes or underscores for the short name.");
-  if (slug && isReservedEnding(slug)) return done("/dashboard/links", RESERVED_MESSAGE);
+  if (slug && !/^[a-z0-9_-]{1,40}$/i.test(slug)) return done("", "Use letters, numbers, dashes or underscores for the short name.");
+  if (slug && isReservedEnding(slug)) return done("", RESERVED_MESSAGE);
   const expires = str(formData, "expires_at");
   const password = str(formData, "password");
   if ((expires || password) && !PLAN_LIMITS[await getPlan(supabase, user.id)].linkProtection) {
-    return done("/dashboard/links", "Passwords and expiry dates on short links are on the Starter plan and above.");
+    return done("", "Passwords and expiry dates on short links are on the Starter plan and above.");
   }
   const { link, error } = await insertShortLink(supabase, user.id, {
     // "Name it" is optional: without it the link is named after its website (renamable from its ••• menu)
@@ -45,11 +51,21 @@ export async function createShortLink(formData: FormData) {
     expires_at: expires ? new Date(expires).toISOString() : null,
     password_hash: password ? hashPassword(password) : null,
   });
-  if (error || !link) return done("/dashboard/links", error ?? "Couldn't make that link. Please try again.");
+  if (error || !link) return done("", error ?? "Couldn't make that link. Please try again.");
   trackServer(user.id, "short_link_created");
   // the Links screen shows "Your short link is ready" with a Copy button for this one
   revalidatePath("/dashboard", "layout");
   redirect(`/dashboard/links?new=${encodeURIComponent(link.slug)}`);
+}
+
+export async function createShortLink(formData: FormData) {
+  const r = await makeLink(formData);
+  return done("/dashboard/links", r.error);
+}
+/** The form on the Links screen: on a mistake it keeps what was typed (React 19 clears a form after its action). */
+export async function createShortLinkState(_prev: LinkFormState, formData: FormData): Promise<LinkFormState> {
+  const r = await makeLink(formData);
+  return { error: r.error, values: typed(formData, "destination", "title", "slug") };
 }
 
 /**
@@ -68,29 +84,42 @@ export async function checkEnding(raw: string, exceptId?: string): Promise<{ sta
 }
 
 /** Edit a short link: its name, where it goes, and its ending. Old copies of the old ending stop working. */
-export async function updateLink(formData: FormData) {
+async function saveLink(formData: FormData): Promise<{ error?: string }> {
   const { supabase, user } = await requirePage();
+  const done = (_path: string, error?: string) => ({ error });
   const id = str(formData, "id");
   const patch: Record<string, string> = {};
   const title = str(formData, "title").slice(0, 80);
   if (title) patch.title = title;
   const destination = normaliseUrl(str(formData, "destination"));
+  if (destination.length > MAX_DESTINATION) return done("", TOO_LONG);
   if (destination) {
-    if (!isHttpUrl(destination)) return done("/dashboard/links", "That link isn't valid.");
+    if (!isHttpUrl(destination)) return done("", "That link isn't valid.");
     const unsafe = await assertDestination(destination, { email: true });
-    if (unsafe) return done("/dashboard/links", unsafe);
+    if (unsafe) return done("", unsafe);
     patch.destination = destination;
   }
   const slug = str(formData, "slug").toLowerCase();
   if (slug) {
-    if (!/^[a-z0-9_-]{1,40}$/.test(slug)) return done("/dashboard/links", "Use letters, numbers, dashes or underscores for the short name.");
-    if (isReservedEnding(slug)) return done("/dashboard/links", RESERVED_MESSAGE);
+    if (!/^[a-z0-9_-]{1,40}$/.test(slug)) return done("", "Use letters, numbers, dashes or underscores for the short name.");
+    if (isReservedEnding(slug)) return done("", RESERVED_MESSAGE);
     patch.slug = slug;
   }
-  if (!Object.keys(patch).length) return done("/dashboard/links");
+  if (!Object.keys(patch).length) return done("");
   const { error } = await supabase.from("links").update(patch).eq("id", id).eq("owner", user.id);
-  if (error) return done("/dashboard/links", error.code === "23505" ? "That short link name is already taken." : friendlyDbError(error.message) ?? error.message);
-  done("/dashboard/links", undefined, "link-saved");
+  if (error) return done("", error.code === "23505" ? "That short link name is already taken." : friendlyDbError(error.message) ?? error.message);
+  return {};
+}
+
+export async function updateLink(formData: FormData) {
+  const r = await saveLink(formData);
+  done("/dashboard/links", r.error, r.error ? undefined : "link-saved");
+}
+/** The edit window: on a mistake it stays open with what was typed. */
+export async function updateLinkState(_prev: LinkFormState, formData: FormData): Promise<LinkFormState> {
+  const r = await saveLink(formData);
+  if (r.error) return { error: r.error, values: typed(formData, "title", "destination", "slug") };
+  return done("/dashboard/links", undefined, "link-saved");
 }
 
 export async function toggleLink(formData: FormData) {

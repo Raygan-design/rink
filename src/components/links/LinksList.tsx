@@ -1,14 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useActionState, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { AlertCircle, BarChart3, Check, CheckCircle2, Copy, Loader2, Globe, Link2, Lock, MoreHorizontal, Pause, Pencil, Play, Plus, QrCode, Search, Trash2 } from "lucide-react";
 import { BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
 import { FloatingMenu } from "@/components/FloatingMenu";
-import { checkEnding, createShortLink, deleteLink, renameLink, toggleLink, updateLink } from "@/app/dashboard/actions";
+import { checkEnding, createShortLinkState, deleteLink, renameLink, toggleLink, updateLinkState } from "@/app/dashboard/actions";
 import { BottomSheet } from "@/components/BottomSheet";
 import { ShareModal } from "@/components/editor/extras";
+import { useModal } from "@/components/useModal";
 import { copyText, copyOrThrow } from "@/lib/copy";
 import { cx, fmtNumber } from "@/lib/utils";
 
@@ -58,6 +59,10 @@ function EditLinkDialog({ l, demo, onClose }: { l: LinkItem; demo?: boolean; onC
   const [state, setState] = useState<EndState>("idle");
   const [phone] = useState(() => typeof window !== "undefined" && !window.matchMedia("(min-width: 768px)").matches);
   const slugInput = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  // a mistake keeps the window open with what was typed (the boxes are controlled, so a form reset cannot wipe them)
+  const [res, formAction] = useActionState(updateLinkState, {});
+  useModal(!phone, box, onClose);
   useEffect(() => {
     const v = slug.trim().toLowerCase();
     if (v === l.slug) { setState("idle"); return; }
@@ -68,26 +73,21 @@ function EditLinkDialog({ l, demo, onClose }: { l: LinkItem; demo?: boolean; onC
     return () => clearTimeout(t);
   }, [slug, l.slug, l.id, demo]);
   useEffect(() => { slugInput.current?.setCustomValidity(state === "taken" ? "That ending is taken. Try another." : state === "bad" ? "Use letters, numbers, dashes or underscores." : ""); }, [state]);
-  useEffect(() => {
-    if (phone) return;
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [phone, onClose]);
-  const box = "min-h-12 w-full rounded-xl border border-line bg-app px-3.5 text-base outline-none focus:border-ink md:min-h-11 md:text-sm";
+  const boxCls = "min-h-12 w-full rounded-xl border border-line bg-app px-3.5 text-base outline-none focus:border-ink md:min-h-11 md:text-sm";
   const changed = slug.trim().toLowerCase() !== l.slug;
   const form = (
-    <form action={demo ? undefined : updateLink} onSubmit={demo ? (e) => { e.preventDefault(); onClose(); } : undefined} className="space-y-4">
+    <form action={demo ? undefined : formAction} onSubmit={demo ? (e) => { e.preventDefault(); onClose(); } : undefined} className="space-y-4">
       <input type="hidden" name="id" value={l.id} />
+      {res.error && <p role="alert" className="flex items-start gap-1.5 rounded-xl bg-[#FEF3F2] px-3 py-2 text-[13px] font-medium text-danger"><AlertCircle size={15} className="mt-px shrink-0" aria-hidden /> {res.error}</p>}
       <label className="block"><span className="mb-1.5 block text-xs font-semibold">Name</span>
-        <input name="title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} className={box} /></label>
+        <input name="title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} className={boxCls} /></label>
       <label className="block"><span className="mb-1.5 block text-xs font-semibold">Where it goes</span>
-        <input name="destination" value={dest} onChange={(e) => setDest(e.target.value)} required inputMode="url" autoCapitalize="none" spellCheck={false} className={box} /></label>
+        <input name="destination" value={dest} onChange={(e) => setDest(e.target.value)} required maxLength={2000} inputMode="url" autoCapitalize="none" spellCheck={false} className={boxCls} /></label>
       <div>
         <span className="mb-1.5 block text-xs font-semibold">Ending</span>
         <label className="flex min-h-12 items-center gap-0.5 rounded-xl border border-line bg-app px-3.5 text-sm focus-within:border-ink md:min-h-11">
           <span className="shrink-0 text-muted">{prefix}</span>
-          <input ref={slugInput} name="slug" value={slug} onChange={(e) => setSlug(e.target.value)} required maxLength={40} autoCapitalize="none" spellCheck={false} aria-label="Ending" className="min-w-0 flex-1 bg-transparent text-base outline-none md:text-sm" />
+          <input ref={slugInput} name="slug" value={slug} onChange={(e) => setSlug(e.target.value)} required maxLength={40} pattern="[A-Za-z0-9_\-]{1,40}" title="Use letters, numbers, dashes or underscores, up to 40." autoCapitalize="none" spellCheck={false} aria-label="Ending" className="min-w-0 flex-1 bg-transparent text-base outline-none md:text-sm" />
         </label>
         <div className="mt-1.5">{changed ? <EndingNote state={state} host={prefix.replace(/\/l\/$/, "")} ending={slug.trim().toLowerCase()} /> : null}</div>
         {changed && <p className="mt-1 px-1 text-xs text-muted">Copies of the old link (flyers, posts) will stop working.</p>}
@@ -98,7 +98,7 @@ function EditLinkDialog({ l, demo, onClose }: { l: LinkItem; demo?: boolean; onC
   if (phone) return createPortal(<BottomSheet title="Edit link" sub={l.title} half={520} onClose={onClose}><div className="px-5 pb-6 pt-1">{form}</div></BottomSheet>, document.body);
   return createPortal(
     <div className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4" onMouseDown={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Edit link" onMouseDown={(e) => e.stopPropagation()} className="max-h-[calc(100dvh-32px)] w-full max-w-md overflow-y-auto overscroll-contain rounded-[20px] bg-surface p-6">
+      <div ref={box} role="dialog" aria-modal="true" aria-label="Edit link" onMouseDown={(e) => e.stopPropagation()} className="max-h-[calc(100dvh-32px)] w-full max-w-md overflow-y-auto overscroll-contain rounded-[20px] bg-surface p-6">
         <div className="mb-4 flex items-center"><h2 className="font-display text-lg font-bold">Edit link</h2><button type="button" onClick={onClose} aria-label="Close" className="ml-auto rounded-lg px-2 py-1 text-xl leading-none text-muted hover:text-ink">×</button></div>
         {form}
       </div>
@@ -111,11 +111,14 @@ function EditLinkDialog({ l, demo, onClose }: { l: LinkItem; demo?: boolean; onC
 export function CreateLinkForm({ host, demo, sheet, formId }: { host: string; protection?: boolean; demo?: boolean; /** inside the phone sheet: no card, stacked, the button is in the sheet's footer (formId) */ sheet?: boolean; formId?: string }) {
   const [ending, setEnding] = useState("");
   const [demoNote, setDemoNote] = useState(false);
+  // a mistake keeps what was typed: the answer carries the values back and they become the boxes' defaults
+  const [res, formAction] = useActionState(createShortLinkState, {});
+  const kept = res.values;
+  useEffect(() => { if (res.values) setEnding(res.values.slug ?? ""); }, [res]);
   // phone sheet: is the ending free? (endings are shared by everyone, so the server checks)
   const [endState, setEndState] = useState<EndState>("idle");
   const slugInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (!sheet) return;
     const v = ending.trim().toLowerCase();
     if (!v) { setEndState("idle"); return; }
     if (!/^[a-z0-9_-]{1,40}$/.test(v)) { setEndState("bad"); return; }
@@ -123,10 +126,11 @@ export function CreateLinkForm({ host, demo, sheet, formId }: { host: string; pr
     setEndState("checking");
     const t = setTimeout(async () => { try { setEndState((await checkEnding(v)).state); } catch { setEndState("unknown"); } }, 400);
     return () => clearTimeout(t);
-  }, [ending, sheet, demo]);
+  }, [ending, demo]);
   useEffect(() => { slugInput.current?.setCustomValidity(endState === "taken" ? "That ending is taken. Try another." : ""); }, [endState]);
+  const typedErr = res.error && kept ? res.error : null;
   return (
-    <form id={formId} action={demo ? undefined : createShortLink}
+    <form id={formId} action={demo ? undefined : formAction}
       onSubmit={demo ? (e) => { e.preventDefault(); setDemoNote(true); } : sheet ? async (e) => {
         // copy the new link when you chose the ending (otherwise Rink picks one, and it is on the list after)
         if (ending.trim()) { try { await copyOrThrow(`https://${host}/l/${ending.trim()}`); } catch { /* blocked */ } }
@@ -136,20 +140,21 @@ export function CreateLinkForm({ host, demo, sheet, formId }: { host: string; pr
       <div className={cx("flex flex-col gap-2.5", !sheet && "md:flex-row md:items-center")}>
         <label className={cx("flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-app px-3.5 focus-within:border-ink", sheet ? "min-h-12 py-3" : "h-12")}>
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted" aria-hidden><path d="M9 17H7A5 5 0 0 1 7 7h2" /><path d="M15 7h2a5 5 0 1 1 0 10h-2" /><line x1="8" x2="16" y1="12" y2="12" /></svg>
-          <input name="destination" required placeholder="Paste a long link to shorten it" aria-label="Long link"
+          <input name="destination" required maxLength={2000} defaultValue={kept?.destination} key={`d${kept?.destination ?? ""}`} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="Paste a long link to shorten it" aria-label="Long link"
             className={cx("min-w-0 flex-1 bg-transparent text-sm outline-none", sheet && "min-h-[22px] text-base", placeholder)} />
         </label>
         <button type="submit" className={cx(sheet ? "hidden" : "inline-flex", "h-12 items-center justify-center gap-1.5 rounded-xl bg-accent px-5 text-sm font-semibold text-white hover:brightness-95")}>
           <Plus size={16} strokeWidth={2.4} /> Shorten
         </button>
       </div>
+      {typedErr && <p role="alert" className="flex items-start gap-1.5 text-[13px] font-medium text-danger"><AlertCircle size={15} className="mt-px shrink-0" aria-hidden /> {typedErr}</p>}
       {demoNote && <p role="status" className="text-xs font-medium text-muted">This is a demo, so the link isn’t saved.</p>}
       {/* two optional extras: a name you will recognise, and an ending of your own */}
       <div className={cx("grid gap-2.5", !sheet && "md:grid-cols-2")}>
         <label className="block">
           <span className="mb-1 block text-xs font-semibold">Name it <span className="font-normal text-muted">(optional)</span></span>
           <span className={cx("flex items-center rounded-xl border border-line bg-app px-3.5 text-sm focus-within:border-ink", sheet ? "min-h-12" : "h-11")}>
-            <input name="title" maxLength={80} placeholder="e.g. December show flyer" aria-label="Name (optional)" autoComplete="off"
+            <input name="title" maxLength={80} defaultValue={kept?.title} key={`t${kept?.title ?? ""}`} placeholder="e.g. December show flyer" aria-label="Name (optional)" autoComplete="off"
               className={cx("min-w-0 flex-1 bg-transparent outline-none", sheet && "text-base", placeholder)} />
           </span>
         </label>
@@ -157,12 +162,12 @@ export function CreateLinkForm({ host, demo, sheet, formId }: { host: string; pr
           <span className="mb-1 block text-xs font-semibold">Custom ending <span className="font-normal text-muted">(optional)</span></span>
           <span className={cx("flex items-center gap-0.5 rounded-xl border border-line bg-app px-3.5 text-sm focus-within:border-ink", sheet ? "min-h-12" : "h-11")}>
             <span className="shrink-0 text-muted">{host}/l/</span>
-            <input ref={slugInput} name="slug" placeholder="december-show" pattern="[A-Za-z0-9_\-]{1,40}" aria-label="Custom ending (optional)" autoComplete="off" autoCapitalize="none"
-              value={sheet ? ending : undefined} onChange={sheet ? (e) => setEnding(e.target.value) : undefined}
+            <input ref={slugInput} name="slug" placeholder="december-show" pattern="[A-Za-z0-9_\-]{1,40}" maxLength={40} title="Use letters, numbers, dashes or underscores, up to 40." aria-label="Custom ending (optional)" autoComplete="off" autoCapitalize="none" spellCheck={false}
+              value={ending} onChange={(e) => setEnding(e.target.value)}
               className={cx("min-w-0 flex-1 bg-transparent outline-none", sheet && "text-base", placeholder)} />
           </span>
         </label>
-        {sheet && ending.trim() && <EndingNote state={endState} host={host} ending={ending.trim()} />}
+        {ending.trim() && <EndingNote state={endState} host={host} ending={ending.trim()} />}
       </div>
     </form>
   );
@@ -279,18 +284,27 @@ export function LinksList({ links, base = "/dashboard", demo, freshId }: { links
   const [qr, setQr] = useState<LinkItem | null>(null);
   const [del, setDel] = useState<LinkItem | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  useEffect(() => {
-    if (!del) return;
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setDel(null); };
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [del]);
+  const [sort, setSort] = useState<"new" | "clicks" | "az">("new");
+  const [limit, setLimit] = useState(50);
+  const delBox = useRef<HTMLDivElement>(null);
+  const closeDel = useCallback(() => setDel(null), []);
+  // focus moves in, Tab stays inside, Escape and the phone's Back close it, focus returns to the button that opened it
+  useModal(!!del, delBox, closeDel);
+  useEffect(() => { setLimit(50); }, [filter, q, sort]);
 
   const isPaused = (l: LinkItem) => l.status !== "Active";
   const counts = { all: links.length, page: links.filter((l) => l.onPage).length, own: links.filter((l) => !l.onPage).length, paused: links.filter(isPaused).length };
-  const shown = useMemo(() => links.filter((l) =>
-    (filter === "all" || (filter === "page" ? l.onPage : filter === "own" ? !l.onPage : isPaused(l))) &&
-    (!q.trim() || `${l.title} ${l.dest} ${l.slug}`.toLowerCase().includes(q.trim().toLowerCase()))), [links, filter, q]);
+  const shown = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    // the whole destination, the name and the ending (not just the short label shown in the row)
+    const out = links.filter((l) =>
+      (filter === "all" || (filter === "page" ? l.onPage : filter === "own" ? !l.onPage : isPaused(l))) &&
+      (!needle || `${l.title}\n${l.destination}\n${l.slug}`.toLowerCase().includes(needle)));
+    if (sort === "clicks") out.sort((a, b) => b.clicks - a.clicks);
+    else if (sort === "az") out.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }));
+    return out;
+  }, [links, filter, q, sort]);
+  const visible = shown.slice(0, limit);
 
   return (
     <>
@@ -304,18 +318,24 @@ export function LinksList({ links, base = "/dashboard", demo, freshId }: { links
           </button>
         ))}
         </div>
-        <label className="relative w-full sm:ml-auto sm:w-60">
+        <label className="flex items-center gap-2 text-[13px] text-muted sm:ml-auto">
+          <span className="sr-only sm:not-sr-only">Sort</span>
+          <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort links" className="h-11 rounded-full border border-line bg-surface px-3 text-[13px] text-ink sm:h-[34px]">
+            <option value="new">Newest first</option><option value="clicks">Most clicks</option><option value="az">A to Z</option>
+          </select>
+        </label>
+        <label className="relative w-full sm:w-60">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search links" aria-label="Search links"
             className={cx("h-11 w-full rounded-full border border-line bg-surface pl-9 pr-3 text-[13px] focus:border-ink sm:h-[34px]", placeholder)} />
         </label>
       </div>
 
-      {shown.length === 0 && <p className="rounded-[20px] border border-line bg-surface px-5 py-10 text-center text-sm text-muted">No links match.</p>}
+      {shown.length === 0 && <p role="status" className="rounded-[20px] border border-line bg-surface px-5 py-10 text-center text-sm text-muted">{q.trim() ? `No links match “${q.trim().slice(0, 40)}”. Try a different word, or clear the search.` : "No links in this list yet."}</p>}
       {/* two separate cards, your own short links first: the ones you made, then the ones Rink made for the cards on your page */}
       {([
-        { key: "own", title: "Your short links", sub: "", rows: shown.filter((l) => !l.onPage) },
-        { key: "page", title: "From your page", sub: "One short link for each card on your page. To change a card, open Page.", rows: shown.filter((l) => l.onPage) },
+        { key: "own", title: "Your short links", sub: "", rows: visible.filter((l) => !l.onPage) },
+        { key: "page", title: "From your page", sub: "One short link for each card on your page. To change a card, open Page.", rows: visible.filter((l) => l.onPage) },
       ] as const).filter((g) => g.rows.length > 0).map((g) => (
         <section key={g.key} aria-label={g.title} className="flex flex-col gap-2.5">
           <div className="flex flex-col gap-0.5 px-1 sm:flex-row sm:items-baseline sm:gap-2.5">
@@ -330,7 +350,7 @@ export function LinksList({ links, base = "/dashboard", demo, freshId }: { links
             <div className="pointer-events-none flex min-w-0 flex-1 flex-col gap-0.5 lg:w-[330px] lg:flex-none">
               <span className="truncate text-sm font-semibold">{l.title}</span>
               <span className="pointer-events-auto relative z-10 flex w-fit min-w-0 max-w-full items-center gap-1.5">
-                <span className="truncate text-xs font-medium text-accent">{l.short.replace(/^https?:\/\//, "")}</span>
+                <span className="min-w-0 truncate text-xs font-medium text-accent" title={l.short}>{l.short.replace(/^https?:\/\//, "")}</span>
                 <button type="button" aria-label={copiedId === l.id ? "Copied" : "Copy short link"} onClick={async () => { if (await copyText(l.short)) { setCopiedId(l.id); setTimeout(() => setCopiedId((c) => (c === l.id ? null : c)), 1800); } }} className={cx("-m-[18px] shrink-0 p-[18px]", copiedId === l.id ? "text-ok" : "text-muted hover:text-ink")}>{copiedId === l.id ? <Check size={13} strokeWidth={3} /> : <Copy size={13} />}</button>
                 {l.locked && <Lock size={12} className="text-muted" aria-label="Password protected" />}
               </span>
@@ -340,7 +360,7 @@ export function LinksList({ links, base = "/dashboard", demo, freshId }: { links
               <span className="text-sm font-semibold">{fmtNumber(l.clicks)}</span>
               <span className="hidden xl:block"><RowSpark values={l.spark} /></span>
             </span>
-            <span className={cx("pointer-events-none hidden shrink-0 rounded-full px-2 py-[3px] text-xs font-semibold sm:block", l.status === "Active" ? "bg-ok-soft text-ok-ink" : "bg-subtle text-muted")}>{l.status}</span>
+            <span className={cx("pointer-events-none shrink-0 rounded-full px-2 py-[3px] text-xs font-semibold", l.status === "Active" ? "bg-ok-soft text-ok-ink" : "bg-subtle text-muted")}>{l.status}</span>
             <span className="relative z-10 ml-auto flex shrink-0 items-center gap-1">
               <button type="button" aria-label="Show QR code" onClick={() => setQr(l)} className="hidden h-7 w-7 place-items-center rounded-lg hover:bg-subtle md:grid"><QrCode size={17} /></button>
               <MoreMenu l={l} base={base} demo={demo} onQr={() => setQr(l)} onDelete={() => setDel(l)} />
@@ -350,15 +370,18 @@ export function LinksList({ links, base = "/dashboard", demo, freshId }: { links
           </div>
         </section>
       ))}
+      {shown.length > visible.length && (
+        <button type="button" onClick={() => setLimit((n) => n + 50)} className="mx-auto min-h-11 rounded-full border border-line bg-surface px-5 text-[13px] font-semibold hover:bg-app">Show more ({shown.length - visible.length} more)</button>
+      )}
       {del && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Delete this short link?">
+        <div ref={delBox} className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Delete this short link?">
           <button type="button" aria-label="Close" onClick={() => setDel(null)} className="absolute inset-0 bg-ink/40" />
           <div className="rise relative flex w-full flex-col gap-4 rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(24,29,39,0.25)] sm:max-w-[480px] sm:rounded-3xl sm:p-7">
             <span className="mx-auto block h-1.5 w-10 rounded-full bg-line sm:hidden" />
             <div>
               <h2 className="font-display text-[24px] font-bold leading-tight">Delete this short link?</h2>
               <p className="mt-2 text-sm text-muted">
-                {del.short.replace(/^https?:\/\//, "")} will stop working everywhere you shared it, and its {fmtNumber(del.clicks)} {del.clicks === 1 ? "tap" : "taps"} of history go too.
+                {del.short.replace(/^https?:\/\//, "")} will stop working everywhere you shared it, and its {fmtNumber(del.clicks)} {del.clicks === 1 ? "click" : "clicks"} of history go too.{del.onPage ? " It is used on your page, so its card will lose this link and stop opening anything." : ""}
                 {del.status === "Active" ? " Just want a break? Pause it instead." : ""}
               </p>
             </div>

@@ -231,3 +231,32 @@ export async function bulkResponses(formId: string, op: "done" | "new" | "delete
   touch();
   return { ok: true, count: data?.length ?? 0 };
 }
+
+/** Closes (or reopens) several forms from the list at once. Drafts stay drafts. */
+export async function setFormsStatus(ids: string[], status: "open" | "closed"): Promise<Result<{ count: number }>> {
+  const { supabase } = await requirePage();
+  const list = ids.filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 200);
+  if (!list.length) return { ok: true, count: 0 };
+  const { data, error } = await supabase.from("forms").update({ status }).in("id", list).neq("status", "draft").select("id");
+  if (error) return fail(friendly(error.message));
+  touch();
+  return { ok: true, count: data?.length ?? 0 };
+}
+
+/** Deletes several forms from the list at once, with their answers, files and page cards (like deleteForm, without leaving the page). */
+export async function deleteForms(ids: string[]): Promise<Result<{ count: number }>> {
+  const { supabase } = await requirePage();
+  const list = ids.filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 200);
+  if (!list.length) return { ok: true, count: 0 };
+  const { data, error } = await supabase.from("forms").delete().in("id", list).select("id");
+  if (error) return fail(friendly(error.message));
+  const gone = (data ?? []).map((r) => r.id as string);
+  if (hasAdmin()) for (const id of gone) { try { await removeFormFiles(createAdmin(), id); } catch { /* cleaned up later */ } }
+  for (const id of gone) {
+    const { data: cards } = await supabase.from("blocks").select("id").eq("kind", "form").eq("data->>form_id", id);
+    if (cards?.length) await supabase.from("blocks").delete().in("id", cards.map((c) => c.id as string));
+  }
+  touch();
+  revalidatePath("/dashboard/editor");
+  return { ok: true, count: gone.length };
+}
