@@ -934,7 +934,7 @@ function ViewingAs({ onPick }: { onPick: (v: Visitor) => void }) {
     <label className="relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface focus-within:border-accent py-1.5 pl-3 pr-2.5 text-xs font-semibold text-ink">
       <Eye size={14} /> Viewing as: Everyone <ChevronDown size={13} className="text-muted" />
       <select aria-label="Viewing as" value="0" onChange={(e) => { const o = opts[Number(e.target.value)]; if (o) onPick(o[1]); }}
-        className="absolute inset-0 cursor-pointer opacity-0">
+        className="absolute inset-0 cursor-pointer opacity-0 focus-visible:outline-none">
         {opts.map(([l], i) => <option key={l} value={i}>{l}</option>)}
       </select>
     </label>
@@ -1950,7 +1950,7 @@ function FormCardContent({ b, forms, onPatch }: { b: BlockRow; forms: FormChoice
           <span className={cx("min-w-0 flex-1 truncate", !f && "text-[#666C77]")}>{f?.title ?? "Choose a form"}</span>
           {f && <StatusPill status={f.status} />}
           <ChevronDown size={16} className="shrink-0 text-muted" />
-          <select aria-label="Which form" value={b.data.form_id ?? ""} className="absolute inset-0 cursor-pointer opacity-0"
+          <select aria-label="Which form" value={b.data.form_id ?? ""} className="absolute inset-0 cursor-pointer opacity-0 focus-visible:outline-none"
             onChange={(e) => { const n = forms.find((x) => x.id === e.target.value); onPatch({ data: { form_id: e.target.value, ...(n && !b.data.title ? { title: n.title } : {}) } }); }}>
             {!b.data.form_id && <option value="">Choose a form</option>}
             {forms.map((x) => <option key={x.id} value={x.id}>{x.title}{x.status === "closed" ? " (closed)" : x.status === "draft" ? " (draft)" : ""}</option>)}
