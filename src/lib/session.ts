@@ -7,6 +7,7 @@ import { USER_HEADER } from "@/lib/supabase/middleware";
 import { twoStepPending } from "@/lib/supabase/two-step";
 import { TRUST_COOKIE } from "@/lib/trusted-device";
 import type { PageRow } from "@/lib/types";
+import { timed } from "@/lib/timing";
 
 /**
  * The user the middleware already checked on this request (it strips any copy
@@ -41,11 +42,13 @@ async function currentUser(supabase: Awaited<ReturnType<typeof createClient>>): 
  *     );
  */
 export const requirePage = cache(async () => {
+  const t0 = Date.now();
   const supabase = await createClient();
-  const user = await currentUser(supabase);
+  const user = await timed("rp.user", currentUser(supabase));
   if (!user) redirect("/login?error=expired");
-  if (await twoStepPending(supabase, user, (await cookies()).get(TRUST_COOKIE)?.value)) redirect("/login/verify");
-  const { data: page } = await supabase.from("pages").select("*").eq("owner", user.id).maybeSingle();
+  if (await timed("rp.twostep", twoStepPending(supabase, user, (await cookies()).get(TRUST_COOKIE)?.value))) redirect("/login/verify");
+  const { data: page } = await timed("rp.page", supabase.from("pages").select("*").eq("owner", user.id).maybeSingle());
+  console.log(`[timing] requirePage total ${Date.now() - t0}ms`);
   if (!page) redirect("/onboarding");
   return { supabase, user, page: page as PageRow };
 });
