@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Download, Loader2, Plus, Share, Trash2, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import QRCode from "qrcode";
+import { downloadQr } from "@/lib/qr-download";
 import { CopyButton } from "@/components/CopyButton";
 import { BrandTile, RealBrandIcon } from "@/components/BrandIcon";
 import { buildUrl, detectPlatform, platformByKey } from "@/lib/platforms";
@@ -238,13 +239,19 @@ export function ShareModal({ url, name, onClose, title = "Share your page", qr: 
             <div className="mt-2.5 flex flex-wrap gap-2">
               <CopyButton text={url} label="Copy link" className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-accent px-3.5 text-[13px] font-semibold leading-none text-white" />
               {withQr && (
-                <a href={qr || undefined} download={`${file}-qr.png`} aria-disabled={!qr}
-                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-line px-3.5 text-[13px] font-semibold leading-none hover:bg-app aria-disabled:opacity-50">
-                  <Download size={15} /> Download QR
-                </a>
+                <>
+                  <button type="button" disabled={!qr} onClick={() => { void downloadQr(qrUrl, file, "png"); }}
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-line px-3.5 text-[13px] font-semibold leading-none hover:bg-app disabled:opacity-50">
+                    <Download size={15} /> Download QR (PNG)
+                  </button>
+                  <button type="button" disabled={!qr} onClick={() => { void downloadQr(qrUrl, file, "svg"); }}
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-line px-3.5 text-[13px] font-semibold leading-none hover:bg-app disabled:opacity-50">
+                    <Download size={15} /> SVG
+                  </button>
+                </>
               )}
             </div>
-            {withQr && <p className="mt-2.5 text-xs text-muted">Print the QR on flyers, menus and posters.</p>}
+            {withQr && <p className="mt-2.5 text-xs text-muted">Print the QR on flyers, menus and posters. The PNG is 1024 px wide; the SVG stays sharp at any size.</p>}
           </div>
         </div>
         <div>

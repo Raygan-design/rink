@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
+import { downloadQr } from "@/lib/qr-download";
 import { Calendar, Check, ChevronRight, Copy, Download, Link2, Lock, Mail, Plus, QrCode, Send, Smartphone, Trash2 } from "lucide-react";
 import { saveForm } from "@/app/dashboard/forms/actions";
 import { DeleteFormDialog } from "@/components/forms/FormRowMenu";
@@ -115,7 +116,10 @@ export function FormShare({ siteUrl, ownerName, onPage, canQr = true, billing = 
             {!canQr
               ? <a href={billing} className="hit mt-1.5 inline-flex h-9 w-fit items-center gap-[7px] rounded-[11px] bg-subtle px-3.5 text-[13px] font-semibold text-muted hover:text-ink"><Lock size={14} aria-hidden /> Starter</a>
               : qr
-                ? <a href={qr} download={`${slug}-qr.png`} className="hit mt-1.5 inline-flex h-9 w-fit items-center gap-[7px] rounded-[11px] border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app"><Download size={16} /> Download</a>
+                ? <span className="mt-1.5 flex flex-wrap gap-2">
+                    <button type="button" onClick={() => { void downloadQr(`${url}?s=qr`, slug, "png"); }} className="hit inline-flex h-9 w-fit items-center gap-[7px] rounded-[11px] border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app"><Download size={16} /> PNG</button>
+                    <button type="button" onClick={() => { void downloadQr(`${url}?s=qr`, slug, "svg"); }} className="hit inline-flex h-9 w-fit items-center gap-[7px] rounded-[11px] border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app"><Download size={16} /> SVG</button>
+                  </span>
                 : <button type="button" onClick={makeQr} disabled={making} className="hit mt-1.5 inline-flex h-9 w-fit items-center gap-[7px] rounded-[11px] border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app disabled:opacity-60"><QrCode size={16} /> {making ? "Making it…" : "Generate QR code"}</button>}
           </div>
         </div>
