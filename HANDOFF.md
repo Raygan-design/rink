@@ -484,6 +484,8 @@ Six read-only reviews (short links, editor, Insights, invoices, security, plans/
 
 **Buttons: hover and pressed.** Block in `globals.css` ("every button has a hover" and "press feel"), all inside `@media (hover: hover)`. Ink buttons go to `#3a4252` on hover (`#0d1118` pressed); orange and ink filled buttons lift 0.5px (the owner said 1px was too much); NO shadows (owner decision, compared with linktr.ee, which only brightens about 2%); pressed scales to 0.97; plain icon buttons get a faint grey fill; text links underline; arrows slide 3px (up-right arrows 2px), reduced-motion removes movement. Cards (`.card-tap`) keep their shadow on purpose.
 
+Figma has the same: V3 page, Shared parts, frame **"States · cards"** (462:4658) now has a "Buttons" grid under the card rows: filled dark, filled orange, outlined and plain text, each in default, hover and pressed (colours copied from the code; pressed is 97% size). Still missing in Figma: arrow slide and the QR PNG/SVG pair.
+
 **QR downloads.** `src/lib/qr-download.ts` (+ test): PNG at 1024px and SVG, on the form share screen (`FormShare.tsx`) and the card share window (`extras.tsx`).
 
 **Small fixes.** `friendlyDbError` has a plain message for the 300-links-a-day limit (`rate_limit:links_day`). Smart rules paused by the plan carry `paused_by_plan` and stop matching (`src/lib/smart.ts`, `billing-rules.ts`). `MAX_CARDS` in `editor-actions.ts` is no longer exported (a "use server" file may only export async functions; this broke a build once).
