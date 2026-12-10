@@ -41,11 +41,13 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
   [class*="focus-within:"] select:focus-visible {
     outline: none;
   }
-  /* a see-through input with no border of its own is always the inside of some rounded field: never a square ring */
-  :is(input, textarea)[class~="bg-transparent"]:not([class*="border"]):focus-visible { outline: none; }
-  /* an invisible field laid over a styled button: the button (its focus-within: class) lights up, not the invisible box */
-  :is(input, textarea, select)[class~="opacity-0"]:focus-visible { outline: none; }
 }
+
+/* A see-through input with no border of its own is the inside of some rounded field (it must light up through that
+   field's focus-within: class), and an invisible field laid over a button is the button's: neither draws a square ring.
+   Not in a layer so it always wins. */
+:is(input, textarea, select)[class~="bg-transparent"]:not([class*="border"]):focus-visible,
+:is(input, textarea, select)[class~="opacity-0"]:focus-visible { outline: none; }
 
 /* ───────────────────────── a text box highlights as ONE box
    A text box, long answer or dropdown that has its own border lights up by its own border turning the brand colour
