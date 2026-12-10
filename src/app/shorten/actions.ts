@@ -4,6 +4,7 @@ import { createHash } from "crypto";
 import { headers } from "next/headers";
 import { guessTitle } from "@/lib/blocks";
 import { shortUrl } from "@/lib/brand";
+import { verifyCaptcha } from "@/lib/recaptcha";
 import { assertDestination } from "@/lib/safe-url";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { normaliseUrl, randomSlug } from "@/lib/utils";
@@ -17,7 +18,7 @@ const NOT_READY = "Free short links aren't switched on yet. Try again soon.";
  * Server only. Limited to 10 a day per person, counted with a hash of their
  * address that changes daily — the address itself is never stored.
  */
-export async function shortenPublic(raw: string): Promise<ShortenResult> {
+export async function shortenPublic(raw: string, captcha?: string): Promise<ShortenResult> {
   const input = String(raw ?? "").trim();
   if (!input) return { ok: false, error: "Paste a link first." };
   // check the link itself first, so a bad link gets the right message even when shortening is off
@@ -30,6 +31,11 @@ export async function shortenPublic(raw: string): Promise<ShortenResult> {
   const rawIp = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "0.0.0.0";
   // an IPv6 user can switch addresses freely inside their /64, so that whole block counts as one maker
   const ip = rawIp.includes(":") ? rawIp.split(":").slice(0, 4).join(":") : rawIp;
+  // Google reCAPTCHA (invisible): stops scripts from making links in bulk. Does nothing until the keys are added.
+  const human = await verifyCaptcha(captcha, "shorten", rawIp);
+  if (!human.ok) {
+    return { ok: false, error: human.reason === "missing" ? "We couldn't check that you're a person. Reload the page and try again." : "That looked like an automatic request. Try again, or create a free account." };
+  }
   const day = new Date().toISOString().slice(0, 10);
   const maker = createHash("sha256").update(`free|${ip}|${day}`).digest("hex").slice(0, 24);
 
