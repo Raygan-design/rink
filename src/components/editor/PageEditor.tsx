@@ -931,7 +931,7 @@ function ViewingAs({ onPick }: { onPick: (v: Visitor) => void }) {
     ["Someone coming back", { source: "", country: "", returning: true }],
   ];
   return (
-    <label className="relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface py-1.5 pl-3 pr-2.5 text-xs font-semibold text-ink">
+    <label className="relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface focus-within:border-accent py-1.5 pl-3 pr-2.5 text-xs font-semibold text-ink">
       <Eye size={14} /> Viewing as: Everyone <ChevronDown size={13} className="text-muted" />
       <select aria-label="Viewing as" value="0" onChange={(e) => { const o = opts[Number(e.target.value)]; if (o) onPick(o[1]); }}
         className="absolute inset-0 cursor-pointer opacity-0">
