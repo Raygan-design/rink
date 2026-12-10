@@ -1,4 +1,3 @@
-import { timed } from "@/lib/timing";
 import { LinksScreen } from "@/components/links/LinksScreen";
 import { BRAND } from "@/lib/brand";
 import { linkItem } from "@/lib/link-items";
@@ -16,11 +15,11 @@ export default async function Links({ searchParams }: { searchParams: Promise<{ 
   const { supabase, user } = await requirePage();
   const tz = await viewerTimeZone();
   const [plan, { data }, { data: onPageRows }, overview] = await Promise.all([
-    timed("links.plan", getPlan(supabase, user.id)),
+    getPlan(supabase, user.id),
     // the plain list: no counting of click rows here (totals come from the overview below)
-    timed("links.list", supabase.from("links").select("*").order("created_at", { ascending: false })),
-    timed("links.blocks", supabase.from("blocks").select("link_id").not("link_id", "is", null)),
-    timed("links.overview", supabase.rpc("links_overview", { p_tz: tz })),
+    supabase.from("links").select("*").order("created_at", { ascending: false }),
+    supabase.from("blocks").select("link_id").not("link_id", "is", null),
+    supabase.rpc("links_overview", { p_tz: tz }),
   ]);
   const limits = PLAN_LIMITS[plan];
   const all = (data ?? []) as unknown as Row[];

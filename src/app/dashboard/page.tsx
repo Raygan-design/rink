@@ -18,7 +18,9 @@ import { unreadAnswers, withForms } from "@/lib/form-data";
 export default async function Home({ searchParams }: { searchParams: Promise<{ welcome?: string; skipped?: string }> }) {
   const { welcome, skipped } = await searchParams;
   const { supabase, page, user } = await requirePage();
-  const [{ data: blockData }, { data: bioData, error: bioError }, plan, ever, viewsEver, linkCount, formCount, invoicing, unreadForms, tz] = await Promise.all([
+  const tz = await viewerTimeZone();
+  const weekSel = resolve("7", todayIn(tz))!;
+  const [{ data: blockData }, { data: bioData, error: bioError }, plan, ever, viewsEver, linkCount, formCount, invoicing, unreadForms, week, latest] = await Promise.all([
     supabase.from("blocks").select("*, link:links(slug,destination,title)").eq("page_id", page.id).order("position"),
     supabase.from("bio_links").select("platform,label,tag").eq("page_id", page.id),
     getPlan(supabase, user.id),
@@ -28,20 +30,17 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
     supabase.from("forms").select("id", { count: "exact", head: true }).limit(1),
     loadHomeInvoicing(supabase),
     unreadAnswers(supabase),
-    viewerTimeZone(),
+    // the week and the latest taps do not depend on the plan, so they start with everything else
+    loadPageStatsFor(supabase, page.id, weekSel, {}, tz),
+    loadLatestClicks(supabase, 5, 7),
   ]);
   const everClicked = ever.count;
   // the chart shows 7 days, or 30 if the plan keeps that much history (the 14 and 30 day tabs are locked otherwise)
   const today = todayIn(tz);
   const chartSel = resolve(PLAN_LIMITS[plan].historyDays >= 30 ? "30" : "7", today)!;
   const bios = (bioData ?? []) as { platform: string; label: string; tag: string }[];
-  const weekSel = resolve("7", today)!;
   // on the Free plan the week and the chart are the same period: ask the database once
-  const [week, monthRaw, latest] = await Promise.all([
-    loadPageStatsFor(supabase, page.id, weekSel, {}, tz),
-    chartSel.key === weekSel.key ? Promise.resolve(null) : loadPageStatsFor(supabase, page.id, chartSel, {}, tz),
-    loadLatestClicks(supabase, 5, 7),
-  ]);
+  const monthRaw = chartSel.key === weekSel.key ? null : await loadPageStatsFor(supabase, page.id, chartSel, {}, tz);
   const month = chartSel.key === weekSel.key ? week : monthRaw;
   const places = withDefaultPlaces(new Map(bios.map((b) => [b.tag, { label: b.label, platform: b.platform }])));
   // only when the database totals are missing does Home count from the recent rows (the old way)

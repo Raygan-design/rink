@@ -9,23 +9,31 @@ export interface FormListItem extends FormRow { answers: number; unread: number;
  * answers there are; nothing is capped.
  */
 export async function loadForms(supabase: SupabaseClient): Promise<{ forms: FormListItem[]; notice: string | null; error?: string }> {
-  const [f, b] = await Promise.all([
+  const [f, b, over] = await Promise.all([
     supabase.from("forms").select(FORM_SELECT).order("created_at", { ascending: false }),
     supabase.from("blocks").select("data").eq("kind", "form"),
+    // every form's counts in one grouped call (migration 0046); the old way, one set of questions per form, is the fallback below
+    supabase.rpc("forms_overview"),
   ]);
   const onPage = new Set((b.data ?? []).map((x) => (x.data as Record<string, string> | null)?.form_id).filter(Boolean));
   if (f.error) return { forms: [], notice: missingForms(f.error.message) ? NOT_SWITCHED_ON : null, error: missingForms(f.error.message) ? undefined : f.error.message };
   const rows = f.data ?? [];
-  const stats = await Promise.all(rows.map(async (row) => {
-    const id = row.id as string;
-    const [all, fresh, last] = await Promise.all([
-      supabase.from("form_responses").select("id", { count: "exact", head: true }).eq("form_id", id),
-      supabase.from("form_responses").select("id", { count: "exact", head: true }).eq("form_id", id).is("read_at", null),
-      supabase.from("form_responses").select("created_at").eq("form_id", id).order("created_at", { ascending: false }).limit(1),
-    ]);
-    const err = all.error?.message;
-    return { err, answers: all.count ?? 0, unread: fresh.count ?? 0, last: (last.data?.[0]?.created_at as string | undefined) ?? null };
-  }));
+  const byForm = over.error ? null : new Map(((over.data ?? []) as { form_id: string; answers: number | string; unread: number | string; last_at: string | null }[]).map((r) => [r.form_id, r]));
+  const stats = byForm
+    ? rows.map((row) => {
+        const r = byForm.get(row.id as string);
+        return { err: undefined as string | undefined, answers: Number(r?.answers ?? 0), unread: Number(r?.unread ?? 0), last: r?.last_at ?? null };
+      })
+    : await Promise.all(rows.map(async (row) => {
+        const id = row.id as string;
+        const [all, fresh, last] = await Promise.all([
+          supabase.from("form_responses").select("id", { count: "exact", head: true }).eq("form_id", id),
+          supabase.from("form_responses").select("id", { count: "exact", head: true }).eq("form_id", id).is("read_at", null),
+          supabase.from("form_responses").select("created_at").eq("form_id", id).order("created_at", { ascending: false }).limit(1),
+        ]);
+        const err = all.error?.message;
+        return { err, answers: all.count ?? 0, unread: fresh.count ?? 0, last: (last.data?.[0]?.created_at as string | undefined) ?? null };
+      }));
   const err = stats.find((s) => s.err)?.err;
   if (err) return { forms: [], notice: missingForms(err) ? NOT_SWITCHED_ON : null, error: missingForms(err) ? undefined : err };
   return {

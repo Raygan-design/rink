@@ -2,7 +2,6 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { TRUST_COOKIE } from "@/lib/trusted-device";
 import { twoStepPending } from "@/lib/supabase/two-step";
-import { timed } from "@/lib/timing";
 
 /**
  * The verified user, handed from the middleware to the screen so the screen
@@ -40,13 +39,13 @@ export async function updateSession(request: NextRequest) {
 
   // If Supabase is slow or down, the visitor is treated as signed out instead of every page failing with a 500.
   // Public pages (landing, bio pages, invoice and form links) then keep working; the dashboard sends people to log in.
-  const { data } = await timed("mw.getUser", withTimeout(supabase.auth.getUser(), 5000)).catch((e) => {
+  const { data } = await withTimeout(supabase.auth.getUser(), 5000).catch((e) => {
     console.error("[auth] getUser failed, treating the visitor as signed out:", e instanceof Error ? e.message : e);
     return { data: { user: null } };
   });
   // two-step login: an account with an authenticator app is only let in once this login has passed it
   // (or this browser has a valid "don't ask again" cookie made after the account's last password change)
-  const mfaPending = data.user ? await timed("mw.twostep", twoStepPending(supabase, data.user, request.cookies.get(TRUST_COOKIE)?.value)) : false;
+  const mfaPending = data.user ? await twoStepPending(supabase, data.user, request.cookies.get(TRUST_COOKIE)?.value) : false;
   if (data.user) {
     // pass the checked user on to the screen, keeping any refreshed cookies
     const headers = new Headers(request.headers);
