@@ -49,6 +49,18 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 :is(input, textarea, select)[class~="bg-transparent"]:not([class*="border"]):focus-visible,
 :is(input, textarea, select)[class~="opacity-0"]:focus-visible { outline: none; }
 
+/* ───────────────────────── every button has a hover
+   Buttons already darken a little on hover (above). Two gaps that left buttons looking dead, closed here (not in a
+   layer, so they beat each button's own classes):
+   1. a dark (ink) button: 6% darker is invisible on near-black, so it LIGHTENS instead;
+   2. a link that looks like a button (rounded, with a fill or a border): the darkening only covered real buttons.
+   Greyed-out buttons, backdrops and anything with its own hover: class keep what they have. */
+@media (hover: hover) {
+  :where(a[class*="rounded"][class*="bg-"], a[class*="rounded"][class*="border"]):not(.card-tap, .row-tap, [class*="hover:"], [class*="inset-0"], [aria-disabled="true"]):hover { filter: brightness(0.94); }
+  :is(button, a, [role="button"])[class~="bg-ink"]:not(:disabled, [aria-disabled="true"], [class*="inset-0"], [class*="hover:bg"]) { transition: background-color 120ms ease, filter 120ms ease, scale 150ms cubic-bezier(0.23, 1, 0.32, 1); }
+  :is(button, a, [role="button"])[class~="bg-ink"]:not(:disabled, [aria-disabled="true"], [class*="inset-0"], [class*="hover:bg"]):hover { background-color: #3a4252; filter: none; }
+}
+
 /* ───────────────────────── a text box highlights as ONE box
    A text box, long answer or dropdown that has its own border lights up by its own border turning the brand colour
    (1px thicker, drawn inside, so nothing moves). There is no second ring outside it. Not in a layer on purpose,
