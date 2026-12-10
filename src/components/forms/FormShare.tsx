@@ -63,7 +63,7 @@ export function FormShare({ siteUrl, ownerName, onPage, canQr = true, billing = 
       <section className={card}>
         <Head icon={Link2} title="Your form link" sub="Anyone with this link can fill in your form. No account needed." />
         <div className="flex flex-col gap-2.5 md:flex-row">
-          <div className={cx("flex h-11 min-w-0 items-center gap-2 rounded-xl border px-3.5 md:flex-1", edit ? "border-[1.5px] border-ink bg-surface" : "border-line bg-app")}>
+          <div className={cx("flex h-11 min-w-0 items-center gap-2 rounded-xl border px-3.5 md:flex-1", edit ? "border-[1.5px] border-ink bg-surface focus-within:border-accent" : "border-line bg-app")}>
             {edit ? (
               <>
                 <span className="select-none text-sm text-[#666C77]">rinkbio.com/f/</span>

@@ -41,6 +41,8 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
   [class*="focus-within:"] select:focus-visible {
     outline: none;
   }
+  /* a see-through input with no border of its own is always the inside of some rounded field: never a square ring */
+  :is(input, textarea)[class~="bg-transparent"]:not([class*="border"]):focus-visible { outline: none; }
 }
 
 /* ───────────────────────── a text box highlights as ONE box
