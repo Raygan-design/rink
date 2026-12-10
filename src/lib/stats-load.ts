@@ -48,12 +48,14 @@ function reportStatsError(fn: string, error: { code?: string; message: string })
 
 export async function loadLinkStatsRange(supabase: SupabaseClient, linkId: string, sel: Selection, filters: Filters, tz: string): Promise<RawLinkStats | null> {
   const { data, error } = await supabase.rpc("link_stats_range", { p_link: linkId, p_from: sel.from, p_to: sel.to, p_tz: tz, p_filters: filters });
+  if (error) reportStatsError("link_stats_range", error);
   if (error || !data) return null;
   return data as RawLinkStats;
 }
 
 export async function loadPageStatsRange(supabase: SupabaseClient, pageId: string, sel: Selection, filters: Filters, tz: string): Promise<RawPageStats | null> {
   const { data, error } = await supabase.rpc("page_stats_range", { p_page: pageId, p_from: sel.from, p_to: sel.to, p_tz: tz, p_filters: filters });
+  if (error) reportStatsError("page_stats_range", error);
   if (error || !data) return null;
   return data as RawPageStats;
 }

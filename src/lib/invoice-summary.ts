@@ -54,7 +54,8 @@ export function summarize(invoices: InvoiceRow[], currency: Currency, today = to
   const mine = invoices.filter((i) => i.currency === currency && i.status !== "cancelled");
   const payments = mine.flatMap((i) => i.payments ?? []);
   const thisMonth = monthKey(today);
-  const lastDate = new Date(`${today}T12:00:00`);
+  // the 15th is used so a short month can't spill over (31 March minus a month must be February, not 3 March)
+  const lastDate = new Date(`${thisMonth}-15T12:00:00`);
   lastDate.setMonth(lastDate.getMonth() - 1);
   const lastMonth = monthKey(todayISO(lastDate));
 
