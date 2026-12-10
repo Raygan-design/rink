@@ -9,6 +9,9 @@ import { cx } from "@/lib/utils";
  */
 export type SkeletonKind = "home" | "list" | "links" | "invoices" | "clients" | "detail" | "editor" | "settings" | "insights" | "linkdata" | "forms" | "invoiceAnalytics";
 
+/** Invoices, Clients, Analytics: how wide each real tab is (measured on the loaded screen). */
+export const INVOICE_TAB_WIDTHS = [83, 75, 91];
+
 const bar = "rounded-md bg-[#F2F4F7]";
 const card = "rounded-[20px] border border-line bg-surface";
 
@@ -63,10 +66,12 @@ function Block({ h, className }: { h: number; className?: string }) {
   );
 }
 
-function Tabs({ n = 2, active = 0 }: { n?: number; active?: number }) {
+/** `widths` = the real tabs' widths in order, so the bar is exactly as wide as the real one and nothing shifts. */
+function Tabs({ n = 2, active = 0, widths }: { n?: number; active?: number; widths?: number[] }) {
+  const w = widths && widths.length === n ? widths : null;
   return (
-    <div className="flex gap-1 rounded-xl bg-[#F2F4F7]/70 p-1" style={{ width: n * 104 }}>
-      {Array.from({ length: n }, (_, i) => <span key={i} className={cx("h-8 flex-1 rounded-lg", i === active && "bg-surface")} />)}
+    <div className="flex gap-1 rounded-xl bg-[#F2F4F7]/70 p-1" style={{ width: w ? w.reduce((a, b) => a + b, 0) + 12 : n * 104 }}>
+      {Array.from({ length: n }, (_, i) => <span key={i} className={cx("h-8 rounded-lg", w ? "shrink-0" : "flex-1", i === active && "bg-surface")} style={w ? { width: w[i] } : undefined} />)}
     </div>
   );
 }
@@ -158,7 +163,7 @@ function EditorSkeleton() {
  * The same widths and blocks as the real screens (all full width, like
  * Invoices), so nothing jumps when the real screen arrives.
  */
-export function DashSkeleton({ title, kind = "list", tabs, activeTab = 0, action, back }: { title: string; kind?: SkeletonKind; tabs?: number; /** which tab is the current one (0 = the first) */ activeTab?: number;
+export function DashSkeleton({ title, kind = "list", tabs, activeTab = 0, tabWidths, action, back }: { title: string; kind?: SkeletonKind; tabs?: number; /** which tab is the current one (0 = the first) */ activeTab?: number; /** the real tabs' widths, when they are known */ tabWidths?: number[];
   /** a "‹ Link shortener" word in front of the title bar, for a screen inside another one */
   back?: string;
   /** a main button on the right of the bar (New invoice) */
@@ -169,15 +174,17 @@ export function DashSkeleton({ title, kind = "list", tabs, activeTab = 0, action
     <div aria-busy="true" aria-label={`Loading ${title}`}>
       <header className="sticky top-0 z-30 flex h-14 items-center gap-x-2 border-b border-line bg-surface pl-5 pr-4 md:h-16 md:gap-x-3 md:px-7">
         {/* tabs sit in the middle of the bar, like the real one */}
-        {tabs && <span className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 md:block"><Tabs n={tabs} active={activeTab} /></span>}
+        {tabs && <span className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 md:block"><Tabs n={tabs} active={activeTab} widths={tabWidths} /></span>}
         {back
           ? <h1 className="flex min-w-0 flex-1 items-center gap-3"><span className="flex shrink-0 items-center gap-1 font-sans text-[13px] font-medium text-muted"><ChevronLeft size={16} /> {back}</span><span className="block h-5 w-[180px] max-w-[45%] rounded-md bg-[#F2F4F7]" /><span className="sr-only">{title}</span></h1>
-          : <h1 className="min-w-0 flex-1 truncate font-display text-xl font-bold">{title}</h1>}
+          : kind === "home"
+            ? <h1 className="min-w-0 flex-1"><span className="block h-5 w-[220px] max-w-[60%] rounded-md bg-[#F2F4F7]" /><span className="sr-only">{title}</span></h1>
+            : <h1 className="min-w-0 flex-1 truncate font-display text-xl font-bold">{title}</h1>}
         {action && <span className="hidden h-10 w-[140px] rounded-xl bg-[#FFD9CC] md:block" />}
         <span className="h-9 w-9 rounded-[10px] bg-[#F2F4F7]/70" />
         <span className="h-8 w-8 rounded-full bg-[#F2F4F7] md:hidden" />
       </header>
-      {tabs && <div className="px-5 pt-3 md:hidden"><Tabs n={tabs} active={activeTab} /></div>}
+      {tabs && <div className="px-5 pt-3 md:hidden"><Tabs n={tabs} active={activeTab} widths={tabWidths} /></div>}
       <div className="skeleton-shimmer px-5 pb-12 pt-5 md:px-7 md:pt-7">
         <div className="mx-auto flex max-w-[1680px] flex-col gap-4">
           {kind === "home" && <>
@@ -185,7 +192,9 @@ export function DashSkeleton({ title, kind = "list", tabs, activeTab = 0, action
             <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"><Block h={292} /><Block h={292} className="hidden md:flex" /></div>
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3"><Block h={300} /><Block h={300} /><Block h={300} className="md:col-span-2 lg:col-span-1" /></div>
           </>}
-          {kind === "forms" && (
+          {kind === "forms" && (<>
+            {/* the "Your forms" heading and the count above the table (computer only), so the table starts where the real one does */}
+            <div className="hidden h-[38px] flex-col justify-between md:flex"><Bar w="110px" h={18} /><Bar w="70px" h={9} /></div>
             <div className={cx(card, "overflow-hidden")}>
               <div className="flex items-center gap-3 px-[18px] pb-3 pt-4"><Bar w="70px" h={18} className="bg-[#E9EAEB]" /><span className="flex-1" /><span className="h-[34px] w-[240px] max-w-[55%] rounded-full bg-[#F2F4F7]" /></div>
               {Array.from({ length: 6 }, (_, i) => (
@@ -196,7 +205,7 @@ export function DashSkeleton({ title, kind = "list", tabs, activeTab = 0, action
                 </div>
               ))}
             </div>
-          )}
+          </>)}
           {kind === "list" && <>
             <Tiles />
             <Chips search />
@@ -265,16 +274,13 @@ export function DashSkeleton({ title, kind = "list", tabs, activeTab = 0, action
             </div>
           )}
           {kind === "insights" && <>
-            <div className="flex flex-col gap-3 md:flex-row md:items-end">
-              <span className="flex flex-1 flex-col gap-2"><Bar w="200px" h={20} /><Bar w="140px" h={9} /></span>
-              <span className="h-10 w-[260px] rounded-xl bg-[#F2F4F7]/70" />
-            </div>
-            <ControlsRow />
-            <Block h={378} />
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"><Block h={370} /><Block h={370} /></div>
-            <div className="grid gap-4 lg:grid-cols-2"><Block h={198} /><Block h={198} /></div>
+            {/* heights measured on the loaded screen (headline 66, controls row 65, then the panels), so nothing moves */}
+            <div className="flex h-[66px] flex-col justify-center gap-2 md:flex-row md:items-end md:justify-between"><span className="flex flex-col gap-2"><Bar w="260px" h={20} /><Bar w="min(520px, 80%)" h={9} /></span><span className="hidden h-10 w-[260px] rounded-xl bg-[#F2F4F7]/70 md:block" /></div>
+            <div className="flex h-[65px] items-center"><div className="w-full"><ControlsRow /></div></div>
+            <Block h={307} />
+            <Block h={462} />
+            <Block h={203} />
             <div className="grid gap-4 lg:grid-cols-2"><Block h={200} /><Block h={200} /></div>
-            <div className="grid gap-4 lg:grid-cols-3"><Block h={190} /><Block h={190} className="hidden md:flex" /><Block h={190} className="hidden lg:flex" /></div>
           </>}
           {kind === "detail" && (
             <div className="mx-auto grid w-full max-w-[1180px] gap-4 lg:grid-cols-[minmax(0,1fr)_336px]">
