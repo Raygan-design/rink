@@ -62,7 +62,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 }
 
 /* ───────────────────────── press feel: hover, pressed, arrows (one place, every button)
-   Hover: a filled button lifts 1px (no shadow); an outlined button already darkens a touch; a plain
+   Hover: a filled button lifts half a pixel (no shadow); an outlined button already darkens a touch; a plain
    icon button or text link gets a light tint or underline. Pressed: it drops back down, loses the shadow and shrinks
    a touch (the shrink is in the base layer above). Arrow icons inside a button or link slide a hair in their own
    direction on hover. Greyed-out buttons, switches, tabs, menu rows, backdrops and tap-cards do none of this, and
@@ -75,7 +75,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
   }
   :is(button, a, [role="button"])[class*="rounded"][class~="bg-accent"]:not(:disabled, [aria-disabled="true"], [role="switch"], [role="tab"], [role="menuitem"], [class*="inset-0"]):hover,
   :is(button, a, [role="button"])[class*="rounded"][class~="bg-ink"]:not(:disabled, [aria-disabled="true"], [role="switch"], [role="tab"], [role="menuitem"], [class*="inset-0"]):hover {
-    translate: 0 -1px;
+    translate: 0 -0.5px;
   }
   /* pressed: back down, no shadow, a darker fill for ink */
   :is(button, a, [role="button"])[class*="rounded"][class~="bg-accent"]:not(:disabled, [aria-disabled="true"], [role="switch"], [role="tab"], [class*="inset-0"]):active,
