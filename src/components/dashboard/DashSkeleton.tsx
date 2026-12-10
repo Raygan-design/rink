@@ -32,11 +32,11 @@ function Tiles({ n = 4 }: { n?: number }) {
   );
 }
 
-function Rows({ n = 6 }: { n?: number }) {
+function Rows({ n = 6, py = "py-3.5" }: { n?: number; py?: string }) {
   return (
     <div className={cx(card, "overflow-hidden")}>
       {Array.from({ length: n }, (_, i) => (
-        <div key={i} className={cx("flex items-center gap-3 px-4 py-3.5", i > 0 && "border-t border-line")}>
+        <div key={i} className={cx("flex items-center gap-3 px-4", py, i > 0 && "border-t border-line")}>
           <span className="h-8 w-8 shrink-0 rounded-full bg-[#F2F4F7]" />
           <span className="flex min-w-0 flex-1 flex-col gap-1.5"><Bar w="48%" h={10} /><Bar w="30%" h={8} /></span>
           <Bar w="56px" h={12} />
@@ -76,11 +76,11 @@ function Tabs({ n = 2, active = 0, widths }: { n?: number; active?: number; widt
   );
 }
 
-function Chips({ search }: { search?: boolean }) {
+function Chips({ search, thin, searchW = 240 }: { search?: boolean; thin?: boolean; searchW?: number }) {
   return (
     <div className="flex items-center gap-2">
-      {[64, 120, 96, 84].map((w, i) => <span key={i} className={cx("h-9 rounded-full", i === 0 ? "bg-[#DDDAD1]" : "bg-[#F2F4F7]")} style={{ width: w }} />)}
-      {search && <span className="ml-auto hidden h-10 w-[280px] rounded-xl border border-line bg-surface md:block" />}
+      {[64, 120, 96, 84].map((w, i) => <span key={i} className={cx(thin ? "h-8" : "h-9", "rounded-full", i === 0 ? "bg-[#DDDAD1]" : "bg-[#F2F4F7]")} style={{ width: w }} />)}
+      {search && <span className={cx("ml-auto hidden rounded-xl border border-line bg-surface md:block", thin ? "h-[34px]" : "h-10 w-[280px]")} style={thin ? { width: searchW } : undefined} />}
     </div>
   );
 }
@@ -186,7 +186,7 @@ export function DashSkeleton({ title, kind = "list", tabs, activeTab = 0, tabWid
       </header>
       {tabs && <div className="px-5 pt-3 md:hidden"><Tabs n={tabs} active={activeTab} widths={tabWidths} /></div>}
       <div className="skeleton-shimmer px-5 pb-12 pt-5 md:px-7 md:pt-7">
-        <div className="mx-auto flex max-w-[1680px] flex-col gap-4">
+        <div className={cx("mx-auto flex max-w-[1680px] flex-col gap-4", kind === "home" && "-mt-1")}>
           {kind === "home" && <>
             <Tiles />
             <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"><Block h={292} /><Block h={292} className="hidden md:flex" /></div>
@@ -213,17 +213,17 @@ export function DashSkeleton({ title, kind = "list", tabs, activeTab = 0, tabWid
           </>}
           {kind === "links" && <>
             {/* the subtitle and the paste box only show on a computer; a phone opens them from the bottom button */}
-            <div className="-mt-1 hidden h-6 md:block"><Bar w="min(620px, 80%)" h={10} /></div>
+            <div className="-mt-1 hidden h-[21px] md:block"><Bar w="min(620px, 80%)" h={10} /></div>
             <div className={cx(card, "hidden flex-col gap-3 p-5 md:flex")}>
               <div className="flex gap-2.5"><span className="h-12 flex-1 rounded-xl bg-[#F2F4F7]/70" /><span className="h-12 w-[110px] rounded-xl bg-[#FFD9CC]" /></div>
-              <div className="grid gap-2.5 md:grid-cols-2"><span className="h-[62px] rounded-xl bg-[#F2F4F7]/50" /><span className="h-[62px] rounded-xl bg-[#F2F4F7]/50" /></div>
+              <div className="grid gap-2.5 md:grid-cols-2"><span className="h-[63px] rounded-xl bg-[#F2F4F7]/50" /><span className="h-[63px] rounded-xl bg-[#F2F4F7]/50" /></div>
             </div>
-            <Chips search />
+            <Chips search thin />
             {/* two separate cards, each with its heading above */}
             {[3, 2].map((n, g) => (
               <div key={g} className="flex flex-col gap-2.5">
-                <div className="flex items-baseline gap-2.5 px-1"><Bar w={g === 0 ? "132px" : "112px"} h={12} /><Bar w="min(300px, 50%)" h={9} className="hidden sm:block" /></div>
-                <Rows n={n} />
+                <div className="flex min-h-[18px] items-center gap-2.5 px-1"><Bar w={g === 0 ? "132px" : "112px"} h={12} /><Bar w="min(300px, 50%)" h={9} className="hidden sm:block" /></div>
+                <Rows n={n} py="py-[13px]" />
               </div>
             ))}
           </>}
@@ -269,7 +269,7 @@ export function DashSkeleton({ title, kind = "list", tabs, activeTab = 0, tabWid
           </>}
           {kind === "clients" && (
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-              <div className="flex flex-col gap-4"><Chips search /><Rows n={6} /></div>
+              <div className="flex flex-col gap-3"><Chips search thin searchW={224} /><Rows n={6} /></div>
               <div className="flex flex-col gap-4"><Block h={200} /><Block h={160} /></div>
             </div>
           )}

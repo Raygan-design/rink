@@ -229,10 +229,10 @@ Already done, so not on this list any more: migration 0005 (live and staging mat
 2. **Window focus lock:** while a window (modal) is open, the page behind it should not take focus or clicks (make it inert).
 3. **Owner decisions waiting:** check the sign-in token locally in the middleware (faster by about 110 ms a request, but a signed-out session stays valid until its token expires); set `AUTH_SECRET` in Vercel; `ENABLE_TEST_PAYMENTS=1` on staging only, never live.
 4. **Speed, if wanted:** `links_overview()` is the slowest single call left on the Link shortener.
-5. **Loading screens still a few pixels off:** Clients 10 px, Links 3 px, Home 4 px.
+5. **Loading screens:** Home, Links and Clients tops now line up with the loaded screens (measured at 1440 wide, 2026-12-11; not yet pushed). What can still differ is content-driven: the number of rows and the Clients side panel height.
 6. **Sign-in and sign-up pages, phone widths and keyboard-only focus** have not been checked for the whole-box text focus.
 7. **Not re-checked since November (may already be fixed):** the insights-history mismatch against the plan table, and the wide dashboard tables on phones (the Figma `Phone · …` frames show stacked cards).
-8. **Settings (D6) and Bio links (D3)** are only loosely aligned with Figma.
+8. **Settings:** D6 Account and the phone Account screen now match the code (2026-12-11). The other Settings tabs (Security, Plan and billing, Your domain) and their phone frames have not been re-measured. Bio links (D3) is gone (archived in Figma).
 9. **Not built:** custom domains, own fonts, scheduling cards, team seats, multiple pages, social-platform connections, real online payment through Paystack, a Settings place for default due days (14 for now), deciding whether invoices count against plans (unlimited for now).
 10. **Staging test data to delete:** form "QA test form (delete me)", draft invoice INV-0003, short link `staging.rinkbio.com/l/frea38`.
 
@@ -484,7 +484,7 @@ Six read-only reviews (short links, editor, Insights, invoices, security, plans/
 
 **Buttons: hover and pressed.** Block in `globals.css` ("every button has a hover" and "press feel"), all inside `@media (hover: hover)`. Ink buttons go to `#3a4252` on hover (`#0d1118` pressed); orange and ink filled buttons lift 0.5px (the owner said 1px was too much); NO shadows (owner decision, compared with linktr.ee, which only brightens about 2%); pressed scales to 0.97; plain icon buttons get a faint grey fill; text links underline; arrows slide 3px (up-right arrows 2px), reduced-motion removes movement. Cards (`.card-tap`) keep their shadow on purpose.
 
-Figma has the same: V3 page, Shared parts, frame **"States · cards"** (462:4658) now has a "Buttons" grid under the card rows: filled dark, filled orange, outlined and plain text, each in default, hover and pressed (colours copied from the code; pressed is 97% size). Still missing in Figma: arrow slide and the QR PNG/SVG pair.
+Figma has the same: V3 page, Shared parts, frame **"States · cards"** (462:4658) now has a "Buttons" grid under the card rows: filled dark, filled orange, outlined and plain text, each in default, hover and pressed (colours copied from the code; pressed is 97% size). The arrow-slide row is there too.
 
 **QR downloads.** `src/lib/qr-download.ts` (+ test): PNG at 1024px and SVG, on the form share screen (`FormShare.tsx`) and the card share window (`extras.tsx`).
 
@@ -501,4 +501,10 @@ Figma has the same: V3 page, Shared parts, frame **"States · cards"** (462:4658
 **Owner to-dos still open:** set `AUTH_SECRET` in Vercel (code falls back to the service role key); `ENABLE_TEST_PAYMENTS=1` on staging ONLY (never live); the window focus lock (page behind an open window should be inert) is still not built; decide on the local sign-in check above; `links_overview` is a possible further speed-up.
 
 **Checks at the end of the day:** typecheck, 387 tests, lint 0 errors (26 warnings), production build, deploys of `main` returned 200.
+
+## Figma synced to the code (2026-12-11)
+
+Measured the running app at 1440 wide (`/demo/dash/*`) against Figma and changed Figma in place. Done: **Share window** (E5 desktop: Copy link, "Download QR (PNG)" and "SVG" buttons 40px high, longer help line; the phone version is now the same centered window, the old bottom sheet is on the Archive page); **form QR** row has PNG and SVG buttons (desktop and phone, phone stacks the QR above the text); **States · cards** has a Buttons grid (dark, orange, outlined, plain, with an arrow) in default, hover and pressed; **sidebar bottom** in all 135 sidebars (Send feedback row gone, taller name row with a chevron) and the account menu D1d is now just Send feedback and Log out; **D6 Settings · Account** (Country text, Setup checklist row instead of Phone number, new "Emails from Rink" card, delete text and button, nav items 39px) and **Phone · Settings · Account** (rebuilt with the same cards, full page length).
+**Not done / not measured:** the sidebar number badges (Invoices, Forms), the other Settings tabs, and every screen not named above. Generic layer names ("Frame", "Group") are still there. The Figma phone share sheet and sidebar changes are in the file only; nothing in the code changed for them.
+Code change (not pushed): `DashSkeleton.tsx` loading screens for Home (4 px up), Links (top 3 px, chips and row heights) and Clients (search row and table 10 px).
 
