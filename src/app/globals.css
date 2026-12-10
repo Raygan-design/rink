@@ -61,6 +61,55 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
   :is(button, a, [role="button"])[class~="bg-ink"]:not(:disabled, [aria-disabled="true"], [class*="inset-0"], [class*="hover:bg"]):hover { background-color: #3a4252; filter: none; }
 }
 
+/* ───────────────────────── press feel: hover, pressed, arrows (one place, every button)
+   Hover: a filled button lifts 1px and gets a soft shadow; an outlined or soft button gets a small shadow; a plain
+   icon button or text link gets a light tint or underline. Pressed: it drops back down, loses the shadow and shrinks
+   a touch (the shrink is in the base layer above). Arrow icons inside a button or link slide a hair in their own
+   direction on hover. Greyed-out buttons, switches, tabs, menu rows, backdrops and tap-cards do none of this, and
+   people who ask for less motion get colour changes only. */
+@media (hover: hover) and (pointer: fine) {
+  :is(button, a, [role="button"])[class*="rounded"][class~="bg-accent"],
+  :is(button, a, [role="button"])[class*="rounded"][class~="bg-ink"],
+  :is(button, a, [role="button"])[class*="rounded"][class*="border"]:not([class*="border-dashed"]) {
+    transition: background-color 120ms ease, filter 120ms ease, translate 160ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 160ms ease, scale 150ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  :is(button, a, [role="button"])[class*="rounded"][class~="bg-accent"]:not(:disabled, [aria-disabled="true"], [role="switch"], [role="tab"], [role="menuitem"], [class*="inset-0"]):hover,
+  :is(button, a, [role="button"])[class*="rounded"][class~="bg-ink"]:not(:disabled, [aria-disabled="true"], [role="switch"], [role="tab"], [role="menuitem"], [class*="inset-0"]):hover {
+    translate: 0 -1px;
+    box-shadow: 0 6px 14px rgba(24, 29, 39, 0.16);
+  }
+  :is(button, a, [role="button"])[class*="rounded"][class*="border"]:not([class*="border-dashed"], :disabled, [aria-disabled="true"], [role="switch"], [role="tab"], [role="menuitem"], [role="option"], [class*="inset-0"], .card-tap, .row-tap, [class*="w-full"]):hover {
+    box-shadow: 0 2px 6px rgba(24, 29, 39, 0.10);
+  }
+  /* pressed: back down, no shadow, a darker fill for ink */
+  :is(button, a, [role="button"])[class*="rounded"][class~="bg-accent"]:not(:disabled, [aria-disabled="true"], [role="switch"], [role="tab"], [class*="inset-0"]):active,
+  :is(button, a, [role="button"])[class*="rounded"][class~="bg-ink"]:not(:disabled, [aria-disabled="true"], [role="switch"], [role="tab"], [class*="inset-0"]):active,
+  :is(button, a, [role="button"])[class*="rounded"][class*="border"]:not(:disabled, [aria-disabled="true"], [role="switch"], [role="tab"], [class*="inset-0"], .card-tap, .row-tap):active {
+    translate: 0 0;
+    box-shadow: none;
+  }
+  :is(button, a, [role="button"])[class*="rounded"][class~="bg-ink"]:not(:disabled, [aria-disabled="true"], [class*="inset-0"], [class*="hover:bg"]):active { background-color: #0d1118; }
+  /* a plain icon button (rounded, no fill, no border) lights up with a faint tint; a plain text link underlines */
+  :is(button, a, [role="button"])[class*="rounded"]:not([class*="bg-"], [class*="border"], [class*="hover:"], :disabled, [aria-disabled="true"], [role="switch"], [role="tab"], [class*="inset-0"], .card-tap, .row-tap):hover { background-color: rgba(24, 29, 39, 0.06); }
+  a[href]:is([class~="underline"], [class*="text-accent"], [class*="font-semibold"], [class*="font-bold"], [class*="font-medium"]):not([class*="rounded"], [class*="flex"], [class*="grid"], [class*="w-full"], [class*="hover:"], [class*="inset-0"], .card-tap, .row-tap, .skip-link):hover { text-decoration-line: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+  /* arrows: a little slide on hover */
+  :is(a, button, [role="button"]) svg[class~="lucide-arrow-right"], :is(a, button, [role="button"]) svg[class~="lucide-chevron-right"],
+  :is(a, button, [role="button"]) svg[class~="lucide-arrow-left"], :is(a, button, [role="button"]) svg[class~="lucide-chevron-left"],
+  :is(a, button, [role="button"]) svg[class~="lucide-arrow-up-right"], :is(a, button, [role="button"]) svg[class~="lucide-external-link"] {
+    transition: translate 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  :is(a, button, [role="button"]):not(:disabled, [aria-disabled="true"]):hover svg[class~="lucide-arrow-right"],
+  :is(a, button, [role="button"]):not(:disabled, [aria-disabled="true"]):hover svg[class~="lucide-chevron-right"] { translate: 3px 0; }
+  :is(a, button, [role="button"]):not(:disabled, [aria-disabled="true"]):hover svg[class~="lucide-arrow-left"],
+  :is(a, button, [role="button"]):not(:disabled, [aria-disabled="true"]):hover svg[class~="lucide-chevron-left"] { translate: -3px 0; }
+  :is(a, button, [role="button"]):not(:disabled, [aria-disabled="true"]):hover svg[class~="lucide-arrow-up-right"],
+  :is(a, button, [role="button"]):not(:disabled, [aria-disabled="true"]):hover svg[class~="lucide-external-link"] { translate: 2px -2px; }
+  :is(a, button, [role="button"]):active svg[class~="lucide-arrow-right"], :is(a, button, [role="button"]):active svg[class~="lucide-chevron-right"] { translate: 1px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(button, a, [role="button"]), :is(button, a, [role="button"]) svg { translate: none !important; }
+}
+
 /* ───────────────────────── a text box highlights as ONE box
    A text box, long answer or dropdown that has its own border lights up by its own border turning the brand colour
    (1px thicker, drawn inside, so nothing moves). There is no second ring outside it. Not in a layer on purpose,
