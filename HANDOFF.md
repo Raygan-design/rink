@@ -110,9 +110,13 @@ Migrations in `supabase/migrations/` are run by hand in the Supabase SQL editor,
 | `0002_socials.sql` | social icons on a page | applied |
 | `0003_smart_rules.sql` | `pages.smart_rules` | applied |
 | `0004_plans_and_protection.sql` | accounts and plans, limit functions and triggers, link rate limits and lock flags, reports, blocked domains | applied |
-| `0005_free_short_links.sql` | free short links with no account (nullable `links.owner`, `maker_hash`, 10 a day per person) | **not run yet** |
+| `0005_free_short_links.sql` | free short links with no account (nullable `links.owner`, `maker_hash`, 10 a day per person) | applied (live and staging match as of 2026-12-10) |
 | `0006_invoicing.sql` | `invoice_clients`, `invoices`, `invoice_payments`, `pages.billing` (ways to pay + invoice look), RLS, 200 invoices a day cap | applied (2026-11-18) |
 | `0009_tidy_security_advisor.sql` | locks internal functions away from the public API, pins two search paths, stops anyone listing the avatars bucket | applied on live 2026-12-03 |
+| `0010` to `0041` | analytics, forms, invoices, security, usernames, plans (see the sections below and the files) | applied on staging and live |
+| `0042_bio_more.sql`, `0045_billing_safety.sql` | the "more" icons under a name; billing safety and the daily billing cron | applied on staging and live (2026-12-10) |
+| `0046_forms_overview.sql` | `forms_overview()`: Forms list counts in one call | applied on staging and live (2026-12-10) |
+| `0047_fast_time_zone_check.sql` | `safe_tz()`; five statistics functions stop scanning `pg_timezone_names` | applied on staging and live (2026-12-10) |
 
 A new migration must be a new numbered file, and the owner must run it before the code that needs it ships.
 
@@ -187,6 +191,8 @@ How the dashboard matches Figma: every dashboard screen sits in `DashShell` (232
 
 ## Current state
 
+This section is the early picture (Nov 2026). For anything newer see the dated sections below, ending with "Everything done on 10 Dec 2026". Forms, invoice templates, plans and billing, the "more" icons, SEO and the hover/pressed button system are described there, not here.
+
 - **Positioning:** Rink is the toolkit that runs a creator's or small business's work ("Get found. Get paid. Grow."), not only a link in bio. The landing page has a Tools section: page, short links, invoices (live) and analytics (coming soon). Keep `TOOLS` in `src/app/page.tsx` honest about what is live.
 - **Card styles:** every card (headings too) can override the theme in its Style tab: colours, font, shadow; headings also size and alignment. Stored in `blocks.data` (`bg`, `fg`, `font`, `shadow`, `hsize`, `align`), checked on save in `updateBlock`, drawn with `src/lib/card-style.ts`.
 
@@ -201,7 +207,7 @@ Built and live:
 - **Design panel order**: Header, Layout, Background, Font, Corners, Buttons, **Themes (small, at the bottom)**, Fine-tune colours.
 - **Header options** (`theme.header` / `theme.avatar` / `theme.headerAlign`): Row, Stacked or Name only; circle, rounded or no picture; left or centred. Rendered in `PublicPage`, validated in `saveDesign`.
 - **Landing** — claim box with a live free/taken check and suggestions, free no-account shortener, three steps, features, pricing, compare, questions. The app-logo wall and the Africa section were removed on the owner's instruction (Africa may come back later).
-- **Google** — sign-in on login and sign-up, and "Connect Google" in Settings for email accounts. Waiting on the provider being enabled (above).
+- **Google** — sign-in on login and sign-up, and "Connect Google" in Settings for email accounts. The provider may still need enabling (see Still to do).
 - **Smart rules work.** Verified live: `rinkbio.com/<name>?ref=whatsapp` fired the greeting, and the editor's "Viewing as" preview fires too. The weak point is **detecting the source for real traffic** — many apps send no referrer. `detectSource` in `src/lib/smart.ts` reads `?ref=`, the bio-link tag, the referrer and the in-app browser user-agent. iPhone WhatsApp cannot be detected; for those the owner should share the tagged link from Links → Where you share.
 - Abuse protection on short links: per-owner rate limits, blocked domains, reports, SSRF-safe picture fetching.
 - **Invoicing** (live; migration 0006 is applied). How it works:
@@ -215,15 +221,20 @@ Built and live:
   - **Sharing the link** uses `src/lib/invoice-share.ts` for the words and `src/app/i/[slug]/opengraph-image.tsx` for the picture, so WhatsApp shows the amount and who it is from instead of the Rink homepage. Drafts give nothing away and the client is never named in a preview.
   - Totals on the Invoices screen add up only the currency the owner bills in most; other currencies are listed under the tiles. A new invoice uses the currency of the last one (the first one follows the visitor's country, like prices do).
 
-## Still to do
+## Still to do (tidied 2026-12-10)
 
-1. Run migration 0005 and enable Google (see above).
-2. **Dashboard on a phone.** The owner reports it looks broken somewhere but has not said which screen, and it could not be reproduced. The wide tables do scroll rather than break: `src/app/dashboard/bio-links/page.tsx` (`min-w-[820px]`) and `src/app/dashboard/analytics/[id]/page.tsx` (`min-w-[600px]`). The Figma `Phone · …` frames show these as stacked cards instead — build that.
-3. Fix the insights-history mismatch above.
-4. Settings (D6) and Bio links (D3) are only loosely aligned with the Figma.
-5. `src/components/editor/Playground.tsx` is unused — delete it or leave it.
-6. Not built: custom domains, own fonts, scheduling cards, CSV export, team seats, multiple pages, social-platform connections, automated tests.
-7. Invoicing next steps: decide whether invoices count against plans (they are unlimited on every plan for now and not in `plan-limits.ts`); a Settings place for the default due days (14 for now; each invoice can change it); real online payment through Paystack once it is set up; automatic reminder emails.
+Already done, so not on this list any more: migration 0005 (live and staging match), automated tests (387 in vitest), CSV export (forms), automatic invoice reminder emails (daily cron), and the unused `Playground.tsx` (gone).
+
+1. **Google sign-in.** The code is complete; the provider may still need enabling in Supabase (see "Things only the owner can do"). Check `/auth/v1/authorize?provider=google` before assuming either way.
+2. **Window focus lock:** while a window (modal) is open, the page behind it should not take focus or clicks (make it inert).
+3. **Owner decisions waiting:** check the sign-in token locally in the middleware (faster by about 110 ms a request, but a signed-out session stays valid until its token expires); set `AUTH_SECRET` in Vercel; `ENABLE_TEST_PAYMENTS=1` on staging only, never live.
+4. **Speed, if wanted:** `links_overview()` is the slowest single call left on the Link shortener.
+5. **Loading screens still a few pixels off:** Clients 10 px, Links 3 px, Home 4 px.
+6. **Sign-in and sign-up pages, phone widths and keyboard-only focus** have not been checked for the whole-box text focus.
+7. **Not re-checked since November (may already be fixed):** the insights-history mismatch against the plan table, and the wide dashboard tables on phones (the Figma `Phone · …` frames show stacked cards).
+8. **Settings (D6) and Bio links (D3)** are only loosely aligned with Figma.
+9. **Not built:** custom domains, own fonts, scheduling cards, team seats, multiple pages, social-platform connections, real online payment through Paystack, a Settings place for default due days (14 for now), deciding whether invoices count against plans (unlimited for now).
+10. **Staging test data to delete:** form "QA test form (delete me)", draft invoice INV-0003, short link `staging.rinkbio.com/l/frea38`.
 
 ## How the owner wants to work (please keep to this)
 
