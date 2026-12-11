@@ -1,9 +1,11 @@
 import { checkUsername } from "@/app/onboarding/actions";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { SignupPanel } from "@/components/auth/forms";
+import { SupportLine } from "@/components/auth/SupportLine";
 import { KeepPlan } from "@/components/auth/KeepPlan";
 import { KeepClaim } from "@/components/landing/KeepClaim";
 import { BRAND } from "@/lib/brand";
+import { SUPPORT_FROM } from "@/lib/support";
 
 export const metadata = { title: "Create your page" };
 
@@ -36,6 +38,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
         </p>
       )}
       <SignupPanel claim={claim || undefined} host={BRAND.host} plan={plan ? `${plan}:${billing}` : undefined} />
+      <SupportLine lead="Having trouble signing up?" subject={SUPPORT_FROM.signup.subject} body={SUPPORT_FROM.signup.body} />
     </AuthShell>
   );
 }

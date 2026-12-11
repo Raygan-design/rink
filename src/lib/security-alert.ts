@@ -1,7 +1,10 @@
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { maskEmail } from "@/lib/mask";
-import { callout, emailShell, esc, facts, para } from "@/lib/email-layout";
+import { BRAND } from "@/lib/brand";
+import { callout, dangerButton, emailShell, esc, facts, para } from "@/lib/email-layout";
+import { SUPPORT_ADDRESS, supportFromEmail, supportMailto } from "@/lib/support";
+import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 
 /**
  * "Was this you?" emails, for the things that could mean someone else is in an account:
@@ -12,14 +15,25 @@ import { callout, emailShell, esc, facts, para } from "@/lib/email-layout";
  */
 export type AlertKind = "email_changed" | "email_change_started" | "password_changed" | "two_step_on" | "two_step_off" | "account_deleted" | "account_deletion_scheduled" | "phone_added" | "backup_code_used" | "backup_codes_made";
 
-const SUPPORT = process.env.SUPPORT_EMAIL ?? "dev@rinkbio.com";
+const SUPPORT = process.env.SUPPORT_EMAIL ?? SUPPORT_ADDRESS;
 const FROM = process.env.ALERT_FROM_EMAIL ?? "Rink <dev@rinkbio.com>";
 
 /**
  * What else goes in an alert. `to`: for an email change, which of the two addresses this copy goes to.
  * `when`, `device`, `place`: filled in from the request (time, browser and system, rough place from Vercel).
  */
-export interface AlertDetail { newEmail?: string; to?: "old" | "new"; when?: string; device?: string; place?: string }
+export interface AlertDetail {
+  newEmail?: string; to?: "old" | "new"; when?: string; device?: string; place?: string;
+  /** who the alert is about; with it (and the database) the email gets the red "It wasn't me" button */
+  userId?: string;
+  /** the button's link, made when the email is sent (/not-me/<id>) */
+  reportUrl?: string;
+}
+
+/** The subject line of an alert (the "It wasn't me" page and our team's report use it). */
+export const alertSubject = (kind: AlertKind) => WORDS[kind].subject;
+/** Which alerts have the red button: all but the last one (the account is already gone) and the copy sent to a NEW address. */
+export const hasNotMeButton = (kind: AlertKind, detail: AlertDetail = {}) => kind !== "account_deleted" && !(kind === "email_changed" && detail.to === "new");
 
 const WORDS: Record<AlertKind, { subject: string; line: (d: AlertDetail) => string }> = {
   email_changed: { subject: "Your Rink email was changed", line: (d) => d.to === "new"
@@ -51,14 +65,35 @@ export function securityAlertEmail(kind: AlertKind, detail: AlertDetail = {}): {
   const w = WORDS[kind];
   const line = w.line(detail);
   const gone = kind === "account_deleted";
-  // after an email change the OLD address can no longer get a reset link (it goes to the new one), so it is told to write to us
+  const stopping = kind === "account_deletion_scheduled";
+  const forNewAddress = kind === "email_changed" && detail.to === "new";
   const oldInbox = kind === "email_changed" && detail.to !== "new";
-  const wasnt = gone
-    ? `If you didn't ask for this, write to us at ${SUPPORT}.`
-    : oldInbox
-      ? `If this wasn't you, write to us at ${SUPPORT} now and we will help you get your account back. A reset link would now go to the new address, so Forgot password won't help here.`
-      : `If this wasn't you, reset your password now: on the Rink log in page press Forgot password. Then write to us at ${SUPPORT}.`;
-  const tail = gone ? wasnt : `If this was you, you don't need to do anything. ${wasnt}`;
+  const button = !!detail.reportUrl && hasNotMeButton(kind, detail);
+  const help = supportFromEmail(w.subject);
+  const contact = `<a href="${esc(supportMailto(help.subject, help.body, SUPPORT))}" style="color:inherit;font-weight:600;text-decoration:underline">contact support</a>`;
+  // [bold lead, the rest (already-safe html), plain-text rest, the small line under the button]
+  let lead = "Wasn't you?", rest: string, plain: string, small: string | null;
+  if (gone) {
+    lead = "Didn't ask for this?";
+    rest = `This cannot be undone, but we want to know how it happened. Please ${contact}.`;
+    plain = `This cannot be undone, but we want to know how it happened. Please write to ${SUPPORT}.`;
+    small = "If you deleted your account yourself, you don't need to do anything.";
+  } else if (forNewAddress) {
+    rest = `Please ${contact}.`; plain = `Please write to ${SUPPORT}.`; small = null;
+  } else if (button) {
+    rest = stopping ? `Press the button and we will stop the deletion and bring your page back. You can also ${contact}.` : `Press the button so we can help you secure your account. You can also ${contact}.`;
+    plain = stopping ? "Open the link below and we will stop the deletion and bring your page back." : "Open the link below so we can help you secure your account.";
+    small = stopping ? "If this was you, you don't need to press anything. Your account is removed after 14 days." : "If this was you, you don't need to press anything or do anything.";
+  } else if (oldInbox) {
+    // after an email change the OLD address can no longer get a reset link (it goes to the new one), so it is told to write to us
+    rest = `Please ${contact} now and we will help you get your account back. A reset link would now go to the new address, so Forgot password won't help here.`;
+    plain = `Please write to ${SUPPORT} now and we will help you get your account back. A reset link would now go to the new address, so Forgot password won't help here.`;
+    small = "If this was you, you don't need to do anything.";
+  } else {
+    rest = `Reset your password now: on the Rink log in page press Forgot password. You can also ${contact}.`;
+    plain = `Reset your password now: on the Rink log in page press Forgot password. Then write to ${SUPPORT}.`;
+    small = "If this was you, you don't need to do anything.";
+  }
   const rows = [
     detail.when ? { label: "When", value: detail.when } : null,
     detail.device ? { label: "Device", value: detail.device } : null,
@@ -68,11 +103,13 @@ export function securityAlertEmail(kind: AlertKind, detail: AlertDetail = {}): {
     why: "You are getting this because it is about your Rink account.",
     preheader: line,
     heading: w.subject,
-    body: para(esc(line), { muted: false }) + (rows.length ? facts(rows) : "") + callout(`<b>${gone ? "Didn't ask for this?" : "Wasn't you?"}</b> ${esc(wasnt).replace(esc(SUPPORT), `<a href="mailto:${esc(SUPPORT)}" style="color:inherit">${esc(SUPPORT)}</a>`)}`, "alert")
-      + (gone ? "" : para("If this was you, you don't need to do anything.", { small: true })),
+    body: para(esc(line), { muted: false }) + (rows.length ? facts(rows) : "") + callout(`<b>${lead}</b> ${rest}`, "alert")
+      + (button ? dangerButton("It wasn't me", detail.reportUrl as string) : "")
+      + (small ? para(esc(small), { muted: false }) : ""),
   });
   const factsText = rows.map((r) => `${r.label}: ${r.value}`).join("\n");
-  return { subject: w.subject, html, text: `${w.subject}\n\n${line}${factsText ? `\n\n${factsText}` : ""}\n\n${tail}` };
+  const text = `${w.subject}\n\n${line}${factsText ? `\n\n${factsText}` : ""}\n\n${lead} ${plain}${button ? `\n\nIt wasn't me: ${detail.reportUrl}` : ""}${small ? `\n\n${small}` : ""}`;
+  return { subject: w.subject, html, text };
 }
 
 /** Time, device and rough place of the request that caused the alert (Vercel's own headers; nothing is stored). */
@@ -98,7 +135,15 @@ export function sendSecurityAlert(to: string | null | undefined, kind: AlertKind
   const factsP = requestFacts();
   after(async () => {
     try {
-      const mail = securityAlertEmail(kind, { ...(await factsP), ...detail });
+      // the red button's link: one row per email, found again by its random id (see 0048)
+      let reportUrl: string | undefined;
+      if (detail.userId && hasNotMeButton(kind, detail) && hasAdmin()) {
+        try {
+          const { data } = await createAdmin().from("security_alerts").insert({ user_id: detail.userId, kind, sent_to: to, new_email: detail.newEmail ?? null }).select("id").single();
+          if (data?.id) reportUrl = `${BRAND.siteUrl}/not-me/${data.id}`;
+        } catch { /* no button this time: the email still says how to reach support */ }
+      }
+      const mail = securityAlertEmail(kind, { ...(await factsP), ...detail, reportUrl });
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${key}`, "content-type": "application/json" },

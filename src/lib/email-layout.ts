@@ -30,6 +30,10 @@ export const facts = (rows: { label: string; value: string }[]) =>
 export const button = (label: string, href: string) =>
   `<p style="margin:4px 0 20px"><a href="${esc(href)}" style="display:inline-block;background:${ACCENT};color:#FFFFFF;text-decoration:none;font-size:15px;font-weight:700;padding:13px 22px;border-radius:10px">${esc(label)}</a></p>`;
 
+/** The red button for "It wasn't me": the one action in a security email that should stand out. */
+export const dangerButton = (label: string, href: string) =>
+  `<p style="margin:4px 0 20px"><a href="${esc(href)}" style="display:inline-block;background:#C9261A;color:#FFFFFF;text-decoration:none;font-size:15px;font-weight:700;padding:13px 22px;border-radius:10px">${esc(label)}</a></p>`;
+
 /** The Rink tile as a picture (src/app/email-logo.png/route.tsx). Mail apps can't show an SVG, so it is a PNG. */
 export const LOGO_URL = "https://rinkbio.com/email-logo.png";
 

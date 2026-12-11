@@ -175,7 +175,7 @@ export async function updatePassword(_: FormState, formData: FormData): Promise<
   const { data: who } = await supabase.auth.getUser();
   // "don't ask again" devices must type the two-step code again (this browser keeps its place)
   if (who.user) await forgetTrustedDevices(who.user);
-  if (who.user?.email) sendSecurityAlert(who.user.email, "password_changed");
+  if (who.user?.email) sendSecurityAlert(who.user.email, "password_changed", { userId: who.user.id });
   redirect("/dashboard");
 }
 
@@ -268,7 +268,7 @@ export async function verifyBackupLogin(_: FormState, formData: FormData): Promi
   if (!(await spendBackupCode(user.id, typed))) { await noteWrongCode(user.id, "backup"); return { error: "That code isn't right, or it has already been used." }; }
   const value = await makeTrust(user.id, factor.id, 1);
   if (value) (await cookies()).set(TRUST_COOKIE, value, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 86400 });
-  sendSecurityAlert(user.email, "backup_code_used");
+  sendSecurityAlert(user.email, "backup_code_used", { userId: user.id });
   redirect(safeNext(formData.get("next")));
 }
 

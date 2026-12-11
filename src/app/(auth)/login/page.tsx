@@ -1,5 +1,7 @@
 import { AuthShell } from "@/components/auth/AuthShell";
 import { Divider, GoogleButton, LoginForm } from "@/components/auth/forms";
+import { SupportLine } from "@/components/auth/SupportLine";
+import { SUPPORT_FROM } from "@/lib/support";
 
 export const metadata = { title: "Log in" };
 
@@ -17,6 +19,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <Divider>or with email</Divider>
         <LoginForm next={next} />
       </div>
+      <SupportLine lead="Having trouble logging in?" subject={SUPPORT_FROM.login.subject} body={SUPPORT_FROM.login.body} />
     </AuthShell>
   );
 }

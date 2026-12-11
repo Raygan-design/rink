@@ -101,7 +101,7 @@ export async function changePassword(_: SettingsState, formData: FormData): Prom
   await supabase.auth.signOut({ scope: "others" }).catch(() => {});
   // devices that were told "don't ask again" must ask for the two-step code again (this one keeps its place)
   await forgetTrustedDevices(user);
-  sendSecurityAlert(user.email, "password_changed");
+  sendSecurityAlert(user.email, "password_changed", { userId: user.id });
   revalidatePath("/dashboard/settings");
   return { message: "Password changed." };
 }
@@ -147,7 +147,7 @@ export async function changeEmail(_: SettingsState, formData: FormData): Promise
   if (error) return emailError(error.message);
   await startEmailChange(user.id, email);
   // tell the OLD address now, while the real owner can still stop it
-  sendSecurityAlert(user.email, "email_change_started", { newEmail: email });
+  sendSecurityAlert(user.email, "email_change_started", { newEmail: email, userId: user.id });
   revalidatePath("/dashboard/settings");
   return { message: `We sent a code to ${maskEmail(email)}.`, sent: email };
 }
@@ -185,7 +185,7 @@ export async function verifyEmailCode(_: SettingsState, formData: FormData): Pro
   await supabase.auth.signOut({ scope: "others" }).catch(() => {});
   // tell BOTH addresses, with when and from what device: the old inbox is where the real owner sees a takeover,
   // the new one is where a reset link would now go
-  sendSecurityAlert(user.email, "email_changed", { newEmail: waiting, to: "old" });
+  sendSecurityAlert(user.email, "email_changed", { newEmail: waiting, to: "old", userId: user.id });
   sendSecurityAlert(waiting, "email_changed", { newEmail: waiting, to: "new" });
   revalidatePath("/dashboard", "layout");
   return { message: "Your email is changed.", changed: waiting };
@@ -246,7 +246,7 @@ export async function deleteAccount(_: SettingsState, formData: FormData): Promi
   // not deleted yet: the page is hidden at once and everything is removed for good after 14 days (daily job), unless the owner presses "Keep my account"
   const { error } = await admin.from("pages").update({ delete_requested_at: new Date().toISOString() }).eq("owner", user.id);
   if (error) return { error: "We couldn't delete your account. Please try again, or write to support." };
-  sendSecurityAlert(user.email, "account_deletion_scheduled");
+  sendSecurityAlert(user.email, "account_deletion_scheduled", { userId: user.id });
   try { const supabase = await createClient(); await supabase.auth.signOut(); } catch { /* signed out or not, the page is hidden */ }
   redirect("/");
 }
@@ -279,7 +279,7 @@ export async function finishTwoStep(factorId: string, codeText: string): Promise
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
   if (error) await noteWrongCode(user.id, "mfa");
   if (error) return { error: /rate|too many|seconds/i.test(error.message) ? "Too many tries. Please wait a minute and try again." : "That code isn't right. The numbers change every 30 seconds, so type the newest ones." };
-  sendSecurityAlert(user.email, "two_step_on");
+  sendSecurityAlert(user.email, "two_step_on", { userId: user.id });
   const codes = await replaceBackupCodes(user.id);
   revalidatePath("/dashboard/settings");
   return { message: "Two-step login is on.", codes: codes ?? undefined };
@@ -316,7 +316,7 @@ export async function stopTwoStep(_: SettingsState, formData: FormData): Promise
     if (error) { console.error("[settings] two-step off:", error.message); return { error: "That didn't work. Please try again in a minute." }; }
   }
   await clearBackupCodes(user.id);
-  sendSecurityAlert(user.email, "two_step_off");
+  sendSecurityAlert(user.email, "two_step_off", { userId: user.id });
   revalidatePath("/dashboard/settings");
   return { message: "Two-step login is off." };
 }
@@ -345,7 +345,7 @@ export async function newBackupCodes(_: SettingsState, formData: FormData): Prom
   }
   const codes = await replaceBackupCodes(user.id);
   if (!codes) return { error: "We couldn't make new codes right now. Please try again." };
-  sendSecurityAlert(user.email, "backup_codes_made");
+  sendSecurityAlert(user.email, "backup_codes_made", { userId: user.id });
   revalidatePath("/dashboard/settings");
   return { message: "New codes made.", codes };
 }
@@ -400,7 +400,7 @@ export async function verifyPhone(_: SettingsState, formData: FormData): Promise
   const supabase = await createClient();
   const { error } = await supabase.auth.verifyOtp({ phone: phone.startsWith("+") ? phone : `+${phone}`, token: code, type: "phone_change" });
   if (error) return { error: /expired|invalid|not found|incorrect/i.test(error.message) ? "That code isn't right, or it has run out. Check it, or send a new one." : phoneError(error.message) };
-  sendSecurityAlert(user.email, "phone_added");
+  sendSecurityAlert(user.email, "phone_added", { userId: user.id });
   revalidatePath("/dashboard", "layout");
   return { message: "Your number is added.", changed: phone };
 }
