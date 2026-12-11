@@ -13,7 +13,7 @@ export default function Terms() {
   return (
     <LegalPage
       title="Terms of use"
-      intro="Written in plain words on purpose. Please read them before you use Rink."
+      intro="Please read them before you use Rink."
       sections={[
         { title: "1. Welcome to Rink", body: <>
           <p>Rink is run from Ghana. These terms are the agreement between you and Rink when you use {BRAND.host} and anything on it: your link-in-bio page, invoices, forms, short links, click and visit stats, Smart page rules and QR codes you can make for your links. We call all of this &ldquo;Rink&rdquo; or &ldquo;the service&rdquo;.</p>

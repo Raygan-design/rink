@@ -87,7 +87,7 @@ export function LinkDone({ next, queryError, queryMessage }: { next: string; que
       <Link href="/login" className={primary}>Log in</Link>);
   }
   return box(<AlertCircle size={22} />, "This link didn't work",
-    "It has expired or was already used. Links work once, for a short time.",
+    "It has expired or was already used. Links work once, for 10 minutes.",
     isReset
       ? <><Link href="/forgot-password" className={primary}>Send a new link</Link><Link href="/login" className={secondary}>Log in</Link></>
       : isEmail
