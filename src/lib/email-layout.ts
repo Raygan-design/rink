@@ -15,7 +15,7 @@ export const para = (html: string, o: { muted?: boolean; small?: boolean } = {})
 
 /** The big six-digit code box. */
 export const codeBox = (code: string) =>
-  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;background:${APP};border-radius:12px;border-collapse:separate"><tr><td style="padding:20px 0 20px 24px;font-size:36px;font-weight:700;letter-spacing:8px;color:${INK};font-family:ui-monospace,Menlo,Consolas,monospace;-webkit-user-select:all;user-select:all">${esc(code)}</td><td align="right" width="120" style="padding:20px 24px 20px 8px;font-size:12px;line-height:1.5;color:${FAINT}">Copy it, then go back to Rink.</td></tr></table>`;
+  `<p style="margin:0 0 20px;text-align:center;font-size:36px;font-weight:700;letter-spacing:8px;color:${INK};background:${APP};border-radius:12px;padding:20px 0;font-family:ui-monospace,Menlo,Consolas,monospace;-webkit-user-select:all;user-select:all">${esc(code)}</p>`;
 
 /** A highlighted note. "alert" for "if this wasn't you", "info" for gentle context. */
 export const callout = (html: string, tone: "alert" | "info" = "info") => {
