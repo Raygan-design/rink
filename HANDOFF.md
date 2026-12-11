@@ -578,3 +578,4 @@ Owner's idea: a "Having trouble logging in? **Contact support**" line, where Con
 - Security emails (password changed, new login, deletion scheduled, etc.) are now sent from `Rink <noreply@rinkbio.com>` and carry a Reply-To of `support@rinkbio.com` (`src/lib/security-alert.ts`), so a reply reaches a person.
 - Done by adding `ALERT_FROM_EMAIL` = `Rink <noreply@rinkbio.com>` in Vercel (project `rink`, personal account), **Production only**. Staging (Preview) still falls back to `dev@rinkbio.com` until the same variable is added for the `staging` branch. `SUPPORT_EMAIL` is deliberately not set (default `support@rinkbio.com`). The same variable also changes the sender of feedback, report and "Not me" emails.
 - The setting only applies to a new deployment.
+- Update: `ALERT_FROM_EMAIL` is now also set for the Preview `staging` branch, so staging security emails use the same noreply sender.
