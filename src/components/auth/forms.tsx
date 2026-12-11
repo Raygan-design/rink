@@ -376,7 +376,7 @@ export function TwoStepLoginForm({ next }: { next: string }) {
             autoComplete="one-time-code" autoFocus required aria-label="6-digit code from your authenticator app" placeholder="••••••"
             className="h-14 w-full rounded-xl border border-line bg-surface text-center font-display text-[28px] font-bold tracking-[0.5em] outline-none placeholder:text-line focus:border-ink" />
           <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-muted">
-            <input type="checkbox" name="trust" className="h-[18px] w-[18px] shrink-0 accent-[#181D27]" />
+            <input type="checkbox" name="trust" className="h-[18px] w-[18px] shrink-0 accent-[#14130F]" />
             Don&apos;t ask again on this device for 30 days
           </label>
           <Button kind="accent" className="w-full" disabled={pending || code.length < 6}>{pending ? "Checking…" : "Continue"}</Button>

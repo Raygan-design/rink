@@ -17,7 +17,7 @@ export function HomeChartEmpty({ url }: { url: string }) {
       <div className="relative mt-3 min-h-0 flex-1">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/illustrations/ghost-lines.svg" alt="" aria-hidden className="absolute inset-0 h-full w-full select-none object-fill" draggable={false} />
-        <div className="absolute inset-x-3 top-1/2 mx-auto flex max-w-[420px] -translate-y-1/2 flex-col items-center gap-2.5 rounded-2xl border border-line bg-surface px-5 py-[18px] text-center shadow-[0_8px_24px_rgba(24,29,39,0.1)]">
+        <div className="absolute inset-x-3 top-1/2 mx-auto flex max-w-[420px] -translate-y-1/2 flex-col items-center gap-2.5 rounded-2xl border border-line bg-surface px-5 py-[18px] text-center shadow-[0_8px_24px_rgba(20,19,15,0.1)]">
           <p className="font-display text-base font-bold">Share your link to see visits here</p>
           <p className="text-xs text-muted">Visits and taps show up here as soon as someone opens your page.</p>
           <CopyBtn text={url} label="Copy my link" className="hit inline-flex h-11 items-center justify-center gap-[7px] rounded-[10px] bg-accent px-4 text-[13px] font-semibold text-white hover:brightness-95 md:h-9 [&_svg]:text-white" />

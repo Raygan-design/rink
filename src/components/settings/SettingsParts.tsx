@@ -100,7 +100,7 @@ function FieldModal({ f, e }: { f: FieldProps; e: ReturnType<typeof useEdit> }) 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center font-sans text-ink sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={`Change your ${what}`}>
       <button type="button" aria-label="Close" onClick={() => e.setOpen(false)} className="absolute inset-0 bg-ink/40" />
-      <div ref={box} className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(24,29,39,0.25)] sm:max-w-[520px] sm:rounded-3xl sm:p-7">
+      <div ref={box} className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(20,19,15,0.25)] sm:max-w-[520px] sm:rounded-3xl sm:p-7">
         <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-line sm:hidden" />
         <button type="button" onClick={() => e.setOpen(false)} aria-label="Close" className="absolute right-2.5 top-2.5 grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-app hover:text-ink"><X size={20} /></button>
         <form action={e.run} className="flex flex-col gap-4">
@@ -213,7 +213,7 @@ function ChangeEmail({ current, hasPassword, demo, onClose: closed }: { current:
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center font-sans text-ink sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Change your email">
       <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-ink/40" />
-      <div ref={box} className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(24,29,39,0.25)] sm:max-w-[520px] sm:rounded-3xl sm:p-7">
+      <div ref={box} className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(20,19,15,0.25)] sm:max-w-[520px] sm:rounded-3xl sm:p-7">
         <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-line sm:hidden" />
         <button type="button" onClick={onClose} aria-label="Close" className="absolute right-2.5 top-2.5 grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-app hover:text-ink"><X size={20} /></button>
 
@@ -501,7 +501,7 @@ function Dialog({ label, onClose, locked, children }: { label: string; onClose: 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center font-sans text-ink sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={label}>
       <button type="button" aria-label="Close" tabIndex={-1} onClick={close} className="absolute inset-0 bg-ink/40" />
-      <div ref={box} className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(24,29,39,0.25)] sm:max-w-[520px] sm:rounded-3xl sm:p-7">
+      <div ref={box} className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(20,19,15,0.25)] sm:max-w-[520px] sm:rounded-3xl sm:p-7">
         <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-line sm:hidden" />
         {!locked && <button type="button" onClick={onClose} aria-label="Close" className="absolute right-2.5 top-2.5 grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-app hover:text-ink"><X size={20} /></button>}
         {children}
@@ -554,7 +554,7 @@ export function TwoStepField({ on, hasPassword, backupLeft = 0, demo }: { on: bo
   );
 }
 
-const DEMO_QR = `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="176" height="176"><rect width="176" height="176" fill="#fff"/><g fill="#181D27"><rect x="12" y="12" width="44" height="44"/><rect x="120" y="12" width="44" height="44"/><rect x="12" y="120" width="44" height="44"/><rect x="72" y="72" width="32" height="32"/></g></svg>')}`;
+const DEMO_QR = `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="176" height="176"><rect width="176" height="176" fill="#fff"/><g fill="#14130F"><rect x="12" y="12" width="44" height="44"/><rect x="120" y="12" width="44" height="44"/><rect x="12" y="120" width="44" height="44"/><rect x="72" y="72" width="32" height="32"/></g></svg>')}`;
 
 function TwoStepOn({ demo, onClose }: { demo?: boolean; onClose: () => void }) {
   const router = useRouter();

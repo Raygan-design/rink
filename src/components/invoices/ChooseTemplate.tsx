@@ -142,7 +142,7 @@ function Chooser({ clientId, demo, onClose }: { clientId?: string; demo?: boolea
                   {menu === t.id && (
                     <>
                       <button type="button" aria-label="Close menu" className="fixed inset-0 z-10 cursor-default" onClick={() => setMenu(null)} />
-                      <div role="menu" className="absolute right-10 top-[calc(100%-6px)] z-20 flex min-w-[170px] flex-col rounded-xl border border-line bg-surface p-1.5 shadow-[0_8px_20px_-4px_rgba(24,29,39,0.16)]">
+                      <div role="menu" className="absolute right-10 top-[calc(100%-6px)] z-20 flex min-w-[170px] flex-col rounded-xl border border-line bg-surface p-1.5 shadow-[0_8px_20px_-4px_rgba(20,19,15,0.16)]">
                         <button role="menuitem" type="button" className="rounded-lg px-3 py-2 text-left text-[13px] font-medium hover:bg-subtle" onClick={() => { setMenu(null); setRenaming({ id: t.id, v: t.name }); }}>Rename</button>
                         <button role="menuitem" type="button" className="rounded-lg px-3 py-2 text-left text-[13px] font-medium hover:bg-subtle" onClick={() => run(() => makeTemplateDefault(t.isDefault ? null : t.id), () => { setSaved((l) => l.map((x) => ({ ...x, isDefault: t.isDefault ? false : x.id === t.id }))); setMenu(null); })}>{t.isDefault ? "Not the default" : "Make default"}</button>
                         {sure === t.id

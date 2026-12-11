@@ -187,7 +187,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
 
   const shown = forceState ?? (state === "closed" ? "closed" : state === "done" ? "done" : form.status !== "open" && !preview ? "closed" : "fill");
   const sending = state === "sending";
-  const fieldCls = "flex min-h-[46px] w-full items-center gap-2.5 border border-[#A4A7AE] bg-white px-3.5 text-[15px] text-[#181D27] placeholder:text-[#666C77] focus-within:border-[var(--fa)] focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-[#181D27] aria-[invalid=true]:border-[#C9261A]";
+  const fieldCls = "flex min-h-[46px] w-full items-center gap-2.5 border border-[#A4A7AE] bg-white px-3.5 text-[15px] text-[#14130F] placeholder:text-[#666C77] focus-within:border-[var(--fa)] focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-[#14130F] aria-[invalid=true]:border-[#C9261A]";
   const fieldR = { borderRadius: L.field };
   const dim = sending ? "bg-[#F9FAFB]" : "";
 
@@ -210,9 +210,9 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
       return (
         <div role="status" className="flex flex-col gap-3 px-5 pb-10 pt-2 @md:px-8">
           <span className="grid h-14 w-14 place-items-center rounded-full bg-[#F2F4F7] text-[#535862]"><Lock size={26} strokeWidth={1.7} /></span>
-          <Heading className="font-[family-name:var(--fh)] text-[26px] font-bold leading-[33px] text-[#181D27] @md:text-[30px] @md:leading-[38px]">This form is closed</Heading>
-          <p className="whitespace-pre-line text-[15px] leading-[18px] text-[#535862]">{linkify(form.closed_message, "font-medium text-[#181D27] underline underline-offset-2")}</p>
-          {!preview && <a href={`/${owner.username}`} className={cx(mainBtn, "mt-1 w-fit border border-[#E9EAEB] bg-white text-[#181D27] hover:bg-[#F9FAFB]")} style={{ borderRadius: L.radius }}>Visit {first}’s page</a>}
+          <Heading className="font-[family-name:var(--fh)] text-[26px] font-bold leading-[33px] text-[#14130F] @md:text-[30px] @md:leading-[38px]">This form is closed</Heading>
+          <p className="whitespace-pre-line text-[15px] leading-[18px] text-[#535862]">{linkify(form.closed_message, "font-medium text-[#14130F] underline underline-offset-2")}</p>
+          {!preview && <a href={`/${owner.username}`} className={cx(mainBtn, "mt-1 w-fit border border-[#E9EAEB] bg-white text-[#14130F] hover:bg-[#F9FAFB]")} style={{ borderRadius: L.radius }}>Visit {first}’s page</a>}
         </div>
       );
     }
@@ -220,13 +220,13 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
       return (
         <div role="status" className="flex flex-col gap-3 px-5 pb-10 pt-2 @md:px-8">
           <span className="grid h-14 w-14 place-items-center rounded-full bg-[#ECFDF3] text-[#067647]"><Check size={28} strokeWidth={2.2} /></span>
-          <Heading className="font-[family-name:var(--fh)] text-[26px] font-bold leading-[33px] text-[#181D27] @md:text-[30px] @md:leading-[38px]">{thanks.title}</Heading>
+          <Heading className="font-[family-name:var(--fh)] text-[26px] font-bold leading-[33px] text-[#14130F] @md:text-[30px] @md:leading-[38px]">{thanks.title}</Heading>
           {alreadySent && <p className="text-[15px] leading-[18px] text-[#535862]">You already sent this form from this browser. Only one answer is allowed for each person.</p>}
-          {thanks.body && <p className="whitespace-pre-line text-[15px] leading-[18px] text-[#535862]">{linkify(thanks.body, "font-medium text-[#181D27] underline underline-offset-2")}</p>}
+          {thanks.body && <p className="whitespace-pre-line text-[15px] leading-[18px] text-[#535862]">{linkify(thanks.body, "font-medium text-[#14130F] underline underline-offset-2")}</p>}
           <div className="mt-1 flex flex-wrap gap-2.5">
             {L.thanksButton && <a href={preview ? undefined : `/${owner.username}`} className={mainBtn} style={{ ...btnStyle, borderRadius: L.radius }}>Back to {first}’s page</a>}
             {!form.one_per_person && <button type="button" onClick={() => { setValues({}); setFiles({}); setErrors({}); setCodes({}); setLocals({}); setFormError(""); setFixList([]); setState("fill"); }} disabled={preview}
-              className={cx(mainBtn, "border border-[#E9EAEB] bg-white text-[#181D27] hover:bg-[#F9FAFB]")} style={{ borderRadius: L.radius }}>Send another answer</button>}
+              className={cx(mainBtn, "border border-[#E9EAEB] bg-white text-[#14130F] hover:bg-[#F9FAFB]")} style={{ borderRadius: L.radius }}>Send another answer</button>}
           </div>
         </div>
       );
@@ -250,7 +250,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
             const groupProps = { "aria-labelledby": `${id}-label`, "aria-invalid": err ? true : undefined, "aria-describedby": err ? `${id}-err` : undefined } as const;
             return (
               <div key={q.id} data-q={q.id} className="flex flex-col gap-2">
-                <label id={`${id}-label`} htmlFor={id} className="block text-[15px] font-semibold leading-[18px] text-[#181D27]">
+                <label id={`${id}-label`} htmlFor={id} className="block text-[15px] font-semibold leading-[18px] text-[#14130F]">
                   {q.label || "Untitled question"}{q.required && <><span aria-hidden style={{ color: RED }}>*</span><span className="sr-only"> (required)</span></>}
                 </label>
                 {q.help && <p className="-mt-1 text-[13px] leading-4 text-[#535862]">{q.help}</p>}
@@ -305,7 +305,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                             <option value="">Choose one</option>
                             {q.options.map((o) => <option key={o} value={o}>{o}</option>)}
                           </select>
-                          <ChevronDown size={17} className="pointer-events-none absolute right-3.5 text-[#181D27]" />
+                          <ChevronDown size={17} className="pointer-events-none absolute right-3.5 text-[#14130F]" />
                         </span>
                       );
                     case "choice":
@@ -314,7 +314,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                           {q.options.map((o, oi) => {
                             const on = v === o;
                             return (
-                              <button key={o} type="button" role="radio" aria-checked={on} tabIndex={on || (!q.options.includes(v as string) && oi === 0) ? 0 : -1} aria-disabled={sending || undefined} onClick={() => set(q.id, o)} className="-my-[5px] flex min-h-5 w-full items-center gap-3 py-[5px] text-left text-[15px] leading-5 text-[#181D27] pointer-coarse:my-0 pointer-coarse:min-h-11 pointer-coarse:py-2.5">
+                              <button key={o} type="button" role="radio" aria-checked={on} tabIndex={on || (!q.options.includes(v as string) && oi === 0) ? 0 : -1} aria-disabled={sending || undefined} onClick={() => set(q.id, o)} className="-my-[5px] flex min-h-5 w-full items-center gap-3 py-[5px] text-left text-[15px] leading-5 text-[#14130F] pointer-coarse:my-0 pointer-coarse:min-h-11 pointer-coarse:py-2.5">
                                 <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border-[1.5px]" style={{ borderColor: on ? L.accent : err ? RED : "#A4A7AE" }}>{on && <i className="block h-2.5 w-2.5 rounded-full" style={{ background: L.accent }} />}</span>
                                 {o}
                               </button>
@@ -331,7 +331,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                               const list = Array.isArray(v) ? v : [];
                               const on = list.includes(o);
                               return (
-                                <button key={o} type="button" role="checkbox" aria-checked={on} aria-disabled={sending || undefined} onClick={() => set(q.id, on ? list.filter((x) => x !== o) : [...list, o])} className="-my-[5px] flex min-h-5 w-full items-center gap-3 py-[5px] text-left text-[15px] leading-5 text-[#181D27] pointer-coarse:my-0 pointer-coarse:min-h-11 pointer-coarse:py-2.5">
+                                <button key={o} type="button" role="checkbox" aria-checked={on} aria-disabled={sending || undefined} onClick={() => set(q.id, on ? list.filter((x) => x !== o) : [...list, o])} className="-my-[5px] flex min-h-5 w-full items-center gap-3 py-[5px] text-left text-[15px] leading-5 text-[#14130F] pointer-coarse:my-0 pointer-coarse:min-h-11 pointer-coarse:py-2.5">
                                   <span className="grid h-5 w-5 shrink-0 place-items-center rounded-[5px] border-[1.5px]" style={{ borderColor: on ? L.accent : err ? RED : "#A4A7AE", background: on ? L.accent : "transparent", color: readableOn(L.accent) }}>{on && <Check size={13} strokeWidth={3} />}</span>
                                   {o}
                                 </button>
@@ -347,7 +347,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                             const on = v === o;
                             return (
                               <button key={o} type="button" role="radio" aria-checked={on} tabIndex={on || (v !== "Yes" && v !== "No" && oi === 0) ? 0 : -1} aria-disabled={sending || undefined} onClick={() => set(q.id, o)}
-                                className="h-11 w-24 border text-sm font-semibold" style={{ borderRadius: L.field, borderColor: on ? L.accent : err ? RED : "#A4A7AE", background: on ? L.accent : "#fff", color: on ? readableOn(L.accent) : "#181D27" }}>{o}</button>
+                                className="h-11 w-24 border text-sm font-semibold" style={{ borderRadius: L.field, borderColor: on ? L.accent : err ? RED : "#A4A7AE", background: on ? L.accent : "#fff", color: on ? readableOn(L.accent) : "#14130F" }}>{o}</button>
                             );
                           })}
                         </div>
@@ -373,16 +373,16 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                       const mb = Math.round(MAX_FILE_BYTES / 1024 / 1024);
                       return (
                         <div className="flex flex-col gap-2.5">
-                          <label className={cx("flex cursor-pointer flex-col items-center gap-1.5 border-[1.5px] border-dashed bg-[#F9FAFB] px-4 py-[18px] text-center hover:bg-[#F2F4F7] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#181D27]", sending && "pointer-events-none")} style={{ borderRadius: 14, borderColor: err ? RED : "#A4A7AE" }}>
+                          <label className={cx("flex cursor-pointer flex-col items-center gap-1.5 border-[1.5px] border-dashed bg-[#F9FAFB] px-4 py-[18px] text-center hover:bg-[#F2F4F7] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#14130F]", sending && "pointer-events-none")} style={{ borderRadius: 14, borderColor: err ? RED : "#A4A7AE" }}>
                             <Upload size={20} className="text-[#535862]" />
-                            <span className="text-[13px] font-medium text-[#181D27]">Choose a file or drop it here</span>
+                            <span className="text-[13px] font-medium text-[#14130F]">Choose a file or drop it here</span>
                             <span className="text-xs text-[#535862]">{FILE_HINT}, up to {mb} MB. Big photos are made smaller for you.</span>
                             <input id={id} type="file" accept={FILE_ACCEPT} className="sr-only" onChange={(e) => { pickFile(q.id, e.target.files?.[0]); e.target.value = ""; }} />
                           </label>
                           {f && (
                             <div className="flex items-center gap-3 border bg-white px-3 py-2.5" style={{ borderRadius: 12, borderColor: err ? RED : "#E9EAEB" }}>
                               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[#FFF1EC]" style={{ color: err ? RED : "#FF5A36" }}><ImageIcon size={17} /></span>
-                              <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium leading-4 text-[#181D27]">{f.name}</span><span className="block text-xs leading-[15px]" style={{ color: err ? RED : "#666C77" }}>{f.size === 0 ? "0 KB" : bytes(f.size)}{err ? ` · ${FILE_SHORT[fileIssue(f) ?? "big"]}` : " · ready"}</span></span>
+                              <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium leading-4 text-[#14130F]">{f.name}</span><span className="block text-xs leading-[15px]" style={{ color: err ? RED : "#666C77" }}>{f.size === 0 ? "0 KB" : bytes(f.size)}{err ? ` · ${FILE_SHORT[fileIssue(f) ?? "big"]}` : " · ready"}</span></span>
                               <button type="button" aria-label="Remove the file" onClick={() => { if (sending) return; setFiles((s) => ({ ...s, [q.id]: null })); setErrors((x) => { const { [q.id]: _g, ...rest } = x; return rest; }); document.getElementById(id)?.focus(); }} className="-my-1 -mr-1.5 grid h-11 w-11 shrink-0 place-items-center text-[#535862]"><X size={16} /></button>
                             </div>
                           )}
@@ -409,7 +409,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
   return (
     <div className={cx("@container flex flex-col items-center px-4 pb-10 @md:px-0", preview ? "min-h-full pt-7" : "min-h-dvh pt-[58px] md:pt-12")}
       style={{ background: L.background, color: L.text, fontFamily: FONTS.inter.stack, ["--fh" as string]: FONTS[L.font]?.stack }}>
-      <div className={cx("w-full overflow-hidden rounded-[20px] border border-[#F0E6DA] bg-white text-[#181D27]", preview ? "max-w-[540px]" : "max-w-[640px]")}>
+      <div className={cx("w-full overflow-hidden rounded-[20px] border border-[#F0E6DA] bg-white text-[#14130F]", preview ? "max-w-[540px]" : "max-w-[640px]")}>
         {L.cover && <Cover accent={L.accent} image={form.look.coverImage} className="h-32 @md:h-[168px] [@media(max-height:500px)]:h-20" />}
         <div className="flex flex-col gap-2 px-5 pt-6 @md:px-8">
           <Owner owner={owner} accent={L.accent} />
@@ -418,7 +418,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
               {preview
                 ? <p className="font-[family-name:var(--fh)] text-[26px] font-bold leading-[33px] @md:text-[30px] @md:leading-[38px]">{form.title}</p>
                 : <h1 className="font-[family-name:var(--fh)] text-[26px] font-bold leading-[33px] @md:text-[30px] @md:leading-[38px]">{form.title}</h1>}
-              {form.description && <p className="whitespace-pre-line text-[15px] leading-[18px] text-[#535862]">{linkify(form.description, "font-medium text-[#181D27] underline underline-offset-2")}</p>}
+              {form.description && <p className="whitespace-pre-line text-[15px] leading-[18px] text-[#535862]">{linkify(form.description, "font-medium text-[#14130F] underline underline-offset-2")}</p>}
               {form.questions.some((q) => q.required) && <p className="text-xs leading-[15px] text-[#666C77]">* Required</p>}
             </>
           )}
@@ -427,7 +427,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
       </div>
       {L.credit && (
         // a small pill with its own white background, so the real Rink mark and the words show on any colour or picture
-        <a href="/" className="mx-auto mt-4 flex min-h-11 w-fit items-center gap-2 rounded-full border border-black/10 bg-white py-1.5 pl-1.5 pr-3.5 text-[13px] font-semibold text-[#181D27] shadow-[0_1px_3px_rgba(16,24,40,0.12)] hover:bg-[#F9FAFB]">
+        <a href="/" className="mx-auto mt-4 flex min-h-11 w-fit items-center gap-2 rounded-full border border-black/10 bg-white py-1.5 pl-1.5 pr-3.5 text-[13px] font-semibold text-[#14130F] shadow-[0_1px_3px_rgba(16,24,40,0.12)] hover:bg-[#F9FAFB]">
           <LogoMark size={22} tile /> Made with Rink
         </a>
       )}

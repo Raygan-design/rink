@@ -34,12 +34,12 @@ export function SourcesRing({ rows, visits }: { rows: BarRow[]; visits: number }
         })}
         {pick ? (
           <>
-            <text x="60" y="56" textAnchor="middle" className="font-display" fontWeight="700" fontSize="20" fill="#181D27">{pick.pct}%</text>
+            <text x="60" y="56" textAnchor="middle" className="font-display" fontWeight="700" fontSize="20" fill="#14130F">{pick.pct}%</text>
             <text x="60" y="71" textAnchor="middle" fontSize="9" fill="#535862">{fmtNumber(count(pick))} {count(pick) === 1 ? "visit" : "visits"}</text>
           </>
         ) : (
           <>
-            <text x="60" y="64" textAnchor="middle" className="font-display" fontWeight="700" fontSize="16" fill="#181D27">{fmtNumber(visits)}</text>
+            <text x="60" y="64" textAnchor="middle" className="font-display" fontWeight="700" fontSize="16" fill="#14130F">{fmtNumber(visits)}</text>
             <text x="60" y="79" textAnchor="middle" fontSize="9.6" fill="#535862" className="hidden md:inline">visits</text>
           </>
         )}

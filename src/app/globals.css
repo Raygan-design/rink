@@ -6,7 +6,7 @@
   --color-app: #f9fafb;
   --color-surface: #ffffff;
   --color-subtle: #f2f4f7;
-  --color-ink: #181d27;
+  --color-ink: #14130f;
   --color-muted: #535862;
   --color-line: #e9eaeb;
   --color-accent: #ff5a36;
@@ -58,7 +58,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 @media (hover: hover) {
   :where(a[class*="rounded"][class*="bg-"], a[class*="rounded"][class*="border"]):not(.card-tap, .row-tap, [class*="hover:"], [class*="inset-0"], [aria-disabled="true"]):hover { filter: brightness(0.94); }
   :is(button, a, [role="button"])[class~="bg-ink"]:not(:disabled, [aria-disabled="true"], [class*="inset-0"], [class*="hover:bg"]) { transition: background-color 120ms ease, filter 120ms ease, scale 150ms cubic-bezier(0.23, 1, 0.32, 1); }
-  :is(button, a, [role="button"])[class~="bg-ink"]:not(:disabled, [aria-disabled="true"], [class*="inset-0"], [class*="hover:bg"]):hover { background-color: #3a4252; filter: none; }
+  :is(button, a, [role="button"])[class~="bg-ink"]:not(:disabled, [aria-disabled="true"], [class*="inset-0"], [class*="hover:bg"]):hover { background-color: #3a3834; filter: none; }
 }
 
 /* ───────────────────────── press feel: hover, pressed, arrows (one place, every button)
@@ -83,9 +83,9 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
   :is(button, a, [role="button"])[class*="rounded"][class*="border"]:not(:disabled, [aria-disabled="true"], [role="switch"], [role="tab"], [class*="inset-0"], .card-tap, .row-tap):active {
     translate: 0 0;
   }
-  :is(button, a, [role="button"])[class*="rounded"][class~="bg-ink"]:not(:disabled, [aria-disabled="true"], [class*="inset-0"], [class*="hover:bg"]):active { background-color: #0d1118; }
+  :is(button, a, [role="button"])[class*="rounded"][class~="bg-ink"]:not(:disabled, [aria-disabled="true"], [class*="inset-0"], [class*="hover:bg"]):active { background-color: #0b0a08; }
   /* a plain icon button (rounded, no fill, no border) lights up with a faint tint; a plain text link underlines */
-  :is(button, a, [role="button"])[class*="rounded"]:not([class*="bg-"], [class*="border"], [class*="hover:"], :disabled, [aria-disabled="true"], [role="switch"], [role="tab"], [class*="inset-0"], .card-tap, .row-tap):hover { background-color: rgba(24, 29, 39, 0.06); }
+  :is(button, a, [role="button"])[class*="rounded"]:not([class*="bg-"], [class*="border"], [class*="hover:"], :disabled, [aria-disabled="true"], [role="switch"], [role="tab"], [class*="inset-0"], .card-tap, .row-tap):hover { background-color: rgba(20,19,15, 0.06); }
   a[href]:is([class~="underline"], [class*="text-accent"], [class*="font-semibold"], [class*="font-bold"], [class*="font-medium"]):not([class*="rounded"], [class*="flex"], [class*="grid"], [class*="w-full"], [class*="hover:"], [class*="inset-0"], .card-tap, .row-tap, .skip-link):hover { text-decoration-line: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
   /* arrows: a little slide on hover */
   :is(a, button, [role="button"]) svg[class~="lucide-arrow-right"], :is(a, button, [role="button"]) svg[class~="lucide-chevron-right"],
@@ -236,8 +236,8 @@ button[data-working]:has(.animate-spin)::before, button[data-working]:has([class
 /* a phone finger holding a card: it sinks a little until it lifts */
 .card-holding { transform: scale(0.97); transition: transform 350ms ease; }
 /* the lifted copy under the pointer */
-.card-ghost > * { transform: rotate(-1deg) scale(1.03); box-shadow: 0 18px 40px rgba(24, 29, 39, 0.22); transition: transform 120ms ease, box-shadow 120ms ease; }
-.card-ghost-drop > * { transform: none; box-shadow: 0 2px 6px rgba(24, 29, 39, 0.06); }
+.card-ghost > * { transform: rotate(-1deg) scale(1.03); box-shadow: 0 18px 40px rgba(20,19,15, 0.22); transition: transform 120ms ease, box-shadow 120ms ease; }
+.card-ghost-drop > * { transform: none; box-shadow: 0 2px 6px rgba(20,19,15, 0.06); }
 /* the card's own spot while it's being moved */
 .edit-canvas [data-dragging] { opacity: 0.45; outline: 2px dashed var(--color-accent) !important; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .card-ghost > *, .card-holding { transform: none; } }
@@ -253,10 +253,10 @@ button[data-working]:has(.animate-spin)::before, button[data-working]:has([class
 .pop { animation: rink-rise 520ms both, rink-pop 600ms 120ms cubic-bezier(0.2, 0.7, 0.3, 1.4) both; }
 /* a notice that must be seen: the glow under it pulses outwards, a few times, then rests */
 @keyframes rink-glow {
-  0% { box-shadow: 0 0 0 0 rgba(255, 90, 54, 0.55), 0 8px 32px rgba(255, 90, 54, 0.28), 0 12px 40px rgba(24, 29, 39, 0.12); }
-  70%, 100% { box-shadow: 0 0 0 18px rgba(255, 90, 54, 0), 0 8px 44px rgba(255, 90, 54, 0.4), 0 12px 40px rgba(24, 29, 39, 0.12); }
+  0% { box-shadow: 0 0 0 0 rgba(255, 90, 54, 0.55), 0 8px 32px rgba(255, 90, 54, 0.28), 0 12px 40px rgba(20,19,15, 0.12); }
+  70%, 100% { box-shadow: 0 0 0 18px rgba(255, 90, 54, 0), 0 8px 44px rgba(255, 90, 54, 0.4), 0 12px 40px rgba(20,19,15, 0.12); }
 }
-.beat { animation: rink-rise 520ms cubic-bezier(0.2, 0.7, 0.3, 1) both, rink-glow 1.6s 600ms ease-out 6; box-shadow: 0 8px 32px rgba(255, 90, 54, 0.28), 0 12px 40px rgba(24, 29, 39, 0.12); }
+.beat { animation: rink-rise 520ms cubic-bezier(0.2, 0.7, 0.3, 1) both, rink-glow 1.6s 600ms ease-out 6; box-shadow: 0 8px 32px rgba(255, 90, 54, 0.28), 0 12px 40px rgba(20,19,15, 0.12); }
 @media (prefers-reduced-motion: reduce) { .rise, .pop, .beat { animation: none; } }
 
 /* ───────────────────────── hover and pressed (Figma "States · cards")
@@ -272,10 +272,10 @@ button[data-working]:has(.animate-spin)::before, button[data-working]:has([class
   -webkit-tap-highlight-color: transparent;
 }
 @media (hover: hover) {
-  .card-tap:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(24, 29, 39, 0.12); }
+  .card-tap:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(20,19,15, 0.12); }
 }
 .card-tap:active {
-  transform: scale(0.97); box-shadow: 0 1px 4px rgba(24, 29, 39, 0.06);
+  transform: scale(0.97); box-shadow: 0 1px 4px rgba(20,19,15, 0.06);
   transition-duration: 90ms;
 }
 

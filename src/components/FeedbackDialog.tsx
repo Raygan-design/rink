@@ -76,7 +76,7 @@ function FeedbackWindow({ open, onClose, demo }: { open: boolean; onClose: () =>
   return createPortal(
     <div ref={outer} className="fixed inset-0 z-[60] flex items-end justify-center font-sans text-ink sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Send feedback">
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink/40" />
-      <div className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(24,29,39,0.25)] sm:max-w-[480px] sm:rounded-3xl sm:p-7">
+      <div className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(20,19,15,0.25)] sm:max-w-[480px] sm:rounded-3xl sm:p-7">
         <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-app hover:text-ink"><X size={20} /></button>
         {state.ok ? (
           <div className="flex flex-col gap-4 py-2">

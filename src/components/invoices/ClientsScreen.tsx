@@ -52,7 +52,7 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice }
                 ))}
               </div>
               <div className="absolute inset-0 flex items-start justify-center p-4 pt-8 md:pt-12">
-                <div className="flex w-full max-w-[490px] flex-col items-center gap-3 rounded-[20px] border border-line bg-surface px-6 py-6 text-center shadow-[0_8px_28px_rgba(24,29,39,0.1)] md:px-10">
+                <div className="flex w-full max-w-[490px] flex-col items-center gap-3 rounded-[20px] border border-line bg-surface px-6 py-6 text-center shadow-[0_8px_28px_rgba(20,19,15,0.1)] md:px-10">
                   <Illustration name="clients" className="w-[150px]" />
                   <h2 className="font-display text-2xl font-bold leading-8">Add your first client</h2>
                   <p className="text-sm leading-[21px] text-muted">Put the people you work for here once. Next time, an invoice is two taps.</p>

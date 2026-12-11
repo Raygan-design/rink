@@ -543,3 +543,7 @@ B2 is S3-compatible storage. Quick start: https://www.backblaze.com/docs/cloud-s
 **If we move to B2, what changes:** upload code, download links, deletes, account purge and the data export, all together. The real gain is bigger uploads: let the browser send the file straight to B2 with a signed link, which removes the 4 MB cap. Then update the 3 MB wording in `src/lib/forms.ts` and the Figma form screens together.
 
 **Rules:** keep the Backblaze key ID and application key out of files and chat. The owner adds them in Vercel (staging first, then live). Don't start using the credits until there is a reason, since the 12 months run from activation.
+
+## Ink colour fixed to the brand (2026-12-11)
+
+The app's ink (text, dark buttons, dark cards, QR codes, emails, illustrations) was `#181D27`, a blue-grey. The brand ink is **`#14130F`** (Brand page: "Ink", RGB 20 19 15). Everything now uses `#14130F`: `--color-ink` in `globals.css`, every hard-coded copy in `src` and `public/illustrations`, the dark button hover (`#3a3834`, was `#3a4252`) and pressed (`#0b0a08`, was `#0d1118`), and the shadow tint `rgba(20,19,15,…)`. Figma V3 page: 8,952 fills and lines plus 31 shadows switched to `#14130F`; the rest are bound to the `ink/default` and `text/primary` variables, which were already `#14130F`. Not touched: the grey text colour `#535862` and the other greys, which are not part of the brand sheet.

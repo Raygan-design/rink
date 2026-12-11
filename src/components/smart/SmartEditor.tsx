@@ -372,7 +372,7 @@ function MessageStyle({ text, s, theme, onChange }: { text: string; s: MsgStyle;
         <button type="button" onClick={() => set({ fg: undefined })} aria-pressed={!s.fg} className={chip(!s.fg)}>Theme</button>
         {MSG_FG.map((c) => dot(c, s.fg?.toLowerCase() === c.toLowerCase(), () => set({ fg: c }), `Text ${c}`))}
         <label className="relative h-8 w-8 cursor-pointer overflow-hidden rounded-full border border-line" style={{ background: "conic-gradient(red, yellow, lime, cyan, blue, magenta, red)" }} aria-label="Pick any text colour">
-          <input type="color" value={s.fg ?? "#181D27"} onChange={(e) => set({ fg: e.target.value })} className="absolute inset-0 cursor-pointer opacity-0" />
+          <input type="color" value={s.fg ?? "#14130F"} onChange={(e) => set({ fg: e.target.value })} className="absolute inset-0 cursor-pointer opacity-0" />
         </label>
       </div>
       <div className={row}><span className={label}>Font</span>

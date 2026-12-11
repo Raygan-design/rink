@@ -172,7 +172,7 @@ export function ShareModal({ url, name, onClose, title = "Share your page", qr: 
   useEffect(() => {
     if (!withQr) return;
     let live = true;
-    QRCode.toDataURL(qrUrl, { margin: 1, width: 560, color: { dark: "#181D27", light: "#FFFFFF" } }).then((d) => { if (live) setQr(d); }).catch(() => {});
+    QRCode.toDataURL(qrUrl, { margin: 1, width: 560, color: { dark: "#14130F", light: "#FFFFFF" } }).then((d) => { if (live) setQr(d); }).catch(() => {});
     return () => { live = false; };
   }, [qrUrl, withQr]);
   const file = (name || "page").toLowerCase().replace(/[^a-z0-9]+/g, "-");
@@ -187,11 +187,11 @@ export function ShareModal({ url, name, onClose, title = "Share your page", qr: 
     const c = document.createElement("canvas"); c.width = 1080; c.height = 1920;
     const g = c.getContext("2d"); if (!g) return;
     g.fillStyle = "#FFF1EC"; g.fillRect(0, 0, 1080, 1920);
-    const img = new Image(); img.src = await QRCode.toDataURL(qrUrl, { margin: 2, width: 640, color: { dark: "#181D27", light: "#FFFFFF" } });
+    const img = new Image(); img.src = await QRCode.toDataURL(qrUrl, { margin: 2, width: 640, color: { dark: "#14130F", light: "#FFFFFF" } });
     await img.decode();
     g.fillStyle = "#FFFFFF"; g.beginPath(); g.roundRect(180, 520, 720, 720, 48); g.fill();
     g.drawImage(img, 220, 560, 640, 640);
-    g.fillStyle = "#181D27"; g.textAlign = "center";
+    g.fillStyle = "#14130F"; g.textAlign = "center";
     g.font = "bold 72px sans-serif"; g.fillText(name || shown, 540, 400);
     g.font = "600 56px sans-serif"; g.fillStyle = "#FF5A36"; g.fillText(shown, 540, 1360);
     const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = `${file}-story.png`; a.click();

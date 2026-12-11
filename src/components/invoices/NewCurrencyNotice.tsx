@@ -32,7 +32,7 @@ export function NewCurrencyNotice({ open, currency, before, analyticsHref, onClo
     return createPortal(
       <div ref={box} tabIndex={-1} className="fixed inset-0 z-[70] flex items-center justify-center p-4 font-sans text-ink outline-none" role="dialog" aria-modal="true" aria-labelledby="new-currency-title">
         <button type="button" aria-label="Close" onClick={close} className="absolute inset-0 bg-ink/55" />
-        <div className="rise relative flex w-full max-w-[520px] flex-col items-center gap-4 rounded-3xl bg-surface px-6 pb-6 pt-8 text-center shadow-[0_24px_60px_rgba(24,29,39,0.3)] sm:px-8">
+        <div className="rise relative flex w-full max-w-[520px] flex-col items-center gap-4 rounded-3xl bg-surface px-6 pb-6 pt-8 text-center shadow-[0_24px_60px_rgba(20,19,15,0.3)] sm:px-8">
           {discs(72, "20px")}
           <h2 id="new-currency-title" className="font-display text-[24px] font-bold leading-tight">This invoice is in a new currency</h2>
           <p className="text-[15px]">You have been invoicing in {said}. This one is in {CURRENCY_WORD[currency]}.</p>

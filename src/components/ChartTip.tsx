@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 export function ChartTip({ x, y = 0, yPct, children }: { x: number; y?: number; /** instead of y: the point's height as % of the chart */ yPct?: number; children: ReactNode }) {
   const shift = x < 14 ? "-8%" : x > 86 ? "-92%" : "-50%";
   return (
-    <div role="status" className="pointer-events-none absolute z-20 whitespace-nowrap rounded-[10px] bg-ink px-2.5 py-1.5 text-xs font-semibold leading-[17px] text-white shadow-[0_8px_20px_rgba(24,29,39,0.28)]"
+    <div role="status" className="pointer-events-none absolute z-20 whitespace-nowrap rounded-[10px] bg-ink px-2.5 py-1.5 text-xs font-semibold leading-[17px] text-white shadow-[0_8px_20px_rgba(20,19,15,0.28)]"
       style={{ left: `${x}%`, top: yPct !== undefined ? `calc(${yPct}% - 10px)` : y - 8, transform: `translate(${shift}, -100%)` }}>
       {children}
     </div>
@@ -30,7 +30,7 @@ export const rich_tip_h = (rows: number) => 10 + 15 + 6 + rows * 17 + (rows - 1)
  */
 export function ChartCard({ left, top, title, rows }: { left: number; top: number; title: string; rows: TipRow[] }) {
   return (
-    <div role="status" className="pointer-events-none absolute z-20 flex flex-col gap-1.5 rounded-[10px] bg-ink px-3 py-2.5 shadow-[0_8px_20px_rgba(24,29,39,0.28)]"
+    <div role="status" className="pointer-events-none absolute z-20 flex flex-col gap-1.5 rounded-[10px] bg-ink px-3 py-2.5 shadow-[0_8px_20px_rgba(20,19,15,0.28)]"
       style={{ left, top, width: RICH_TIP_W }}>
       <span className="text-xs font-normal leading-[15px] text-white/70">{title}</span>
       <div className="flex flex-col gap-1">

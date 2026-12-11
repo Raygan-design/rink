@@ -11,9 +11,9 @@ import type { FormLook } from "@/lib/forms";
 import type { FontKey, Theme } from "@/lib/types";
 import { cx } from "@/lib/utils";
 
-const ACCENTS = ["#FF5A36", "#181D27", "#1F9D6B", "#2E90FA", "#7A5AF8", "#EE46BC", "#D97F14", "#C9261A", "#0E9384", "#175CD3", "#C11574", "#667085"];
-const BACKGROUNDS = ["#FBF4EC", "#FFFFFF", "#F2F4F7", "#181D27", "#FFF1EC", "#ECFDF3", "#EFF8FF", "#F4F3FF", "#FDF2FA", "#FFFAEB", "#101828", "#000000"];
-const TEXTS = ["#181D27", "#FFFFFF", "#535862", "#101828"];
+const ACCENTS = ["#FF5A36", "#14130F", "#1F9D6B", "#2E90FA", "#7A5AF8", "#EE46BC", "#D97F14", "#C9261A", "#0E9384", "#175CD3", "#C11574", "#667085"];
+const BACKGROUNDS = ["#FBF4EC", "#FFFFFF", "#F2F4F7", "#14130F", "#FFF1EC", "#ECFDF3", "#EFF8FF", "#F4F3FF", "#FDF2FA", "#FFFAEB", "#101828", "#000000"];
+const TEXTS = ["#14130F", "#FFFFFF", "#535862", "#101828"];
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const HEX6 = /^#[0-9a-fA-F]{6}$/;
 /** "#abc", "abc" and "AABBCC" all become "#AABBCC"; anything else is not a colour (null). */

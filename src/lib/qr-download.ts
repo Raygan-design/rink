@@ -5,7 +5,7 @@ import QRCode from "qrcode";
  * a big PNG (1024 px, so it stays sharp on a poster) and an SVG (any size, for printers and designers).
  * Four squares of empty edge around the code ("quiet zone") so phones read it even on a busy poster.
  */
-const COLORS = { dark: "#181D27", light: "#FFFFFF" };
+const COLORS = { dark: "#14130F", light: "#FFFFFF" };
 
 export type QrKind = "png" | "svg";
 

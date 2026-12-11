@@ -7,6 +7,6 @@
 <path id="Vector_5" d="M94 60C94 67.732 87.732 74 80 74C72.268 74 66 67.732 66 60C66 52.268 72.268 46 80 46C87.732 46 94 52.268 94 60Z" stroke-width="3" stroke="white"/>
 <path id="Vector_6" d="M28 33.5C29.933 33.5 31.5 31.933 31.5 30C31.5 28.067 29.933 26.5 28 26.5C26.067 26.5 24.5 28.067 24.5 30C24.5 31.933 26.067 33.5 28 33.5Z" fill="#17B26A" fill-opacity="0.4"/>
 <path id="Vector_7" d="M136 96C138.209 96 140 94.2091 140 92C140 89.7909 138.209 88 136 88C133.791 88 132 89.7909 132 92C132 94.2091 133.791 96 136 96Z" fill="#17B26A" fill-opacity="0.3"/>
-<path id="Vector_8" d="M92 66V94L100 87L105.5 99.5L112.5 96.3L107 83.8L117.5 82.6L92 66Z" fill="#181D27" stroke-width="3" stroke-linejoin="round" stroke="white"/>
+<path id="Vector_8" d="M92 66V94L100 87L105.5 99.5L112.5 96.3L107 83.8L117.5 82.6L92 66Z" fill="#14130F" stroke-width="3" stroke-linejoin="round" stroke="white"/>
 </g>
 </svg>

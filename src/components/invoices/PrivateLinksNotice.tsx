@@ -44,7 +44,7 @@ export function PrivateLinksNotice({ count, demo }: { count: number; demo?: bool
       {open && typeof document !== "undefined" && createPortal(
         <div ref={box} tabIndex={-1} className="fixed inset-0 z-50 flex items-end justify-center font-sans text-ink outline-none sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Make invoice links private">
           <button type="button" aria-label="Close" onClick={() => setOpen(false)} className="absolute inset-0 bg-ink/40" />
-          <div className="rise relative flex w-full flex-col gap-4 rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(24,29,39,0.25)] sm:max-w-[480px] sm:rounded-3xl sm:p-7">
+          <div className="rise relative flex w-full flex-col gap-4 rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(20,19,15,0.25)] sm:max-w-[480px] sm:rounded-3xl sm:p-7">
             <span className="mx-auto block h-1.5 w-10 rounded-full bg-line sm:hidden" />
             <div>
               <h2 className="font-display text-[24px] font-bold leading-tight">Make your invoice links private?</h2>

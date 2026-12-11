@@ -28,7 +28,7 @@ const CHIPS: Chip[] = [
   { key: "youtube", label: "YouTube video", icon: <BrandTile k="youtube" size={22} radius={6} />, make: () => block("video", "s", { title: "Watch the video", url: "https://youtube.com" }) },
   { key: "spotify", label: "Spotify", icon: <BrandTile k="spotify" size={22} radius={6} />, make: () => block("music", "s", { title: "Listen on Spotify", url: "https://open.spotify.com" }) },
   { key: "whatsapp", label: "WhatsApp", icon: <BrandTile k="whatsapp" size={22} radius={6} />, make: () => block("whatsapp", "w", { title: "Book me for shows", phone: "2348000000000" }) },
-  { key: "countdown", label: "Countdown", icon: tile("#181D27", <Clock size={12} />), make: () => block("countdown", "w", { title: "Album launch", label: "Coming soon", at: new Date(Date.now() + 9 * 86_400_000).toISOString() }) },
+  { key: "countdown", label: "Countdown", icon: tile("#14130F", <Clock size={12} />), make: () => block("countdown", "w", { title: "Album launch", label: "Coming soon", at: new Date(Date.now() + 9 * 86_400_000).toISOString() }) },
   { key: "photo", label: "Photo", icon: tile("#8B5CF6", <ImageIcon size={12} />), make: () => block("photo", "s", { title: "Studio, Surulere" }) },
   { key: "tip", label: "Tip jar", icon: tile("#FF5A36", <span className="text-[11px] font-bold">₵</span>), make: () => block("tip", "s", { title: "Send a tip", url: "https://example.com" }) },
   { key: "instagram", label: "Instagram", icon: <BrandTile k="instagram" size={22} radius={6} />, make: () => block("link", "w", { title: "Follow me on Instagram", url: "https://instagram.com/zuribloom" }) },
@@ -53,7 +53,7 @@ export function LinkInBio({ sample }: { sample: { page: PageRow; blocks: BlockRo
   const [qr, setQr] = useState("");
   const page = useMemo<PageRow>(() => ({ ...sample.page, theme: { ...(FIRST_LOOKS.find((l) => l.key === look)?.theme ?? sample.page.theme) } }), [sample.page, look]);
   const url = "https://rinkbio.com/zuribloom";
-  useEffect(() => { QRCode.toDataURL(url, { margin: 1, width: 280, color: { dark: "#181D27", light: "#FFFFFF" } }).then(setQr).catch(() => {}); }, []);
+  useEffect(() => { QRCode.toDataURL(url, { margin: 1, width: 280, color: { dark: "#14130F", light: "#FFFFFF" } }).then(setQr).catch(() => {}); }, []);
 
   const toggle = (c: Chip) => {
     const has = added.find((a) => a.key === c.key);

@@ -279,7 +279,7 @@ function MoneyCharts({ summary, period, alsoIn = [], several }: { summary: Summa
           <svg width="120" height="120" viewBox="0 0 120 120" className="shrink-0" aria-hidden>
             <circle cx="60" cy="60" r={r} fill="none" stroke="#F2F4F7" strokeWidth="16" />
             {arcs}
-            <text x="60" y="58" textAnchor="middle" className="font-display" fontWeight="700" fontSize="17" fill="#181D27">{paidPct}%</text>
+            <text x="60" y="58" textAnchor="middle" className="font-display" fontWeight="700" fontSize="17" fill="#14130F">{paidPct}%</text>
             <text x="60" y="74" textAnchor="middle" fontSize="10" fill="#535862">paid</text>
           </svg>
           <ul className="flex flex-col gap-2.5">

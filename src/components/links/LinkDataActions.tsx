@@ -43,7 +43,7 @@ export function LinkDataButtons({ id, short, slug, title, clicks, paused, back, 
         <Lock onClose={() => setDel(false)}>
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Delete this short link?">
           <button type="button" aria-label="Close" onClick={() => setDel(false)} className="absolute inset-0 bg-ink/40" />
-          <div className="rise relative flex w-full flex-col gap-4 rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(24,29,39,0.25)] sm:max-w-[480px] sm:rounded-3xl sm:p-7">
+          <div className="rise relative flex w-full flex-col gap-4 rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(20,19,15,0.25)] sm:max-w-[480px] sm:rounded-3xl sm:p-7">
             <span className="mx-auto block h-1.5 w-10 rounded-full bg-line sm:hidden" />
             <div>
               <h2 className="font-display text-[24px] font-bold leading-tight">Delete this short link?</h2>
@@ -77,7 +77,7 @@ export function RenameButton({ id, title, back, demo }: { id: string; title: str
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Rename this link">
           <button type="button" aria-label="Close" onClick={() => setOpen(false)} className="absolute inset-0 bg-ink/40" />
           <form action={demo ? undefined : renameLink} onSubmit={(e) => { if (demo) { e.preventDefault(); setOpen(false); } }}
-            className="rise relative flex w-full flex-col gap-4 rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(24,29,39,0.25)] sm:max-w-[520px] sm:rounded-3xl sm:p-7">
+            className="rise relative flex w-full flex-col gap-4 rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(20,19,15,0.25)] sm:max-w-[520px] sm:rounded-3xl sm:p-7">
             <input type="hidden" name="id" value={id} /><input type="hidden" name="back" value={back} />
             <div>
               <h2 className="font-display text-[24px] font-bold leading-tight">Rename this link</h2>

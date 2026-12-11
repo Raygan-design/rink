@@ -22,7 +22,7 @@ export function LogOutDialog({ open, onClose, demo }: { open: boolean; onClose: 
   return createPortal(
     <div ref={box} className="fixed inset-0 z-50 flex items-end justify-center font-sans text-ink sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Log out of Rink?">
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink/40" />
-      <div className="rise relative flex w-full flex-col gap-4 rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(24,29,39,0.25)] sm:max-w-[440px] sm:rounded-3xl sm:p-7">
+      <div className="rise relative flex w-full flex-col gap-4 rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(20,19,15,0.25)] sm:max-w-[440px] sm:rounded-3xl sm:p-7">
         <span className="mx-auto block h-1.5 w-10 rounded-full bg-line sm:hidden" />
         <span className="grid h-12 w-12 place-items-center rounded-full bg-[#FEF3F2] text-danger"><LogOut size={22} /></span>
         <div>

@@ -937,7 +937,7 @@ function LookStep({ look, setLook, tagline, setTagline, avatar, demo, track }: {
     setBusy(false);
     if (r.ok && "url" in r) set({ logo: r.url }, 0);
   };
-  const thumbBand: Record<InvoiceLook["template"], string> = { clean: "#FFFFFF", bold: look.colour, classic: "#181D27" };
+  const thumbBand: Record<InvoiceLook["template"], string> = { clean: "#FFFFFF", bold: look.colour, classic: "#14130F" };
 
   return (
     <>

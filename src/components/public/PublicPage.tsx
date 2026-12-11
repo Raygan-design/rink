@@ -184,7 +184,7 @@ export function Tile({ b, page, tag, visit, preview, edit }: {
       const line = b.data.show_line !== "0" ? b.data.subtitle : "";
       const btn: CSSProperties = b.data.btnlook === "outline" ? { border: "1.5px solid color-mix(in srgb, currentColor 30%, transparent)" }
         : b.data.btnlook === "soft" ? { background: "color-mix(in srgb, currentColor 9%, transparent)" }
-        : { background: dark ? "#FFFFFF" : "#181D27", color: dark ? "#181D27" : "#FFFFFF" };
+        : { background: dark ? "#FFFFFF" : "#14130F", color: dark ? "#14130F" : "#FFFFFF" };
       body = (
         <div className={dense ? "flex flex-col gap-2.5" : "flex flex-col gap-3"}>
           <div className="flex items-center gap-3 text-left">

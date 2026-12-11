@@ -60,6 +60,6 @@ describe("emails", () => {
     }));
     const all = [...sup, ...samples()];
     const cards = all.map((e) => `<section><h2>${e.name}</h2><p class="s">Subject: ${e.subject.replace(/</g, "&lt;")}</p><iframe sandbox srcdoc="${e.html.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" style="width:100%;height:640px;border:1px solid #ddd;border-radius:12px;background:#fff"></iframe></section>`).join("");
-    writeFileSync(out, `<title>Rink emails</title><body style="font-family:Inter,system-ui,sans-serif;max-width:640px;margin:24px auto;padding:0 16px;color:#181D27"><h1>Rink emails</h1><p>${all.length} emails, one look.</p>${cards}<style>h2{margin:32px 0 2px;font-size:16px}.s{margin:0 0 8px;color:#535862;font-size:13px}</style>`);
+    writeFileSync(out, `<title>Rink emails</title><body style="font-family:Inter,system-ui,sans-serif;max-width:640px;margin:24px auto;padding:0 16px;color:#14130F"><h1>Rink emails</h1><p>${all.length} emails, one look.</p>${cards}<style>h2{margin:32px 0 2px;font-size:16px}.s{margin:0 0 8px;color:#535862;font-size:13px}</style>`);
   });
 });

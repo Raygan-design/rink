@@ -29,7 +29,7 @@ export function StatCard({ label, value, full, change, note, noteTone = "muted",
   const Icon = flat ? ArrowRight : sign === "-" || sign === "−" ? TrendingDown : TrendingUp;
   const colour = flat ? "text-muted" : change?.good ? "text-ok-ink" : "text-danger";
   const cls = cx("group relative flex min-h-[112px] min-w-0 flex-col justify-between gap-1.5 overflow-clip rounded-2xl border border-line bg-surface p-3.5 md:rounded-[20px] md:px-5 md:py-[18px]", empty ? "md:min-h-[128px]" : tall ? "md:min-h-[158px]" : "md:h-[128px] md:min-h-0",
-    href && "row-tap outline-none transition hover:border-[#D5D7DA] hover:shadow-[0_4px_14px_rgba(24,29,39,0.06)] focus-visible:border-ink");
+    href && "row-tap outline-none transition hover:border-[#D5D7DA] hover:shadow-[0_4px_14px_rgba(20,19,15,0.06)] focus-visible:border-ink");
   const inner = (
     <>
       {href && <ChevronRight aria-hidden size={16} className="absolute right-3 top-3.5 text-[#98A2B3] transition group-hover:translate-x-0.5 group-hover:text-ink md:right-4 md:top-4" />}

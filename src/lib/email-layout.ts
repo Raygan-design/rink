@@ -6,7 +6,7 @@
  */
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
 
-const INK = "#181D27", MUTED = "#535862", FAINT = "#717680", LINE = "#E9EAEB", APP = "#F5F5F5", ACCENT = "#FF5A36";
+const INK = "#14130F", MUTED = "#535862", FAINT = "#717680", LINE = "#E9EAEB", APP = "#F5F5F5", ACCENT = "#FF5A36";
 const FONT = "Inter,Helvetica,Arial,sans-serif";
 
 /** A paragraph. `html` must already be safe (escape any visitor or user text with esc()). */

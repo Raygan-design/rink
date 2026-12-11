@@ -266,8 +266,8 @@ export function InvoiceDetail({
 function MiniPaper({ inv, owner, look }: { inv: InvoiceRow; owner: PaperOwner; look: InvoiceLook }) {
   const t = totals(inv);
   const first = inv.items.find((i) => i.title.trim());
-  const band = look.template === "bold" ? look.colour : look.template === "classic" ? "#181D27" : "#FFFFFF";
-  const on = look.template === "clean" ? "#181D27" : "#FFFFFF";
+  const band = look.template === "bold" ? look.colour : look.template === "classic" ? "#14130F" : "#FFFFFF";
+  const on = look.template === "clean" ? "#14130F" : "#FFFFFF";
   return (
     <span className="block w-[160px] overflow-hidden rounded-[10px] border border-line bg-white shadow-[0_6px_16px_rgba(0,0,0,0.08)]">
       <span className="flex items-center gap-1.5 px-2.5 py-2" style={{ background: band, color: on }}>

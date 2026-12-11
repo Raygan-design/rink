@@ -28,7 +28,7 @@ export function InvoicePaperSide({
   // in the editor, a click on a name, line, amount or way to pay goes to its own box (the editor finds it by this name)
   const tg = (t: string) => (editing ? t : undefined);
   const panel = look.template === "bold" ? look.colour : look.template === "classic" ? "#14130F" : "#FFFFFF";
-  const on = look.template === "clean" ? "#181D27" : readableOn(panel);
+  const on = look.template === "clean" ? "#14130F" : readableOn(panel);
   const soft = look.template === "clean" ? "#535862" : `${on}D9`; // titles and small labels (Figma: white at 85%)
   const label = look.template === "clean" ? "#535862" : `${on}CC`; // (white at 80%)
   const rule = look.template === "clean" ? "#E9EAEB" : `${on}40`;

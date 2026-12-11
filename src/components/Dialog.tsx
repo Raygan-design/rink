@@ -46,7 +46,7 @@ export function Dialog({ open, onClose, title, sub, width = 480, back, children 
   return createPortal(
     <div ref={outer} className="fixed inset-0 z-50 flex items-end justify-center font-sans text-ink sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined}>
       <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-ink/45" />
-      <div ref={box} style={{ ["--w" as string]: `${width}px` }} className="rise relative flex max-h-[92dvh] w-full flex-col gap-4 overflow-y-auto rounded-t-[24px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_20px_40px_-8px_rgba(24,29,39,0.3)] sm:max-w-[var(--w)] sm:rounded-[20px] sm:p-6">
+      <div ref={box} style={{ ["--w" as string]: `${width}px` }} className="rise relative flex max-h-[92dvh] w-full flex-col gap-4 overflow-y-auto rounded-t-[24px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_20px_40px_-8px_rgba(20,19,15,0.3)] sm:max-w-[var(--w)] sm:rounded-[20px] sm:p-6">
         <span className="mx-auto -mb-1 block h-1 w-10 rounded-full bg-line sm:hidden" />
         {back && <button type="button" onClick={back.onClick} className="-mb-2 self-start text-[13px] font-semibold text-muted">‹ {back.label}</button>}
         {title && (

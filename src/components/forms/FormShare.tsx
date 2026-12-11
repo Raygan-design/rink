@@ -48,7 +48,7 @@ export function FormShare({ siteUrl, ownerName, onPage, canQr = true, billing = 
   const [making, setMaking] = useState(false);
   const makeQr = async () => {
     setMaking(true);
-    try { setQr(await QRCode.toDataURL(`${url}?s=qr`, { margin: 1, width: 400, color: { dark: "#181D27", light: "#FFFFFF" } })); } catch { /* the button stays, they can tap again */ }
+    try { setQr(await QRCode.toDataURL(`${url}?s=qr`, { margin: 1, width: 400, color: { dark: "#14130F", light: "#FFFFFF" } })); } catch { /* the button stays, they can tap again */ }
     setMaking(false);
   };
   // the link changed (a new ending): an old code would point at the old link, so it goes away

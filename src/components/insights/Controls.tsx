@@ -133,7 +133,7 @@ export function DateRange({ controls: c, label }: { controls: Controls; /** the 
               </div>
             </BottomSheet>
           ) : (
-            <div role="dialog" aria-label="More periods" className="rise absolute left-0 top-[calc(100%+8px)] z-40 w-[min(320px,calc(100vw-40px))] rounded-2xl border border-line bg-surface p-2 shadow-[0_12px_28px_rgba(24,29,39,0.12)]">
+            <div role="dialog" aria-label="More periods" className="rise absolute left-0 top-[calc(100%+8px)] z-40 w-[min(320px,calc(100vw-40px))] rounded-2xl border border-line bg-surface p-2 shadow-[0_12px_28px_rgba(20,19,15,0.12)]">
               {!custom ? (
                 <>
                   <ul>
@@ -242,7 +242,7 @@ export function FilterBar({ filtering: f, controls: c }: { filtering: Filtering;
       {open && (phone ? (
         <BottomSheet title="Filter" half={560} onClose={close}><div className="px-5 pb-6">{form}</div></BottomSheet>
       ) : (
-        <div role="dialog" aria-label="Filter" className="rise absolute right-0 top-[calc(100%+8px)] z-40 w-[min(340px,calc(100vw-40px))] rounded-2xl border border-line bg-surface p-4 shadow-[0_12px_28px_rgba(24,29,39,0.12)]">
+        <div role="dialog" aria-label="Filter" className="rise absolute right-0 top-[calc(100%+8px)] z-40 w-[min(340px,calc(100vw-40px))] rounded-2xl border border-line bg-surface p-4 shadow-[0_12px_28px_rgba(20,19,15,0.12)]">
           <p className="mb-3 text-[15px] font-semibold">Filter</p>
           {form}
         </div>

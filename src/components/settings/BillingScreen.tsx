@@ -190,7 +190,7 @@ export function BillingScreen({ b, demo }: { b: BillingProps; demo?: boolean }) 
               {menu === m.id && (
                 <>
                   <button type="button" aria-label="Close menu" className="fixed inset-0 z-10 cursor-default" onClick={() => setMenu(null)} />
-                  <div role="menu" className="absolute right-3 top-[calc(100%-4px)] z-20 flex min-w-[180px] flex-col rounded-xl border border-line bg-surface p-1.5 shadow-[0_8px_20px_-4px_rgba(24,29,39,0.16)]">
+                  <div role="menu" className="absolute right-3 top-[calc(100%-4px)] z-20 flex min-w-[180px] flex-col rounded-xl border border-line bg-surface p-1.5 shadow-[0_8px_20px_-4px_rgba(20,19,15,0.16)]">
                     {!m.is_default && <button role="menuitem" type="button" className="rounded-lg px-3 py-2 text-left text-[13px] font-medium hover:bg-subtle" onClick={() => { setMenu(null); act(() => makeDefault(m.id)); }}>Make default</button>}
                     {!m.is_default && !m.is_backup && <button role="menuitem" type="button" className="rounded-lg px-3 py-2 text-left text-[13px] font-medium hover:bg-subtle" onClick={() => { setMenu(null); act(() => makeBackup(m.id)); }}>Use as backup</button>}
                     <button role="menuitem" type="button" className="rounded-lg px-3 py-2 text-left text-[13px] font-medium hover:bg-subtle" onClick={() => open({ t: "rename", id: m.id })}>Rename</button>

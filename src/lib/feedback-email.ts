@@ -26,7 +26,7 @@ export function emailFeedback(a: { from: string | null | undefined; username: st
   const html = emailShell({
     preheader: a.message.slice(0, 90),
     heading: `${kind} from ${who}`,
-    body: para(`Screen: ${esc(a.screen ?? "unknown")}${pics ? ` \u00b7 ${pics}` : ""}`, { small: true }) + `<p style="margin:0;font-size:15px;line-height:1.6;color:#181D27;white-space:pre-wrap">${esc(a.message)}</p>`,
+    body: para(`Screen: ${esc(a.screen ?? "unknown")}${pics ? ` \u00b7 ${pics}` : ""}`, { small: true }) + `<p style="margin:0;font-size:15px;line-height:1.6;color:#14130F;white-space:pre-wrap">${esc(a.message)}</p>`,
   });
   const send = async (body: object, what: string) => {
     try {

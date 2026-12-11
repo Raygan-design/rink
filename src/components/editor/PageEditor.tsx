@@ -1992,7 +1992,7 @@ function FormCardStyle({ b, onPatch }: { b: BlockRow; onPatch: (p: BlockPatch) =
       <Toggle on={b.data[k] !== "0"} onChange={(v) => set(k, v ? "" : "0")} label={title} />
     </div>
   );
-  const colours: [string, string][] = [["", "White"], ["#181D27", "Dark"], ["#FF5A36", "Orange"], ["#FFF1EC", "Peach"], ["#D1FADF", "Mint"]];
+  const colours: [string, string][] = [["", "White"], ["#14130F", "Dark"], ["#FF5A36", "Orange"], ["#FFF1EC", "Peach"], ["#D1FADF", "Mint"]];
   return (
     <div className="space-y-6">
       <section>

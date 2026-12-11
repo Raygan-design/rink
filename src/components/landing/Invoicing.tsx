@@ -33,7 +33,7 @@ type Line = { id: number; title: string; q: number; base: number };
 type Client = { name: string; email: string; color: string };
 const RATE: Record<Cur, number> = { GHS: 1, NGN: 100, USD: 0.08 };
 const DOT_COLORS = ["#2563EB", "#1F9D6B", "#DB2777", "#C2410C", "#0891B2", "#0F766E"];
-const LOOK_COLOURS = ["#FF5A36", "#181D27", "#1F9D6B", "#2563EB", "#8B5CF6", "#DB2777"];
+const LOOK_COLOURS = ["#FF5A36", "#14130F", "#1F9D6B", "#2563EB", "#8B5CF6", "#DB2777"];
 type Template = "Bold" | "Clean" | "Classic";
 const STEPS = ["Who", "What", "Pay", "Look"] as const;
 let nextId = 10;
@@ -78,13 +78,13 @@ export function Invoicing() {
   const who = clients[client];
 
   // the look: Bold = coloured band, Clean = white with a coloured line, Classic = dark band
-  const band = template === "Bold" ? { background: colour, color: "#FFFFFF" } : template === "Classic" ? { background: "#181D27", color: "#FFFFFF" } : { background: "#FFFFFF", color: "#181D27", borderTop: `5px solid ${colour}` };
+  const band = template === "Bold" ? { background: colour, color: "#FFFFFF" } : template === "Classic" ? { background: "#14130F", color: "#FFFFFF" } : { background: "#FFFFFF", color: "#14130F", borderTop: `5px solid ${colour}` };
   const numColour = template === "Bold" ? "#FFFFFF" : colour;
 
   const paper = (
     <div className="w-full overflow-hidden rounded-[18px] bg-surface shadow-[0_14px_36px_rgba(20,19,15,0.12)] xl:w-[400px]">
       <div className="flex items-center gap-2.5 px-[22px] py-[18px] transition-colors duration-300" style={band}>
-        <span className="grid h-[34px] w-[34px] place-items-center rounded-full font-display text-[15px] font-bold" style={{ background: template === "Clean" ? colour : "#FFFFFF", color: template === "Clean" ? "#FFFFFF" : template === "Classic" ? "#181D27" : colour }}>Z</span>
+        <span className="grid h-[34px] w-[34px] place-items-center rounded-full font-display text-[15px] font-bold" style={{ background: template === "Clean" ? colour : "#FFFFFF", color: template === "Clean" ? "#FFFFFF" : template === "Classic" ? "#14130F" : colour }}>Z</span>
         <span><span className="block font-display text-[15px] font-bold">Zuri Bloom</span><span className="block text-[10px] opacity-85">Photographer · Accra</span></span>
         <span className="ml-auto text-right"><span className="block text-[9px] font-semibold tracking-[0.08em] opacity-85">INVOICE</span><span className="block font-display text-sm font-bold" style={{ color: numColour }}>INV-0012</span></span>
       </div>
@@ -202,7 +202,7 @@ export function Invoicing() {
             <button key={t} type="button" onClick={(e) => { setTemplate(t); spring(e.currentTarget); }} aria-pressed={template === t}
               className={cx("flex flex-col items-center gap-1.5 rounded-xl border p-2 text-[11px] font-semibold", template === t ? "border-ink ring-1 ring-ink" : "border-line")}>
               <span className="block h-10 w-full overflow-hidden rounded-md border border-line bg-white">
-                <span className="block h-3" style={t === "Bold" ? { background: colour } : t === "Classic" ? { background: "#181D27" } : { borderTop: `3px solid ${colour}` }} />
+                <span className="block h-3" style={t === "Bold" ? { background: colour } : t === "Classic" ? { background: "#14130F" } : { borderTop: `3px solid ${colour}` }} />
               </span>{t}
             </button>
           ))}

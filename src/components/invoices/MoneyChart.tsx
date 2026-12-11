@@ -99,7 +99,7 @@ export function MoneyChart({ months, currency, only }: { months: ChartMonth[]; c
               })}
             </div>
             {cur && (
-              <div aria-hidden className={cx("pointer-events-none absolute z-10 flex flex-col gap-1.5 rounded-xl border border-line bg-surface px-3 py-2.5 shadow-[0_8px_24px_rgba(24,29,39,0.1)]", others.length ? "w-[min(250px,72%)]" : "w-[min(163px,56%)]")}
+              <div aria-hidden className={cx("pointer-events-none absolute z-10 flex flex-col gap-1.5 rounded-xl border border-line bg-surface px-3 py-2.5 shadow-[0_8px_24px_rgba(20,19,15,0.1)]", others.length ? "w-[min(250px,72%)]" : "w-[min(163px,56%)]")}
                 style={{ top: tipTop, ...(onRight ? { right: `calc(${(1 - centre) * 100}% + 32px)` } : { left: `calc(${centre * 100}% + 32px)` }) }}>
                 <span className="text-xs font-semibold leading-[15px]">{monthName(cur.key)}</span>
                 <span className="flex items-center gap-1.5 text-xs leading-[15px]"><i className="block h-2 w-2 rounded-[2px] bg-accent" /> Paid <b className="ml-auto font-semibold">{m(cur.total)}</b></span>
