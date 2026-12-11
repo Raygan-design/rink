@@ -147,7 +147,7 @@ export function sendSecurityAlert(to: string | null | undefined, kind: AlertKind
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${key}`, "content-type": "application/json" },
-        body: JSON.stringify({ from: FROM, to: [to], subject: mail.subject, html: mail.html, text: mail.text }),
+        body: JSON.stringify({ from: FROM, to: [to], reply_to: [SUPPORT], subject: mail.subject, html: mail.html, text: mail.text }),
       });
       if (!res.ok) console.error(`[security alert] Resend answered ${res.status} for ${kind}`);
     } catch (e) {
