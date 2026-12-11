@@ -427,7 +427,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
       </div>
       {L.credit && (
         // a small pill with its own white background, so the real Rink mark and the words show on any colour or picture
-        <a href="/" className="mx-auto mt-4 flex min-h-11 w-fit items-center gap-2 rounded-full border border-black/10 bg-white py-1.5 pl-1.5 pr-3.5 text-[13px] font-semibold text-[#14130F] shadow-[0_1px_3px_rgba(16,24,40,0.12)] hover:bg-[#F9FAFB]">
+        <a href="/" className="mx-auto mt-4 flex min-h-11 w-fit items-center gap-2 rounded-full border border-black/10 bg-white py-1.5 pl-1.5 pr-3.5 text-[13px] font-semibold text-[#14130F] shadow-[0_1px_3px_rgba(20,19,15,0.12)] hover:bg-[#F9FAFB]">
           <LogoMark size={22} tile /> Made with Rink
         </a>
       )}
