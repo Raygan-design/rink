@@ -547,3 +547,7 @@ B2 is S3-compatible storage. Quick start: https://www.backblaze.com/docs/cloud-s
 ## Ink colour fixed to the brand (2026-12-11)
 
 The app's ink (text, dark buttons, dark cards, QR codes, emails, illustrations) was `#181D27`, a blue-grey. The brand ink is **`#14130F`** (Brand page: "Ink", RGB 20 19 15). Everything now uses `#14130F`: `--color-ink` in `globals.css`, every hard-coded copy in `src` and `public/illustrations`, the dark button hover (`#3a3834`, was `#3a4252`) and pressed (`#0b0a08`, was `#0d1118`), and the shadow tint `rgba(20,19,15,…)`. Figma V3 page: 8,952 fills and lines plus 31 shadows switched to `#14130F`; the rest are bound to the `ink/default` and `text/primary` variables, which were already `#14130F`. Not touched: the grey text colour `#535862` and the other greys, which are not part of the brand sheet.
+
+## Top bar "Log in" hover (2026-12-11, staging)
+
+The landing top bar's "Log in" no longer underlines on hover. It has a rounded (12px) box with 16px side and 12px top and bottom padding, and on hover a faint ink tint (6%) fades in over 150 ms, like Linktree's. Code: `MarketingNav.tsx`; the tint comes from the shared plain-link hover rule in `globals.css`. Figma: the seven `Nav · marketing` variants wrap "Log in" in a padded rounded frame, and "Hover and pressed" has a new row "Top bar link". The dark button hover and pressed swatches there now use the warm brand-ink shades (`#3a3834`, `#0b0a08`).
