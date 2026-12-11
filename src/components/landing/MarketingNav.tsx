@@ -100,7 +100,7 @@ export function MarketingNav({ page }: { page: "landing" | "shorten" }) {
             })}
           </nav>
           <div className="ml-auto flex items-center gap-2 lg:ml-0 lg:gap-[22px]">
-            <Link href="/login" className="hidden py-3 text-sm font-semibold lg:block">Log in</Link>
+            <Link href="/login" className="hidden rounded-xl px-4 py-3 text-sm font-semibold transition-colors duration-150 lg:block">Log in</Link>
             <Link href="/signup" className="inline-flex min-h-11 items-center rounded-xl bg-accent px-3.5 text-[13px] font-semibold text-white hover:brightness-95 lg:min-h-0 lg:px-[18px] lg:py-3 lg:text-sm">
               <span className="lg:hidden">Get started</span><span className="hidden lg:inline">Get started free</span>
             </Link>
