@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Minus, Plus, X } from "lucide-react";
 import { cx } from "@/lib/utils";
+import { useModal } from "@/components/useModal";
+import { useInertBehind } from "@/components/Dialog";
 
 /**
  * Crop a photo before it is uploaded (Figma B10). Drag to choose which part
@@ -61,6 +63,10 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
   const pinch = useRef<{ d: number; z: number } | null>(null);
   const spread = () => { const [a, b] = [...fingers.current.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   const pick = useRef<HTMLInputElement>(null);
+  const outer = useRef<HTMLDivElement>(null);
+  // focus moves in, Tab and Escape stay in the window, and the page behind can't be reached until it closes
+  useModal(true, outer, () => onDone(null));
+  useInertBehind(true, outer);
   // the photo being cropped; "Choose another" swaps it here
   const [file, setFile] = useState(job.file);
   const [url, setUrl] = useState("");
@@ -118,7 +124,7 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
 
   const shapes = job.opts.shapes ?? [];
   return (
-    <div className="fixed inset-0 z-[60] grid place-items-end p-0 sm:place-items-center sm:p-4" role="dialog" aria-modal="true" aria-label={job.opts.title ?? "Crop your photo"}>
+    <div ref={outer} className="fixed inset-0 z-[60] grid place-items-end p-0 sm:place-items-center sm:p-4" role="dialog" aria-modal="true" aria-label={job.opts.title ?? "Crop your photo"}>
       <button type="button" aria-label="Cancel" onClick={() => onDone(null)} className="absolute inset-0 bg-ink/45" />
       <div className="relative flex w-full flex-col gap-4 rounded-t-3xl bg-surface p-5 shadow-[0_16px_40px_rgba(0,0,0,0.14)] sm:max-w-[480px] sm:rounded-3xl sm:p-6">
         <div className="flex items-center gap-3">

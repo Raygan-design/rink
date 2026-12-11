@@ -1,13 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Copy, Pause, Pencil, Play, QrCode, Trash2 } from "lucide-react";
 import { deleteLink, renameLink, toggleLink } from "@/app/dashboard/actions";
 import { CopyBtn } from "@/components/dashboard/CopyBtn";
 import { ShareModal } from "@/components/editor/extras";
+import { useModal } from "@/components/useModal";
+import { useInertBehind } from "@/components/Dialog";
 import { fmtNumber } from "@/lib/utils";
 
 const small = "inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app active:scale-[0.97]";
+
+/** Keeps a window's focus inside it (Tab, Escape) and switches the page behind off until it closes. Adds no box of its own. */
+function Lock({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useModal(true, box, onClose);
+  useInertBehind(true, box);
+  return <div ref={box} className="contents">{children}</div>;
+}
 
 /** The buttons on one short link's own page (Figma "One link · data"): Copy link, QR code, Pause, Delete (asks first). */
 export function LinkDataButtons({ id, short, slug, title, clicks, paused, back, demo }: {
@@ -30,6 +40,7 @@ export function LinkDataButtons({ id, short, slug, title, clicks, paused, back, 
       <button type="button" onClick={() => setDel(true)} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 text-[13px] font-semibold text-danger hover:bg-[#FEF3F2] active:scale-[0.97]"><Trash2 size={15} /> Delete</button>
       {qr && <ShareModal url={short} name={slug} title="Short link QR" onClose={() => setQr(false)} />}
       {del && (
+        <Lock onClose={() => setDel(false)}>
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Delete this short link?">
           <button type="button" aria-label="Close" onClick={() => setDel(false)} className="absolute inset-0 bg-ink/40" />
           <div className="rise relative flex w-full flex-col gap-4 rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(24,29,39,0.25)] sm:max-w-[480px] sm:rounded-3xl sm:p-7">
@@ -49,6 +60,7 @@ export function LinkDataButtons({ id, short, slug, title, clicks, paused, back, 
             </div>
           </div>
         </div>
+        </Lock>
       )}
     </>
   );
@@ -61,6 +73,7 @@ export function RenameButton({ id, title, back, demo }: { id: string; title: str
     <>
       <button type="button" onClick={() => setOpen(true)} aria-label="Rename this link" className="hit grid size-8 shrink-0 place-items-center rounded-lg bg-subtle text-muted hover:text-ink"><Pencil size={14} /></button>
       {open && (
+        <Lock onClose={() => setOpen(false)}>
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Rename this link">
           <button type="button" aria-label="Close" onClick={() => setOpen(false)} className="absolute inset-0 bg-ink/40" />
           <form action={demo ? undefined : renameLink} onSubmit={(e) => { if (demo) { e.preventDefault(); setOpen(false); } }}
@@ -79,6 +92,7 @@ export function RenameButton({ id, title, back, demo }: { id: string; title: str
             </div>
           </form>
         </div>
+        </Lock>
       )}
     </>
   );

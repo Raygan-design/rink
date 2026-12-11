@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { LogOut } from "lucide-react";
+import { useModal } from "@/components/useModal";
+import { useInertBehind } from "@/components/Dialog";
 
 /**
  * "Log out of Rink?" with a red Log out button. Asked before every log out, from the
@@ -12,15 +14,13 @@ export function LogOutDialog({ open, onClose, demo }: { open: boolean; onClose: 
   const [mounted, setMounted] = useState(false);
   const [going, setGoing] = useState(false);
   useEffect(() => setMounted(true), []);
-  useEffect(() => {
-    if (!open) return;
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [open, onClose]);
+  const box = useRef<HTMLDivElement>(null);
+  // focus moves in, Tab and Escape stay in the window, and the page behind can't be reached until it closes
+  useModal(open && mounted, box, onClose);
+  useInertBehind(open && mounted, box);
   if (!open || !mounted) return null;
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center font-sans text-ink sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Log out of Rink?">
+    <div ref={box} className="fixed inset-0 z-50 flex items-end justify-center font-sans text-ink sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Log out of Rink?">
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink/40" />
       <div className="rise relative flex w-full flex-col gap-4 rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(24,29,39,0.25)] sm:max-w-[440px] sm:rounded-3xl sm:p-7">
         <span className="mx-auto block h-1.5 w-10 rounded-full bg-line sm:hidden" />

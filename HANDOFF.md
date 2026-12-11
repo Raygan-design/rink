@@ -226,7 +226,7 @@ Built and live:
 Already done, so not on this list any more: migration 0005 (live and staging match), automated tests (387 in vitest), CSV export (forms), automatic invoice reminder emails (daily cron), and the unused `Playground.tsx` (gone).
 
 1. **Google sign-in.** The code is complete; the provider may still need enabling in Supabase (see "Things only the owner can do"). Check `/auth/v1/authorize?provider=google` before assuming either way.
-2. **Window focus lock:** while a window (modal) is open, the page behind it should not take focus or clicks (make it inert).
+2. **Window focus lock (done 2026-12-11, not pushed):** every window now keeps focus inside, closes on Escape, makes the page behind inert and gives focus back. The last six that had none now have it: Log out, Send feedback, Crop photo, Add to your page, and the Delete and Rename windows on a short link's page. Checked by hand on the Log out window only (focus inside, 27 outer elements inert, Tab stays in, Escape closes, focus returns); the other five are typechecked and linted, not clicked through.
 3. **Owner decisions waiting:** check the sign-in token locally in the middleware (faster by about 110 ms a request, but a signed-out session stays valid until its token expires); set `AUTH_SECRET` in Vercel; `ENABLE_TEST_PAYMENTS=1` on staging only, never live.
 4. **Speed, if wanted:** `links_overview()` is the slowest single call left on the Link shortener.
 5. **Loading screens:** Home, Links and Clients tops now line up with the loaded screens (measured at 1440 wide, 2026-12-11; not yet pushed). What can still differ is content-driven: the number of rows and the Clients side panel height.
@@ -508,3 +508,38 @@ Measured the running app at 1440 wide (`/demo/dash/*`) against Figma and changed
 **Not done / not measured:** the sidebar number badges (Invoices, Forms), the other Settings tabs, and every screen not named above. Generic layer names ("Frame", "Group") are still there. The Figma phone share sheet and sidebar changes are in the file only; nothing in the code changed for them.
 Code change (not pushed): `DashSkeleton.tsx` loading screens for Home (4 px up), Links (top 3 px, chips and row heights) and Clients (search row and table 10 px).
 
+
+## Figma: screens that were only in code (added 2026-12-11)
+
+Checked about 930 on-screen texts from the code against every text in Figma. Added to section N (New screens) of the V3 page, matching the code: **Page not found** (404, desktop and phone), the **link state pages** (doesn't exist, paused, reported, blocked, expired; desktop for "doesn't exist", phone for all five), **Stop reminders** (ask, and "link doesn't work any more"), **Report a link** (desktop) and the **Log out dialog** (desktop).
+
+**Still in code but not in Figma** (mostly small messages and states, none of it changed in code): Security tab extras (trusted devices, backup codes, Google re-login), form builder per-question controls and error messages, public form closed/upload states, empty and test states for payment methods, feedback screenshots, Insights gating texts, Smart rule condition rows, and the legal pages (terms, privacy). Phone versions of Report and Log out are not drawn.
+
+Later the same day: added **Invoice link not working** (desktop and phone) and the opened **Delete account** card (type your name, password, Delete for good, Download my data first). The cookie choices link just shows the existing cookie notice again, so it needs no frame.
+
+### Figma: more states added (2026-12-11, later)
+All in section N (New screens) of the V3 page unless noted: **Security two-step on** (new Backup codes and Trusted devices rows; also added to the existing Two-step "On" and "Turn off" frames, with the "I lost my phone" link), **New backup codes** (ask, lost phone, codes shown), **Forget trusted devices** (ask, done), **Delete answers confirm** (Forms section, desktop and phone), **Phone Log out dialog**, **Phone Report a link**, and four **Messages** sheets (Forms, Invoices and clients, Log in and settings, Page/links/Home, Plan/payments/Insights) that list the small errors, hints and empty-state texts with the app's wording.
+
+**Phone Security windows added too** (5 bottom sheets in section N: New backup codes ×3, Forget trusted devices ×2); the phone two-step card is now three rows like the app, and the phone Turn off sheet has the lost-phone link.
+
+**Still not drawn:** the Google re-login window, Smart rule condition rows, and the Terms and Privacy pages. The messages sheets list the words only, not each message in its real place.
+
+**Form builder question controls (added):** new frame "G6b · Form builder · question card states" in the Forms section (right of the builder frames): needs a label, two choices the same, "Delete it?", the warning when a form already has answers, Date, Number and Amount extras, and the "Question deleted. Undo" toast. The phone question card now has the Move up and Move down buttons. The type picker icon in the Date, Number and Amount cards still shows the Multiple choice icon.
+
+**Public form file uploads (added):** new frame "G9e · Public form · file upload states" in the Forms section: nothing chosen, ready, too big, wrong kind, HEIC, empty, all files together too big, "Making your picture smaller…" on Send, and Send pressed too early. The existing public form frames now say "Pictures, PDF or Word, up to 3 MB. Big photos are made smaller for you." (Figma said 10 MB) and "That file is bigger than 3 MB. Choose a smaller one." Desktop only; the phone uses the same wording.
+
+## Backblaze B2 (startup credits) — for a future storage move
+
+Rink was accepted into the Backblaze **Flamethrower** startup program (email from James Leaverton, 2026-12-10). It gives **$3,000 in Backblaze B2 credits**, valid **12 months from activation**. The owner created the Backblaze account on 2026-12-11. Credits are added on the **Friday after the account is set up**, and they are tied to the email used on the application. If the account uses a different email, tell James so he can move the credits.
+
+B2 is S3-compatible storage. Quick start: https://www.backblaze.com/docs/cloud-storage-quick-start-guides · Pricing: https://www.backblaze.com/cloud-storage/pricing
+
+**Nothing is moved yet. Supabase storage is still used for everything.** Today's files:
+- Form file answers: bucket `form-files` (private), saved by the server in `src/app/f/[slug]/actions.ts`, downloaded with 5-minute signed links in `src/app/dashboard/forms/[id]/file/route.ts`, deleted in `src/app/dashboard/forms/actions.ts` and `src/lib/form-files.ts`. Each file may be 3 MB and one send about 4 MB, because files go through our server.
+- Profile pictures and invoice logos: bucket `avatars` (public links).
+- Feedback screenshots: bucket `feedback`.
+- Cleanup when an account is deleted: `src/lib/purge-account.ts`. The "Download my data first" export: `src/app/dashboard/settings/export/route.ts`.
+
+**If we move to B2, what changes:** upload code, download links, deletes, account purge and the data export, all together. The real gain is bigger uploads: let the browser send the file straight to B2 with a signed link, which removes the 4 MB cap. Then update the 3 MB wording in `src/lib/forms.ts` and the Figma form screens together.
+
+**Rules:** keep the Backblaze key ID and application key out of files and chat. The owner adds them in Vercel (staging first, then live). Don't start using the credits until there is a reason, since the 12 months run from activation.

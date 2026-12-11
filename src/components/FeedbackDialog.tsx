@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { Check, Upload, X } from "lucide-react";
 import { sendFeedback, type FeedbackState } from "@/app/dashboard/feedback-action";
 import { cx } from "@/lib/utils";
+import { useModal } from "@/components/useModal";
+import { useInertBehind } from "@/components/Dialog";
 
 const KINDS: [string, string][] = [["idea", "An idea"], ["problem", "Something's wrong"], ["love", "Something I love"], ["other", "Other"]];
 
@@ -66,9 +68,13 @@ function FeedbackWindow({ open, onClose, demo }: { open: boolean; onClose: () =>
   const remove = (id: number) => setShots((s) => s.filter((x) => { if (x.id === id) URL.revokeObjectURL(x.url); return x.id !== id; }));
   // the previews are let go when the window goes away
   useEffect(() => () => shotsRef.current.forEach((s) => URL.revokeObjectURL(s.url)), []);
+  const outer = useRef<HTMLDivElement>(null);
+  // focus moves in, Tab and Escape stay in the window, and the page behind can't be reached until it closes
+  useModal(open, outer, onClose);
+  useInertBehind(open, outer);
   if (!open || typeof document === "undefined") return null;
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex items-end justify-center font-sans text-ink sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Send feedback">
+    <div ref={outer} className="fixed inset-0 z-[60] flex items-end justify-center font-sans text-ink sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Send feedback">
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink/40" />
       <div className="rise relative flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_24px_60px_rgba(24,29,39,0.25)] sm:max-w-[480px] sm:rounded-3xl sm:p-7">
         <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full text-muted hover:bg-app hover:text-ink"><X size={20} /></button>

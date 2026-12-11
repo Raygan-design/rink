@@ -9,6 +9,8 @@ import { HandleInput } from "@/components/HandleInput";
 import { normalisePhone } from "@/lib/blocks";
 import { embedFor } from "@/lib/embeds";
 import { buildUrl, detectPlatform, LINK_PLATFORMS, platformByKey, titleFor, type LinkPlatform } from "@/lib/platforms";
+import { useModal } from "@/components/useModal";
+import { useInertBehind } from "@/components/Dialog";
 import type { BlockKind } from "@/lib/types";
 
 const ICON: Partial<Record<BlockKind, React.ComponentType<{ size?: number }>>> = {
@@ -95,6 +97,10 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open:
   const [asIcon, setAsIcon] = useState(false);
   const [allPlatforms, setAllPlatforms] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  // focus stays in the window, Tab and Escape too, and the page behind can't be reached until it closes
+  useModal(open, box, onClose);
+  useInertBehind(open, box);
   const [canPaste, setCanPaste] = useState(false);
   useEffect(() => { setCanPaste(typeof navigator !== "undefined" && !!navigator.clipboard?.readText); }, []);
 
@@ -102,10 +108,7 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open:
     if (!open) return;
     setQuery(""); setStep(null); setValue(""); setError(""); setBusy(false); setAsIcon(true); setAllPlatforms(false);
     setTimeout(() => input.current?.focus(), 30);
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [open, onClose]);
+  }, [open]);
 
   useEffect(() => { if (step) setTimeout(() => input.current?.focus(), 30); }, [step]);
 
@@ -164,7 +167,7 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open:
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/45 sm:items-start sm:p-4 sm:pt-[8vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-label="Add to your page" className="flex max-h-[88dvh] w-full max-w-[640px] flex-col rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-2xl sm:max-h-[84vh] sm:rounded-[24px] sm:p-6">
+      <div ref={box} role="dialog" aria-modal="true" aria-label="Add to your page" className="flex max-h-[88dvh] w-full max-w-[640px] flex-col rounded-t-[26px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-2xl sm:max-h-[84vh] sm:rounded-[24px] sm:p-6">
         <div className="mb-[18px] flex items-center gap-2">
           {step && <button type="button" aria-label="Back" onClick={() => { setStep(null); setError(""); }} className="rounded-lg p-1.5 hover:bg-app"><ArrowLeft size={18} /></button>}
           <h2 className="flex-1 font-display text-[22px] font-bold leading-7">
