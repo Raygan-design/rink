@@ -15,7 +15,7 @@ export const para = (html: string, o: { muted?: boolean; small?: boolean } = {})
 
 /** The big six-digit code box. */
 export const codeBox = (code: string) =>
-  `<p style="margin:0 0 20px;text-align:center;font-size:36px;font-weight:700;letter-spacing:8px;color:${INK};background:${APP};border-radius:12px;padding:20px 0;font-family:ui-monospace,Menlo,Consolas,monospace;-webkit-user-select:all;user-select:all">${esc(code)}</p><p style="margin:-8px 0 20px;text-align:center;font-size:12px;line-height:1.5;color:${FAINT}">Double-tap the code to select it, then tap Copy.</p>`;
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;background:${APP};border-radius:12px;border-collapse:separate"><tr><td style="padding:20px 0 20px 24px;font-size:36px;font-weight:700;letter-spacing:8px;color:${INK};font-family:ui-monospace,Menlo,Consolas,monospace;-webkit-user-select:all;user-select:all">${esc(code)}</td><td align="right" width="120" style="padding:20px 24px 20px 8px;font-size:12px;line-height:1.5;color:${FAINT}">Copy it, then go back to Rink.</td></tr></table>`;
 
 /** A highlighted note. "alert" for "if this wasn't you", "info" for gentle context. */
 export const callout = (html: string, tone: "alert" | "info" = "info") => {
@@ -46,6 +46,6 @@ export function emailShell(o: { preheader?: string; heading?: string; body: stri
     + `<table role="presentation" width="100%" style="max-width:520px;border-collapse:collapse">`
     + `<tr><td style="padding:0 0 32px"><a href="https://rinkbio.com" style="text-decoration:none"><table role="presentation" style="border-collapse:collapse"><tr><td style="padding:0 10px 0 0;vertical-align:middle"><img src="${LOGO_URL}" width="36" height="36" alt="Rink" style="display:block;border:0;border-radius:9px"></td><td style="vertical-align:middle;font-size:22px;font-weight:700;letter-spacing:-0.5px;color:${INK}">Rink</td></tr></table></a></td></tr>`
     + `<tr><td>${h}${o.body}${note}</td></tr>`
-    + `<tr><td style="padding:28px 0 0"><div style="border-top:1px solid ${LINE};padding-top:16px;font-size:12px;line-height:1.6;color:${FAINT}">${o.why ? `${o.why}<br><br>` : ""}Rink, link in bio, forms and invoices for creators in Africa.<br><a href="https://rinkbio.com" style="color:${FAINT}">rinkbio.com</a> · <a href="https://rinkbio.com/privacy" style="color:${FAINT}">Privacy</a> · <a href="https://rinkbio.com/terms" style="color:${FAINT}">Terms</a></div></td></tr>`
+    + `<tr><td style="padding:28px 0 0"><div style="border-top:1px solid ${LINE};padding-top:16px;font-size:12px;line-height:1.6;color:${FAINT}">${o.why ? `${o.why}<br><br>` : ""}<a href="https://rinkbio.com" style="color:${FAINT}">rinkbio.com</a> · <a href="https://rinkbio.com/privacy" style="color:${FAINT}">Privacy</a> · <a href="https://rinkbio.com/terms" style="color:${FAINT}">Terms</a></div></td></tr>`
     + `</table></td></tr></table></div>`;
 }
