@@ -1,4 +1,3 @@
-import { notFound } from "next/navigation";
 import { DashPage } from "@/components/dashboard/DashPage";
 import { PageLanding } from "@/components/dashboard/PageLanding";
 import { demoBlocks, demoPage } from "@/lib/demo";
@@ -6,7 +5,6 @@ import { DEMO_BASE, DEMO_PAGE_URL } from "@/lib/demo-dash";
 
 /** Local only: the phone Page tab with sample data. */
 export default function DemoPageLanding({ searchParams }: { searchParams: Promise<{ empty?: string }> }) {
-  if (process.env.NODE_ENV === "production") notFound();
   return <Inner searchParams={searchParams} />;
 }
 

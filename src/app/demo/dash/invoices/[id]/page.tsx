@@ -7,7 +7,6 @@ import { payFor } from "@/lib/invoices";
 
 /** Local only: one sample invoice after it was sent. */
 export default async function DemoInvoice({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ record?: string }> }) {
-  if (process.env.NODE_ENV === "production") notFound();
   const [{ id }, { record }] = await Promise.all([params, searchParams]);
   const invoices = demoInvoices();
   const inv = invoices.find((i) => i.id === id);

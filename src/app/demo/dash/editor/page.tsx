@@ -1,4 +1,3 @@
-import { notFound } from "next/navigation";
 import { PageEditor } from "@/components/editor/PageEditor";
 import { NotificationBell } from "@/components/dashboard/NotificationBell";
 import { demoBlocks, demoPage } from "@/lib/demo";
@@ -8,7 +7,6 @@ import type { BlockRow } from "@/lib/types";
 
 /** Local only: the editor with sample cards, for checking the editor without signing in. Saving does nothing here. */
 export default async function DemoEditor({ searchParams }: { searchParams: Promise<{ mode?: string; add?: string; form?: string }> }) {
-  if (process.env.NODE_ENV === "production") notFound();
   const { mode, add, form } = await searchParams;
   const p = demoPage("list");
   const forms = demoForms().map((f) => ({ id: f.id, title: f.title, slug: f.slug, status: f.status, answers: f.answers, unread: f.unread }));

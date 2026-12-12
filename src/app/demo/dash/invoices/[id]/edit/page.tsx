@@ -6,7 +6,6 @@ import { clientsLite, switchItemsFor } from "@/lib/invoice-data";
 
 /** Local only: the invoice editor with a sample draft. ?step=1..4 opens a step. Saving does nothing here. */
 export default async function DemoEditInvoice({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ step?: string }> }) {
-  if (process.env.NODE_ENV === "production") notFound();
   const [{ id }, { step }] = await Promise.all([params, searchParams]);
   const invoices = demoInvoices();
   const inv = invoices.find((i) => i.id === id);

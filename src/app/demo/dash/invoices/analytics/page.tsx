@@ -1,4 +1,3 @@
-import { notFound } from "next/navigation";
 import { InvoicesScreen } from "@/components/invoices/InvoicesScreen";
 import { parseCurrency } from "@/lib/currency";
 import { DEMO_BILLING, demoInvoices } from "@/lib/demo-invoices";
@@ -6,7 +5,6 @@ import { currenciesUsed, inPeriod, listRows, parsePeriod, summarize, summarizePe
 
 /** Local only: the Analytics tab of Invoices with sample invoices. */
 export default async function DemoInvoiceAnalytics({ searchParams }: { searchParams: Promise<{ empty?: string; period?: string; currency?: string }> }) {
-  if (process.env.NODE_ENV === "production") notFound();
   const { empty, period: p, currency: c } = await searchParams;
   const period = parsePeriod(p);
   const invoices = empty ? [] : demoInvoices();

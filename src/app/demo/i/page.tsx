@@ -5,7 +5,6 @@ import { paidSoFar, payFor, shownStatus } from "@/lib/invoices";
 
 /** Local only: what a client sees when they open an invoice link. ?id=inv11 */
 export default async function DemoInvoiceLink({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
-  if (process.env.NODE_ENV === "production") notFound();
   const { id = "inv11" } = await searchParams;
   const inv = demoInvoices().find((i) => i.id === id);
   if (!inv) notFound();

@@ -1,11 +1,9 @@
-import { notFound } from "next/navigation";
 import { InvoicesScreen } from "@/components/invoices/InvoicesScreen";
 import { DEMO_BILLING, demoInvoices } from "@/lib/demo-invoices";
 import { inPeriod, lateFromOtherPeriods, listRows, parsePeriod, saysPaidRows, summarize, summarizePeriod } from "@/lib/invoice-summary";
 
 /** Local only: the Invoices screen with sample invoices. ?empty=1 shows the first-time screen, ?error=... shows an error banner. Saving does nothing here. */
 export default async function DemoInvoices({ searchParams }: { searchParams: Promise<{ empty?: string; period?: string; error?: string }> }) {
-  if (process.env.NODE_ENV === "production") notFound();
   const { empty, period: p, error } = await searchParams;
   const period = parsePeriod(p);
   const invoices = empty ? [] : demoInvoices();
