@@ -23,7 +23,8 @@ export async function shortenPublic(raw: string, captcha?: string): Promise<Shor
   if (!input) return { ok: false, error: "Paste a link first." };
   // check the link itself first, so a bad link gets the right message even when shortening is off
   const destination = normaliseUrl(input);
-  const unsafe = await assertDestination(destination);
+  // strict: with no account behind the link, if Google cannot be asked (in production) the link is not made until it can
+  const unsafe = await assertDestination(destination, { strict: true });
   if (unsafe) return { ok: false, error: unsafe };
   if (!hasAdmin()) return { ok: false, error: NOT_READY };
 
@@ -32,8 +33,9 @@ export async function shortenPublic(raw: string, captcha?: string): Promise<Shor
   // an IPv6 user can switch addresses freely inside their /64, so that whole block counts as one maker
   const ip = rawIp.includes(":") ? rawIp.split(":").slice(0, 4).join(":") : rawIp;
   // Google reCAPTCHA (invisible): stops scripts from making links in bulk. Does nothing until the keys are added.
-  const human = await verifyCaptcha(captcha, "shorten", rawIp);
+  const human = await verifyCaptcha(captcha, "shorten", rawIp, { strict: true });
   if (!human.ok) {
+    if (human.reason === "unavailable") return { ok: false, error: "We couldn't check this request right now. Please try again in a minute." };
     return { ok: false, error: human.reason === "missing" ? "We couldn't check that you're a person. Reload the page and try again." : "That looked like an automatic request. Try again, or create a free account." };
   }
   const day = new Date().toISOString().slice(0, 10);

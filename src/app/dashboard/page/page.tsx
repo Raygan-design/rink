@@ -14,7 +14,7 @@ export const metadata = { title: "Page" };
 export default async function PageLandingRoute() {
   const { supabase, page } = await requirePage();
   const [{ clicks: allClicks, views: allViews }, { data: blockData }] = await Promise.all([
-    loadEvents(supabase, 30),
+    loadEvents(supabase, 30, undefined, 5000),
     supabase.from("blocks").select("*, link:links(slug,destination,title)").eq("page_id", page.id).order("position"),
   ]);
   const blocks = await withForms(supabase, (blockData ?? []) as unknown as BlockRow[]);

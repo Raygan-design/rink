@@ -10,10 +10,10 @@ import { cx } from "@/lib/utils";
 
 /** What the client sees at rinkbio.com/i/... */
 export function PublicInvoice({
-  slug, inv, status, client, owner, pay, look, paid, saidPaid, preview, autoPrint, paidAt, cancelledAt, demo,
+  slug, inv, status, client, owner, pay, look, paid, saidPaid, preview, autoPrint, paidAt, cancelledAt, demo, updated,
 }: {
   slug: string; inv: PaperInvoice; status: ShownStatus; client: PaperClient | null; owner: PaperOwner; pay: PayMethod[];
-  look: InvoiceLook; paid: number; saidPaid: boolean; preview: boolean; autoPrint: boolean; paidAt: string | null; cancelledAt: string | null; demo?: boolean;
+  look: InvoiceLook; paid: number; saidPaid: boolean; preview: boolean; autoPrint: boolean; paidAt: string | null; cancelledAt: string | null; demo?: boolean; updated?: string | null;
 }) {
   const [said, setSaid] = useState(saidPaid);
   const [busy, setBusy] = useState(false);
@@ -82,7 +82,7 @@ export function PublicInvoice({
         <InvoicePaper inv={inv} client={client} owner={owner} pay={pay} look={look} paid={paid} copyable className="print-sheet"
           badge={inv.status === "sent" && (
             <span className={cx("mt-1 inline-block rounded-full bg-white px-2 py-0.5 text-xs font-semibold print:hidden", status === "overdue" ? "text-danger" : "text-accent")}>
-              {left < total && left > 0 ? `${money(inv.currency, left)} left · ` : ""}{due}
+              {left < total && left > 0 ? `${money(inv.currency, left)} left · ` : ""}{due}{updated ? ` · ${updated}` : ""}
             </span>
           )}
           totalLabel={inv.status === "sent" ? (paid > 0 && left > 0 ? "Invoice total" : "Total to pay") : "Total"}
@@ -131,7 +131,7 @@ export function PublicInvoice({
                 )}
               </div>
               {canSay && !said && <p className="text-center text-xs text-muted print:hidden">Tapping “I have paid this” lets {first} know to check. It does not move any money.</p>}
-              <p className="pt-3 text-center text-xs text-muted">Made with Rink<span className="print:hidden"> · <a href="/" className="-my-3 inline-block py-3 font-semibold text-accent hover:underline">Make your own invoice</a></span></p>
+              <p className="pt-3 text-center text-xs text-muted">Made with Rink<span className="print:hidden"> · <a href="/" className="-my-3 inline-block py-3 font-semibold text-accent hover:underline">Make your own invoice</a>{!demo && !preview && <> · <a href={`/report?invoice=${encodeURIComponent(slug)}`} rel="nofollow" className="-my-3 inline-block py-3 font-semibold text-muted hover:underline">Report</a></>}</span></p>
             </div>
           } />
       </div>

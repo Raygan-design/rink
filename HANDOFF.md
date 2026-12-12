@@ -579,3 +579,11 @@ Owner's idea: a "Having trouble logging in? **Contact support**" line, where Con
 - Done by adding `ALERT_FROM_EMAIL` = `Rink <noreply@rinkbio.com>` in Vercel (project `rink`, personal account), **Production only**. Staging (Preview) still falls back to `dev@rinkbio.com` until the same variable is added for the `staging` branch. `SUPPORT_EMAIL` is deliberately not set (default `support@rinkbio.com`). The same variable also changes the sender of feedback, report and "Not me" emails.
 - The setting only applies to a new deployment.
 - Update: `ALERT_FROM_EMAIL` is now also set for the Preview `staging` branch, so staging security emails use the same noreply sender.
+
+## Security and UX hardening pass (12 Dec 2026, on staging, not yet live)
+Done from a 50-scenario review. Migrations to run on BOTH databases (all safe to run twice): 0049 (shared login limits), 0050 (reports, forms spam and repeat-submit, reserved names, unlock limits), 0052 (invoice payments race, edit note, cancel guard), 0053 (avatars delete policy). 0051 does not exist on purpose; 0041, 0043, 0044 are old gaps (see supabase/migrations/README.md).
+- Set in Vercel (Production and staging): `AUTH_SECRET`, `TRACKING_SALT`, `CRON_SECRET`, `SAFE_BROWSING_API_KEY`, `RECAPTCHA_SECRET_KEY`, and `NEXT_PUBLIC_RECAPTCHA_SITE_KEY` for the form CAPTCHA. Without AUTH_SECRET on live, two-step login and email change stop working (the service key is no longer used as a fallback). `src/lib/env-check.ts` logs a warning when one is missing.
+- Password reset links now land on a Continue page (`/auth/continue`) so mail scanners cannot use the link up.
+- Row caps: invoices and clients load up to 20,000 each, the data export up to 200,000 rows per list; screens say "Showing the first N" when a cap is hit.
+- Short links with no owner show a "You are leaving rinkbio.com" page before redirecting.
+- Still open on purpose: (1) the script part of the Content-Security-Policy is report-only (a nonce would make every page render per visit and the repo has inline scripts; `src/lib/csp.ts` has `noncePolicy` ready); (2) white text on the orange buttons is about 3:1, which needs a Figma decision first.

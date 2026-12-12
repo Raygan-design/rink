@@ -152,7 +152,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
         {/* new answers to your forms */}
         {!first && !!d.forms?.unread && (
           <Link href={`${base}/forms`} className="row-tap flex min-h-11 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-2.5 text-[13px]">
-            <span className="grid h-7 min-w-7 place-items-center rounded-full bg-accent-soft px-2 text-xs font-bold text-accent">{d.forms.unread}</span>
+            <span className="grid h-7 min-w-7 place-items-center rounded-full bg-accent-soft px-2 text-xs font-bold text-accent-ink">{d.forms.unread}</span>
             <span className="min-w-0 flex-1 truncate font-semibold">{d.forms.unread === 1 ? "1 new answer to your forms" : `${d.forms.unread} new answers to your forms`}</span>
             <span className="shrink-0 text-xs font-semibold text-muted">See answers</span>
           </Link>
@@ -219,7 +219,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
               <div className="-mt-1 flex flex-col divide-y divide-line">
                 {d.clicks.slice(0, 4).map((r, i) => (
                   <div key={i} className="flex items-center gap-3 py-3 first:pt-1.5">
-                    {r.brand ? <BrandTile k={r.brand} size={32} radius={10} /> : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent"><ArrowUpRight size={16} /></span>}
+                    {r.brand ? <BrandTile k={r.brand} size={32} radius={10} /> : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent-ink"><ArrowUpRight size={16} /></span>}
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px] font-semibold leading-[18px]">{r.title}</span>
                       <span className="block truncate text-xs leading-4 text-muted">{r.meta}</span>
@@ -234,7 +234,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
           <section className={cx(card, "flex min-w-0 flex-col gap-3 p-[18px]", first ? "min-[1180px]:h-[276px]" : "min-[1180px]:h-[300px]")}>
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-semibold">Invoices</h2>
-              {d.money.any && <Link href={inv} className="hit -my-2.5 ml-auto py-2.5 pl-3 text-xs font-semibold text-accent hover:underline">See all</Link>}
+              {d.money.any && <Link href={inv} className="hit -my-2.5 ml-auto py-2.5 pl-3 text-xs font-semibold text-accent-ink hover:underline">See all</Link>}
             </div>
             {d.money.failed ? (
               <p className="my-auto text-center text-xs text-muted">Couldn&apos;t load this right now. Refresh to try again.</p>
@@ -264,7 +264,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
                     </Link>
                   ))}
                 {d.money.owing.length > 3 && (
-                  <p className="text-xs text-muted">and {d.money.owing.length - 3} more. <Link href={inv} className="hit font-semibold text-accent hover:underline">See all</Link></p>
+                  <p className="text-xs text-muted">and {d.money.owing.length - 3} more. <Link href={inv} className="hit font-semibold text-accent-ink hover:underline">See all</Link></p>
                 )}
               </>
             ) : (
@@ -281,7 +281,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
 
           {first ? <FirstTip igUrl={first.igUrl} /> : (
           <section className="flex min-w-0 flex-col gap-3 rounded-[20px] bg-ink p-[18px] text-white min-[880px]:col-span-2 min-[1180px]:col-span-1 min-[1180px]:h-[300px]">
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-accent"><Sparkles size={14} /> Idea for you</p>
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-accent-ink"><Sparkles size={14} /> Idea for you</p>
             <p className="font-display text-lg font-bold leading-[23px]">{d.idea.title}</p>
             {next && (
               <div className="mt-auto flex flex-col gap-2 rounded-[14px] bg-[#252B37] p-3">
@@ -290,9 +290,9 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
                 <div className="flex items-center gap-2 text-xs font-medium">
                   <span className="min-w-0 flex-1 truncate"><Bell size={12} className="mr-1 inline text-[#A4A7AE]" />Next: {next.label.charAt(0).toLowerCase() + next.label.slice(1)}</span>
                   {next.action.kind === "link"
-                    ? <Link href={next.action.href} className="-my-2.5 shrink-0 py-2.5 pl-2 font-semibold text-accent hover:underline">{next.action.label}</Link>
+                    ? <Link href={next.action.href} className="-my-2.5 shrink-0 py-2.5 pl-2 font-semibold text-accent-ink hover:underline">{next.action.label}</Link>
                     : next.action.kind === "copy"
-                      ? <CopyBtn text={next.action.text} label={next.action.label} icon={false} className="hit shrink-0 font-semibold text-accent hover:underline" />
+                      ? <CopyBtn text={next.action.text} label={next.action.label} icon={false} className="hit shrink-0 font-semibold text-accent-ink hover:underline" />
                       : <ShareButton url={d.url} name={d.name} kind="onDark" label={next.action.label} />}
                 </div>
               </div>

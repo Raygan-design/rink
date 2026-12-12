@@ -58,7 +58,7 @@ export function MeMenu({ name, address, avatar, accent, support, base = "/dashbo
             <button type="button" onClick={openBell} className={row}>
               <span className={icon}><Bell size={18} /></span>
               <span className="min-w-0 flex-1 text-[15px] font-semibold">Notifications</span>
-              {fresh > 0 && <span className="rounded-full bg-accent-soft px-2 py-[3px] text-xs font-semibold text-accent">{fresh} new</span>}
+              {fresh > 0 && <span className="rounded-full bg-accent-soft px-2 py-1 text-xs font-semibold text-accent-ink">{fresh} new</span>}
               <ChevronRight size={18} className="text-muted" />
             </button>
             <button type="button" onClick={() => { setOpen(false); setTimeout(() => setFeedback(true), 50); }} className={row}>

@@ -27,6 +27,9 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, c
   const q = d.range === 7 ? "" : `?range=${d.range}`;
   const words = d.period ? { now: d.period.now, before: d.period.before ?? "" } : periodWords(d.range);
   const filtered = (d.filtering?.active.length ?? 0) > 0;
+  // the account has had visits or taps before, so an empty period is "try a longer one", not "share your link"
+  const life = d.extra?.lifetime;
+  const hasHistory = Boolean(life && (life.total > 0 || (life.views ?? 0) > 0 || (life.taps ?? 0) > 0));
   return (
     <DashPage demo={demo} title="Link insights" snug>
       <div className="flex flex-col gap-3 md:gap-4">
@@ -35,9 +38,9 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, c
         {/* the week in one line, then the period */}
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-6">
           <div className="min-w-0">
-            <p className="font-display text-lg font-bold leading-snug md:text-[22px] md:leading-[28px]">{d.headline ?? (filtered ? "Nothing matches these filters" : "No visits yet")}</p>
+            <p className="font-display text-lg font-bold leading-snug md:text-[22px] md:leading-[28px]">{d.headline ?? (filtered ? "Nothing matches these filters" : hasHistory ? "No visits in this period" : "No visits yet")}</p>
             <p className="mt-1 max-w-[720px] text-[13px] text-muted md:text-sm">
-              {d.headline ? d.summary : filtered ? "Nothing in this period matches. Remove a filter, or pick a longer period." : "Share your page link and this fills up. Every visit and every tap is counted, with where it came from and when."}
+              {d.headline ? d.summary : filtered ? "Nothing in this period matches. Remove a filter, or pick a longer period." : hasHistory ? "No visits in this period. Try a longer one." : "Share your page link and this fills up. Every visit and every tap is counted, with where it came from and when."}
             </p>
           </div>
           {!controls && (
@@ -70,7 +73,7 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, c
         )}
 
         {/* nobody has visited yet: say what this screen will show, and the one thing to do */}
-        {!d.headline && !filtered && shareUrl && (
+        {!d.headline && !filtered && !hasHistory && shareUrl && (
           <section className="flex flex-col items-center gap-2 rounded-[20px] border border-line bg-surface px-6 py-7 text-center">
             <Illustration name="insights" className="w-[150px]" />
             <h2 className="font-display text-xl font-bold">Insights fill up as people visit</h2>
@@ -139,7 +142,7 @@ function TopCards({ d, base, q }: { d: InsightsData; base: string; q: string }) 
             const share = Math.round((l.taps / all) * 100);
             return (
               <Link key={l.id} href={`${base}/analytics/${l.id}${q}`}
-                className="row-tap group flex h-[30px] items-center gap-2.5 md:h-14 md:gap-3 md:border-b md:border-subtle">
+                className="row-tap group flex h-11 items-center gap-2.5 md:h-14 md:gap-3 md:border-b md:border-subtle">
                 {l.tile ? (
                   <>
                     <span className="md:hidden"><BrandTile k={l.tile} size={30} radius={7} /></span>

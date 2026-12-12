@@ -14,3 +14,5 @@ create table if not exists public.security_alerts (
 );
 create index if not exists security_alerts_user_idx on public.security_alerts (user_id, created_at desc);
 alter table public.security_alerts enable row level security;
+
+-- UNDO NOTE (not run): drop table public.security_alerts; in a NEW numbered migration. This deletes every stored alert and its "It wasn't me" links: take a backup first.

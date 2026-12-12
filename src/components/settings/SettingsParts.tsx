@@ -17,6 +17,7 @@ import type { Currency } from "@/lib/currency";
 import { bestSavingFor, PLANS, priceLabel } from "@/lib/plans";
 import { cx, readableOn } from "@/lib/utils";
 import { copyOrThrow } from "@/lib/copy";
+import { DeleteAccountWarning } from "@/components/invoices/DeleteAccountWarning";
 
 /**
  * The moving parts of Settings (Figma D6 on a computer, Phone · Settings on a
@@ -808,6 +809,7 @@ export function DeleteAccount({ username, hasPassword = true, phone, demo }: { u
   const [typed, setTyped] = useState("");
   const form = open && (
     <form action={action} className={cx("flex flex-wrap items-end gap-3", phone ? "px-4 pb-3.5" : "mt-1")}>
+      <DeleteAccountWarning demo={demo} className="w-full" />
       <label className="min-w-[200px] flex-1">
         <span className="mb-1.5 block text-xs font-semibold">Type <b>{username}</b> to confirm</span>
         <input name="confirm" value={typed} onChange={(e) => setTyped(e.target.value)} required autoComplete="off" autoCapitalize="none" spellCheck={false} className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm focus:border-ink" />

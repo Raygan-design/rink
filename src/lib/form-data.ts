@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { readAllRows } from "@/lib/page-all";
 import { FORM_SELECT, type FormStatus, missingForms, NOT_SWITCHED_ON, shapeForm, type FormRow, type ResponseRow } from "@/lib/forms";
 
 export interface FormListItem extends FormRow { answers: number; unread: number; last: string | null; onPage: boolean }
@@ -10,7 +11,9 @@ export interface FormListItem extends FormRow { answers: number; unread: number;
  */
 export async function loadForms(supabase: SupabaseClient): Promise<{ forms: FormListItem[]; notice: string | null; error?: string }> {
   const [f, b, over] = await Promise.all([
-    supabase.from("forms").select(FORM_SELECT).order("created_at", { ascending: false }),
+    // read 1,000 at a time so a long list is never cut quietly
+    readAllRows<Record<string, unknown>>((from, to) => supabase.from("forms").select(FORM_SELECT).order("created_at", { ascending: false }).order("id").range(from, to) as unknown as PromiseLike<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>, 20_000)
+      .then((r) => ({ data: r.data, error: r.error })),
     supabase.from("blocks").select("data").eq("kind", "form"),
     // every form's counts in one grouped call (migration 0046); the old way, one set of questions per form, is the fallback below
     supabase.rpc("forms_overview"),
@@ -49,8 +52,17 @@ export async function loadForm(supabase: SupabaseClient, id: string): Promise<Fo
 }
 
 export async function loadResponses(supabase: SupabaseClient, formId: string, limit = 2000): Promise<ResponseRow[]> {
-  const { data } = await supabase.from("form_responses").select("id,form_id,answers,read_at,created_at").eq("form_id", formId).order("created_at", { ascending: false }).limit(limit);
-  return (data ?? []) as ResponseRow[];
+  return (await loadResponsesPaged(supabase, formId, limit)).rows;
+}
+
+/**
+ * The newest answers of a form, read 1,000 at a time (the database never gives more than that in one go, whatever
+ * limit is asked for), up to `limit`. `capped` is true when older answers were left behind.
+ */
+export async function loadResponsesPaged(supabase: SupabaseClient, formId: string, limit = 2000): Promise<{ rows: ResponseRow[]; capped: boolean }> {
+  const r = await readAllRows<ResponseRow>((from, to) => supabase.from("form_responses").select("id,form_id,answers,read_at,created_at").eq("form_id", formId)
+    .order("created_at", { ascending: false }).order("id").range(from, to) as unknown as PromiseLike<{ data: ResponseRow[] | null; error: { message: string } | null }>, limit);
+  return { rows: r.data, capped: r.capped };
 }
 
 /** Unread answers across all forms, for the number beside Forms in the menu. 0 when Forms is not switched on yet. */
@@ -63,7 +75,7 @@ export async function unreadAnswers(supabase: SupabaseClient, formId?: string): 
 
 /** Each form with answers nobody has opened, and when the newest of them came in (for the bell). Empty when Forms is not switched on. */
 export async function formsWithUnread(supabase: SupabaseClient): Promise<{ id: string; title: string; unread: number; latest: string }[]> {
-  const { data, error } = await supabase.from("form_responses").select("form_id,created_at, form:forms(title)").is("read_at", null).order("created_at", { ascending: false }).limit(2000);
+  const { data, error } = await readAllRows<Record<string, unknown>>((from, to) => supabase.from("form_responses").select("form_id,created_at, form:forms(title)").is("read_at", null).order("created_at", { ascending: false }).order("id").range(from, to) as unknown as PromiseLike<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>, 5000);
   if (error || !data) return [];
   const by = new Map<string, { id: string; title: string; unread: number; latest: string }>();
   for (const r of data as unknown as { form_id: string; created_at: string; form: { title: string } | { title: string }[] | null }[]) {

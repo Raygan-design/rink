@@ -73,7 +73,7 @@ export function SmartPanel({
   const limit = Math.min(cap ?? MAX_RULES, MAX_RULES);
   const full = rules.length >= limit;
   const over = cap !== null && rules.length > cap;
-  const notes = ruleNotes(rules);
+  const notes = ruleNotes(rules, blocks.filter((b) => b.visible !== false).map((b) => b.id));
   const save = async (r: SmartRule): Promise<string | null> => {
     const next = rules.some((x) => x.id === r.id) ? rules.map((x) => (x.id === r.id ? r : x)) : [...rules, r];
     if (onSaveRule) {

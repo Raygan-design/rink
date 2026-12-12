@@ -148,3 +148,6 @@ grant execute on function public.end_subscription(uuid, jsonb) to service_role;
 alter table public.invoices add column if not exists client_claim_count int not null default 0;
 alter table public.invoices add column if not exists client_claim_window timestamptz;
 alter table public.invoices add column if not exists client_claim_visitor text;
+
+-- UNDO NOTE (not run): the added payments/subscriptions columns, the receipt sequence and the unique indexes can be removed with a NEW numbered migration
+-- (drop index ...; alter table ... drop column ...). Dropping them loses receipt numbers and idempotency keys already stored: take a backup first.

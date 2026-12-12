@@ -142,6 +142,9 @@ export interface InvoiceRow {
   auto_remind?: boolean;
   /** the automatic reminders already sent or skipped: [{ k: "before3", at: "2026-12-01T08:00:00Z", skipped?: true }] */
   reminder_log?: ReminderLogEntry[];
+  /** set when the amounts were changed after the invoice was sent or opened (migration 0052): the public invoice shows "Updated on <date>" */
+  edited_at?: string | null;
+  edit_note?: string;
   created_at: string;
   /** this invoice's own look (migration 0025); missing on an older database = use the page's look */
   look?: unknown;
@@ -429,6 +432,27 @@ const str = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
 /** A title may break onto a second line (Enter), but not run to blank lines: at most one break in a row, none at the ends, spaces around a break dropped. */
 export function lines(v: string): string {
   return v.replace(/\r/g, "").replace(/[ \t]*\n[ \t\n]*/g, "\n").trim();
+}
+
+/**
+ * A plain sentence when a line has a negative quantity or price (the server used to quietly turn those into 0), else null.
+ * Looks at what was typed, before cleanItems cleans it.
+ */
+export function negativeItemProblem(raw: unknown): string | null {
+  if (!Array.isArray(raw)) return null;
+  for (const r of raw) {
+    const o = (r ?? {}) as Record<string, unknown>;
+    if (Number(o.qty) < 0) return "Quantity can’t be below 0.";
+    if (Number(o.price) < 0) return "Price can’t be below 0.";
+  }
+  return null;
+}
+
+/** "Updated on 12 Dec 2026" for the public invoice, or null when the amounts were never changed after sending. */
+export function updatedLine(inv: Pick<InvoiceRow, "edited_at" | "status">): string | null {
+  if (!inv.edited_at || inv.status === "draft") return null;
+  const d = niceDate(inv.edited_at);
+  return d ? `Updated on ${d}` : null;
 }
 
 export function cleanItems(raw: unknown): InvoiceItem[] {

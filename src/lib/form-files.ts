@@ -10,7 +10,7 @@ export async function removeFormFiles(admin: SupabaseClient, formId: string): Pr
   const bucket = admin.storage.from(FILES_BUCKET);
   let removed = 0;
   // always list from the start: what we delete drops out of the list
-  for (let round = 0; round < 1000; round++) {
+  for (let round = 0; round < 100_000; round++) {
     const { data, error } = await bucket.list(formId, { limit: 1000 });
     if (error || !data?.length) break;
     const paths = data.filter((f) => f.name).map((f) => `${formId}/${f.name}`);

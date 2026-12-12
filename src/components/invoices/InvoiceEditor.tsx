@@ -175,6 +175,10 @@ export function InvoiceEditor({
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   // set while the last save of the invoice itself was refused: the error stays on screen until it is fixed
   const failed = useRef(false);
+  // "I understand the client will see the new amounts": asked once when a sent invoice's amounts change, then the editing session goes on
+  const editOk = useRef(false);
+  const [confirmEdit, setConfirmEdit] = useState(false);
+  const [understood, setUnderstood] = useState(false);
 
   const track = useCallback(async <T extends { ok: boolean; error?: string }>(p: Promise<T>) => {
     inflight.current++;
@@ -192,11 +196,13 @@ export function InvoiceEditor({
     const p = pending.current;
     pending.current = {};
     if (demo || !Object.keys(p).length) { if (demo) setStatus("saved"); return; }
-    track(saveInvoice(initial.id, p)).then((r) => {
+    track(saveInvoice(initial.id, p, editOk.current ? { confirmEdit: true } : {})).then((r) => {
       if (!r.ok) {
         // keep what was refused (a number already used, a blank number) so it is not lost, and keep the error showing
         failed.current = true;
         pending.current = { ...p, ...pending.current };
+        // the invoice was sent: ask before the new amounts reach the client
+        if (r.needsConfirm) setConfirmEdit(true);
       } else {
         failed.current = false;
         if (inflight.current === 0) { setStatus("saved"); setError(""); }
@@ -271,8 +277,8 @@ export function InvoiceEditor({
   useUndoKeys(hist.undo, hist.redo, !sending);
   const undoBtns = (cls: string) => (
     <span className={cls}>
-      <button type="button" onClick={hist.undo} disabled={!hist.canUndo} aria-label="Undo" title="Undo (⌘Z)" className="grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface hover:bg-subtle disabled:opacity-35"><Undo2 size={16} /></button>
-      <button type="button" onClick={hist.redo} disabled={!hist.canRedo} aria-label="Redo" title="Redo (⇧⌘Z)" className="grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface hover:bg-subtle disabled:opacity-35"><Redo2 size={16} /></button>
+      <button type="button" onClick={hist.undo} disabled={!hist.canUndo} aria-label="Undo" title="Undo (⌘Z)" className="hit grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface hover:bg-subtle disabled:opacity-35"><Undo2 size={16} /></button>
+      <button type="button" onClick={hist.redo} disabled={!hist.canRedo} aria-label="Redo" title="Redo (⇧⌘Z)" className="hit grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface hover:bg-subtle disabled:opacity-35"><Redo2 size={16} /></button>
     </span>
   );
 
@@ -315,6 +321,20 @@ export function InvoiceEditor({
   const extras = (
     <>
       <NewCurrencyNotice open={newCur} currency={inv.currency} before={otherCurrencies} analyticsHref={demo ? "/demo/dash/invoices/analytics" : "/dashboard/invoices/analytics"} onClose={() => setNewCur(false)} />
+      <Dialog open={confirmEdit} onClose={() => setConfirmEdit(false)} width={480} title="Change the amounts?" sub="This invoice was already sent, so your client may have seen it.">
+        <p className="text-sm leading-relaxed">If you carry on, they will see the new amounts. Their invoice will also say &ldquo;Updated on {niceDate(new Date().toISOString())}&rdquo;.</p>
+        <label className="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-xl bg-app px-3.5 py-3 text-[13px] font-medium">
+          <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#FF5A36]" />
+          I understand the client will see the new amounts
+        </label>
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" onClick={() => { pending.current = {}; failed.current = false; window.location.reload(); }}
+            className="min-h-11 rounded-xl border border-line px-4 py-2.5 text-[13px] font-semibold hover:bg-subtle">Keep the old amounts</button>
+          <button type="button" disabled={!understood}
+            onClick={() => { editOk.current = true; failed.current = false; setConfirmEdit(false); setError(""); flushInvoice(); }}
+            className="min-h-11 rounded-xl bg-accent px-4 py-2.5 text-[13px] font-semibold text-white hover:brightness-95 disabled:opacity-50">Save the new amounts</button>
+        </div>
+      </Dialog>
       {saveOpen && <SaveTemplateWindow look={look} demo={demo} onClose={() => setSaveOpen(false)} onSaved={(name) => { setSaveOpen(false); say(`Saved “${name}”. Pick it when you start a new invoice.`); }} />}
       {toast && <div role="status" className="fixed left-1/2 top-[76px] z-[70] flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-ink px-4 py-3 text-[13.5px] font-medium text-white shadow-lg"><span className="font-bold text-[#17B26A]">✓</span>{toast}</div>}
     </>
@@ -694,8 +714,8 @@ function WhatStep({ inv, look, patch, total, deposit }: { inv: Edit; look: Invoi
       <ul className="space-y-2.5">
         {inv.items.map((it, i) => (
           <li key={it.id} className="space-y-2 rounded-xl bg-app p-3">
-            <div className="flex items-center gap-1.5">
-              <span className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 max-md:flex-wrap">
+              <span className="min-w-0 flex-1 max-md:basis-full">
                 <span className="mb-1 block text-xs font-medium text-muted">Line {i + 1}</span>
                 <GrowBox dataField={`line:${it.id}:title`} value={it.title} onChange={(v) => edit(it.id, { title: v })} placeholder="What did you do?" ariaLabel="What you did"
                   maxLength={INVOICE_LIMITS.title} multiline
@@ -708,23 +728,23 @@ function WhatStep({ inv, look, patch, total, deposit }: { inv: Edit; look: Invoi
                   ))}
                 </span>}
               </span>
-              <span className="flex shrink-0 self-end pb-1.5">
-                <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:opacity-25"><ArrowUp size={14} /></button>
-                <button type="button" aria-label="Move down" disabled={i === inv.items.length - 1} onClick={() => move(i, 1)} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:opacity-25"><ArrowDown size={14} /></button>
-                <button type="button" aria-label="Duplicate line" title={atCap ? `Up to ${INVOICE_LIMITS.items} lines` : "Duplicate"} disabled={atCap} onClick={() => duplicate(i)} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:opacity-25"><Copy size={14} /></button>
-                <button type="button" aria-label="Remove line" onClick={() => setItems(inv.items.filter((x) => x.id !== it.id), 0)} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-danger"><Trash2 size={14} /></button>
+              <span className="flex shrink-0 self-end pb-1.5 max-md:ml-auto max-md:pb-0">
+                <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="grid place-items-center rounded-md p-1 max-md:h-11 max-md:w-11 text-muted hover:bg-subtle hover:text-ink disabled:opacity-25"><ArrowUp size={14} /></button>
+                <button type="button" aria-label="Move down" disabled={i === inv.items.length - 1} onClick={() => move(i, 1)} className="grid place-items-center rounded-md p-1 max-md:h-11 max-md:w-11 text-muted hover:bg-subtle hover:text-ink disabled:opacity-25"><ArrowDown size={14} /></button>
+                <button type="button" aria-label="Duplicate line" title={atCap ? `Up to ${INVOICE_LIMITS.items} lines` : "Duplicate"} disabled={atCap} onClick={() => duplicate(i)} className="grid place-items-center rounded-md p-1 max-md:h-11 max-md:w-11 text-muted hover:bg-subtle hover:text-ink disabled:opacity-25"><Copy size={14} /></button>
+                <button type="button" aria-label="Remove line" onClick={() => setItems(inv.items.filter((x) => x.id !== it.id), 0)} className="grid place-items-center rounded-md p-1 max-md:h-11 max-md:w-11 text-muted hover:bg-subtle hover:text-danger"><Trash2 size={14} /></button>
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
               {showQty && <>
-              <NumField dataField={`line:${it.id}:qty`} value={it.qty} max={INVOICE_LIMITS.qty} onValue={(n) => edit(it.id, { qty: n })} ariaLabel="How many" placeholder="1"
+              <NumField dataField={`line:${it.id}:qty`} value={it.qty} max={INVOICE_LIMITS.qty} onValue={(n) => edit(it.id, { qty: n })} ariaLabel="How many" placeholder="1" belowZero="Quantity can’t be below 0."
                   onBlurValue={(n) => { if (n <= 0) edit(it.id, { qty: 1 }); }}
                   className={cx(field, "w-20 shrink-0 text-center")} />
                 <span className="text-[13px] text-muted">×</span>
               </>}
               <span data-field={`line:${it.id}:price`} className="flex min-w-[120px] flex-1 items-center rounded-[11px] border border-line bg-surface px-3 py-2.5 text-[13px] focus-within:border-ink">
                 <span className="mr-1 text-muted">{sym}</span>
-                <NumField value={it.price} max={INVOICE_LIMITS.total} onValue={(n) => edit(it.id, { price: n })} ariaLabel="Price" placeholder="0"
+                <NumField value={it.price} max={INVOICE_LIMITS.total} onValue={(n) => edit(it.id, { price: n })} ariaLabel="Price" placeholder="0" belowZero="Price can’t be below 0."
                   className="min-w-0 flex-1 bg-transparent outline-none" />
               </span>
               <span className="text-[13px] text-muted">=</span>
@@ -843,8 +863,8 @@ function PayStep({ inv, patch, pay, setPay, focus }: { inv: Edit; patch: (p: Par
                   <GrowBox dataField={`pay:${m.id}`} value={m.details} onChange={(v) => edit(m.id, { details: v })} ariaLabel="Details" maxLength={INVOICE_LIMITS.payDetails} multiline minRows={1}
                     placeholder={PAY_KINDS.find((k) => k.value === m.kind)?.example || "Details your client needs"} className={input} />
                   <div className="flex items-center">
-                    <button type="button" onClick={() => remove(m.id)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-danger hover:bg-[#FEE4E2]"><Trash2 size={13} /> Remove</button>
-                    <button type="button" onClick={() => setOpen(null)} className="ml-auto rounded-lg bg-subtle px-3 py-1.5 text-xs font-semibold">Done</button>
+                    <button type="button" onClick={() => remove(m.id)} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-danger hover:bg-[#FEE4E2] md:min-h-0"><Trash2 size={13} /> Remove</button>
+                    <button type="button" onClick={() => setOpen(null)} className="ml-auto inline-flex min-h-11 items-center rounded-lg bg-subtle px-3 py-1.5 text-xs font-semibold md:min-h-0">Done</button>
                   </div>
                 </div>
               )}
@@ -861,7 +881,7 @@ function PayStep({ inv, patch, pay, setPay, focus }: { inv: Edit; patch: (p: Par
         <Plus size={15} /> Add a way to pay
       </button>
       <div className="flex flex-wrap gap-1.5">
-        {PAY_KINDS.map((k) => <button key={k.value} type="button" onClick={() => add(k.value)} className="rounded-full bg-app px-2.5 py-1 text-xs font-medium text-muted hover:bg-subtle hover:text-ink">{k.label}</button>)}
+        {PAY_KINDS.map((k) => <button key={k.value} type="button" onClick={() => add(k.value)} className="hit rounded-full bg-app px-2.5 py-1.5 text-xs font-medium text-muted hover:bg-subtle hover:text-ink">{k.label}</button>)}
       </div>
       </>)}
       <label className="block pt-1"><span className={label}>Note at the bottom</span>

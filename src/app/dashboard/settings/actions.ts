@@ -16,7 +16,8 @@ import { requirePage } from "@/lib/session";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { linkClient, linkTo } from "@/lib/supabase/links";
 import { createClient } from "@/lib/supabase/server";
-import { LOCKED_MESSAGE, noteWrongCode, wrongCodesLocked } from "@/lib/attempts";
+import { LOCKED_MESSAGE, PASSWORD_LOCKED_MESSAGE, takeTry } from "@/lib/attempts";
+import { authSecret } from "@/lib/auth-secret";
 import { forgetTrustedDevices } from "@/lib/trust-epoch";
 import { notePendingLink } from "@/lib/pending-link";
 
@@ -75,8 +76,13 @@ async function wrongPassword(user: { id?: string; email?: string | null; last_si
     return Date.now() - at < 10 * 60_000 ? null : "For your safety, log in with Google again first. Tap \"Log in with Google again\", then come back and try.";
   }
   if (!password) return "Type your password, so we know it's you.";
+  // the account locks for 15 minutes after 10 wrong passwords (shared by every server); a right one gives its try back
+  const tries = await takeTry("pw", { userId: user.id }, 10);
+  if (tries.locked) return PASSWORD_LOCKED_MESSAGE;
   const { error } = await linkClient().auth.signInWithPassword({ email: user.email ?? "", password });
-  if (!error) return null;
+  if (!error) { await tries.right(); return null; }
+  if (/invalid/i.test(error.message)) await tries.wrong();
+  else await tries.right();
   return /invalid/i.test(error.message) ? "That password isn't right." : /rate|too many|seconds/i.test(error.message) ? "Too many tries. Please wait a minute and try again." : "That didn't work. Please try again in a minute.";
 }
 
@@ -134,6 +140,8 @@ const emailError = (message: string): SettingsState => {
 export async function changeEmail(_: SettingsState, formData: FormData): Promise<SettingsState> {
   const { user } = await requirePage();
   if (await tooMany("emailchange", 8, 3_600_000, user.id)) return { error: "Too many tries. Please wait a while and try again." };
+  // the "this change started here" cookie needs the server's own key: without it the change could never be finished
+  if (!authSecret()) { console.error("[settings] email change refused: AUTH_SECRET is not set"); return { error: "Changing your email isn't available right now. Please contact support." }; }
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Type a full email, like you@example.com." };
@@ -169,10 +177,11 @@ export async function verifyEmailCode(_: SettingsState, formData: FormData): Pro
   // only the change started in this window, in the last 15 minutes: anything older starts again
   if (!(await emailChangeStartedHere(user.id, waiting))) return { error: "For your safety, please start again: close this window, tap Change and type your new email and password." };
   const supabase = await createClient();
-  if (await wrongCodesLocked(user.id, "email")) return { error: LOCKED_MESSAGE };
+  const tries = await takeTry("email", { userId: user.id });
+  if (tries.locked) return { error: LOCKED_MESSAGE };
   const { data, error } = await supabase.auth.verifyOtp({ email: waiting, token: code, type: "email_change" });
   if (error) {
-    await noteWrongCode(user.id, "email");
+    await tries.wrong();
     if (/rate|too many|seconds|security purposes/i.test(error.message)) return { error: "Too many tries. Please wait a minute and try again." };
     if (/expired|invalid|not found|incorrect/i.test(error.message)) return { error: "That code isn't right, or it has run out. Check it, or send a new one." };
     console.error("[settings] email code:", error.message);
@@ -180,9 +189,12 @@ export async function verifyEmailCode(_: SettingsState, formData: FormData): Pro
   }
   // with "Secure email change" on, the new address alone isn't enough: nothing has changed yet
   if (!data.session && data.user?.email !== waiting) return { error: "Almost: your account also wants a code from your old email. Please contact support." };
+  await tries.right();
   await endEmailChange();
   // anyone else signed in on another device is signed out: whoever changes the email, the other devices must not stay in
   await supabase.auth.signOut({ scope: "others" }).catch(() => {});
+  // "don't ask again" devices must type the two-step code again, whoever changed the email
+  await forgetTrustedDevices(user);
   // tell BOTH addresses, with when and from what device: the old inbox is where the real owner sees a takeover,
   // the new one is where a reset link would now go
   sendSecurityAlert(user.email, "email_changed", { newEmail: waiting, to: "old", userId: user.id });
@@ -244,10 +256,12 @@ export async function deleteAccount(_: SettingsState, formData: FormData): Promi
   if (!hasAdmin()) return { error: "Deleting isn't available right now. Contact support." };
   const admin = createAdmin();
   // not deleted yet: the page is hidden at once and everything is removed for good after 14 days (daily job), unless the owner presses "Keep my account"
-  const { error } = await admin.from("pages").update({ delete_requested_at: new Date().toISOString() }).eq("owner", user.id);
-  if (error) return { error: "We couldn't delete your account. Please try again, or write to support." };
+  const { data: marked, error } = await admin.from("pages").update({ delete_requested_at: new Date().toISOString() }).eq("owner", user.id).select("owner");
+  // nothing was marked: do not say it is done
+  if (error || !marked?.length) return { error: "We couldn't delete your account. Please try again, or write to support." };
   sendSecurityAlert(user.email, "account_deletion_scheduled", { userId: user.id });
-  try { const supabase = await createClient(); await supabase.auth.signOut(); } catch { /* signed out or not, the page is hidden */ }
+  // every device is logged out, not just this one
+  try { const supabase = await createClient(); await supabase.auth.signOut({ scope: "global" }); } catch { /* signed out or not, the page is hidden */ }
   redirect("/");
 }
 
@@ -275,9 +289,10 @@ export async function finishTwoStep(factorId: string, codeText: string): Promise
   // only a set-up this account started
   if (!(user.factors ?? []).some((f) => f.id === factorId && f.status === "unverified")) return { error: "That set-up has run out. Close this window and start again." };
   const supabase = await createClient();
-  if (await wrongCodesLocked(user.id, "mfa")) return { error: LOCKED_MESSAGE };
+  const tries = await takeTry("mfa", { userId: user.id });
+  if (tries.locked) return { error: LOCKED_MESSAGE };
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
-  if (error) await noteWrongCode(user.id, "mfa");
+  if (error) await tries.wrong(); else await tries.right();
   if (error) return { error: /rate|too many|seconds/i.test(error.message) ? "Too many tries. Please wait a minute and try again." : "That code isn't right. The numbers change every 30 seconds, so type the newest ones." };
   sendSecurityAlert(user.email, "two_step_on", { userId: user.id });
   const codes = await replaceBackupCodes(user.id);
@@ -301,16 +316,19 @@ export async function stopTwoStep(_: SettingsState, formData: FormData): Promise
   if (looksLikeBackupCode(typed) && !/^\d{6}$/.test(appCode)) {
     if (await tooMany("backupoff", 8, 3_600_000, user.id)) return { error: "Too many tries. Please wait a while and try again." };
     if (!hasAdmin()) return { error: "That isn't available right now. Please try again later." };
-    if (await wrongCodesLocked(user.id, "backup")) return { error: LOCKED_MESSAGE };
-    if (!(await spendBackupCode(user.id, typed))) { await noteWrongCode(user.id, "backup"); return { error: "That code isn't right, or it has already been used." }; }
+    const tries = await takeTry("backup", { userId: user.id });
+    if (tries.locked) return { error: LOCKED_MESSAGE };
+    if (!(await spendBackupCode(user.id, typed))) { await tries.wrong(); return { error: "That code isn't right, or it has already been used." }; }
+    await tries.right();
     const { error } = await createAdmin().auth.admin.mfa.deleteFactor({ id: factor.id, userId: user.id });
     if (error) return { error: "We couldn't turn it off. Please try again." };
   } else {
     if (appCode.length !== 6) return { error: "Type the 6 numbers from your authenticator app, or one of your backup codes." };
-    if (await wrongCodesLocked(user.id, "mfa")) return { error: LOCKED_MESSAGE };
+    const tries = await takeTry("mfa", { userId: user.id });
+    if (tries.locked) return { error: LOCKED_MESSAGE };
     const supabase = await createClient();
     const { error: bad } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code: appCode });
-    if (bad) await noteWrongCode(user.id, "mfa");
+    if (bad) await tries.wrong(); else await tries.right();
     if (bad) return { error: /rate|too many|seconds/i.test(bad.message) ? "Too many tries. Please wait a minute and try again." : "That code isn't right. The numbers change every 30 seconds, so type the newest ones." };
     const { error } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
     if (error) { console.error("[settings] two-step off:", error.message); return { error: "That didn't work. Please try again in a minute." }; }
@@ -334,14 +352,18 @@ export async function newBackupCodes(_: SettingsState, formData: FormData): Prom
   const typed = String(formData.get("code") ?? "");
   const appCode = typed.replace(/\D/g, "");
   if (looksLikeBackupCode(typed) && !/^\d{6}$/.test(appCode)) {
-    if (await wrongCodesLocked(user.id, "backup")) return { error: LOCKED_MESSAGE };
-    if (!(await spendBackupCode(user.id, typed))) { await noteWrongCode(user.id, "backup"); return { error: "That code isn't right, or it has already been used." }; }
+    const tries = await takeTry("backup", { userId: user.id });
+    if (tries.locked) return { error: LOCKED_MESSAGE };
+    if (!(await spendBackupCode(user.id, typed))) { await tries.wrong(); return { error: "That code isn't right, or it has already been used." }; }
+    await tries.right();
   } else {
     if (appCode.length !== 6) return { error: "Type the 6 numbers from your authenticator app, or one of your backup codes." };
-    if (await wrongCodesLocked(user.id, "mfa")) return { error: LOCKED_MESSAGE };
+    const tries = await takeTry("mfa", { userId: user.id });
+    if (tries.locked) return { error: LOCKED_MESSAGE };
     const supabase = await createClient();
     const { error: bad } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code: appCode });
-    if (bad) { await noteWrongCode(user.id, "mfa"); return { error: /rate|too many|seconds/i.test(bad.message) ? "Too many tries. Please wait a minute and try again." : "That code isn't right. The numbers change every 30 seconds, so type the newest ones." }; }
+    if (!bad) await tries.right();
+    if (bad) { await tries.wrong(); return { error: /rate|too many|seconds/i.test(bad.message) ? "Too many tries. Please wait a minute and try again." : "That code isn't right. The numbers change every 30 seconds, so type the newest ones." }; }
   }
   const codes = await replaceBackupCodes(user.id);
   if (!codes) return { error: "We couldn't make new codes right now. Please try again." };

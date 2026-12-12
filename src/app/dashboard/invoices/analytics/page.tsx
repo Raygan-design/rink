@@ -35,6 +35,7 @@ export default async function InvoiceAnalytics({ searchParams }: { searchParams:
       legacyLinks={data.invoices.filter((i) => !isPrivateSlug(i.slug)).length}
       error={sp.error ?? data.error}
       notice={data.notice ?? undefined}
+      limited={data.limited}
     />
   );
 }

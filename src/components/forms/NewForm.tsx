@@ -48,7 +48,7 @@ export function NewForm({ back = "/dashboard/forms", start, demo }: { back?: str
 
   const next = () => { setTitle(t.title); setStep(2); };
   const Icon = templateIcon(key);
-  const closeBtn = <Link href={back} aria-label="Close" className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-app hover:bg-subtle"><X size={16} /></Link>;
+  const closeBtn = <Link href={back} aria-label="Close" className="hit grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-app hover:bg-subtle"><X size={16} /></Link>;
 
   return (
     <div ref={box} className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6" role="dialog" aria-modal="true" aria-label={step === 1 ? "Start a new form" : "Name your form"}>

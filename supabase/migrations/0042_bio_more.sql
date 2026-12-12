@@ -7,3 +7,5 @@ language sql security invoker set search_path = public as $$
   where b.id = o.id;
 $$;
 grant execute on function public.reorder_blocks(uuid[]) to authenticated;
+
+-- UNDO NOTE (not run): restore the previous reorder_blocks() by re-creating it from its earlier migration in a NEW numbered file. No data is changed here.

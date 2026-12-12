@@ -34,9 +34,11 @@ export function NewInvoiceButton({ demo, clientId, label = "New invoice", classN
 }
 
 /** Invoices has two screens here: the list of every invoice (view "list"), and the Analytics tab with what you made and what is still owed (view "analytics"). */
-export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], error, demo, notice, askPay = true, period, hasAny, legacyLinks = 0, lateElsewhere = 0, currencies, alsoIn = [], defaultCurrency }: {
+export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], error, demo, notice, askPay = true, period, hasAny, legacyLinks = 0, lateElsewhere = 0, limited, currencies, alsoIn = [], defaultCurrency }: {
   /** which tab this is */ view?: "list" | "analytics";
   summary: Summary; rows: InvoiceListRow[]; saysPaid?: SaysPaid[]; error?: string; demo?: boolean; notice?: string;
+  /** a plain sentence when the list was cut at its ceiling ("Showing the first 20,000 invoices") */
+  limited?: string;
   /** no mobile money number yet: the tip offers to add it */ askPay?: boolean;
   /** the chosen period's numbers (Figma F2: the period bar) */
   period?: PeriodSummary;
@@ -155,6 +157,7 @@ export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], er
     return shell(
       <div className="flex flex-col gap-3 md:gap-4">
         {error && <PageAlert message={error} />}
+        {limited && <PageAlert tone="notice" param="notice" message={limited} />}
         {periodBar}
 
         <div className="grid grid-cols-2 gap-2.5 md:gap-3.5 xl:grid-cols-4">
@@ -177,6 +180,7 @@ export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], er
   return shell(
     <div className="flex flex-col gap-3 md:gap-4">
       {error && <PageAlert message={error} />}
+      {limited && <PageAlert tone="notice" param="notice" message={limited} />}
       {periodBar}
       {lateElsewhere > 0 && <p role="status" className="rounded-xl bg-[#FEF3F2] px-4 py-2.5 text-[13px] font-medium text-danger">{lateElsewhere === 1 ? "1 late invoice from another month is shown here too." : `${lateElsewhere} late invoices from other months are shown here too.`} Money you are still owed always shows.</p>}
       <PrivateLinksNotice count={legacyLinks} demo={demo} />
@@ -203,7 +207,7 @@ function OwingPanel({ summary, base, switcher }: { summary: Summary; base: strin
         <div role="group" aria-label="Show who owes you in" className="mt-2.5 inline-flex gap-0.5 rounded-xl bg-app p-1">
           {switcher.map((c) => (
             <Link key={c.currency} href={c.href} scroll={false} aria-current={c.currency === summary.currency ? "true" : undefined}
-              className={cx("inline-flex h-8 min-w-11 items-center justify-center rounded-[9px] px-3 text-[13px] font-semibold", c.currency === summary.currency ? "bg-surface shadow-sm" : "text-muted hover:text-ink")}>{CURRENCIES[c.currency].symbol}</Link>
+              className={cx("hit inline-flex h-8 min-w-11 items-center justify-center rounded-[9px] px-3 text-[13px] font-semibold", c.currency === summary.currency ? "bg-surface shadow-sm" : "text-muted hover:text-ink")}>{CURRENCIES[c.currency].symbol}</Link>
           ))}
         </div>
       )}

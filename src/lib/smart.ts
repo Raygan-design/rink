@@ -189,12 +189,17 @@ export function neverMatchReason(when: Cond[]): string | null {
  * Plain notes about rules that get in each other's way, by rule id.
  * A hidden card always wins over a pin, and the first matching greeting wins.
  */
-export function ruleNotes(rules: SmartRule[]): Record<string, string[]> {
+export function ruleNotes(rules: SmartRule[], visibleIds?: readonly string[]): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   const add = (id: string, t: string) => { const l = (out[id] ??= []); if (!l.includes(t)) l.push(t); };
   const may = (r: SmartRule) => r.enabled && !neverMatchReason(r.when);
   rules.forEach((r, i) => {
     if (!may(r)) return;
+    // a rule that hides every card on the page: visitors are shown all the cards instead (see applyRules)
+    if (visibleIds?.length) {
+      const hides = new Set(r.then.filter((b) => b.t === "hide").map((b) => b.v));
+      if (visibleIds.every((id) => hides.has(id))) add(r.id, "This rule would hide everything, so visitors will see all your cards instead.");
+    }
     for (const a of r.then) {
       if (a.t === "pin") {
         const j = rules.findIndex((s) => may(s) && s.then.some((b) => b.t === "hide" && b.v === a.v));

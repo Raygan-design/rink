@@ -15,7 +15,7 @@ import { hostOf, shortAgo } from "@/lib/utils";
 
 export const metadata = { title: "Link shortener" };
 
-export default async function LinkAnalytics({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Params & { error?: string }> }) {
+export default async function LinkAnalytics({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Params & { error?: string; export?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   const { supabase, user, page } = await requirePage();
@@ -27,7 +27,8 @@ export default async function LinkAnalytics({ params, searchParams }: { params: 
   const { sel, blocked } = parseSelection(sp, plan, today);
   const filters = parseFilters(sp);
   const controls = buildControls(`/dashboard/analytics/${id}`, sp, sel, plan, today);
-  const notice = blocked ? `${blocked.label} is on the ${planNeeded(blocked, today)} plan and above. Showing the last 7 days.` : undefined;
+  const exportNote = sp.export === "plan" ? "Downloads are on the Starter plan and above." : sp.export === "empty" ? "No rows for these filters, so there is nothing to download." : undefined;
+  const notice = blocked ? `${blocked.label} is on the ${planNeeded(blocked, today)} plan and above. Showing the last 7 days.` : exportNote;
   const range = [7, 30, 90].includes(sel.days ?? 0) ? (sel.days as number) : 7;
   // the exact way (migrations 0012 to 0014); null until they have been run
   const raw = await loadLinkStatsFor(supabase, id, sel, filters, tz);
@@ -35,7 +36,7 @@ export default async function LinkAnalytics({ params, searchParams }: { params: 
     supabase.from("links").select("*").eq("id", id).maybeSingle(),
     supabase.from("blocks").select("id", { count: "exact", head: true }).eq("link_id", id),
     loadPlaces(supabase, page.id),
-    raw ? Promise.resolve({ clicks: [] as Awaited<ReturnType<typeof loadEvents>>["clicks"] }) : loadEvents(supabase, range, id),
+    raw ? Promise.resolve({ clicks: [] as Awaited<ReturnType<typeof loadEvents>>["clicks"], capped: false }) : loadEvents(supabase, range, id),
     // the period before, only to say "+12% vs last week" (older way)
     raw ? Promise.resolve({ count: 0 }) : supabase.from("clicks").select("ts", { count: "exact", head: true }).eq("link_id", id).gte("ts", sinceIso(range * 2)).lt("ts", sinceIso(range)),
   ]);
@@ -48,7 +49,7 @@ export default async function LinkAnalytics({ params, searchParams }: { params: 
   const made = new Date(link.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: tz });
 
   return (
-    <LinkDataScreen error={sp.error} notice={notice} controls={raw?.options ? controls : undefined} d={{
+    <LinkDataScreen error={sp.error} notice={notice ?? (events.capped ? `Showing the newest ${events.clicks.length.toLocaleString("en-US")} taps. Pick a shorter period to see everything.` : undefined)} controls={raw?.options ? controls : undefined} d={{
       id: link.id,
       title: link.title || hostOf(link.destination),
       tile: brandKeyForUrl(link.destination),

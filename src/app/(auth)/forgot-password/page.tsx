@@ -16,7 +16,7 @@ export default async function ForgotPage({ searchParams }: { searchParams: Promi
       {expired && <p role="alert" className="mb-4 rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">That reset link has run out or was already used. Ask for a new one below.</p>}
       <ForgotForm />
       <p className="mt-6 rounded-xl bg-subtle px-4 py-3 text-[13px] leading-5 text-muted">
-        <b className="font-semibold text-ink">Can&apos;t open that email any more?</b> Write to <a className="font-semibold text-ink underline" href={supportMailto(SUPPORT_FROM.forgot.subject, SUPPORT_FROM.forgot.body, SUPPORT_EMAIL)}>{SUPPORT_EMAIL}</a> and tell us your page name (rinkbio.com/yourname) and what you remember about the account. We will check it is you before we change anything.
+        <b className="font-semibold text-ink">Can&apos;t open that email any more?</b> Write to <a className="hit font-semibold text-ink underline" href={supportMailto(SUPPORT_FROM.forgot.subject, SUPPORT_FROM.forgot.body, SUPPORT_EMAIL)}>{SUPPORT_EMAIL}</a> and tell us your page name (rinkbio.com/yourname) and what you remember about the account. We will check it is you before we change anything.
       </p>
     </AuthShell>
   );

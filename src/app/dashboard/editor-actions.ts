@@ -20,6 +20,7 @@ import { isLinkUrl, isOwnImage, normaliseUrl } from "@/lib/utils";
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BLOCK_SELECT = "*, link:links(slug,destination,title,clicks(count))";
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
 const touch = () => revalidatePath("/dashboard", "layout");
@@ -186,27 +187,8 @@ export async function addBlock(kind: BlockKind, extra?: Record<string, string>):
   return { ok: true, block: shape(data) };
 }
 
-export interface BlockPatch {
-  title?: string;
-  url?: string;
-  size?: BlockSize;
-  visible?: boolean;
-  data?: Record<string, string>;
-}
-
-
-export async function updateBlock(id: string, patch: BlockPatch): Promise<Result> {
-  const { supabase, user } = await requirePage();
-  const { data: block } = await supabase.from("blocks").select("id,kind,link_id,data").eq("id", id).maybeSingle();
-  if (!block) return fail("That card is gone. Refresh the page.");
-
-  const data: Record<string, string> = { ...(block.data as Record<string, string>), ...(patch.data ?? {}) };
-  if (patch.data && typeof patch.data.url === "string" && block.kind !== "link") {
-    const c = await checkCardUrl(patch.data.url);
-    if ("error" in c) return fail(c.error);
-    data.url = c.url;
-  }
-  if (patch.title !== undefined) data.title = patch.title.slice(0, 80);
+/** The checks every saved card goes through (editing and Undo): photo ownership, known styles only, hex colours, field lengths, form ownership, site picture shape. Changes `data` in place. */
+async function cleanCardData(supabase: Awaited<ReturnType<typeof requirePage>>["supabase"], data: Record<string, string>) {
   // a card's photo can only be one uploaded to Rink
   if (typeof data.image === "string" && data.image && !isOwnImage(data.image)) data.image = "";
   // a card's own style: only known values get saved, anything else falls back to the theme
@@ -233,6 +215,41 @@ export async function updateBlock(id: string, patch: BlockPatch): Promise<Result
   for (const [k, n] of [["address", 300], ["message", 300], ["text", 300], ["phone", 30], ["label", 80], ["title", 80], ["alt", 200]] as const) {
     if (typeof data[k] === "string") data[k] = data[k].slice(0, n);
   }
+  // the website picture can only be a web address (https or http)
+  if (typeof data.preview === "string" && data.preview) {
+    data.preview = data.preview.slice(0, 2000);
+    if (!/^https?:\/\//i.test(data.preview) || !isLinkUrl(data.preview)) data.preview = "";
+  }
+  // a form card can only open one of the owner's own forms
+  if (typeof data.form_id === "string" && data.form_id) {
+    const ok = UUID.test(data.form_id) && Boolean((await supabase.from("forms").select("id").eq("id", data.form_id).maybeSingle()).data);
+    if (!ok) data.form_id = "";
+  }
+  if (typeof data.subtitle === "string") data.subtitle = data.subtitle.slice(0, 80);
+}
+
+export interface BlockPatch {
+  title?: string;
+  url?: string;
+  size?: BlockSize;
+  visible?: boolean;
+  data?: Record<string, string>;
+}
+
+
+export async function updateBlock(id: string, patch: BlockPatch): Promise<Result> {
+  const { supabase, user } = await requirePage();
+  const { data: block } = await supabase.from("blocks").select("id,kind,link_id,data").eq("id", id).maybeSingle();
+  if (!block) return fail("That card is gone. Refresh the page.");
+
+  const data: Record<string, string> = { ...(block.data as Record<string, string>), ...(patch.data ?? {}) };
+  if (patch.data && typeof patch.data.url === "string" && block.kind !== "link") {
+    const c = await checkCardUrl(patch.data.url);
+    if ("error" in c) return fail(c.error);
+    data.url = c.url;
+  }
+  if (patch.title !== undefined) data.title = patch.title.slice(0, 80);
+  await cleanCardData(supabase, data);
   // a WhatsApp number written the local way (0801…) needs the owner's country code: take it from their account once
   if (block.kind === "whatsapp" && patch.data?.phone !== undefined && !data.cc && hasAdmin()) {
     const { user } = await requirePage();
@@ -240,7 +257,6 @@ export async function updateBlock(id: string, patch: BlockPatch): Promise<Result
     const dial = DIAL_CODES[(acc.data as { country?: string | null } | null)?.country ?? ""];
     if (dial) data.cc = dial;
   }
-  if (typeof data.subtitle === "string") data.subtitle = data.subtitle.slice(0, 80);
 
   if (block.kind === "link" && block.link_id) {
     const linkPatch: Record<string, string> = {};
@@ -283,11 +299,18 @@ export async function updateBlock(id: string, patch: BlockPatch): Promise<Result
 }
 
 export async function reorderBlocks(ids: string[]): Promise<Result> {
-  const { supabase } = await requirePage();
+  const { supabase, page } = await requirePage();
+  if (!Array.isArray(ids) || ids.length > MAX_CARDS + 40) return fail("Too many cards to reorder.");
+  if (!ids.every((id) => typeof id === "string" && UUID.test(id)) || new Set(ids).size !== ids.length) return fail("That order isn't valid. Refresh the page.");
+  // every id must be one of this owner's own cards
+  if (ids.length) {
+    const { data: mine } = await supabase.from("blocks").select("id").eq("page_id", page.id).in("id", ids);
+    if ((mine ?? []).length !== ids.length) return fail("That order includes a card that isn't on your page. Refresh the page.");
+  }
   // one statement (migration 0042); until it is run, fall back to one update per card
   const { error: rpcError } = await supabase.rpc("reorder_blocks", { p_ids: ids });
   if (rpcError) {
-    const results = await Promise.all(ids.map((id, i) => supabase.from("blocks").update({ position: i }).eq("id", id)));
+    const results = await Promise.all(ids.map((id, i) => supabase.from("blocks").update({ position: i }).eq("id", id).eq("page_id", page.id)));
     const bad = results.find((r) => r.error);
     if (bad?.error) return fail(bad.error.message);
   }
@@ -316,31 +339,60 @@ export async function deleteBlock(id: string): Promise<Result> {
  */
 export async function restoreBlock(b: BlockRow): Promise<Result<{ block: BlockRow }>> {
   const { supabase, user, page } = await requirePage();
-  if (b.page_id !== page.id) return fail("That card isn't on your page.");
-  const { data: there } = await supabase.from("blocks").select("id").eq("id", b.id).maybeSingle();
-  let linkId = b.link_id;
+  if (!b || typeof b.id !== "string" || !UUID.test(b.id)) return fail("Couldn't bring that card back.");
+  // the card must not exist on someone else's page; the owner and page ids the browser sent are ignored
+  const { data: there } = await supabase.from("blocks").select("id,page_id").eq("id", b.id).maybeSingle();
+  if (there && there.page_id !== page.id) return fail("That card isn't on your page.");
+  if (!there && (await atCap(supabase, page.id))) return fail(CAP_MESSAGE);
+  const kinds: BlockKind[] = Object.keys(DEFAULT_SIZE) as BlockKind[];
+  if (b.kind !== "link" && !kinds.includes(b.kind)) return fail("Couldn't bring that card back.");
+  if (!["s", "w", "t", "l", "full"].includes(b.size)) return fail("Couldn't bring that card back.");
+
+  // same checks as editing a card
+  const data: Record<string, string> = {};
+  for (const [k, v] of Object.entries(b.data ?? {})) if (typeof v === "string") data[k] = v;
+  if (b.kind !== "link" && typeof data.url === "string" && data.url) {
+    const c = await checkCardUrl(data.url);
+    if ("error" in c) return fail(c.error);
+    data.url = c.url;
+  }
+  if (typeof data.title === "string") data.title = data.title.slice(0, 80);
+  await cleanCardData(supabase, data);
+
+  let linkId: string | null = null;
   // every card that points at a short link (link, WhatsApp, tip, map): it must be one of the owner's own, else it is made again
-  if (b.kind === "link" || linkId) {
-    const { data: link } = linkId ? await supabase.from("links").select("id").eq("id", linkId).maybeSingle() : { data: null };
-    if (!link) {
+  if (b.kind === "link" || b.link_id) {
+    const wanted = typeof b.link_id === "string" && UUID.test(b.link_id) ? b.link_id : null;
+    const { data: link } = wanted ? await supabase.from("links").select("id").eq("id", wanted).maybeSingle() : { data: null };
+    if (link) linkId = link.id as string;
+    else {
       const destination = b.link?.destination ?? "";
       if (!isLinkUrl(destination)) return fail("Couldn't bring that card back.");
-      const made = await insertShortLink(supabase, user.id, { title: b.link?.title || b.data.title || destination, destination });
+      const unsafe = await assertDestination(destination, { email: true });
+      if (unsafe) return fail(unsafe);
+      const made = await insertShortLink(supabase, user.id, { title: (b.link?.title || data.title || destination).slice(0, 80), destination });
       if (!made.link) return fail(made.error ?? "Couldn't bring that card back.");
       linkId = made.link.id;
     }
   }
   const row = {
-    id: b.id, page_id: page.id, kind: b.kind, size: b.size, position: b.position, data: b.data,
-    link_id: linkId, visible: b.visible, starts_at: b.starts_at, ends_at: b.ends_at,
+    id: b.id, page_id: page.id, kind: b.kind, size: b.size, position: Number.isFinite(b.position) ? b.position : 0, data,
+    link_id: linkId, visible: b.visible !== false,
+    starts_at: validDate(b.starts_at), ends_at: validDate(b.ends_at),
   };
   const q = there
-    ? supabase.from("blocks").update(row).eq("id", b.id).select(BLOCK_SELECT).single()
+    ? supabase.from("blocks").update(row).eq("id", b.id).eq("page_id", page.id).select(BLOCK_SELECT).single()
     : supabase.from("blocks").insert(row).select(BLOCK_SELECT).single();
-  const { data, error } = await q;
-  if (error || !data) return fail(error?.message ?? "Couldn't bring that card back.");
+  const { data: saved, error } = await q;
+  if (error || !saved) return fail(error?.message ?? "Couldn't bring that card back.");
   touch();
-  return { ok: true, block: shape(data) };
+  return { ok: true, block: shape(saved) };
+}
+
+function validDate(v: unknown): string | null {
+  if (typeof v !== "string" || !v) return null;
+  const t = Date.parse(v);
+  return Number.isNaN(t) ? null : new Date(t).toISOString();
 }
 
 /** Looks for the website's own picture and, when one is found, shows it on the card. The owner can remove it. */

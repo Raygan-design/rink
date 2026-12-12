@@ -59,7 +59,7 @@ export function countsAsVisit(h: { get(name: string): string | null }, method = 
  * with no secret at all this returns null, and the click is counted without any visitor id (see requestMeta).
  */
 function secret(): string | null {
-  const key = process.env.TRACKING_SALT || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const key = process.env.TRACKING_SALT || process.env.AUTH_SECRET || (process.env.NODE_ENV === "production" ? "" : process.env.SUPABASE_SERVICE_ROLE_KEY);
   if (key) return key;
   return process.env.NODE_ENV === "production" ? null : "rink-local-dev-only";
 }
@@ -244,4 +244,18 @@ export async function logView(pageId: string, meta: Meta) {
   } catch (e) {
     await noteFailure(admin, "view", pageId, e);
   }
+}
+
+/**
+ * A scrambled id for the visitor's NETWORK, for the per-hour caps on public forms: the first three parts of an IPv4
+ * address (the /24) or the first half of an IPv6 one (the /64). Unlike the visitor id it ignores the browser name and
+ * language, so changing those does not get around a limit, and unlike networkId it covers the whole block, not one
+ * address. It never stores the address itself. null when there is no server secret.
+ */
+export function networkBlockId(h: { get(name: string): string | null }): string | null {
+  const key = secret();
+  if (!key) return null;
+  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "0.0.0.0";
+  const block = ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip.split(".").slice(0, 3).join(".");
+  return createHmac("sha256", key).update(`block|${block}`).digest("hex").slice(0, 24);
 }

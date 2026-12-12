@@ -5,6 +5,7 @@ import { Copy, Pause, Pencil, Play, QrCode, Trash2 } from "lucide-react";
 import { deleteLink, renameLink, toggleLink } from "@/app/dashboard/actions";
 import { CopyBtn } from "@/components/dashboard/CopyBtn";
 import { ShareModal } from "@/components/editor/extras";
+import { SubmitButton } from "@/components/links/SubmitButton";
 import { useModal } from "@/components/useModal";
 import { useInertBehind } from "@/components/Dialog";
 import { fmtNumber } from "@/lib/utils";
@@ -35,7 +36,9 @@ export function LinkDataButtons({ id, short, slug, title, clicks, paused, back, 
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="active" value={String(paused)} />
         <input type="hidden" name="back" value={back} />
-        <button type={demo ? "button" : "submit"} className={small}>{paused ? <><Play size={15} /> Turn back on</> : <><Pause size={15} /> Pause</>}</button>
+        {demo
+          ? <button type="button" className={small}>{paused ? <><Play size={15} /> Turn back on</> : <><Pause size={15} /> Pause</>}</button>
+          : <SubmitButton pendingText="Working…" className={small}>{paused ? <><Play size={15} /> Turn back on</> : <><Pause size={15} /> Pause</>}</SubmitButton>}
       </form>
       <button type="button" onClick={() => setDel(true)} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 text-[13px] font-semibold text-danger hover:bg-[#FEF3F2] active:scale-[0.97]"><Trash2 size={15} /> Delete</button>
       {qr && <ShareModal url={short} name={slug} title="Short link QR" onClose={() => setQr(false)} />}
@@ -54,7 +57,7 @@ export function LinkDataButtons({ id, short, slug, title, clicks, paused, back, 
             <div className="flex flex-col gap-2 sm:flex-row-reverse">
               <form action={demo ? undefined : deleteLink} onSubmit={(e) => { if (demo) { e.preventDefault(); setDel(false); } }} className="sm:flex-1">
                 <input type="hidden" name="id" value={id} />
-                <button className="min-h-12 w-full rounded-xl bg-danger px-5 text-sm font-semibold text-white hover:brightness-95">Delete link</button>
+                <SubmitButton pendingText="Deleting…" className="min-h-12 w-full rounded-xl bg-danger px-5 text-sm font-semibold text-white hover:brightness-95">Delete link</SubmitButton>
               </form>
               <button type="button" onClick={() => setDel(false)} className="min-h-12 rounded-xl px-5 text-sm font-semibold text-muted hover:bg-app hover:text-ink sm:flex-none">Cancel</button>
             </div>
@@ -88,7 +91,7 @@ export function RenameButton({ id, title, back, demo }: { id: string; title: str
             </label>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setOpen(false)} className="min-h-11 rounded-xl border border-line bg-surface px-5 text-sm font-semibold hover:bg-app">Cancel</button>
-              <button className="min-h-11 rounded-xl bg-ink px-5 text-sm font-semibold text-white hover:brightness-125">Save name</button>
+              <SubmitButton className="min-h-11 rounded-xl bg-ink px-5 text-sm font-semibold text-white hover:brightness-125">Save name</SubmitButton>
             </div>
           </form>
         </div>

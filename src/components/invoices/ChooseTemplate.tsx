@@ -81,7 +81,7 @@ function Chooser({ clientId, demo, onClose }: { clientId?: string; demo?: boolea
     return () => { live = false; };
   }, [demo]);
 
-  const closeBtn = <button type="button" onClick={onClose} aria-label="Close" className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-app hover:bg-subtle"><X size={16} /></button>;
+  const closeBtn = <button type="button" onClick={onClose} aria-label="Close" className="hit grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-app hover:bg-subtle"><X size={16} /></button>;
   const go = "hit inline-flex h-[42px] items-center justify-center rounded-[11px] bg-accent px-[18px] text-sm font-semibold text-white hover:brightness-95 disabled:opacity-70";
 
   return (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useCaptcha } from "@/components/public/useCaptcha";
 import { AlertCircle, Calendar, Check, ChevronDown, Clock, ImageIcon, Link2, Loader2, Lock, Mail, Star, Upload, X } from "lucide-react";
 import { submitForm } from "@/app/f/[slug]/actions";
 import { linkify } from "@/lib/linkify";
@@ -87,6 +88,13 @@ const Owner = ({ owner, accent }: { owner: FillOwner; accent: string }) => (
   </div>
 );
 
+/** A random code for one send. randomUUID needs a secure page; older phones fall back to random bytes. */
+function newSubmissionId() {
+  const c = globalThis.crypto;
+  if (typeof c?.randomUUID === "function") return c.randomUUID();
+  return Array.from(c.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 /**
  * The form a visitor fills in (Figma G9 to G9d): the form, errors in plain words, sending, thank you, and closed.
  * Also used as the preview on the Look tab, where sending is switched off. It sizes itself to the room it is given
@@ -103,6 +111,9 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
   const [fixList, setFixList] = useState<{ id: string; label: string }[]>([]);
   const [state, setState] = useState<"fill" | "sending" | "done" | "closed">("fill");
   const top = useRef<HTMLFormElement>(null);
+  const getToken = useCaptcha();
+  // one code for this filling-in session: if Send is pressed twice, or retried after a bad connection, only one answer is kept
+  const submissionId = useRef<string | null>(null);
 
   const busy = state === "sending";
   const set = (id: string, v: string | string[]) => { if (busy) return; setValues((s) => ({ ...s, [id]: v })); setErrors((e) => { if (!e[id]) return e; const { [id]: _gone, ...rest } = e; return rest; }); };
@@ -171,6 +182,10 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
     setState("sending");
     const fd = new FormData();
     fd.set("slug", slug);
+    if (!submissionId.current) submissionId.current = newSubmissionId();
+    fd.set("submission_id", submissionId.current);
+    const token = await getToken("form_submit");
+    if (token) fd.set("captcha", token);
     fd.set("answers", JSON.stringify(values));
     fd.set("contact_pref", (top.current?.elements.namedItem("contact_pref") as HTMLInputElement | null)?.value ?? "");
     for (const [id, f] of Object.entries(files)) if (f) fd.set(`file:${id}`, f);
@@ -430,6 +445,10 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
         <a href="/" className="mx-auto mt-4 flex min-h-11 w-fit items-center gap-2 rounded-full border border-black/10 bg-white py-1.5 pl-1.5 pr-3.5 text-[13px] font-semibold text-[#14130F] shadow-[0_1px_3px_rgba(20,19,15,0.12)] hover:bg-[#F9FAFB]">
           <LogoMark size={22} tile /> Made with Rink
         </a>
+      )}
+      {!preview && (
+        // a white pill like the credit above, so it reads on any colour or picture
+        <a href={`/report?form=${encodeURIComponent(slug)}`} rel="nofollow" className="mx-auto mt-2 flex min-h-11 w-fit items-center rounded-full bg-white/90 px-3.5 text-xs font-medium text-[#535862] underline underline-offset-2 hover:text-[#14130F]">Report this form</a>
       )}
     </div>
   );

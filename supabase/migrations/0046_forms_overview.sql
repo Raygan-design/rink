@@ -10,3 +10,5 @@ language sql stable security invoker set search_path = public as $$
 $$;
 revoke all on function public.forms_overview() from public, anon;
 grant execute on function public.forms_overview() to authenticated;
+
+-- UNDO NOTE (not run): drop function public.forms_overview(); in a NEW numbered migration. No data is changed here.

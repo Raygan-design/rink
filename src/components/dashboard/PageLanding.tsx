@@ -88,7 +88,7 @@ export function PageLanding({ page, blocks, url, name, base = "/dashboard", tile
       <form onSubmit={add} className="flex items-center gap-2 rounded-2xl border border-line bg-surface p-2 pl-3.5">
         <input value={link} onChange={(e) => setLink(e.target.value)} type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
           placeholder="Paste a link to add it" aria-label="Link to add"
-          className="h-11 min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-muted" />
+          className="h-11 min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-muted" />
         <button type="submit" className="inline-flex h-11 shrink-0 items-center justify-center gap-1 rounded-xl bg-accent px-3.5 text-sm font-semibold text-white"><Plus size={16} /> Add</button>
       </form>
 

@@ -7,8 +7,10 @@ import { Copy, Link2 } from "lucide-react";
 
 /** Link shortener (Figma D2). */
 export function LinksScreen({
-  links, host, protection, error, reported = 0, base = "/dashboard", demo, fresh,
+  links, host, protection, error, reported = 0, base = "/dashboard", demo, fresh, cappedAt,
 }: {
+  /** set when the list was cut at this many links */
+  cappedAt?: number;
   links: LinkItem[]; host: string; protection: boolean; error?: string; reported?: number;
   /** the link that was just made: shown at the top with a Copy button */
   fresh?: LinkItem | null;
@@ -28,6 +30,7 @@ export function LinksScreen({
         {links.length === 0
           ? <FirstLink host={host} />
           : <LinksList links={links} base={base} demo={demo} freshId={fresh?.id} />}
+        {cappedAt !== undefined && <p role="status" className="px-1 text-center text-[13px] text-muted">Showing your newest {cappedAt.toLocaleString("en-US")} links. Delete ones you no longer use to see older ones.</p>}
       </div>
     </DashPage>
   );

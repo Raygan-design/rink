@@ -58,7 +58,7 @@ function RowMenu({ r, base, demo }: { r: InvoiceListRow; base: string; demo?: bo
           {r.url && <button type="button" onClick={copy} className={item}>{copied ? <Check size={15} className="text-ok-ink" /> : <Link2 size={15} className="text-muted" />} {copied ? "Copied" : "Copy link"}</button>}
           {r.status !== "cancelled" && <EditInvoiceLink href={`${base}/${r.id}/edit`} number={r.number} paid={r.status === "paid"} className={item}><Pencil size={15} className="text-muted" /> Edit</EditInvoiceLink>}
           {act(duplicateInvoice, <><Copy size={15} className="text-muted" /> Make a copy</>)}
-          {(r.status === "sent" || r.status === "overdue" || r.status === "part") && act(cancelInvoice, <><Ban size={15} /> Cancel invoice</>, `Cancel ${r.number}? Your client will see it is cancelled.`, true)}
+          {(r.status === "sent" || r.status === "overdue") && !(r.paid > 0) && act(cancelInvoice, <><Ban size={15} /> Cancel invoice</>, `Cancel ${r.number}? Your client will see it is cancelled.`, true)}
           {(r.status === "draft" || r.status === "cancelled") && (
             <button type="button" onClick={() => { setOpen(false); setDel(true); }} className={cx(item, "text-danger")}>
               <Trash2 size={15} /> {r.status === "draft" ? "Delete draft" : "Delete invoice"}
@@ -69,6 +69,8 @@ function RowMenu({ r, base, demo }: { r: InvoiceListRow; base: string; demo?: bo
     </div>
   );
 }
+
+const PAGE_SIZE = 50;
 
 export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, emptyTitle, emptyActions, fab }: {
   rows: InvoiceListRow[]; currency: Currency; base: string; demo?: boolean;
@@ -94,6 +96,10 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, e
   const shown = useMemo(() => rows.filter((r) =>
     (filter === "all" ? r.status !== "cancelled" : r.status === filter) &&
     (!q.trim() || matches(r, q))), [rows, filter, q]);
+  // a long list shows 50 at a time; "Show more" adds 50 (the counts and totals still cover all of it)
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  useEffect(() => { setLimit(PAGE_SIZE); }, [filter, q, rows]);
+  const visible = shown.slice(0, limit);
   // every currency in the list gets its own totals, so money in naira is never counted as cedis (or left out)
   const totalsLine = (() => {
     const by = new Map<Currency, { paid: number; left: number }>();
@@ -164,7 +170,7 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, e
           </div>
         ))}
         <ul>
-          {shown.map((r, i) => (
+          {visible.map((r, i) => (
             <li key={r.id} className={cx("group relative has-[[aria-expanded=true]]:z-30 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-3.5 row-tap lg:min-h-16 lg:px-[18px] lg:py-3.5", COLS, "border-t border-line")}>
               {selecting
                 ? <button type="button" onClick={() => toggle(r.id)} aria-pressed={picked.has(r.id)} aria-label={`Select ${r.number}`} className="absolute inset-0" />
@@ -199,6 +205,14 @@ export function InvoicesTable({ rows, currency, base, demo, allTime = 0, back, e
             </li>
           ))}
         </ul>
+        {shown.length > visible.length && (
+          <div className="border-t border-line px-4 py-3 text-center">
+            <button type="button" onClick={() => setLimit((n) => n + PAGE_SIZE)}
+              className="min-h-11 rounded-xl border border-line bg-surface px-5 text-[13px] font-semibold hover:bg-app">
+              Show more <span className="font-normal text-muted">({visible.length.toLocaleString("en-GB")} of {shown.length.toLocaleString("en-GB")})</span>
+            </button>
+          </div>
+        )}
         {selecting && (
           // phones: the selection bar sits above the tab bar (a computer uses the card's header)
           <div className="fixed left-1/2 z-40 flex md:hidden w-[min(560px,calc(100vw-24px))] -translate-x-1/2 items-center gap-2 rounded-2xl bg-ink p-2 pl-4 text-white shadow-2xl"

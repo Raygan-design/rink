@@ -70,7 +70,7 @@ export function Sidebar({ pageUrl, display, user, counts = {}, demo = false }: {
   return (
     <aside className="sticky top-0 hidden h-dvh flex-col gap-1 border-r border-line bg-surface px-3.5 pb-4 pt-5 md:flex">
       <div className="flex px-2 pb-[18px]"><Logo href={demo ? DEMO_BASE : "/dashboard"} size="sm" /></div>
-      <nav className="flex flex-col gap-1">
+      <nav aria-label="Main" className="flex flex-col gap-1">
         {NAV.map((n) => {
           const href = demo ? toDemo(n.href) : n.href;
           const on = tappedHref ? tappedHref === href : active(n);
@@ -79,7 +79,7 @@ export function Sidebar({ pageUrl, display, user, counts = {}, demo = false }: {
           const page = n.href === "/dashboard/editor";
           return (
             <Link key={n.href} href={href} aria-current={on ? "page" : undefined} onClick={() => setTapped({ href, from: path })}
-              className={cx("flex min-h-9 items-center gap-2.5 rounded-[10px] px-2.5 py-[9px] text-sm", on ? cx("font-semibold text-ink", page ? "bg-subtle" : "bg-accent-soft") : "font-medium text-muted hover:bg-app hover:text-ink")}>
+              className={cx("flex min-h-9 items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-sm [@media(pointer:coarse)]:min-h-11", on ? cx("font-semibold text-ink", page ? "bg-subtle" : "bg-accent-soft") : "font-medium text-muted hover:bg-app hover:text-ink")}>
               <n.icon size={18} strokeWidth={1.8} className={on && !page ? "text-accent" : undefined} /> {n.label}
               {count > 0 && (n.href === "/dashboard/forms"
                 ? <span aria-label={`${count} needing a look`} className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] font-semibold text-white">{count}</span>
@@ -99,11 +99,11 @@ export function Sidebar({ pageUrl, display, user, counts = {}, demo = false }: {
 function LiveCard({ pageUrl, display, name }: { pageUrl: string; display: string; name: string }) {
   const [copied, setCopied] = useState(false);
   const [qr, setQr] = useState(false);
-  const btn = "inline-flex h-[34px] items-center justify-center gap-1.5 rounded-[10px] border border-line bg-surface text-[13px] font-semibold hover:bg-subtle";
+  const btn = "hit inline-flex h-[34px] items-center justify-center gap-1.5 rounded-[10px] border border-line bg-surface text-[13px] font-semibold hover:bg-subtle";
   return (
     <div className="flex flex-col gap-2 rounded-[14px] bg-app p-3">
       <p className="text-xs font-semibold text-ok-ink">Your page is live</p>
-      <a href={pageUrl} target="_blank" rel="noopener noreferrer" className="truncate text-[13px] font-semibold hover:underline">{display}</a>
+      <a href={pageUrl} target="_blank" rel="noopener noreferrer" className="truncate text-[13px] font-semibold hover:underline">{display}<span className="sr-only"> (opens in a new tab)</span></a>
       <div className="flex gap-1.5">
         <button type="button" className={cx(btn, "flex-1")}
           onClick={async () => { try { await copyOrThrow(pageUrl); setCopied(true); setTimeout(() => setCopied(false), 1400); } catch { /* blocked */ } }}>
@@ -144,7 +144,7 @@ function UserMenu({ user, demo }: { user: NavUser; demo: boolean }) {
         className={cx("flex min-h-11 w-full items-center gap-2 rounded-[12px] px-2 text-left hover:bg-app", open && "bg-app")}>
         <Avatar user={user} />
         <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{user.name}</span>
-        <span className="shrink-0 rounded-full bg-app px-2 py-[3px] text-xs font-semibold text-muted">{user.plan}</span>
+        <span className="shrink-0 rounded-full bg-app px-2 py-1 text-xs font-semibold text-muted">{user.plan}</span>
         <ChevronUp size={16} className={cx("shrink-0 text-muted transition-transform", open && "rotate-180")} />
       </button>
       <FeedbackDialog open={feedback} onClose={() => setFeedback(false)} demo={demo} />

@@ -1,32 +1,20 @@
 import type { NextConfig } from "next";
+import { ENFORCED_POLICY, STRICT_POLICY } from "./src/lib/csp";
 
 const prod = process.env.NODE_ENV === "production";
 
 /**
- * Security headers on every response.
+ * Security headers on every response (the pattern "/:path*" below covers pages, /api routes and static files).
  *
  * - Always: no content sniffing, a short referrer, and the browser features Rink never uses switched off.
- * - Production only: HTTPS only for a year (HSTS) and "nobody may put Rink in a frame" (stops clickjacking:
- *   a hidden Rink page under a fake button). Left off while developing so previews and tests can frame it.
- * - The Report-Only policy below is the full content policy, in "tell me, don't block" mode: it blocks nothing,
- *   it only shows a console warning when a page loads something outside the list. Once a few weeks of normal
- *   use show no warnings, it can be switched to a real Content-Security-Policy.
- *   Embeds it expects: YouTube, Spotify, SoundCloud, Apple Music, Vimeo, TikTok, Google favicons and Supabase.
+ * - Production only: HTTPS only for two years incl. subdomains (HSTS), "nobody may put Rink in a frame" (clickjacking),
+ *   and the enforced part of the content policy. What is enforced and what is only reported is explained in
+ *   src/lib/csp.ts.
+ * - Cross-Origin-Opener-Policy same-origin-allow-popups: other sites cannot get a handle on a Rink window. Google
+ *   sign-in is a full-page redirect (not a popup), so it is not affected; popups that Rink opens itself still work.
+ * - HSTS "preload" is NOT added: submitting rinkbio.com to the browsers' preload list is hard to undo and covers every
+ *   subdomain, so that is the owner's decision (hstspreload.org). The header already meets its requirements except the flag.
  */
-const POLICY = [
-  "default-src 'self'",
-  "base-uri 'self'",
-  "object-src 'none'",
-  `script-src 'self' 'unsafe-inline' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/${prod ? "" : " 'unsafe-eval'"}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https:",
-  "media-src 'self' https:",
-  "font-src 'self' data:",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://us.i.posthog.com https://eu.i.posthog.com https://us-assets.i.posthog.com https://eu-assets.i.posthog.com https://www.google.com/recaptcha/",
-  "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://open.spotify.com https://w.soundcloud.com https://embed.music.apple.com https://player.vimeo.com https://www.tiktok.com https://www.google.com",
-  "frame-ancestors 'none'",
-].join("; ");
-
 /**
  * Search engines must skip every copy of Rink that is not the real rinkbio.com: staging.rinkbio.com and the
  * preview address of every branch. Those send "X-Robots-Tag: noindex, nofollow" (= "don't list this page").
@@ -40,13 +28,14 @@ const headers = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   ...(notTheRealSite ? [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] : []),
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()" },
-  { key: "Content-Security-Policy-Report-Only", value: POLICY },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), magnetometer=(), gyroscope=(), accelerometer=(), interest-cohort=(), browsing-topics=()" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+  { key: "Content-Security-Policy-Report-Only", value: STRICT_POLICY },
   ...(prod ? [
-    { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+    { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
     { key: "X-Frame-Options", value: "DENY" },
-    // the part of the content policy that is safe to enforce today
-    { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+    // the part of the content policy that is safe to enforce today (see src/lib/csp.ts)
+    { key: "Content-Security-Policy", value: ENFORCED_POLICY },
   ] : []),
 ];
 

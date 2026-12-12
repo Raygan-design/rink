@@ -32,3 +32,5 @@ begin
   end loop;
   raise notice 'functions switched to safe_tz: %', n;
 end $$;
+
+-- UNDO NOTE (not run): restore the previous public.safe_tz() from its earlier migration in a NEW numbered file. No data is changed here.

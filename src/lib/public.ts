@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { withForms } from "@/lib/form-data";
+import { isBlockedDomain } from "@/lib/safe-url";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import type { BlockRow, PageRow } from "@/lib/types";
 
@@ -13,5 +14,19 @@ export const loadPublicPage = cache(async (username: string) => {
   const { data: blocks } = await admin
     .from("blocks").select("*, link:links(slug,destination,title)")
     .eq("page_id", page.id).eq("visible", true).order("position");
-  return { page: page as PageRow, blocks: await withForms(admin, (blocks ?? []) as unknown as BlockRow[]) };
+  const all = await withForms(admin, (blocks ?? []) as unknown as BlockRow[]);
+  // Cards and icons that point straight at a website (no short link in between) skip the redirect's checks, so the
+  // blocked-websites list is applied here. It is one small list kept in memory for a minute, so this adds almost nothing.
+  const kept: BlockRow[] = [];
+  for (const b of all) {
+    const to = b.link?.destination ?? b.data?.url;
+    if (to && /^https?:\/\//i.test(to.trim()) && (await isBlockedDomain(to.trim()))) continue;
+    kept.push(b);
+  }
+  const socials = [];
+  for (const x of (page as PageRow).socials ?? []) {
+    if (/^https?:\/\//i.test(x.url ?? "") && (await isBlockedDomain(x.url))) continue;
+    socials.push(x);
+  }
+  return { page: { ...(page as PageRow), socials } as PageRow, blocks: kept };
 });

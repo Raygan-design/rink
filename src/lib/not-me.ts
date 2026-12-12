@@ -38,14 +38,23 @@ export async function confirmNotMe(id: string): Promise<boolean> {
   if (!first?.length) return false;
   let stopped = false;
   if (a.kind === "account_deletion_scheduled") {
-    const { data } = await admin.from("pages").update({ delete_requested_at: null }).eq("owner", a.userId).not("delete_requested_at", "is", null).select("owner");
+    // only the request this email was about (made at or before the email): a newer request, made after it, is left alone
+    const { data } = await admin.from("pages").update({ delete_requested_at: null }).eq("owner", a.userId).not("delete_requested_at", "is", null).lte("delete_requested_at", a.createdAt).select("owner");
     stopped = !!data?.length;
   }
-  await tellSupport(a, stopped);
+  const newer = a.kind === "account_deletion_scheduled" && !stopped && (await deletionStillWaiting(a.userId));
+  await tellSupport(a, stopped, newer);
   return true;
 }
 
-async function tellSupport(a: NotMeAlert, stopped: boolean) {
+/** True when this account still has a deletion waiting (after "It wasn't me", that can only be a NEWER request than the email). */
+export async function deletionStillWaiting(userId: string): Promise<boolean> {
+  if (!hasAdmin()) return false;
+  const { data } = await createAdmin().from("pages").select("delete_requested_at").eq("owner", userId).not("delete_requested_at", "is", null).limit(1);
+  return !!data?.length;
+}
+
+async function tellSupport(a: NotMeAlert, stopped: boolean, newer = false) {
   const key = process.env.RESEND_API_KEY;
   if (!key) { console.warn("[not me] RESEND_API_KEY is not set, so our team was not emailed. The report is saved in security_alerts."); return; }
   let current = "";
@@ -62,6 +71,7 @@ async function tellSupport(a: NotMeAlert, stopped: boolean) {
     `Email sent: ${new Date(a.createdAt).toUTCString()}`,
     `Pressed: ${new Date().toUTCString()}`,
     stopped ? "The scheduled deletion was stopped and the page is back." : null,
+    newer ? "A NEWER deletion request (made after that email) is still waiting, so it was left in place. Please check this account." : null,
     "",
     "They were not logged in when they pressed it.",
   ].filter((x): x is string => x !== null);

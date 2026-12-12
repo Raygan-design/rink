@@ -1,8 +1,7 @@
-import { isPendingDeletion } from "@/lib/pending-deletion";
 import { after, NextResponse, type NextRequest } from "next/server";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
-import { isBlockedDomain, SAMPLE_LINK_SLUGS } from "@/lib/safe-url";
-import { isUnsafeByGoogle } from "@/lib/safe-browsing";
+import { SAMPLE_LINK_SLUGS } from "@/lib/safe-url";
+import { leavingPage, linkBlockedState } from "@/lib/link-open";
 import { campaignFrom, countsAsVisit, logClick, requestMeta } from "@/lib/track";
 import { isOwnVisit } from "@/lib/visitor";
 import type { LinkRow } from "@/lib/types";
@@ -20,11 +19,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   // not a redirect to a page that says 200: search engines and link checkers then know it is gone
   const STATUS: Record<string, number> = { "not-found": 404, paused: 404, expired: 410, reported: 403, blocked: 403 };
   const go = async (state: string) => {
+    // the ending goes along so "Report it" on the page can fill it in
+    const q = `?s=${encodeURIComponent(slug.slice(0, 40).toLowerCase())}`;
     try {
-      const page = await fetch(new URL(`/link/${state}`, req.url), { cache: "no-store" });
+      const page = await fetch(new URL(`/link/${state}${q}`, req.url), { cache: "no-store" });
       if (page.ok) return new NextResponse(await page.text(), { status: STATUS[state] ?? 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" } });
     } catch { /* fall back to the old way below */ }
-    return NextResponse.redirect(new URL(`/link/${state}`, req.url));
+    return NextResponse.redirect(new URL(`/link/${state}${q}`, req.url));
   };
   if (!hasAdmin()) return await go("not-found");
 
@@ -36,12 +37,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   }
   const link = data as LinkRow | null;
   if (!link) return await go("not-found");
-  if (link.owner && (await isPendingDeletion(createAdmin(), link.owner as string))) return await go("not-found");
-  if (link.locked) return await go(link.disabled_reason === "reported" ? "reported" : "paused");
-  if (!link.active) return await go("paused");
-  if (link.expires_at && new Date(link.expires_at).getTime() < Date.now()) return await go("expired");
-
-  if ((await isBlockedDomain(link.destination)) || (await isUnsafeByGoogle(link.destination))) return await go("blocked");
+  const blockedState = await linkBlockedState(createAdmin(), link);
+  if (blockedState) return await go(blockedState);
 
   const tag = req.nextUrl.searchParams.get("t");
   const via = req.nextUrl.searchParams.get("s");
@@ -70,6 +67,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   // a destination too long or odd for a redirect header must never turn into a 500
   try {
     if (link.destination.length > 8000) return await go("not-found");
+    // made on the landing page with no account: say where it goes first (links made by account owners redirect at once)
+    if (!link.owner) {
+      const html = leavingPage(link.destination, link.slug);
+      if (html) return new NextResponse(html, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "referrer-policy": "no-referrer" } });
+    }
     return NextResponse.redirect(link.destination, { status: 302, headers: { "Cache-Control": "no-store" } });
   } catch {
     return await go("not-found");

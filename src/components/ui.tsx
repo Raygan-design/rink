@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useId } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cx } from "@/lib/utils";
 
@@ -32,21 +33,23 @@ const input = "w-full rounded-xl border border-line bg-surface px-3.5 py-3 text-
 export function Field({
   label, name, hint, className, ...rest
 }: { label: string; name: string; hint?: string; className?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  const hintId = useId();
   return (
     <label className={cx("block", className)}>
       <span className="mb-1.5 block text-[13px] font-semibold">{label}</span>
-      <input name={name} {...rest} className={input} />
-      {hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}
+      <input name={name} aria-describedby={hint ? hintId : undefined} {...rest} className={input} />
+      {hint && <span id={hintId} className="mt-1 block text-xs text-muted">{hint}</span>}
     </label>
   );
 }
 
 export function TextArea({ label, name, hint, ...rest }: { label: string; name: string; hint?: string } & React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const hintId = useId();
   return (
     <label className="block">
       <span className="mb-1.5 block text-[13px] font-semibold">{label}</span>
-      <textarea name={name} {...rest} className={cx(input, "min-h-20 resize-y")} />
-      {hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}
+      <textarea name={name} aria-describedby={hint ? hintId : undefined} {...rest} className={cx(input, "min-h-20 resize-y")} />
+      {hint && <span id={hintId} className="mt-1 block text-xs text-muted">{hint}</span>}
     </label>
   );
 }
@@ -88,7 +91,7 @@ export function Stat({ label, value, delta }: { label: string; value: string; de
 }
 
 export function Chip({ children, tone = "accent" }: { children: ReactNode; tone?: "accent" | "ok" | "muted" }) {
-  const t = { accent: "bg-accent-soft text-accent", ok: "bg-ok-soft text-ok-ink", muted: "bg-subtle text-ink" }[tone];
+  const t = { accent: "bg-accent-soft text-accent-ink", ok: "bg-ok-soft text-ok-ink", muted: "bg-subtle text-ink" }[tone];
   return <span className={cx("inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-semibold", t)}>{children}</span>;
 }
 

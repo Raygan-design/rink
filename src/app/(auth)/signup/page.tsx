@@ -25,7 +25,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
   return (
     <AuthShell mode="signup" claim={claim || undefined}>
       {claim && <KeepClaim name={claim} />}
-      {first(sp.error) === "cancelled" && <p role="alert" className="mb-5 rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">Google sign-in was cancelled. You can try again whenever you like.</p>}
+      {first(sp.error) === "cancelled" && <p role="alert" className="mb-4 rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">Google sign-in was cancelled. You can try again whenever you like.</p>}
       {plan && (
         <>
           <KeepPlan plan={plan} billing={billing} />

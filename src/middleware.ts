@@ -50,6 +50,8 @@ export async function middleware(request: NextRequest) {
     url.search = q < 0 ? "" : target.slice(q);
     return NextResponse.redirect(url);
   }
+  // after logging out, the Back button must not show a saved copy of the dashboard (or setup): always ask the server again
+  if (isProtected) response.headers.set("Cache-Control", "no-store");
   return response;
 }
 

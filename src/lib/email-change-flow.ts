@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { requireAuthSecret } from "@/lib/auth-secret";
 
 /**
  * Changing email is one sitting. When someone sends the code, this browser gets a
@@ -12,9 +13,8 @@ import { cookies } from "next/headers";
 const NAME = "rink_email_change";
 export const EMAIL_CHANGE_MINUTES = 15;
 
-const secret = () => process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "rink";
 const sign = (userId: string, email: string, exp: number) =>
-  createHmac("sha256", secret()).update(`${userId}|${email.toLowerCase()}|${exp}`).digest("base64url");
+  createHmac("sha256", requireAuthSecret()).update(`${userId}|${email.toLowerCase()}|${exp}`).digest("base64url");
 
 export async function startEmailChange(userId: string, email: string) {
   const exp = Date.now() + EMAIL_CHANGE_MINUTES * 60_000;
@@ -29,7 +29,9 @@ export async function emailChangeStartedHere(userId: string, email: string) {
   const [expText, sig = ""] = value.split(".");
   const exp = Number(expText);
   if (!exp || exp < Date.now()) return false;
-  const want = Buffer.from(sign(userId, email, exp)), got = Buffer.from(sig);
+  let want: Buffer;
+  try { want = Buffer.from(sign(userId, email, exp)); } catch { return false; } // no key: nothing can be proven
+  const got = Buffer.from(sig);
   return want.length === got.length && timingSafeEqual(want, got);
 }
 

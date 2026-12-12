@@ -14,7 +14,7 @@ import { pageUrl } from "@/lib/brand";
 
 export const metadata = { title: "Link insights" };
 
-export default async function Analytics({ searchParams }: { searchParams: Promise<Params & { show?: string }> }) {
+export default async function Analytics({ searchParams }: { searchParams: Promise<Params & { show?: string; export?: string }> }) {
   const { supabase, user, page } = await requirePage();
   const plan = await getPlan(supabase, user.id);
   const maxDays = PLAN_LIMITS[plan].historyDays;
@@ -26,7 +26,8 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
   const { sel, blocked } = parseSelection(sp, plan, today);
   const filters = parseFilters(sp);
   const controls = buildControls("/dashboard/analytics", sp, sel, plan, today);
-  const notice = blocked ? `${blocked.label} is on the ${planNeeded(blocked, today)} plan and above. Showing the last 7 days.` : undefined;
+  const exportNote = sp.export === "plan" ? "Downloads are on the Starter plan and above." : sp.export === "empty" ? "No rows for these filters, so there is nothing to download." : undefined;
+  const notice = blocked ? `${blocked.label} is on the ${planNeeded(blocked, today)} plan and above. Showing the last 7 days.` : exportNote;
   const range = [7, 30, 90].includes(sel.days ?? 0) ? (sel.days as number) : 7;
 
   // the exact way: the database adds everything up for this period and these filters, in your time zone (migrations 0012 to 0014)
@@ -51,7 +52,7 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
   }
 
   // the older way, until migration 0012 has been run
-  const [{ clicks, views }, { data: linkRows }, { count: prevViews }, { count: prevClicks }] = await Promise.all([
+  const [{ clicks, views, capped }, { data: linkRows }, { count: prevViews }, { count: prevClicks }] = await Promise.all([
     loadEvents(supabase, range),
     supabase.from("links").select("id,title,destination"),
     // the period before, only to say "up 18% on last week"
@@ -62,5 +63,6 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
     id: l.id as string, title: (l.title as string) || hostOf(l.destination as string), destination: l.destination as string,
     tile: brandKeyForUrl((l.destination as string) ?? ""),
   }));
-  return <InsightsScreen show={show} notice={notice} d={buildInsights({ range, maxDays, views, clicks, prevViews: prevViews ?? 0, prevClicks: prevClicks ?? 0, links })} shareUrl={pageUrl(page.username)} />;
+  const cappedNote = capped ? `Showing the newest ${Math.max(clicks.length, views.length).toLocaleString("en-US")} visits and taps. Pick a shorter period to see everything.` : undefined;
+  return <InsightsScreen show={show} notice={notice ?? cappedNote} d={buildInsights({ range, maxDays, views, clicks, prevViews: prevViews ?? 0, prevClicks: prevClicks ?? 0, links })} shareUrl={pageUrl(page.username)} />;
 }

@@ -3,6 +3,8 @@ import { isTrusted, makeTrust, trustEpochOf } from "@/lib/trusted-device";
 import { hashCandidates, hashCode } from "@/lib/backup-codes";
 import { addPending, hasPending } from "@/lib/pending-link";
 import { deviceWords } from "@/lib/security-alert";
+import { authSecret, requireAuthSecret } from "@/lib/auth-secret";
+import { attemptKey } from "@/lib/attempts";
 
 const saved = { ...process.env };
 afterEach(() => { process.env = { ...saved }; });
@@ -73,4 +75,30 @@ describe("device words in alerts", () => {
     ["Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/120 Safari/537.36 Edg/120", "Edge on Windows"],
     ["", ""],
   ])("%s", (ua, want) => expect(deviceWords(ua)).toBe(want));
+});
+
+describe("the server's own key", () => {
+  it("is AUTH_SECRET when set", () => {
+    process.env.AUTH_SECRET = "auth"; process.env.SUPABASE_SERVICE_ROLE_KEY = "svc";
+    expect(authSecret()).toBe("auth");
+  });
+  it("never quietly falls back to the service key on the live site, and requireAuthSecret refuses", () => {
+    delete process.env.AUTH_SECRET; process.env.SUPABASE_SERVICE_ROLE_KEY = "svc";
+    (process.env as Record<string, string>).NODE_ENV = "production";
+    expect(authSecret()).toBe("");
+    expect(() => requireAuthSecret()).toThrow(/AUTH_SECRET/);
+  });
+  it("still works for local work outside production", () => {
+    delete process.env.AUTH_SECRET; process.env.SUPABASE_SERVICE_ROLE_KEY = "svc";
+    (process.env as Record<string, string>).NODE_ENV = "development";
+    expect(authSecret()).toBe("svc");
+  });
+});
+
+describe("attempt keys", () => {
+  it("hide the email, ignore case and spaces, and differ by kind", () => {
+    expect(attemptKey("pw", " Ama@Gmail.com ")).toBe(attemptKey("pw", "ama@gmail.com"));
+    expect(attemptKey("pw", "ama@gmail.com")).not.toBe(attemptKey("mfa", "ama@gmail.com"));
+    expect(attemptKey("pw", "ama@gmail.com")).not.toContain("ama");
+  });
 });

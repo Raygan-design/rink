@@ -122,3 +122,15 @@ describe("cleanRules (what the server does before saving)", () => {
     expect(cleanRules([null], ids, []).ok).toBe(false);
   });
 });
+
+describe("ruleNotes: a rule that hides every card", () => {
+  it("warns when the hide set covers every visible card", () => {
+    const r = rule("r1", [{ t: "source", v: "TikTok" }], [{ t: "hide", v: "a" }, { t: "hide", v: "b" }, { t: "hide", v: "c" }]);
+    expect(ruleNotes([r], ["a", "b", "c"]).r1?.join(" ")).toMatch(/hide everything/);
+  });
+  it("stays quiet when one card is left, or when no card list is given", () => {
+    const r = rule("r1", [{ t: "source", v: "TikTok" }], [{ t: "hide", v: "a" }, { t: "hide", v: "b" }]);
+    expect(ruleNotes([r], ["a", "b", "c"]).r1).toBeUndefined();
+    expect(ruleNotes([r]).r1).toBeUndefined();
+  });
+});

@@ -61,8 +61,8 @@ export function SetupChecklist({ steps }: { steps: SetupStep[] }) {
                   <p className="text-[13px] font-semibold">{s.title}</p>
                   <p className={cx("mt-[3px] text-xs leading-4", s.done ? "text-ok-ink" : "text-muted")}>{s.body}</p>
                   {!s.done && (s.action.kind === "link"
-                    ? <Link href={s.action.href} className="hit mt-1 inline-flex items-center gap-1 pt-1 text-xs font-semibold text-accent hover:underline">{s.action.label} <ArrowRight size={12} /></Link>
-                    : <CopyBtn text={s.action.text} icon={false} done="Copied" className="hit mt-1 inline-flex items-center gap-1 pt-1 text-xs font-semibold text-accent hover:underline"><Copy size={12} /> {s.action.label}</CopyBtn>)}
+                    ? <Link href={s.action.href} className="hit mt-1 inline-flex items-center gap-1 pt-1 text-xs font-semibold text-accent-ink hover:underline">{s.action.label} <ArrowRight size={12} /></Link>
+                    : <CopyBtn text={s.action.text} icon={false} done="Copied" className="hit mt-1 inline-flex items-center gap-1 pt-1 text-xs font-semibold text-accent-ink hover:underline"><Copy size={12} /> {s.action.label}</CopyBtn>)}
                 </div>
               </div>
             ))}
@@ -89,8 +89,8 @@ export function FirstTip({ igUrl }: { igUrl: string }) {
   return (
     <section className="flex min-w-0 flex-col gap-3 rounded-[20px] bg-ink p-5 text-white md:col-span-2 lg:col-span-1 lg:h-[276px]">
       <div className="flex items-center gap-1.5">
-        <Sparkles size={14} className="text-accent" />
-        <p className="text-xs font-semibold text-accent">Start here</p>
+        <Sparkles size={14} className="text-accent-ink" />
+        <p className="text-xs font-semibold text-accent-ink">Start here</p>
         <button type="button" onClick={() => setHidden(true)} aria-label="Hide this tip" className="hit ml-auto grid size-[26px] place-items-center rounded-full bg-white/10 text-white hover:bg-white/20"><X size={12} /></button>
       </div>
       <p className="font-display text-xl font-bold leading-[26px]">Put your link in your Instagram bio</p>

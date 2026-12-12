@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Invoice not found", robots: { index:
 /** A wrong, old or removed invoice link: say what happened to the client, not a sign-up pitch. */
 export default function InvoiceNotFound() {
   return (
-    <main className="grid min-h-dvh place-items-center px-6">
+    <main className="grid min-h-dvh place-items-center px-5 py-10">
       <div className="max-w-sm text-center">
         <Logo className="mb-8" />
         <h1 className="font-display text-3xl font-bold">This invoice link doesn&apos;t work</h1>

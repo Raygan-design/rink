@@ -10,11 +10,12 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { CURRENCY_LIST, currencyForCountry, type Currency } from "@/lib/currency";
 import {
-  addDays, cleanBilling, cleanItems, cleanLook, cleanPay, INVOICE_LIMITS, isStandardNumber, missingTables, nextNumber, numberForClient, overTotalLimit, paidSoFar, PAID_BY,
+  addDays, cleanBilling, cleanItems, cleanLook, cleanPay, INVOICE_LIMITS, isStandardNumber, missingTables, negativeItemProblem, nextNumber, numberForClient, overTotalLimit, paidSoFar, PAID_BY,
   money, round2, shapeInvoice, startingLook, TEMPLATE_LIMIT, TEMPLATE_NAME_MAX, totals, type Billing, type InvoiceLook, type ClientRow, type InvoiceItem, type InvoiceStatus, type PaidBy,
 } from "@/lib/invoices";
 import { withDone } from "@/lib/done";
 import { isPrivateSlug, privateSlug } from "@/lib/invoice-link";
+import { readAllRows } from "@/lib/page-all";
 import { requirePage } from "@/lib/session";
 import { randomSlug } from "@/lib/utils";
 
@@ -36,10 +37,15 @@ function contactProblem(email: string, phone: string): string | null {
   return null;
 }
 
+const CANCEL_WITH_PAYMENTS = "This invoice has payments. Refund or remove them first.";
+
 function friendly(message: string) {
   if (missingTables(message)) return "Invoicing isn’t switched on yet. Run migration 0006 in Supabase.";
   if (message.includes("rate_limit:invoices")) return "You’re making invoices very quickly. Please wait a little and try again.";
   if (message.includes("invoices_owner_number_key")) return "You already have an invoice with that number.";
+  if (message.includes("overpay:invoice")) return "That is more than is still owed on this invoice. Refresh the page and check the amount.";
+  if (message.includes("cancel_with_payments")) return CANCEL_WITH_PAYMENTS;
+  if (message.includes("payment_on_cancelled")) return "This invoice was cancelled. Open it again first.";
   return message;
 }
 
@@ -157,7 +163,17 @@ export interface InvoicePatch {
   look?: InvoiceLook;
 }
 
-export async function saveInvoice(id: string, patch: InvoicePatch): Promise<Result> {
+/** What the editor gets back: needsConfirm is set when the client may already have seen this invoice and the amounts are changing. */
+export type SaveResult = { ok: true } | { ok: false; error: string; needsConfirm?: boolean };
+
+const AMOUNT_KEYS = ["items", "currency", "discount", "discount_percent", "tax_percent", "deposit_percent"] as const;
+
+/**
+ * Saves a change to an invoice. When the amounts change on an invoice that was sent (or that the client has opened), the
+ * editor must pass `confirmEdit: true` after the owner said "I understand the client will see the new amounts"; the change is
+ * then written down (edited_at, edit_note) and the public invoice shows "Updated on <date>".
+ */
+export async function saveInvoice(id: string, patch: InvoicePatch, opts: { confirmEdit?: boolean } = {}): Promise<SaveResult> {
   const { supabase } = await requirePage();
   const update: Record<string, unknown> = {};
   if (patch.client_id !== undefined) update.client_id = await ownClient(supabase, patch.client_id);
@@ -176,10 +192,11 @@ export async function saveInvoice(id: string, patch: InvoicePatch): Promise<Resu
   }
   if (patch.due_date !== undefined) {
     if (patch.due_date !== null && !realDate(patch.due_date)) return fail("That due date isn’t valid.");
-    if (patch.due_date !== null && patch.issue_date !== undefined && patch.due_date < patch.issue_date) return fail("The due date can’t be before the date you issue it.");
     update.due_date = patch.due_date;
   }
   if (patch.items !== undefined) {
+    const negative = negativeItemProblem(patch.items);
+    if (negative) return fail(negative);
     const items = cleanItems(patch.items);
     if (overTotalLimit(items)) return fail("That is more than one invoice can hold (999,999,999). Lower a price or a quantity.");
     update.items = items;
@@ -192,19 +209,55 @@ export async function saveInvoice(id: string, patch: InvoicePatch): Promise<Resu
   if (patch.pay_ids !== undefined) update.pay_ids = patch.pay_ids.map(String).slice(0, INVOICE_LIMITS.payMethods);
   if (patch.look !== undefined) update.look = cleanLook(patch.look);
   if (!Object.keys(update).length) return { ok: true };
-  // once money has been recorded, what the invoice adds up to must not change: that would quietly rewrite what was paid
-  if ("items" in update || "currency" in update || "discount" in update || "discount_percent" in update || "tax_percent" in update || "deposit_percent" in update) {
-    const { data: cur } = await supabase.from("invoices").select("status, payments:invoice_payments(id)").eq("id", id).maybeSingle();
-    const hasPayments = Array.isArray((cur as { payments?: unknown[] } | null)?.payments) && ((cur as { payments: unknown[] }).payments.length > 0);
-    if (cur && (cur.status === "paid" || cur.status === "cancelled" || hasPayments)) {
-      return fail(cur.status === "cancelled" ? "This invoice is cancelled, so its amounts can’t change." : "Money has already been recorded on this invoice, so its amounts can’t change. Cancel it and make a new one, or remove the payment first.");
+
+  const touchesAmounts = AMOUNT_KEYS.some((k) => k in update);
+  const touchesDates = "issue_date" in update || "due_date" in update;
+  let editStamp: Record<string, unknown> = {};
+  if (touchesAmounts || touchesDates) {
+    const { data: cur } = await supabase.from("invoices").select("*, payments:invoice_payments(id)").eq("id", id).maybeSingle();
+    if (cur) {
+      // the due date can't be before the issue date, whichever of the two was changed (the other one comes from what is stored)
+      const issue = String("issue_date" in update ? update.issue_date : cur.issue_date ?? "");
+      const due = "due_date" in update ? (update.due_date as string | null) : ((cur.due_date as string | null) ?? null);
+      if (touchesDates && due && issue && due < issue) return fail("The due date can’t be before the date you issue it.");
+
+      if (touchesAmounts) {
+        const before = shapeInvoice(cur as Record<string, unknown>);
+        const after = shapeInvoice({ ...(cur as Record<string, unknown>), ...update });
+        const changed = JSON.stringify(cleanItems(before.items)) !== JSON.stringify(cleanItems(after.items))
+          || before.currency !== after.currency || round2(before.discount) !== round2(after.discount)
+          || round2(before.discount_percent ?? 0) !== round2(after.discount_percent ?? 0) || round2(before.tax_percent) !== round2(after.tax_percent)
+          || round2(before.deposit_percent) !== round2(after.deposit_percent);
+        if (changed) {
+          // once money has been recorded, what the invoice adds up to must not change: that would quietly rewrite what was paid
+          const hasPayments = Array.isArray((cur as { payments?: unknown[] }).payments) && (cur as { payments: unknown[] }).payments.length > 0;
+          if (cur.status === "paid" || cur.status === "cancelled" || hasPayments) {
+            return fail(cur.status === "cancelled" ? "This invoice is cancelled, so its amounts can’t change." : "Money has already been recorded on this invoice, so its amounts can’t change. Cancel it and make a new one, or remove the payment first.");
+          }
+          // the client may already have seen the old amounts: say so and ask first
+          const seen = cur.status === "sent" || Boolean(cur.first_seen_at) || Number(cur.views) > 0;
+          if (seen) {
+            if (!opts.confirmEdit) return { ok: false, needsConfirm: true, error: "This invoice was sent, so your client may have seen the amounts. Confirm that they will see the new amounts." };
+            const was = money(before.currency, totals(before).total);
+            const now = money(after.currency, totals(after).total);
+            editStamp = { edited_at: new Date().toISOString(), edit_note: was === now ? "Amounts changed after sending" : `Total changed from ${was} to ${now}` };
+          }
+        }
+      }
     }
   }
-  let { error } = await supabase.from("invoices").update(update).eq("id", id);
+  let toWrite = { ...update, ...editStamp };
+  let { error } = await supabase.from("invoices").update(toWrite).eq("id", id);
+  // the database may not have edited_at yet (migration 0052): the change still saves, just without the "Updated on" stamp
+  if (error && /edited_at|edit_note/.test(error.message) && Object.keys(editStamp).length) {
+    toWrite = { ...update };
+    ({ error } = await supabase.from("invoices").update(toWrite).eq("id", id));
+  }
   // the database may not have the discount_percent column yet (migration 0023): a plain 0 can be left out, a real percentage cannot
   if (error && /discount_percent/.test(error.message) && !update.discount_percent) {
     delete update.discount_percent;
-    if (Object.keys(update).length) ({ error } = await supabase.from("invoices").update(update).eq("id", id));
+    toWrite = { ...update, ...(editStamp as object) };
+    if (Object.keys(update).length) ({ error } = await supabase.from("invoices").update(toWrite).eq("id", id));
     else error = null;
   }
   if (error) return fail(/discount_percent/.test(error.message) ? "Percentage discounts need a database update first (migration 0023)." : /look/.test(error.message) ? "Saving the look needs a database update first (migration 0025)." : friendly(error.message));
@@ -228,7 +281,14 @@ export async function markSent(id: string): Promise<Result> {
 export async function cancelInvoice(formData: FormData) {
   const { supabase } = await requirePage();
   const id = String(formData.get("id"));
-  await supabase.from("invoices").update({ status: "cancelled", cancelled_at: new Date().toISOString() }).eq("id", id);
+  const { data: cur } = await supabase.from("invoices").select("status, payments:invoice_payments(id)").eq("id", id).maybeSingle();
+  if (!cur) redirect("/dashboard/invoices");
+  if (cur.status === "cancelled") redirect(`/dashboard/invoices/${id}`);
+  // money that landed can't be cancelled away: it would vanish from the totals
+  const payments = Array.isArray((cur as { payments?: unknown[] }).payments) ? (cur as { payments: unknown[] }).payments.length : 0;
+  if (cur.status === "paid" || payments > 0) redirect(`/dashboard/invoices/${id}?error=${encodeURIComponent(CANCEL_WITH_PAYMENTS)}`);
+  const { error } = await supabase.from("invoices").update({ status: "cancelled", cancelled_at: new Date().toISOString() }).eq("id", id).in("status", ["draft", "sent"]);
+  if (error) redirect(`/dashboard/invoices/${id}?error=${encodeURIComponent(friendly(error.message))}`);
   touch();
   redirect(withDone(`/dashboard/invoices/${id}`, "invoice-cancelled"));
 }
@@ -267,10 +327,12 @@ export async function deleteInvoice(formData: FormData) {
  */
 export async function deleteInvoices(formData: FormData) {
   const { supabase } = await requirePage();
-  const ids = formData.getAll("id").map(String).filter(Boolean).slice(0, 500);
+  const ids = formData.getAll("id").map(String).filter(Boolean);
   const back = String(formData.get("back") ?? "/dashboard/invoices");
   const to = back.startsWith("/dashboard/invoices") ? back : "/dashboard/invoices";
   if (!ids.length) redirect(to);
+  // never drop some quietly: ask for fewer instead
+  if (ids.length > 500) redirect(`${to}${to.includes("?") ? "&" : "?"}error=${encodeURIComponent("That is more than 500 at once. Delete them in smaller groups.")}`);
   if (formData.get("sure") !== "yes") redirect(`${to}${to.includes("?") ? "&" : "?"}error=${encodeURIComponent("Tick the box to confirm, then try again.")}`);
   // only their own invoices go: the database's rules check the owner as well
   const { error } = await supabase.from("invoices").delete().in("id", ids);
@@ -326,10 +388,11 @@ export async function suggestInvoiceNumber(invoiceId: string, clientId: string):
  */
 export async function makeInvoiceLinksPrivate(): Promise<Result<{ count: number }>> {
   const { supabase, user, page } = await requirePage();
-  const { data, error } = await supabase.from("invoices").select("id,slug").eq("owner", user.id);
+  // read 1,000 at a time (the database never gives more in one go), so none are skipped
+  const { data, error } = await readAllRows<{ id: string; slug: string }>((from, to) => supabase.from("invoices").select("id,slug").eq("owner", user.id).order("id").range(from, to), 50_000);
   if (error) return fail(friendly(error.message));
   let count = 0;
-  for (const r of data ?? []) {
+  for (const r of data) {
     if (isPrivateSlug(String(r.slug))) continue;
     const { error: e } = await supabase.from("invoices").update({ slug: privateSlug() }).eq("id", r.id).eq("owner", user.id);
     if (e) return fail(friendly(e.message));
@@ -340,7 +403,11 @@ export async function makeInvoiceLinksPrivate(): Promise<Result<{ count: number 
 }
 
 // ───────────────────────── money that landed
-export interface NewPayment { invoice_id: string; amount: number; paid_on: string; method: PaidBy; note?: string }
+export interface NewPayment {
+  invoice_id: string; amount: number; paid_on: string; method: PaidBy; note?: string;
+  /** made once per Mark as paid window: the same key on the same invoice is saved once, so a double tap or retry never counts twice */
+  idem_key?: string;
+}
 
 export async function recordPayment(input: NewPayment): Promise<Result<{ status: InvoiceStatus }>> {
   const { supabase } = await requirePage();
@@ -349,21 +416,28 @@ export async function recordPayment(input: NewPayment): Promise<Result<{ status:
   if (!DATE.test(input.paid_on)) return fail("That date isn’t valid.");
   if (input.paid_on > addDays(todayIn(await viewerTimeZone()), 1)) return fail("That date is in the future.");
   const method = PAID_BY.some((m) => m.value === input.method) ? input.method : "other";
+  const key = /^[A-Za-z0-9_-]{8,64}$/.test(input.idem_key ?? "") ? input.idem_key : undefined;
   const { data: full } = await supabase.from("invoices").select("*, payments:invoice_payments(amount,paid_on)").eq("id", input.invoice_id).maybeSingle();
   if (!full) return fail("That invoice is gone. Refresh the page.");
   const inv = { id: String(full.id), status: String(full.status) };
   if (inv.status === "cancelled") return fail("This invoice was cancelled. Open it again first.");
   // a typo like 18,000 on a 1,800 invoice would inflate the earnings: refuse more than what is still owed
+  // (friendly messages here; the database repeats the check under a lock, so two tabs at once can't both get past it)
   const shaped = shapeInvoice(full);
   const owed = round2(totals(shaped).total - paidSoFar(shaped));
   if (owed <= 0 && inv.status === "paid") return fail("This invoice is already fully paid. If you tapped twice, nothing more was added.");
   if (owed > 0 && amount > owed + 0.005) return fail(`That is more than the ${money(shaped.currency, owed)} still owed. Check the amount.`);
-  // the same payment twice within two minutes is a double tap or a retry after a lost reply: do not count it again
-  const { data: lately } = await supabase.from("invoice_payments").select("id").eq("invoice_id", input.invoice_id).eq("amount", amount).eq("paid_on", input.paid_on).gte("created_at", new Date(Date.now() - 120_000).toISOString()).limit(1);
-  if (lately?.length) return { ok: true, status: inv.status as InvoiceStatus };
-  const { error } = await supabase.from("invoice_payments").insert({
-    invoice_id: input.invoice_id, amount, paid_on: input.paid_on, method, note: (input.note ?? "").slice(0, 200),
-  });
+  // no key (an older screen): the same payment twice within two minutes is a double tap or a retry after a lost reply
+  if (!key) {
+    const { data: lately } = await supabase.from("invoice_payments").select("id").eq("invoice_id", input.invoice_id).eq("amount", amount).eq("paid_on", input.paid_on).gte("created_at", new Date(Date.now() - 120_000).toISOString()).limit(1);
+    if (lately?.length) return { ok: true, status: inv.status as InvoiceStatus };
+  }
+  const row: Record<string, unknown> = { invoice_id: input.invoice_id, amount, paid_on: input.paid_on, method, note: (input.note ?? "").slice(0, 200) };
+  let { error } = await supabase.from("invoice_payments").insert(key ? { ...row, idem_key: key } : row);
+  // the database has no idem_key column yet (migration 0052): save it without, as before
+  if (error && key && /idem_key/.test(error.message) && error.code !== "23505") ({ error } = await supabase.from("invoice_payments").insert(row));
+  // the same key again = the same payment arriving twice: it is already saved, so this is a success, not a second payment
+  else if (error && key && error.code === "23505") error = null;
   if (error) return fail(friendly(error.message));
   await settle(supabase, input.invoice_id);
   const { data: after } = await supabase.from("invoices").select("status").eq("id", input.invoice_id).maybeSingle();

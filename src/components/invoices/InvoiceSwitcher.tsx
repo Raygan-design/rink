@@ -47,7 +47,7 @@ export function InvoiceSwitcher({ current, items, demo }: { current: string; ite
 
   return (
     <div ref={box} className="relative flex min-w-0 items-center gap-1.5">
-      <Link href="/dashboard/invoices" aria-label="All invoices" className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-line hover:bg-subtle"><ArrowLeft size={16} /></Link>
+      <Link href="/dashboard/invoices" aria-label="All invoices" className="hit grid h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-line hover:bg-subtle"><ArrowLeft size={16} /></Link>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="listbox"
         className={cx("flex min-w-0 items-center gap-2 rounded-[10px] px-2.5 py-1.5", open ? "bg-subtle" : "hover:bg-subtle")}>
         <span className="shrink-0 font-display text-lg font-bold md:text-xl">{here?.number ?? "Invoice"}</span>

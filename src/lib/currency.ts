@@ -27,6 +27,14 @@ export function currencyForCountry(country: string | null | undefined): Currency
   return c === "GH" ? "GHS" : c === "NG" ? "NGN" : "USD";
 }
 
+/**
+ * A sensible time zone for "today" when an account has not saved one: where the money is from (cedis: Ghana, naira: Nigeria).
+ * Dollars have no single place, so they use UTC. Used by the daily reminder run so "due today" is the owner's today.
+ */
+export function defaultTimeZone(c: Currency | string | null | undefined): string {
+  return c === "GHS" ? "Africa/Accra" : c === "NGN" ? "Africa/Lagos" : "UTC";
+}
+
 export const parseCurrency = (v: unknown): Currency | null => {
   const s = String(v ?? "").toUpperCase();
   return (CURRENCY_LIST as string[]).includes(s) ? (s as Currency) : null;

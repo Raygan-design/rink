@@ -23,6 +23,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
       adding={add === "1"}
       error={error ?? data.error}
       notice={data.notice ?? undefined}
+      limited={data.limited}
     />
   );
 }

@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { verifyPassword } from "@/lib/password";
-import { isBlockedDomain } from "@/lib/safe-url";
+import { linkBlockedState } from "@/lib/link-open";
 import { countsAsVisit, logClick, requestMeta } from "@/lib/track";
 import { isOwnVisit } from "@/lib/visitor";
 import type { LinkRow } from "@/lib/types";
@@ -21,11 +21,9 @@ export async function unlockLink(formData: FormData) {
   const { data } = await createAdmin().from("links").select("*").eq("slug", slug).maybeSingle();
   const link = data as LinkRow | null;
   if (!link) redirect("/link/not-found");
-  // the same checks as the plain redirect, so a password can't open a paused, expired or blocked link
-  if (link.locked) redirect(`/link/${link.disabled_reason === "reported" ? "reported" : "paused"}`);
-  if (!link.active) redirect("/link/paused");
-  if (link.expires_at && new Date(link.expires_at).getTime() < Date.now()) redirect("/link/expired");
-  if (await isBlockedDomain(link.destination)) redirect("/link/blocked");
+  // the same checks as the plain redirect (one shared helper): paused, reported, expired, blocked, unsafe, account being deleted
+  const state = await linkBlockedState(createAdmin(), link);
+  if (state) redirect(`/link/${state}`);
   const h = await headers();
   const meta = requestMeta(h, tag, via, src, smart);
   const back = (code: number) => `/link/locked/${slug}?error=${code}${tag ? `&t=${encodeURIComponent(tag)}` : ""}${via ? `&s=${encodeURIComponent(via)}` : ""}${src ? `&r=${encodeURIComponent(src)}` : ""}${smart ? `&g=${encodeURIComponent(smart)}` : ""}`;
@@ -33,6 +31,9 @@ export async function unlockLink(formData: FormData) {
   const admin = createAdmin();
   const { data: blocked } = await admin.rpc("unlock_blocked", { p_link: link.id, p_visitor: meta.visitor_hash, p_net: meta.net });
   if (blocked === true) redirect(back(2));
+  // a very busy hour of wrong guesses only makes the per-visitor limits stricter (migration 0050); say so in the logs
+  const { data: pressure } = await admin.rpc("unlock_pressure", { p_link: link.id });
+  if (pressure === true) console.error(`[unlock] link ${link.id} is getting a lot of wrong password guesses`);
   if (!link.password_hash || !verifyPassword(password, link.password_hash)) {
     await admin.rpc("unlock_failed", { p_link: link.id, p_visitor: meta.visitor_hash, p_net: meta.net });
     redirect(back(1));

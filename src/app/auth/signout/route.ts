@@ -16,6 +16,16 @@ export async function POST(request: NextRequest) {
   const own = [new URL(request.url).origin, new URL(BRAND.siteUrl).origin];
   const origin = new URL(request.url).origin;
   if (from && !own.includes(from)) return NextResponse.json({ ok: false }, { status: 403 });
+  // No Origin header: only let it through when the browser says it is our own site (Sec-Fetch-Site), or, for
+  // an older browser that does not send that, when the Referer is ours. Otherwise another site could log people out.
+  if (!from) {
+    const site = request.headers.get("sec-fetch-site");
+    let ours = site === "same-origin";
+    if (!site) {
+      try { ours = own.includes(new URL(request.headers.get("referer") ?? "").origin); } catch { ours = false; }
+    }
+    if (!ours) return NextResponse.json({ ok: false }, { status: 403 });
+  }
 
   // "Log out" ends the login on every device (Supabase's default); "Only this device" sends scope=local
   const form = await request.formData().catch(() => null);

@@ -42,7 +42,7 @@ function useIsPhone() {
   return phone;
 }
 
-const chip = "inline-flex h-[34px] items-center gap-[5px] whitespace-nowrap rounded-full border px-3 text-[13px] font-semibold md:px-3.5";
+const chip = "relative inline-flex h-[34px] items-center before:absolute before:-inset-y-[5px] before:inset-x-0 before:content-['']  gap-[5px] whitespace-nowrap rounded-full border px-3 text-[13px] font-semibold md:px-3.5";
 
 function Quick({ it, upgrade }: { it: MenuItem; upgrade: string }) {
   if (it.lock) {
@@ -74,7 +74,7 @@ export function DateRange({ controls: c, label }: { controls: Controls; /** the 
   return (
     <div className="flex flex-wrap items-center gap-2">
       {/* four short chips fit a phone's width; the menu opens over the page, so nothing here scrolls or clips it */}
-      <div className="flex flex-wrap items-center gap-1.5 md:gap-2">
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2.5 md:gap-x-2">
         <span className="hidden md:contents">{c.quick.map((it) => <Quick key={it.key} it={it} upgrade={c.upgrade} />)}</span>
         <div ref={ref} className="relative shrink-0">
           <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((v) => !v)}
@@ -90,11 +90,11 @@ export function DateRange({ controls: c, label }: { controls: Controls; /** the 
                     {[...c.quick, ...c.more].map((it) => (
                       <li key={it.key}>
                         {it.lock ? (
-                          <Link href={c.upgrade} title={`${it.label} is on the ${it.lock} plan and above`} className="flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted hover:bg-app">
+                          <Link href={c.upgrade} title={`${it.label} is on the ${it.lock} plan and above`} className="flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted hover:bg-app">
                             <span className="flex-1">{it.label}</span><Lock size={12} aria-hidden /> <span className="rounded-full bg-subtle px-2 py-[2px] text-[11px] font-semibold">{it.lock}</span>
                           </Link>
                         ) : (
-                          <Link href={it.href} onClick={() => setOpen(false)} aria-current={it.current ? "true" : undefined} className={cx("flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-sm hover:bg-app", it.current ? "font-semibold" : "font-medium")}>
+                          <Link href={it.href} onClick={() => setOpen(false)} aria-current={it.current ? "true" : undefined} className={cx("flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm hover:bg-app", it.current ? "font-semibold" : "font-medium")}>
                             <span className="flex-1">{it.label}</span>{it.current && <Check size={16} className="text-accent" />}
                           </Link>
                         )}
@@ -103,11 +103,11 @@ export function DateRange({ controls: c, label }: { controls: Controls; /** the 
                   </ul>
                   <div className="my-1 border-t border-line" />
                   {c.custom.lock ? (
-                    <Link href={c.upgrade} className="flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted hover:bg-app">
+                    <Link href={c.upgrade} className="flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted hover:bg-app">
                       <span className="flex-1">Custom range…</span><Lock size={12} aria-hidden /> <span className="rounded-full bg-subtle px-2 py-[2px] text-[11px] font-semibold">{c.custom.lock}</span>
                     </Link>
                   ) : (
-                    <button type="button" onClick={() => setCustom(true)} className={cx("flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-app", c.custom.current ? "font-semibold" : "font-medium")}>
+                    <button type="button" onClick={() => setCustom(true)} className={cx("flex min-h-11 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-app", c.custom.current ? "font-semibold" : "font-medium")}>
                       <span className="flex-1">Custom range…</span>{c.custom.current && <Check size={16} className="text-accent" />}
                     </button>
                   )}
@@ -125,8 +125,8 @@ export function DateRange({ controls: c, label }: { controls: Controls; /** the 
                   </div>
                   <p className="text-xs leading-4 text-muted">Your plan shows back to {new Date(c.custom.min + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}. It is compared with the same number of days just before.</p>
                   <div className="flex justify-end gap-2">
-                    <button type="button" onClick={() => setCustom(false)} className="min-h-10 rounded-[10px] border border-line px-4 text-[13px] font-semibold hover:bg-app">Back</button>
-                    <button type="button" onClick={apply} disabled={bad} className="min-h-10 rounded-[10px] bg-ink px-4 text-[13px] font-semibold text-white disabled:opacity-40">Apply</button>
+                    <button type="button" onClick={() => setCustom(false)} className="min-h-11 rounded-[10px] border border-line px-4 text-[13px] font-semibold hover:bg-app">Back</button>
+                    <button type="button" onClick={apply} disabled={bad} className="min-h-11 rounded-[10px] bg-ink px-4 text-[13px] font-semibold text-white disabled:opacity-40">Apply</button>
                   </div>
                 </div>
               )}
@@ -140,11 +140,11 @@ export function DateRange({ controls: c, label }: { controls: Controls; /** the 
                     {c.more.map((it) => (
                       <li key={it.key}>
                         {it.lock ? (
-                          <Link href={c.upgrade} title={`${it.label} is on the ${it.lock} plan and above`} className="flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted hover:bg-app">
+                          <Link href={c.upgrade} title={`${it.label} is on the ${it.lock} plan and above`} className="flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted hover:bg-app">
                             <span className="flex-1">{it.label}</span><Lock size={12} aria-hidden /> <span className="rounded-full bg-subtle px-2 py-[2px] text-[11px] font-semibold">{it.lock}</span>
                           </Link>
                         ) : (
-                          <Link href={it.href} onClick={() => setOpen(false)} aria-current={it.current ? "true" : undefined} className={cx("flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-sm hover:bg-app", it.current ? "font-semibold" : "font-medium")}>
+                          <Link href={it.href} onClick={() => setOpen(false)} aria-current={it.current ? "true" : undefined} className={cx("flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm hover:bg-app", it.current ? "font-semibold" : "font-medium")}>
                             <span className="flex-1">{it.label}</span>{it.current && <Check size={16} className="text-accent" />}
                           </Link>
                         )}
@@ -153,11 +153,11 @@ export function DateRange({ controls: c, label }: { controls: Controls; /** the 
                   </ul>
                   <div className="my-1 border-t border-line" />
                   {c.custom.lock ? (
-                    <Link href={c.upgrade} className="flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted hover:bg-app">
+                    <Link href={c.upgrade} className="flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted hover:bg-app">
                       <span className="flex-1">Custom range…</span><Lock size={12} aria-hidden /> <span className="rounded-full bg-subtle px-2 py-[2px] text-[11px] font-semibold">{c.custom.lock}</span>
                     </Link>
                   ) : (
-                    <button type="button" onClick={() => setCustom(true)} className={cx("flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-app", c.custom.current ? "font-semibold" : "font-medium")}>
+                    <button type="button" onClick={() => setCustom(true)} className={cx("flex min-h-11 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-app", c.custom.current ? "font-semibold" : "font-medium")}>
                       <span className="flex-1">Custom range…</span>{c.custom.current && <Check size={16} className="text-accent" />}
                     </button>
                   )}
@@ -175,8 +175,8 @@ export function DateRange({ controls: c, label }: { controls: Controls; /** the 
                   </div>
                   <p className="text-xs leading-4 text-muted">Your plan shows back to {new Date(c.custom.min + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}. It is compared with the same number of days just before.</p>
                   <div className="flex justify-end gap-2">
-                    <button type="button" onClick={() => setCustom(false)} className="min-h-10 rounded-[10px] border border-line px-4 text-[13px] font-semibold hover:bg-app">Back</button>
-                    <button type="button" onClick={apply} disabled={bad} className="min-h-10 rounded-[10px] bg-ink px-4 text-[13px] font-semibold text-white disabled:opacity-40">Apply</button>
+                    <button type="button" onClick={() => setCustom(false)} className="min-h-11 rounded-[10px] border border-line px-4 text-[13px] font-semibold hover:bg-app">Back</button>
+                    <button type="button" onClick={apply} disabled={bad} className="min-h-11 rounded-[10px] bg-ink px-4 text-[13px] font-semibold text-white disabled:opacity-40">Apply</button>
                   </div>
                 </div>
               )}
@@ -228,15 +228,15 @@ export function FilterBar({ filtering: f, controls: c }: { filtering: Filtering;
       {pick("Browser", browser, setBrowser, f.options.browsers)}
       {pick("System", os, setOs, f.options.systems)}
       <div className="flex justify-end gap-2 pt-1">
-        <button type="button" onClick={clear} className="min-h-10 rounded-[10px] border border-line px-4 text-[13px] font-semibold hover:bg-app">Clear</button>
-        <button type="button" onClick={apply} className="min-h-10 rounded-[10px] bg-ink px-4 text-[13px] font-semibold text-white">Apply</button>
+        <button type="button" onClick={clear} className="min-h-11 rounded-[10px] border border-line px-4 text-[13px] font-semibold hover:bg-app">Clear</button>
+        <button type="button" onClick={apply} className="min-h-11 rounded-[10px] bg-ink px-4 text-[13px] font-semibold text-white">Apply</button>
       </div>
     </div>
   );
   return (
     <div ref={ref} className="relative">
       <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((v) => !v)}
-        className="inline-flex h-9 items-center gap-2 rounded-xl border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app active:scale-[0.97]">
+        className="relative inline-flex h-9 items-center gap-2 rounded-xl border border-line bg-surface px-3.5 text-[13px] font-semibold before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:bg-app active:scale-[0.97]">
         Filter {f.active.length > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] text-white">{f.active.length}</span>}
       </button>
       {open && (phone ? (
@@ -256,14 +256,14 @@ export function ActiveFilters({ filtering: f, controls: c, what }: { filtering: 
   if (f.active.length === 0) return null;
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2.5">
         {f.active.map((a) => (
           <Link key={a.key} href={hrefWith(c.base, c.query, { [a.key]: undefined })} aria-label={`Remove filter ${a.label}`}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#FFD3C7] bg-[#FFF1ED] px-3.5 text-[13px] font-semibold hover:brightness-95">
+            className="relative inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[#FFD3C7] bg-[#FFF1ED] px-3.5 text-[13px] font-semibold before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:brightness-95">
             {a.label} <X size={13} aria-hidden />
           </Link>
         ))}
-        <Link href={hrefWith(c.base, c.query, { src: undefined, country: undefined, city: undefined, device: undefined, browser: undefined, os: undefined })} className="text-[13px] font-semibold text-accent hover:underline">Clear all</Link>
+        <Link href={hrefWith(c.base, c.query, { src: undefined, country: undefined, city: undefined, device: undefined, browser: undefined, os: undefined })} className="inline-flex min-h-11 items-center px-1 text-[13px] font-semibold text-accent hover:underline">Clear all</Link>
       </div>
       <p className="text-xs text-muted">Showing {f.shown.toLocaleString("en-US")} of {f.of.toLocaleString("en-US")} {what} in this period.</p>
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ExternalLink, MoreHorizontal, Plus, Search, Trash2 } from "lucide-react";
 import { FloatingMenu } from "@/components/FloatingMenu";
@@ -20,7 +20,7 @@ function ClientMenu({ c, base, demo }: { c: ClientStat; base: string; demo?: boo
   return (
     <div className="relative">
       <button ref={box} type="button" onClick={() => setOpen(!open)} aria-label={`More for ${c.name}`} aria-expanded={open}
-        className="hit grid h-7 w-7 place-items-center rounded-lg hover:bg-subtle"><MoreHorizontal size={17} /></button>
+        className="hit grid h-11 w-11 place-items-center rounded-lg hover:bg-subtle max-md:-mr-3 md:h-7 md:w-7"><MoreHorizontal size={17} /></button>
       <FloatingMenu anchorRef={box} open={open} onClose={closeMenu} width={208}>
         <div>
           <Link href={`${base}/clients?c=${c.id}`} scroll={false} onClick={() => setOpen(false)} className={item}><ExternalLink size={15} className="text-muted" /> Open</Link>
@@ -36,12 +36,23 @@ function ClientMenu({ c, base, demo }: { c: ClientStat; base: string; demo?: boo
   );
 }
 
+const PAGE_SIZE = 50;
+
 export function ClientsTable({ clients, selected, base, demo }: { clients: ClientStat[]; selected: string | null; base: string; demo?: boolean }) {
   const [q, setQ] = useState("");
-  const shown = useMemo(() => {
+  const matching = useMemo(() => {
     const s = q.trim().toLowerCase();
     return s ? clients.filter((c) => `${c.name} ${c.email} ${c.phone}`.toLowerCase().includes(s)) : clients;
   }, [clients, q]);
+  // 50 at a time; "Show more" adds 50
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  useEffect(() => { setLimit(PAGE_SIZE); }, [q, clients]);
+  // the client being looked at always stays in the list, however far down it is
+  const shown = useMemo(() => {
+    const head = matching.slice(0, limit);
+    const open = selected ? matching.find((c) => c.id === selected) : null;
+    return open && !head.includes(open) ? [...head, open] : head;
+  }, [matching, limit, selected]);
 
   return (
     <div>
@@ -57,10 +68,13 @@ export function ClientsTable({ clients, selected, base, demo }: { clients: Clien
         <div className="hidden grid-cols-[minmax(0,1fr)_70px_100px_100px_28px] gap-3 rounded-t-[20px] bg-app px-[18px] py-3 text-xs font-medium text-muted md:grid lg:max-xl:grid-cols-[minmax(0,1fr)_100px_28px]">
           <span>Client</span><span className="lg:max-xl:hidden">Invoices</span><span>Paid all time</span><span className="lg:max-xl:hidden">Still waiting</span><span />
         </div>
-        {shown.length === 0 && <p className="px-5 py-10 text-center text-sm text-muted">No clients match.</p>}
+        {matching.length === 0 && <p className="px-5 py-10 text-center text-sm text-muted">No clients match.</p>}
         <ul>
-          {shown.map((c, i) => (
-            <li key={c.id} className={cx("relative has-[[aria-expanded=true]]:z-30 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-3.5 md:grid-cols-[minmax(0,1fr)_70px_100px_100px_28px] md:px-[18px] md:py-3 lg:max-xl:grid-cols-[minmax(0,1fr)_100px_28px]",
+          {shown.map((c, i) => {
+            // two currencies ("GH₵1,200 + ₦40,000") are long: on a phone they get their own line so the name is never squeezed
+            const stack = c.paid.includes(" + ") || c.owes.includes(" + ");
+            return (
+            <li key={c.id} className={cx("relative has-[[aria-expanded=true]]:z-30 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 px-4 py-3.5 md:grid-cols-[minmax(0,1fr)_70px_100px_100px_28px] md:px-[18px] md:py-3 lg:max-xl:grid-cols-[minmax(0,1fr)_100px_28px]",
               i > 0 && "border-t border-line", i === shown.length - 1 && "rounded-b-[20px]", i === 0 && "max-md:rounded-t-[20px]", c.id === selected ? "bg-app" : "row-tap")}>
               <Link href={`${base}/clients?c=${c.id}`} scroll={false} aria-label={`Open ${c.name}`} className="absolute inset-0" />
               <span className="pointer-events-none flex min-w-0 items-center gap-2.5">
@@ -71,12 +85,20 @@ export function ClientsTable({ clients, selected, base, demo }: { clients: Clien
                 </span>
               </span>
               <span className="pointer-events-none hidden text-[13px] md:block lg:max-xl:hidden">{c.invoices}</span>
-              <span className="pointer-events-none text-right font-display text-sm font-bold md:text-left">{c.paid}</span>
+              <span className={cx("pointer-events-none font-display text-sm font-bold md:text-left", stack ? "max-md:col-span-3 max-md:row-start-2 max-md:pl-[40px] max-md:text-left" : "text-right")}>{stack && <span className="mr-1.5 text-xs font-normal text-muted md:hidden">Paid</span>}{c.paid}</span>
               <span className={cx("pointer-events-none hidden text-[13px] md:block", c.owes === "—" ? "text-muted" : c.late ? "font-semibold text-danger" : "font-semibold", "lg:max-xl:hidden")}>{c.owes}</span>
-              <span className="relative z-10 hidden md:block"><ClientMenu c={c} base={base} demo={demo} /></span>
+              <span className={cx("relative z-10", stack && "max-md:col-start-3 max-md:row-start-1")}><ClientMenu c={c} base={base} demo={demo} /></span>
             </li>
-          ))}
+            );
+          })}
         </ul>
+        {matching.length > shown.length && (
+          <div className="border-t border-line px-4 py-3 text-center">
+            <button type="button" onClick={() => setLimit((n) => n + PAGE_SIZE)} className="min-h-11 rounded-xl border border-line bg-surface px-5 text-[13px] font-semibold hover:bg-app">
+              Show more <span className="font-normal text-muted">({shown.length.toLocaleString("en-GB")} of {matching.length.toLocaleString("en-GB")})</span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

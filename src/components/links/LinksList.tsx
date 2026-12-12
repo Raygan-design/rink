@@ -8,6 +8,7 @@ import { BrandTile, brandKeyForUrl } from "@/components/BrandIcon";
 import { FloatingMenu } from "@/components/FloatingMenu";
 import { checkEnding, createShortLinkState, deleteLink, renameLink, toggleLink, updateLinkState } from "@/app/dashboard/actions";
 import { BottomSheet } from "@/components/BottomSheet";
+import { SubmitButton } from "@/components/links/SubmitButton";
 import { ShareModal } from "@/components/editor/extras";
 import { useModal } from "@/components/useModal";
 import { copyText, copyOrThrow } from "@/lib/copy";
@@ -61,7 +62,13 @@ function EditLinkDialog({ l, demo, onClose }: { l: LinkItem; demo?: boolean; onC
   const slugInput = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
   // a mistake keeps the window open with what was typed (the boxes are controlled, so a form reset cannot wipe them)
-  const [res, formAction] = useActionState(updateLinkState, {});
+  const [res, formAction, saving] = useActionState(updateLinkState, {});
+  // saved: the server sends the page back to the list, so the window closes once the save has finished without a mistake
+  const wasSaving = useRef(false);
+  useEffect(() => {
+    if (wasSaving.current && !saving && !res.error) onClose();
+    wasSaving.current = saving;
+  }, [saving, res, onClose]);
   useModal(!phone, box, onClose);
   useEffect(() => {
     const v = slug.trim().toLowerCase();
@@ -92,7 +99,7 @@ function EditLinkDialog({ l, demo, onClose }: { l: LinkItem; demo?: boolean; onC
         <div className="mt-1.5">{changed ? <EndingNote state={state} host={prefix.replace(/\/l\/$/, "")} ending={slug.trim().toLowerCase()} /> : null}</div>
         {changed && <p className="mt-1 px-1 text-xs text-muted">Copies of the old link (flyers, posts) will stop working.</p>}
       </div>
-      <button disabled={state === "checking" || state === "taken"} className="min-h-12 w-full rounded-xl bg-ink text-[15px] font-semibold text-white disabled:opacity-50">Save changes</button>
+      <button disabled={saving || state === "checking" || state === "taken"} aria-busy={saving} className="min-h-12 w-full rounded-xl bg-ink text-[15px] font-semibold text-white disabled:opacity-50">{saving ? "Saving…" : "Save changes"}</button>
     </form>
   );
   if (phone) return createPortal(<BottomSheet title="Edit link" sub={l.title} half={520} onClose={onClose}><div className="px-5 pb-6 pt-1">{form}</div></BottomSheet>, document.body);
@@ -108,12 +115,19 @@ function EditLinkDialog({ l, demo, onClose }: { l: LinkItem; demo?: boolean; onC
 }
 
 /** The shorten box: a long link, an optional ending of your own, and the Shorten button. */
-export function CreateLinkForm({ host, demo, sheet, formId }: { host: string; protection?: boolean; demo?: boolean; /** inside the phone sheet: no card, stacked, the button is in the sheet's footer (formId) */ sheet?: boolean; formId?: string }) {
+export function CreateLinkForm({ host, demo, sheet, formId, onPending, onSaved }: { host: string; protection?: boolean; demo?: boolean; /** inside the phone sheet: no card, stacked, the button is in the sheet's footer (formId) */ sheet?: boolean; formId?: string; /** tells the sheet when a send is under way (its button is outside the form) */ onPending?: (pending: boolean) => void; /** the link was made (the page has moved on to it) */ onSaved?: () => void }) {
   const [ending, setEnding] = useState("");
   const [demoNote, setDemoNote] = useState(false);
   // a mistake keeps what was typed: the answer carries the values back and they become the boxes' defaults
-  const [res, formAction] = useActionState(createShortLinkState, {});
+  const [res, formAction, sending] = useActionState(createShortLinkState, {});
   const kept = res.values;
+  const wasSending = useRef(false);
+  useEffect(() => {
+    onPending?.(sending);
+    if (wasSending.current && !sending && !res.error) onSaved?.();
+    wasSending.current = sending;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sending, res]);
   useEffect(() => { if (res.values) setEnding(res.values.slug ?? ""); }, [res]);
   // phone sheet: is the ending free? (endings are shared by everyone, so the server checks)
   const [endState, setEndState] = useState<EndState>("idle");
@@ -143,8 +157,8 @@ export function CreateLinkForm({ host, demo, sheet, formId }: { host: string; pr
           <input name="destination" required maxLength={2000} defaultValue={kept?.destination} key={`d${kept?.destination ?? ""}`} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="Paste a long link to shorten it" aria-label="Long link"
             className={cx("min-w-0 flex-1 bg-transparent text-sm outline-none", sheet && "min-h-[22px] text-base", placeholder)} />
         </label>
-        <button type="submit" className={cx(sheet ? "hidden" : "inline-flex", "h-12 items-center justify-center gap-1.5 rounded-xl bg-accent px-5 text-sm font-semibold text-white hover:brightness-95")}>
-          <Plus size={16} strokeWidth={2.4} /> Shorten
+        <button type="submit" disabled={sending} aria-busy={sending} className={cx(sheet ? "hidden" : "inline-flex", "h-12 items-center justify-center gap-1.5 rounded-xl bg-accent px-5 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-60")}>
+          {sending ? "Shortening…" : <><Plus size={16} strokeWidth={2.4} /> Shorten</>}
         </button>
       </div>
       {typedErr && <p role="alert" className="flex items-start gap-1.5 text-[13px] font-medium text-danger"><AlertCircle size={15} className="mt-px shrink-0" aria-hidden /> {typedErr}</p>}
@@ -176,6 +190,7 @@ export function CreateLinkForm({ host, demo, sheet, formId }: { host: string; pr
 /** Phone: the orange "Shorten a link" bar above the tab bar, and the sheet it opens. */
 export function ShortenSheet({ host, protection, demo }: { host: string; protection: boolean; demo?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
   return (
     <div className="md:hidden">
       <button type="button" onClick={() => setOpen(true)}
@@ -185,10 +200,10 @@ export function ShortenSheet({ host, protection, demo }: { host: string; protect
       </button>
       {open && (
         <BottomSheet title="Shorten a link" half={520} onClose={() => setOpen(false)}
-          footer={<button type={demo ? "button" : "submit"} form="shorten-sheet-form" onClick={demo ? () => setOpen(false) : undefined}
-            className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-accent px-4 text-[15px] font-semibold text-white hover:brightness-95">Shorten link</button>}>
+          footer={<button type={demo ? "button" : "submit"} form="shorten-sheet-form" disabled={busy} aria-busy={busy} onClick={demo ? () => setOpen(false) : undefined}
+            className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-accent px-4 text-[15px] font-semibold text-white hover:brightness-95 disabled:opacity-60">{busy ? "Shortening…" : "Shorten link"}</button>}>
           <div className="px-5 pb-4 pt-1">
-            <CreateLinkForm sheet formId="shorten-sheet-form" host={host} protection={protection} demo={demo} />
+            <CreateLinkForm sheet formId="shorten-sheet-form" host={host} protection={protection} demo={demo} onPending={setBusy} onSaved={() => setOpen(false)} />
           </div>
         </BottomSheet>
       )}
@@ -219,17 +234,19 @@ function MoreMenu({ l, base, demo, onQr, onDelete }: { l: LinkItem; base: string
   const [open, setOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [sheet, setSheet] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const closeMenu = useCallback(() => { setOpen(false); setRenaming(false); }, []);
+  // a rename or a pause went through (the list came back with the new name or state): close what was open
+  useEffect(() => { setOpen(false); setRenaming(false); setSheet(false); }, [l.title, l.status]);
   const item = "flex w-full items-center gap-2.5 rounded-[9px] px-3 py-2 text-left text-[13px] font-medium hover:bg-app";
   const act = (action: (f: FormData) => Promise<void>, children: React.ReactNode, extra?: Record<string, string>, cls?: string) => demo
     ? <button type="button" className={cx(item, cls)}>{children}</button>
-    : <form action={action}><input type="hidden" name="id" value={l.id} />{Object.entries(extra ?? {}).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}<button className={cx(item, cls)}>{children}</button></form>;
-  const [sheet, setSheet] = useState(false);
+    : <form action={action}><input type="hidden" name="id" value={l.id} />{Object.entries(extra ?? {}).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}<SubmitButton pendingText="Working…" className={cx(item, cls)}>{children}</SubmitButton></form>;
   const row = "flex min-h-[52px] w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-medium hover:bg-app";
   const sheetAct = (action: (f: FormData) => Promise<void>, children: React.ReactNode, extra?: Record<string, string>, cls?: string) => demo
     ? <button type="button" onClick={() => setSheet(false)} className={cx(row, cls)}>{children}</button>
-    : <form action={action}><input type="hidden" name="id" value={l.id} />{Object.entries(extra ?? {}).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}<button className={cx(row, cls)}>{children}</button></form>;
+    : <form action={action}><input type="hidden" name="id" value={l.id} />{Object.entries(extra ?? {}).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}<SubmitButton pendingText="Working…" className={cx(row, cls)}>{children}</SubmitButton></form>;
   return (
     <div className="relative">
       <button ref={btn} type="button" aria-label={`More for ${l.title}`} aria-expanded={open || sheet} onClick={() => (window.matchMedia("(min-width: 768px)").matches ? setOpen((o) => !o) : setSheet(true))} className="grid h-11 w-11 place-items-center rounded-lg text-ink hover:bg-subtle md:h-7 md:w-7"><MoreHorizontal size={17} /></button>
@@ -240,7 +257,7 @@ function MoreMenu({ l, base, demo, onQr, onDelete }: { l: LinkItem; base: string
               <form action={demo ? undefined : renameLink} onSubmit={demo ? (e) => { e.preventDefault(); setSheet(false); setRenaming(false); } : undefined} className="space-y-3 px-2 pt-1">
                 <input type="hidden" name="id" value={l.id} />
                 <input name="title" defaultValue={l.title} autoFocus maxLength={80} aria-label="Name" className="min-h-12 w-full rounded-xl border border-line px-3 text-base" />
-                <button className="min-h-12 w-full rounded-xl bg-ink text-[15px] font-semibold text-white">Save name</button>
+                <SubmitButton className="min-h-12 w-full rounded-xl bg-ink text-[15px] font-semibold text-white">Save name</SubmitButton>
               </form>
             ) : (<>
               <button type="button" className={row} onClick={async () => { await copyText(l.short); setSheet(false); }}><Copy size={19} className="text-muted" /> Copy link</button>
@@ -261,7 +278,9 @@ function MoreMenu({ l, base, demo, onQr, onDelete }: { l: LinkItem; base: string
             <form action={demo ? undefined : renameLink} className="space-y-2 p-1.5">
               <input type="hidden" name="id" value={l.id} />
               <input name="title" defaultValue={l.title} autoFocus maxLength={80} aria-label="Name" className="w-full rounded-[9px] border border-line px-2.5 py-2 text-[13px]" />
-              <button type={demo ? "button" : "submit"} onClick={demo ? () => { setRenaming(false); setOpen(false); } : undefined} className="w-full rounded-[9px] bg-ink py-2 text-xs font-semibold text-white">Save name</button>
+              {demo
+                ? <button type="button" onClick={() => { setRenaming(false); setOpen(false); }} className="min-h-10 w-full rounded-[9px] bg-ink py-2 text-xs font-semibold text-white">Save name</button>
+                : <SubmitButton className="min-h-10 w-full rounded-[9px] bg-ink py-2 text-xs font-semibold text-white">Save name</SubmitButton>}
             </form>
           ) : (<>
             <button type="button" className={item} onClick={async () => { await copyText(l.short); setOpen(false); }}><Copy size={15} className="text-muted" /> Copy link</button>
@@ -279,7 +298,7 @@ function MoreMenu({ l, base, demo, onQr, onDelete }: { l: LinkItem; base: string
 }
 
 export function LinksList({ links, base = "/dashboard", demo, freshId }: { links: LinkItem[]; base?: string; demo?: boolean; /** the link that was just made: its row is tinted */ freshId?: string }) {
-  const [filter, setFilter] = useState<"all" | "page" | "own" | "paused">("all");
+  const [filter, setFilter] = useState<"all" | "page" | "own" | "paused" | "expired">("all");
   const [q, setQ] = useState("");
   const [qr, setQr] = useState<LinkItem | null>(null);
   const [del, setDel] = useState<LinkItem | null>(null);
@@ -292,13 +311,19 @@ export function LinksList({ links, base = "/dashboard", demo, freshId }: { links
   useModal(!!del, delBox, closeDel);
   useEffect(() => { setLimit(50); }, [filter, q, sort]);
 
-  const isPaused = (l: LinkItem) => l.status !== "Active";
-  const counts = { all: links.length, page: links.filter((l) => l.onPage).length, own: links.filter((l) => !l.onPage).length, paused: links.filter(isPaused).length };
+  // the delete window closes once the link is gone (or paused, for "Pause it instead")
+  useEffect(() => {
+    if (!del) return;
+    const now = links.find((x) => x.id === del.id);
+    if (!now || now.status !== del.status) setDel(null);
+  }, [links, del]);
+
+  const counts = { all: links.length, page: links.filter((l) => l.onPage).length, own: links.filter((l) => !l.onPage).length, paused: links.filter((l) => l.status === "Paused").length, expired: links.filter((l) => l.status === "Expired").length };
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
     // the whole destination, the name and the ending (not just the short label shown in the row)
     const out = links.filter((l) =>
-      (filter === "all" || (filter === "page" ? l.onPage : filter === "own" ? !l.onPage : isPaused(l))) &&
+      (filter === "all" || (filter === "page" ? l.onPage : filter === "own" ? !l.onPage : filter === "paused" ? l.status === "Paused" : l.status === "Expired")) &&
       (!needle || `${l.title}\n${l.destination}\n${l.slug}`.toLowerCase().includes(needle)));
     if (sort === "clicks") out.sort((a, b) => b.clicks - a.clicks);
     else if (sort === "az") out.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }));
@@ -311,7 +336,7 @@ export function LinksList({ links, base = "/dashboard", demo, freshId }: { links
       {/* on a phone the filters swipe sideways in one row, search sits under them */}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
         <div className="swipe-row -mx-5 gap-2 px-5 sm:mx-0 sm:px-0">
-        {([["all", "All"], ["own", "Your short links"], ["page", "From your page"], ["paused", "Paused"]] as const).map(([k, n]) => (
+        {([["all", "All"], ["own", "Your short links"], ["page", "From your page"], ["paused", "Paused"], ["expired", "Expired"]] as const).map(([k, n]) => (
           <button key={k} type="button" onClick={() => setFilter(k)}
             className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-3.5 text-[13px] font-semibold sm:py-[7px]", filter === k ? "bg-ink text-white" : "border border-line bg-surface hover:bg-app")}>
             {n} <span className={cx("text-xs font-normal", filter === k ? "text-[#D5D7DA]" : "text-muted")}>{counts[k]}</span>
@@ -344,15 +369,21 @@ export function LinksList({ links, base = "/dashboard", demo, freshId }: { links
           </div>
           <div className="overflow-hidden rounded-[20px] border border-line bg-surface">
             {g.rows.map((l) => (
-          <div key={l.id} className={cx("row-tap group relative flex items-center gap-3.5 border-t border-line px-5 py-3 first:border-t-0", l.id === freshId && "bg-accent-soft")}>
+          <div key={l.id} className={cx("row-tap group relative flex items-center gap-3 border-t border-line px-5 py-3.5 first:border-t-0 sm:gap-3.5 sm:py-3", l.id === freshId && "bg-accent-soft")}>
             <Link href={`${base}/analytics/${l.id}`} aria-label={`See insights for ${l.title}`} className="absolute inset-0" />
             <span className="pointer-events-none"><LinkIcon l={l} /></span>
             <div className="pointer-events-none flex min-w-0 flex-1 flex-col gap-0.5 lg:w-[330px] lg:flex-none">
               <span className="truncate text-sm font-semibold">{l.title}</span>
-              <span className="pointer-events-auto relative z-10 flex w-fit min-w-0 max-w-full items-center gap-1.5">
-                <span className="min-w-0 truncate text-xs font-medium text-accent" title={l.short}>{l.short.replace(/^https?:\/\//, "")}</span>
-                <button type="button" aria-label={copiedId === l.id ? "Copied" : "Copy short link"} onClick={async () => { if (await copyText(l.short)) { setCopiedId(l.id); setTimeout(() => setCopiedId((c) => (c === l.id ? null : c)), 1800); } }} className={cx("-m-[18px] shrink-0 p-[18px]", copiedId === l.id ? "text-ok" : "text-muted hover:text-ink")}>{copiedId === l.id ? <Check size={13} strokeWidth={3} /> : <Copy size={13} />}</button>
-                {l.locked && <Lock size={12} className="text-muted" aria-label="Password protected" />}
+              {/* phones: the status sits under the title so the title keeps its room; wider screens show it in its own column */}
+              <span className={cx("w-fit rounded-full px-2 py-px text-[11px] font-semibold sm:hidden", l.status === "Active" ? "bg-ok-soft text-ok-ink" : "bg-subtle text-muted")}>{l.status}</span>
+              <span className="pointer-events-none flex w-fit min-w-0 max-w-full items-center gap-1.5">
+                {/* one button that is the short link and the copy icon together: a 44px tap target that stays inside this line's own width, so it never covers the buttons beside the row */}
+                <button type="button" aria-label={copiedId === l.id ? "Copied" : `Copy short link ${l.short.replace(/^https?:\/\//, "")}`} onClick={async () => { if (await copyText(l.short)) { setCopiedId(l.id); setTimeout(() => setCopiedId((c) => (c === l.id ? null : c)), 1800); } }}
+                  className={cx("pointer-events-auto relative z-10 -my-3.5 flex min-w-0 items-center gap-1.5 py-3.5 text-xs font-medium sm:-my-1 sm:py-1", copiedId === l.id ? "text-ok-ink" : "text-accent")}>
+                  <span className="min-w-0 truncate" title={l.short}>{l.short.replace(/^https?:\/\//, "")}</span>
+                  {copiedId === l.id ? <Check size={13} strokeWidth={3} className="shrink-0" /> : <Copy size={13} className="shrink-0 text-muted" />}
+                </button>
+                {l.locked && <Lock size={12} className="shrink-0 text-muted" aria-label="Password protected" />}
               </span>
             </div>
             <span className="pointer-events-none hidden w-[200px] truncate text-[13px] text-muted xl:block">{l.dest}</span>
@@ -360,9 +391,9 @@ export function LinksList({ links, base = "/dashboard", demo, freshId }: { links
               <span className="text-sm font-semibold">{fmtNumber(l.clicks)}</span>
               <span className="hidden xl:block"><RowSpark values={l.spark} /></span>
             </span>
-            <span className={cx("pointer-events-none shrink-0 rounded-full px-2 py-[3px] text-xs font-semibold", l.status === "Active" ? "bg-ok-soft text-ok-ink" : "bg-subtle text-muted")}>{l.status}</span>
+            <span className={cx("pointer-events-none hidden shrink-0 rounded-full px-2 py-[3px] text-xs font-semibold sm:inline", l.status === "Active" ? "bg-ok-soft text-ok-ink" : "bg-subtle text-muted")}>{l.status}</span>
             <span className="relative z-10 ml-auto flex shrink-0 items-center gap-1">
-              <button type="button" aria-label="Show QR code" onClick={() => setQr(l)} className="hidden h-7 w-7 place-items-center rounded-lg hover:bg-subtle md:grid"><QrCode size={17} /></button>
+              <button type="button" aria-label="Show QR code" onClick={() => setQr(l)} className="relative hidden h-7 w-7 place-items-center rounded-lg before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] hover:bg-subtle md:grid"><QrCode size={17} /></button>
               <MoreMenu l={l} base={base} demo={demo} onQr={() => setQr(l)} onDelete={() => setDel(l)} />
             </span>
           </div>
@@ -388,12 +419,12 @@ export function LinksList({ links, base = "/dashboard", demo, freshId }: { links
             <div className="flex flex-col gap-2 sm:flex-row-reverse">
               <form action={demo ? undefined : deleteLink} onSubmit={(e) => { if (demo) { e.preventDefault(); setDel(null); } }} className="sm:flex-1">
                 <input type="hidden" name="id" value={del.id} />
-                <button className="min-h-12 w-full rounded-xl bg-danger px-5 text-sm font-semibold text-white hover:brightness-95">Delete link</button>
+                <SubmitButton pendingText="Deleting…" className="min-h-12 w-full rounded-xl bg-danger px-5 text-sm font-semibold text-white hover:brightness-95">Delete link</SubmitButton>
               </form>
               {del.status === "Active" && (
                 <form action={demo ? undefined : toggleLink} onSubmit={(e) => { if (demo) { e.preventDefault(); setDel(null); } }} className="sm:flex-1">
                   <input type="hidden" name="id" value={del.id} /><input type="hidden" name="active" value="false" />
-                  <button className="min-h-12 w-full rounded-xl border border-line bg-surface px-5 text-sm font-semibold hover:bg-subtle">Pause it instead</button>
+                  <SubmitButton pendingText="Pausing…" className="min-h-12 w-full rounded-xl border border-line bg-surface px-5 text-sm font-semibold hover:bg-subtle">Pause it instead</SubmitButton>
                 </form>
               )}
               <button type="button" onClick={() => setDel(null)} className="min-h-12 rounded-xl px-5 text-sm font-semibold text-muted hover:bg-app hover:text-ink sm:flex-none">Cancel</button>

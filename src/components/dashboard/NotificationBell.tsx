@@ -26,9 +26,9 @@ const FIRST = 6;
 
 function Row({ n, onGo }: { n: ShownNote; onGo: () => void }) {
   const t = TONES[n.tone] ?? TONES.seen;
-  const btn = "inline-flex items-center rounded-[9px] px-3 py-[7px] text-xs font-semibold";
+  const btn = "hit inline-flex items-center rounded-[9px] px-3 py-2 text-xs font-semibold";
   return (
-    <div className="relative flex gap-[11px] border-b border-line px-4 py-[13px] last:border-b-0">
+    <div className="relative flex gap-3 border-b border-line px-4 py-3.5 last:border-b-0">
       <span className={cx("grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full text-ink", t.bg)}><t.Icon size={14} strokeWidth={2.2} /></span>
       <div className={cx("min-w-0 flex-1", n.isNew && "pr-4")}>
         <Link href={n.href} onClick={onGo} className="block">
@@ -36,7 +36,7 @@ function Row({ n, onGo }: { n: ShownNote; onGo: () => void }) {
           <span className="mt-0.5 block text-xs text-muted">{n.meta}</span>
         </Link>
         {(n.action || n.second) && (
-          <div className="mt-[5px] flex flex-wrap gap-[7px]">
+          <div className="mt-1.5 flex flex-wrap gap-2">
             {n.action && (
               <Link href={n.action.href} onClick={onGo}
                 className={cx(btn, n.action.primary ? "bg-ink text-white hover:bg-ink/90" : "border border-line bg-surface hover:bg-app")}>{n.action.label}</Link>
@@ -45,7 +45,7 @@ function Row({ n, onGo }: { n: ShownNote; onGo: () => void }) {
           </div>
         )}
       </div>
-      {n.isNew && <i aria-label="New" className="absolute right-4 top-[13px] block h-2 w-2 rounded-full bg-accent" />}
+      {n.isNew && <i role="img" aria-label="New" className="absolute right-4 top-3.5 block h-2 w-2 rounded-full bg-accent" />}
     </div>
   );
 }
@@ -64,11 +64,11 @@ export function NotificationBell({ notes, newCount }: { notes: ShownNote[]; newC
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [open]);
-  const label = "bg-app px-4 py-[7px] text-xs font-bold text-muted";
+  const label = "bg-app px-4 py-2 text-xs font-bold text-muted";
 
   return (
     <div className="relative">
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="dialog"
         aria-label={newCount ? `Notifications, ${newCount} new` : "Notifications"}
         className="relative grid h-11 w-11 place-items-center rounded-[10px] hover:bg-subtle md:h-9 md:w-9 md:border md:border-line md:bg-surface">
         <Bell size={18} strokeWidth={1.8} className="h-[22px] w-[22px] md:h-[18px] md:w-[18px]" />
@@ -80,11 +80,11 @@ export function NotificationBell({ notes, newCount }: { notes: ShownNote[]; newC
           <button type="button" aria-label="Close notifications" onClick={close} className="fixed inset-0 z-40 cursor-default bg-ink/30 md:bg-transparent" />
           <div role="dialog" aria-label="Notifications"
             className="fixed inset-x-0 bottom-0 z-50 max-h-[80dvh] overflow-y-auto rounded-t-[22px] bg-surface shadow-2xl md:absolute md:inset-x-auto md:bottom-auto md:right-0 md:top-[58px] md:max-h-[75vh] md:w-[392px] md:rounded-[18px] md:border md:border-line">
-            <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-surface px-4 py-[14px]">
+            <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-surface px-4 py-3.5">
               <p className="flex-1 font-display text-base font-bold">Notifications</p>
               {newCount > 0 && (
                 <form action={markNotificationsRead}>
-                  <button type="submit" className="-my-3 py-3 text-xs font-semibold text-accent hover:underline">Mark all read</button>
+                  <button type="submit" className="-my-3 py-3 text-xs font-semibold text-accent-ink hover:underline">Mark all read</button>
                 </form>
               )}
             </div>
@@ -98,7 +98,7 @@ export function NotificationBell({ notes, newCount }: { notes: ShownNote[]; newC
             {older.map((n) => <Row key={n.id} n={n} onGo={close} />)}
 
             {notes.length > FIRST && !all && (
-              <button type="button" onClick={() => setAll(true)} className="block w-full bg-app px-4 py-3 text-center text-xs font-semibold text-accent hover:underline">
+              <button type="button" onClick={() => setAll(true)} className="block w-full bg-app px-4 py-3 text-center text-xs font-semibold text-accent-ink hover:underline">
                 See all notifications
               </button>
             )}

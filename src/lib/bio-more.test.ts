@@ -17,7 +17,13 @@ describe("bio page fixes", () => {
   });
   it("only plays real YouTube hosts", () => {
     expect(embedFor("https://evilyoutube.com/watch?v=abc")).toBeNull();
-    expect(embedFor("https://m.youtube.com/watch?v=abc")).not.toBeNull();
+    expect(embedFor("https://m.youtube.com/watch?v=abcdefghijk")).not.toBeNull();
+  });
+  it("refuses odd video ids", () => {
+    expect(embedFor("https://www.youtube.com/watch?v=abc")).toBeNull();
+    expect(embedFor("https://www.youtube.com/watch?v=a%22onload%3Dx")).toBeNull();
+    expect(embedFor("https://youtu.be/dQw4w9WgXcQ")).not.toBeNull();
+    expect(embedFor("https://www.youtube.com/playlist?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG")).not.toBeNull();
   });
   it("picks text that reads on the brand orange", () => {
     expect(readableOn("#FF5A36")).toBe("#14130F");

@@ -71,7 +71,7 @@ async function blockedDomains(): Promise<Set<string>> {
   return blocked.domains;
 }
 
-import { isUnsafeByGoogle } from "@/lib/safe-browsing";
+import { googleVerdict } from "@/lib/safe-browsing";
 
 export async function isBlockedDomain(raw: string): Promise<boolean> {
   if (!hasAdmin()) return false;
@@ -88,11 +88,14 @@ export async function isBlockedDomain(raw: string): Promise<boolean> {
 }
 
 /** Both checks together, for anything that saves a destination. */
-export async function assertDestination(raw: string, opts: { email?: boolean } = {}): Promise<string | null> {
+export async function assertDestination(raw: string, opts: { email?: boolean; strict?: boolean } = {}): Promise<string | null> {
   const msg = checkDestination(raw, opts);
   if (msg) return msg;
   if (/^mailto:/i.test(raw.trim())) return null;
   if (await isBlockedDomain(raw)) return "That website has been blocked on Rink because it was used for harm.";
-  if (await isUnsafeByGoogle(raw.trim())) return "Google lists that website as unsafe (scams or harmful software), so Rink cannot shorten it.";
+  const verdict = await googleVerdict(raw.trim());
+  if (verdict === "unsafe") return "Google lists that website as unsafe (scams or harmful software), so Rink cannot shorten it.";
+  // `strict` (free links with no account): if the check could not run in production, say try again instead of letting it through
+  if (verdict === "unknown" && opts.strict && process.env.NODE_ENV === "production" && process.env.SAFE_BROWSING_API_KEY) return "We couldn't check that link right now. Please try again in a minute.";
   return null;
 }

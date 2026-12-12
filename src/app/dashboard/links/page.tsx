@@ -3,26 +3,28 @@ import { BRAND } from "@/lib/brand";
 import { linkItem } from "@/lib/link-items";
 import { getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
 import { viewerTimeZone } from "@/lib/stats-load";
+import { pageThrough } from "@/lib/page-through";
 import { requirePage } from "@/lib/session";
 import type { LinkRow } from "@/lib/types";
 
 export const metadata = { title: "Link shortener" };
 
 type Row = LinkRow;
+const LINKS_CEILING = 5000;
 
 export default async function Links({ searchParams }: { searchParams: Promise<{ error?: string; new?: string }> }) {
   const { error, new: newSlug } = await searchParams;
   const { supabase, user } = await requirePage();
   const tz = await viewerTimeZone();
-  const [plan, { data }, { data: onPageRows }, overview] = await Promise.all([
+  const [plan, listed, { data: onPageRows }, overview] = await Promise.all([
     getPlan(supabase, user.id),
-    // the plain list: no counting of click rows here (totals come from the overview below)
-    supabase.from("links").select("*").order("created_at", { ascending: false }),
+    // the plain list: no counting of click rows here (totals come from the overview below). Read a page at a time (the database stops at 1,000 per request), newest first, up to a ceiling.
+    pageThrough<LinkRow>(() => supabase.from("links").select("*").order("created_at", { ascending: false }).order("id"), LINKS_CEILING),
     supabase.from("blocks").select("link_id").not("link_id", "is", null),
     supabase.rpc("links_overview", { p_tz: tz }),
   ]);
   const limits = PLAN_LIMITS[plan];
-  const all = (data ?? []) as unknown as Row[];
+  const all = listed.rows as Row[];
   const onPage = new Set((onPageRows ?? []).map((r) => r.link_id as string));
   // links made for cards on the page come first, then the ones made by hand
   const links = [...all.filter((l) => onPage.has(l.id)), ...all.filter((l) => !onPage.has(l.id))];
@@ -45,7 +47,7 @@ export default async function Links({ searchParams }: { searchParams: Promise<{ 
   const fresh = newSlug ? items.find((l) => l.slug.toLowerCase() === newSlug.toLowerCase()) ?? null : null;
   return (
     <LinksScreen
-      links={items} fresh={fresh}
+      links={items} fresh={fresh} cappedAt={listed.capped ? LINKS_CEILING : undefined}
       host={BRAND.host} protection={limits.linkProtection} error={error}
       reported={links.filter((l) => l.locked && l.disabled_reason === "reported").length}
     />

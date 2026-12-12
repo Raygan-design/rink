@@ -520,7 +520,10 @@ export function PublicPage({ page, blocks, tag, visit, preview, greeting, greeti
         {greeting && <SmartMessage text={greeting} s={greetingStyle} theme={t} className="mb-3" />}
         {content}
         {!preview && page.id && <SeenMarker pageId={page.id} />}
-        <footer style={{ color: readableOn(t.bg) }} className={["mt-10 text-center text-[11px] font-medium opacity-80", preview ? "" : "frame:hidden"].join(" ")}>Made with {SITE.displayName}</footer>
+        <footer style={{ color: readableOn(t.bg) }} className={["mt-10 text-center text-[11px] font-medium opacity-80", preview ? "" : "frame:hidden"].join(" ")}>
+          Made with {SITE.displayName}
+          {!preview && <> · <a href={`/report?page=${encodeURIComponent(page.username)}`} rel="nofollow" className="-my-3 inline-flex min-h-[44px] items-center px-2 underline underline-offset-2">Report</a></>}
+        </footer>
       </div>
     </div>
   );
@@ -531,7 +534,7 @@ export function PublicPage({ page, blocks, tag, visit, preview, greeting, greeti
       <div className="frame:h-[min(820px,calc(100dvh-88px))] frame:w-[410px] frame:overflow-hidden frame:rounded-[52px] frame:bg-ink frame:p-[10px] frame:shadow-[0_24px_60px_rgba(0,0,0,0.18)]">
         <div className="frame:h-full frame:overflow-y-auto frame:rounded-[42px] frame:[scrollbar-width:none]" style={{ background }}>{page_}</div>
       </div>
-      <p className="hidden text-xs font-medium text-muted frame:block">Made with {SITE.displayName} · <a href="/" className="hover:text-ink">Make your own page</a></p>
+      <p className="hidden text-xs font-medium text-muted frame:block">Made with {SITE.displayName} · <a href="/" className="hover:text-ink">Make your own page</a> · <a href={`/report?page=${encodeURIComponent(page.username)}`} rel="nofollow" className="hover:text-ink">Report</a></p>
     </div>
   );
 }

@@ -48,11 +48,11 @@ export function Dialog({ open, onClose, title, sub, width = 480, back, children 
       <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-ink/45" />
       <div ref={box} style={{ ["--w" as string]: `${width}px` }} className="rise relative flex max-h-[92dvh] w-full flex-col gap-4 overflow-y-auto rounded-t-[24px] bg-surface p-5 pb-[max(env(safe-area-inset-bottom),20px)] shadow-[0_20px_40px_-8px_rgba(20,19,15,0.3)] sm:max-w-[var(--w)] sm:rounded-[20px] sm:p-6">
         <span className="mx-auto -mb-1 block h-1 w-10 rounded-full bg-line sm:hidden" />
-        {back && <button type="button" onClick={back.onClick} className="-mb-2 self-start text-[13px] font-semibold text-muted">‹ {back.label}</button>}
+        {back && <button type="button" onClick={back.onClick} className="hit -mb-2 self-start py-2 text-[13px] font-semibold text-muted">‹ {back.label}</button>}
         {title && (
           <div className="flex items-start gap-2">
             <h2 ref={heading} id={titleId} tabIndex={-1} className="flex-1 text-xl font-semibold leading-tight outline-none">{title}</h2>
-            <button type="button" onClick={onClose} aria-label="Close" className="-mr-2.5 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-lg text-muted hover:bg-subtle">✕</button>
+            <button type="button" onClick={onClose} aria-label="Close" className="-mr-2.5 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-lg text-muted hover:bg-subtle"><span aria-hidden>✕</span></button>
           </div>
         )}
         {sub && <p className="-mt-2 text-[13px] text-muted">{sub}</p>}

@@ -92,8 +92,10 @@ function CardIcon({ b, size = 28 }: { b: BlockRow; size?: number }) {
 }
 
 export function PageEditor({
-  initialPage, initialBlocks, welcome, initialMode = "content", initialRules = [], suggestion = null, ruleCap = null, barEnd, backHref = "/dashboard/page", initialAdd, forms = [], initialAddForm,
+  initialPage, initialBlocks, welcome, initialMode = "content", initialRules = [], suggestion = null, ruleCap = null, barEnd, backHref = "/dashboard/page", initialAdd, forms = [], initialAddForm, weekCapped = false,
 }: {
+  /** the weekly tap counts were read up to a ceiling: show them as "N or more" */
+  weekCapped?: boolean;
   /** the owner's forms, for the Form card */
   forms?: FormChoice[];
   /** a form to add as a card as soon as the editor opens (from the form's Share tab) */
@@ -138,6 +140,10 @@ export function PageEditor({
   const [sharing, setSharing] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const [rules, setRules] = useState<SmartRule[]>(initialRules);
+  /** the rules as the server last confirmed them: where a failed save goes back to */
+  const confirmedRules = useRef<SmartRule[]>(initialRules);
+  /** cards whose delete has been sent and not finished: Undo waits for it, so the restore never runs first */
+  const deleting = useRef(new Map<string, Promise<unknown>>());
   /** what to tell the owner about the last Smart save: a problem, or a rule that was tidied up */
   const [ruleMsg, setRuleMsg] = useState<{ kind: "error" | "info"; text: string } | null>(null);
   const [visitor, setVisitor] = useState<Visitor>({ source: "", country: "", returning: false });
@@ -274,8 +280,12 @@ export function PageEditor({
     setRuleMsg(null);
     later("rules", async () => {
       const res = await track(saveRules(next));
-      if (!res.ok) { setRules(before); setRuleMsg({ kind: "error", text: `${res.error} Your last change was not saved.` }); }
-      else if (res.notice) { setRules(res.rules); setRuleMsg({ kind: "info", text: res.notice }); }
+      // a failed save goes back to the last rules the server confirmed (not to an older screen state that a later edit already replaced)
+      if (!res.ok) { setRules(confirmedRules.current); setRuleMsg({ kind: "error", text: `${res.error} Your last change was not saved.` }); }
+      else {
+        confirmedRules.current = res.rules;
+        if (res.notice) { setRules(res.rules); setRuleMsg({ kind: "info", text: res.notice }); }
+      }
     }, 300);
   };
   /** Saves the rules right now (from the rule window), and says what went wrong so the window can stay open. */
@@ -284,6 +294,7 @@ export function PageEditor({
     cancel("rules");
     const res = await track(saveRules(next));
     if (!res.ok) return res.error;
+    confirmedRules.current = res.rules;
     hist.record({ label: "Smart rules", key: "rules", undo: () => changeRules(before), redo: () => changeRules(res.rules) });
     setRules(res.rules);
     setRuleMsg(res.notice ? { kind: "info", text: res.notice } : null);
@@ -346,7 +357,14 @@ export function PageEditor({
     }, instant ? 0 : 650);
   };
 
-  /** Deleting waits six seconds so it can be undone. */
+  /** Sends a delete; it is kept and tried again when the connection is down. Undo waits for it to finish. */
+  const sendDelete = (id: string) => {
+    const p = keep(`del:${id}`, () => deleteBlock(id));
+    deleting.current.set(id, p);
+    void p.finally(() => { if (deleting.current.get(id) === p) deleting.current.delete(id); });
+  };
+
+  /** Deleting waits a few seconds so it can be undone. */
   const removeBlock = (id: string) => {
     const list = blocksRef.current;
     const i = list.findIndex((b) => b.id === id);
@@ -356,7 +374,8 @@ export function PageEditor({
     pending.current.delete(id);
     setBlocks((bs) => bs.filter((b) => b.id !== id));
     if (selected === id) setSelected(null);
-    later(`del:${id}`, () => { track(deleteBlock(id)); }, 6000);
+    // a little longer than the Undo message (6 s), so Undo is never offered while the delete is already on its way
+    later(`del:${id}`, () => sendDelete(id), 7000);
     hist.record({ label: `deleting “${titleOf(card)}”`, undo: () => bringBack(card, i), redo: () => removeBlock(id) });
     if (!hist.replaying.current) say(`“${titleOf(card)}” deleted`, { label: "Undo", run: undo });
   };
@@ -365,13 +384,15 @@ export function PageEditor({
   const bringBack = (card: BlockRow, at: number) => {
     const wasWaiting = timers.current.has(`del:${card.id}`);
     cancel(`del:${card.id}`);
+    lost.current.delete(`del:${card.id}`); // a delete that was waiting to be retried is cancelled
     const list = blocksRef.current.filter((b) => b.id !== card.id);
     const next = [...list];
     next.splice(Math.min(Math.max(at, 0), next.length), 0, card);
     blocksRef.current = next;
     setBlocks(next);
     if (!wasWaiting) {
-      track(restoreBlock(card)).then((r) => {
+      const inFlight = deleting.current.get(card.id) ?? Promise.resolve();
+      inFlight.catch(() => {}).then(() => track(restoreBlock(card))).then((r) => {
         if (r.ok && "block" in r) setBlocks((bs) => bs.map((b) => (b.id === card.id ? r.block : b)));
         persistOrder(blocksRef.current);
       });
@@ -385,7 +406,7 @@ export function PageEditor({
     blocksRef.current = next;
     setBlocks(next);
     setSelected((s) => (s === id ? null : s));
-    track(deleteBlock(id));
+    sendDelete(id);
   };
   /** Puts the cards in this order and saves it. */
   const setOrder = (ids: string[]) => {
@@ -602,22 +623,29 @@ export function PageEditor({
     },
   };
 
-  // a link pasted on the Page or Home screen: add it and open its settings
+  // a link (or form) that came in through the address bar is only added after the owner says yes: an address someone sent them must not change the page by itself
   const addedFromUrl = useRef(false);
+  const [confirmAdd, setConfirmAdd] = useState<{ kind: "link"; url: string } | { kind: "form"; id: string; title: string } | null>(null);
+  const [confirming, setConfirming] = useState(false);
   useEffect(() => {
-    if (initialAddForm && !addedFromUrl.current) {
-      addedFromUrl.current = true;
-      try { window.history.replaceState(null, "", window.location.pathname); } catch { /* ignore */ }
-      const f = forms.find((x) => x.id === initialAddForm);
-      if (f) pickerApi.addBlock("form", { form_id: f.id, title: f.title }).then((err) => { if (err) say(err); });
-      return;
-    }
-    if (!initialAdd || addedFromUrl.current) return;
+    if (addedFromUrl.current) return;
+    if (!initialAdd && !initialAddForm) return;
     addedFromUrl.current = true;
     try { window.history.replaceState(null, "", window.location.pathname); } catch { /* ignore */ }
-    addPasted(pickerApi, initialAdd).then((err) => { if (err) say(err); });
+    const f = initialAddForm ? forms.find((x) => x.id === initialAddForm) : undefined;
+    if (f) setConfirmAdd({ kind: "form", id: f.id, title: f.title });
+    else if (initialAdd) setConfirmAdd({ kind: "link", url: initialAdd });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const runConfirmedAdd = async () => {
+    const c = confirmAdd;
+    if (!c || confirming) return;
+    setConfirming(true);
+    const err = c.kind === "form" ? await pickerApi.addBlock("form", { form_id: c.id, title: c.title }) : await addPasted(pickerApi, c.url);
+    setConfirming(false);
+    setConfirmAdd(null);
+    if (err) say(err);
+  };
 
   // keyboard: Escape closes, Delete removes the selected card (with undo)
   useEffect(() => {
@@ -667,7 +695,8 @@ export function PageEditor({
 
   const toolbar = (b: BlockRow) => {
     const i = blocks.indexOf(b);
-    const btn = "relative grid h-7 w-7 place-items-center rounded-md text-white before:absolute before:-inset-1 before:content-[''] text-white hover:bg-white/15 disabled:opacity-30";
+    // 28px to look at with a mouse (a 44px tall hit area, side by side so neighbours never overlap); a finger gets the full 44px button
+    const btn = "relative grid h-7 w-7 place-items-center rounded-md text-white before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] hover:bg-white/15 disabled:opacity-30 pointer-coarse:h-11 pointer-coarse:w-11 pointer-coarse:before:hidden";
     return (
       <div className="flex items-center rounded-[10px] bg-ink p-0.5 shadow-lg">
         <button type="button" title="Move up" aria-label={`Move ${titleOf(b)} up`} disabled={i === 0} onClick={() => move(b.id, -1)} className={btn}><ArrowUp size={14} /></button>
@@ -734,6 +763,7 @@ export function PageEditor({
 
   const cardInspector = sel && (
     <CardInspector
+      weekCapped={weekCapped}
       key={sel.id} block={sel} index={selIndex} count={blocks.length}
       onBack={() => setSelected(null)} onPatch={(p) => patchBlock(sel.id, p)} onDelete={() => removeBlock(sel.id)}
       forms={forms} onDuplicate={() => duplicate(sel.id)} track={track} finding={finding === sel.id} onFind={() => findPreview(sel.id, true)}
@@ -902,6 +932,21 @@ export function PageEditor({
       </div>
 
       <p className="sr-only" role="status" aria-live="polite">{live}</p>
+      {confirmAdd && (
+        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/40 p-4 sm:items-center" role="presentation" onClick={() => !confirming && setConfirmAdd(null)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="confirm-add-title" onClick={(e) => e.stopPropagation()} className="w-full max-w-[400px] rounded-2xl bg-white p-5 shadow-2xl">
+            <h2 id="confirm-add-title" className="text-[17px] font-bold tracking-tight">{confirmAdd.kind === "form" ? "Add this form to your page?" : "Add this link to your page?"}</h2>
+            <p className="mt-2 break-all rounded-xl bg-app px-3 py-2.5 text-sm font-medium text-ink">
+              {confirmAdd.kind === "form" ? confirmAdd.title || "Your form" : hostOf(confirmAdd.url)}
+            </p>
+            {confirmAdd.kind === "link" && confirmAdd.url.length > 0 && <p className="mt-1.5 line-clamp-2 break-all text-xs text-muted">{confirmAdd.url}</p>}
+            <div className="mt-4 flex gap-2.5">
+              <button type="button" disabled={confirming} onClick={() => setConfirmAdd(null)} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-line text-sm font-semibold hover:bg-app disabled:opacity-50">Cancel</button>
+              <button type="button" disabled={confirming} onClick={runConfirmedAdd} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-accent text-sm font-semibold text-white hover:brightness-95 disabled:opacity-60">{confirming ? "Adding…" : "Add"}</button>
+            </div>
+          </div>
+        </div>
+      )}
       {toast && (
         <div role="status" className="toast-above-bar fixed left-1/2 z-50 flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-4 rounded-2xl bg-ink py-3 pl-4 pr-3 text-sm font-medium text-white shadow-2xl">
           <Check size={16} className="text-[#7CE3A9]" /> {toast.text}
@@ -1127,9 +1172,11 @@ const HINT: Partial<Record<BlockKind, string>> = {
 
 /** A card is selected: its settings in three tabs. */
 function CardInspector({
-  block: b, index, count, onBack, onPatch, onDelete, onDuplicate, track, finding, onFind, onSmart, onMakeIcon, forms,
+  block: b, index, count, onBack, onPatch, onDelete, onDuplicate, track, finding, onFind, onSmart, onMakeIcon, forms, weekCapped = false,
 }: {
   forms: FormChoice[];
+  /** the weekly count was read up to a ceiling */
+  weekCapped?: boolean;
   block: BlockRow; index: number; count: number; onBack: () => void; onPatch: (p: BlockPatch) => void; onDelete: () => void; onDuplicate: () => void;
   track: Track; finding: boolean; onFind: () => Promise<"found" | "none" | "error">; onSmart: () => void;
   /** a link to Instagram, TikTok and so on: move it under the name as an icon */
@@ -1216,7 +1263,7 @@ function CardInspector({
                 <a href={`/dashboard/analytics/${b.link_id}`} className="flex items-center text-[13px] font-semibold">
                   {b.week === undefined
                     ? <>{fmtNumber(b.clicks ?? 0)} {(b.clicks ?? 0) === 1 ? "click" : "clicks"} so far</>
-                    : <>{fmtNumber(b.week)} {b.week === 1 ? "click" : "clicks"} this week</>}
+                    : <>{fmtNumber(b.week)}{weekCapped ? "+" : ""} {b.week === 1 && !weekCapped ? "click" : "clicks"} this week</>}
                   <span className="ml-auto inline-flex items-center gap-0.5 text-xs text-muted">See insights <ChevronRight size={14} /></span>
                 </a>
               </div>
@@ -1723,12 +1770,12 @@ function DesignPanel({
         </div>
         {/* only the chosen one's settings */}
         {mode === "solid" && (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-3">
             {PAGE_COLOURS.map((c) => (
               <button key={c} type="button" aria-label={`Background ${c}`} onClick={() => onTheme({ bg: c })}
-                className={cx("h-8 w-8 rounded-full border", t.bg.toUpperCase() === c ? "border-[3px] border-ink" : "border-line")} style={{ background: c }} />
+                className={cx("relative h-8 w-8 rounded-full border before:absolute before:-inset-1.5 before:content-['']", t.bg.toUpperCase() === c ? "border-[3px] border-ink" : "border-line")} style={{ background: c }} />
             ))}
-            <label className="relative h-8 w-8 cursor-pointer overflow-hidden rounded-full border border-line" style={{ background: "conic-gradient(#ff4d4d, #ffd23f, #1ed760, #3b82f6, #8b5cf6, #ff4d4d)" }} aria-label="Any colour">
+            <label className="relative h-8 w-8 cursor-pointer rounded-full border border-line before:absolute before:-inset-1.5 before:content-['']" style={{ background: "conic-gradient(#ff4d4d, #ffd23f, #1ed760, #3b82f6, #8b5cf6, #ff4d4d)" }} aria-label="Any colour">
               <input type="color" value={t.bg} onChange={(e) => onTheme({ bg: e.target.value.toUpperCase() })} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
             </label>
           </div>

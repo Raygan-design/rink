@@ -50,8 +50,10 @@ export function GrowBox({
  * number up. `onValue` may answer false to refuse a number (too big), and then the box keeps what it had.
  */
 export function NumField({
-  value, onValue, max, decimals = 2, className, ariaLabel, placeholder, dataField, autoFocus, onBlurValue, tooBig,
+  value, onValue, max, decimals = 2, className, ariaLabel, placeholder, dataField, autoFocus, onBlurValue, tooBig, belowZero,
 }: {
+  /** said when a minus sign is typed, e.g. "Quantity can't be below 0." (a minus is never taken: the box keeps the number without it) */
+  belowZero?: string;
   /** said when a number is refused, e.g. "A discount can't be more than the subtotal." */
   tooBig?: string;
   value: number; onValue: (n: number) => boolean | void; max?: number; decimals?: number; className?: string; ariaLabel?: string; placeholder?: string;
@@ -64,11 +66,13 @@ export function NumField({
   useEffect(() => { setText((t) => ((Number(t) || 0) === value ? t : show(value))); }, [value]);
   return (
     <>
-    <input inputMode="decimal" autoComplete="off" value={text} placeholder={placeholder} aria-label={ariaLabel} data-field={dataField} autoFocus={autoFocus}
+    <input inputMode="decimal" min={0} autoComplete="off" value={text} placeholder={placeholder} aria-label={ariaLabel} data-field={dataField} autoFocus={autoFocus}
       onChange={(e) => {
         const box = e.currentTarget;
         const t = cleanNumberText(box.value, decimals);
         const n = Number(t) || 0;
+        // a minus sign: say so instead of quietly dropping it
+        if (/-|\u2212/.test(box.value)) { setMsg(belowZero ?? "This can’t be below 0."); if (onValue(n) !== false) setText(t); return; }
         // a refused number: say why, next to the box, instead of quietly ignoring the key
         // shown under the box (a browser tooltip hides under the footer on a phone)
         const refuse = () => setMsg(tooBig ?? (max !== undefined ? `That is more than ${max.toLocaleString("en-GB")}.` : "That number is too big."));

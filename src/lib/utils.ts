@@ -2,10 +2,20 @@ export function cx(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(" ");
 }
 
+/**
+ * Short link endings and ids must not be guessable, so this uses the secure random source (Web Crypto, the same as
+ * node's crypto.randomInt, and safe to import from client code), never Math.random. Rejection sampling keeps it even.
+ */
 export function randomSlug(len = 6) {
   const chars = "abcdefghjkmnpqrstuvwxyz23456789";
+  const limit = 256 - (256 % chars.length);
   let out = "";
-  for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  while (out.length < len) {
+    const bytes = globalThis.crypto.getRandomValues(new Uint8Array(len * 2));
+    for (const b of bytes) {
+      if (b < limit && out.length < len) out += chars[b % chars.length];
+    }
+  }
   return out;
 }
 

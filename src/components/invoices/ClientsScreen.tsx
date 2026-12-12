@@ -17,8 +17,8 @@ const card = "rounded-[20px] border border-line bg-surface";
 const input = "min-h-11 w-full rounded-[11px] border border-line bg-surface px-3 py-2.5 text-[13px] placeholder:text-muted/70 focus:border-ink";
 
 /** Clients: the people you bill again and again. Pick one to see what they paid and what they still owe. */
-export function ClientsScreen({ clients, selected, adding, error, demo, notice }: {
-  clients: ClientStat[]; selected: { stat: ClientStat; rows: InvoiceListRow[] } | null; adding: boolean; error?: string; demo?: boolean; notice?: string;
+export function ClientsScreen({ clients, selected, adding, error, demo, notice, limited }: {
+  clients: ClientStat[]; selected: { stat: ClientStat; rows: InvoiceListRow[] } | null; adding: boolean; error?: string; demo?: boolean; notice?: string; limited?: string;
 }) {
   const base = demo ? "/demo/dash/invoices" : "/dashboard/invoices";
   // with no clients yet the screen is the first-time card (Figma Clients · First time); "Add your first client" opens the form
@@ -35,6 +35,7 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice }
     >
       {notice && <PageAlert tone="notice" param="notice" message={notice} className="mb-5" />}
       {error && <PageAlert message={error} className="mb-5" />}
+      {limited && <PageAlert tone="notice" param="notice" message={limited} className="mb-5" />}
 
       <div className={cx("grid grid-cols-[minmax(0,1fr)] gap-4", (!noneYet || showForm) && "lg:grid-cols-[minmax(0,1fr)_360px]")}>
         <div className="min-w-0">

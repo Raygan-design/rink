@@ -12,7 +12,7 @@ function fake(opts: { overview: { data?: unknown; error?: { message: string } };
     opts.calls.push(table);
     const b: Record<string, unknown> = {};
     const chain = () => b;
-    for (const k of ["select", "order", "eq", "is", "limit"]) b[k] = chain;
+    for (const k of ["select", "order", "eq", "is", "limit", "range"]) b[k] = chain;
     b.then = (res: (v: unknown) => unknown) => res({ data: rows[table] ?? [], error: null, count: 3 });
     return b;
   };

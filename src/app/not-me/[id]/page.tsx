@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { SupportLine } from "@/components/auth/SupportLine";
-import { findAlert } from "@/lib/not-me";
+import { deletionStillWaiting, findAlert } from "@/lib/not-me";
 import { maskEmail } from "@/lib/mask";
 import { alertSubject } from "@/lib/security-alert";
 import { reportNotMe } from "./actions";
@@ -45,6 +45,18 @@ export default async function NotMePage({ params }: { params: Promise<{ id: stri
           <button type="submit" className={danger}>Yes, it wasn&apos;t me</button>
           <p className="text-[13px] text-muted">If it was you, you don&apos;t need to do anything. You can close this page.</p>
         </form>
+      </AuthShell>
+    );
+  }
+
+  // the email was about an earlier deletion request, and a newer one is waiting: that one is not stopped
+  if (stopping && (await deletionStillWaiting(a.userId))) {
+    return (
+      <AuthShell title="Your account is still set to be deleted"
+        sub="This email was about an earlier request. A newer request was made after it, so we did not stop that one. We have let our team know.">
+        <p className="mb-4 text-[15px] text-muted">If you did not ask for it, log in and press <b className="font-semibold text-ink">Keep my account</b> to stop it, then change your password.</p>
+        <Link href="/login" className={primary}>Log in</Link>
+        <p className="mt-4 text-[13px] text-muted">Our team has been told already.</p>
       </AuthShell>
     );
   }

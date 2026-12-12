@@ -14,7 +14,7 @@ import { forgetTrustedDevices } from "@/lib/trust-epoch";
 import { sendSecurityAlert } from "@/lib/security-alert";
 import { weakPassword } from "@/lib/password-strength";
 import { SLOW_DOWN, tooMany } from "@/lib/auth-limit";
-import { LOCKED_MESSAGE, noteWrongCode, wrongCodesLocked } from "@/lib/attempts";
+import { LOCKED_MESSAGE, PASSWORD_LOCKED_MESSAGE, takeTry } from "@/lib/attempts";
 import { linkClient, linkTo } from "@/lib/supabase/links";
 import { createClient, hasSupabase } from "@/lib/supabase/server";
 
@@ -51,11 +51,16 @@ export async function login(_: FormState, formData: FormData): Promise<FormState
   const email = String(formData.get("email") ?? "").trim();
   // a generous limit per address (many phones share one on a mobile network) and a tighter one per email
   if ((await tooMany("login", 40)) || (email && (await tooMany("loginemail", 10, 60_000, email)))) return { error: SLOW_DOWN };
+  // 10 wrong passwords for one email in 15 minutes lock log-in for that email (same for every server, and the same
+  // answer whether or not the email has an account). "Forgot password?" and Google are not affected.
+  const tries = email ? await takeTry("pw", { key: email }, 10) : await takeTry("pw", {}, 10);
+  if (tries.locked) return { error: PASSWORD_LOCKED_MESSAGE };
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({
     email,
     password: String(formData.get("password") ?? ""),
   });
+  if (!error || !/invalid login/i.test(error.message)) await tries.right();
   if (error) {
     if (/not confirmed/i.test(error.message)) {
       return { error: "Your email isn't confirmed yet. Check your inbox for the link, or send a new one.", resend: email };
@@ -232,10 +237,12 @@ export async function verifyLoginCode(_: FormState, formData: FormData): Promise
   const factor = factors?.totp?.[0];
   if (!factor) redirect(safeNext(formData.get("next")));
   const { data: { user: who } } = await supabase.auth.getUser();
-  if (who && (await wrongCodesLocked(who.id, "mfa"))) return { error: LOCKED_MESSAGE };
+  const tries = who ? await takeTry("mfa", { userId: who.id }) : null;
+  if (tries?.locked) return { error: LOCKED_MESSAGE };
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
+  if (!error) await tries?.right();
   if (error) {
-    if (who) await noteWrongCode(who.id, "mfa");
+    await tries?.wrong();
     if (/rate|too many|seconds/i.test(error.message)) return { error: "Too many tries. Please wait a minute and try again." };
     return { error: "That code isn't right. The numbers change every 30 seconds, so type the newest ones." };
   }
@@ -264,8 +271,10 @@ export async function verifyBackupLogin(_: FormState, formData: FormData): Promi
   const { data: factors } = await supabase.auth.mfa.listFactors();
   const factor = factors?.totp?.[0];
   if (!factor) redirect(safeNext(formData.get("next")));
-  if (await wrongCodesLocked(user.id, "backup")) return { error: LOCKED_MESSAGE };
-  if (!(await spendBackupCode(user.id, typed))) { await noteWrongCode(user.id, "backup"); return { error: "That code isn't right, or it has already been used." }; }
+  const tries = await takeTry("backup", { userId: user.id });
+  if (tries.locked) return { error: LOCKED_MESSAGE };
+  if (!(await spendBackupCode(user.id, typed))) { await tries.wrong(); return { error: "That code isn't right, or it has already been used." }; }
+  await tries.right();
   const value = await makeTrust(user.id, factor.id, 1);
   if (value) (await cookies()).set(TRUST_COOKIE, value, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 86400 });
   sendSecurityAlert(user.email, "backup_code_used", { userId: user.id });

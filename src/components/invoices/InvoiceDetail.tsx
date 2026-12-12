@@ -244,6 +244,8 @@ export function InvoiceDetail({
           <section className="flex flex-col gap-2 [&>form>button]:w-full">
             {inv.status === "cancelled"
               ? act(reopenInvoice, <><RotateCcw size={14} /> Open it again</>, cx(ghost, "text-xs"))
+              : inv.status !== "paid" && paid > 0
+              ? <p className="rounded-xl bg-app px-3.5 py-2.5 text-xs text-muted">This invoice has payments. Refund or remove them first to cancel it.</p>
               : inv.status !== "paid" && act(cancelInvoice, <>Cancel this invoice</>, "inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-[13px] font-semibold text-danger hover:bg-[#FEE4E2]", `Cancel ${inv.number}? Your client will see it was cancelled. You can open it again later.`)}
             <DeleteInvoice id={inv.id} number={inv.number} client={inv.status !== "draft" ? name : undefined} demo={demo}
               paidLabel={paid > 0 ? m(paid) : undefined}

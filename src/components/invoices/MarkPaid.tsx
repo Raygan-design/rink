@@ -26,6 +26,9 @@ export function MarkPaid({ info, onClose, demo }: { info: MarkPaidInfo; onClose:
   const [note, setNote] = useState(info.claimRef ? `Client’s reference: ${info.claimRef}` : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // one key per window: a double tap or a retry after a lost reply is saved once, even across two tabs
+  const idem = useRef("");
+  if (!idem.current) idem.current = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
   const n = round2(Number(amount));
   const full = n >= info.left;
 
@@ -36,7 +39,7 @@ export function MarkPaid({ info, onClose, demo }: { info: MarkPaidInfo; onClose:
     if (demo) { onClose(); return; }
     setBusy(true); setError("");
     try {
-      const r = await recordPayment({ invoice_id: info.id, amount: n, paid_on: date, method: by, note });
+      const r = await recordPayment({ invoice_id: info.id, amount: n, paid_on: date, method: by, note, idem_key: idem.current });
       if (!r.ok) { setError(r.error); setBusy(false); return; }
       posthogTrack("payment_recorded");
       router.refresh();
@@ -58,7 +61,7 @@ export function MarkPaid({ info, onClose, demo }: { info: MarkPaidInfo; onClose:
             <h2 className="font-display text-[22px] font-bold">Mark {info.number} as paid</h2>
             <p className="mt-0.5 text-[13px] text-muted">{[info.client, money(info.currency, info.left)].filter(Boolean).join(" · ")}</p>
           </div>
-          <button type="button" aria-label="Close" onClick={onClose} className="rounded-[10px] bg-app p-2 hover:bg-subtle"><X size={16} /></button>
+          <button type="button" aria-label="Close" onClick={onClose} className="hit rounded-[10px] bg-app p-2 hover:bg-subtle"><X size={16} /></button>
         </div>
 
         <fieldset className="space-y-2">

@@ -9,20 +9,29 @@ import {
   type ClientRow, type InvoiceRow,
 } from "@/lib/invoices";
 import type { Currency } from "@/lib/currency";
+import { readAllRows, showingFirst } from "@/lib/page-all";
 import type { PageRow } from "@/lib/types";
 
 export const NOT_SWITCHED_ON =
   "Invoicing isn’t switched on yet. Run supabase/migrations/0006_invoicing.sql in the Supabase SQL editor, then refresh this page.";
 
-/** Every invoice (newest first) and every client of the signed-in owner. */
-export async function loadInvoicing(supabase: SupabaseClient): Promise<{ invoices: InvoiceRow[]; clients: ClientRow[]; notice: string | null; error?: string }> {
+/** The most invoices (and clients) a screen loads. Read 1,000 at a time; past this the screen says "Showing the first N". */
+export const INVOICE_LOAD_CAP = 20_000;
+export const CLIENT_LOAD_CAP = 20_000;
+
+/**
+ * Every invoice (newest first) and every client of the signed-in owner, up to the caps above (the database gives at most
+ * 1,000 rows per question, so they are read in pages). `limited` is a plain sentence when a cap was reached.
+ */
+export async function loadInvoicing(supabase: SupabaseClient): Promise<{ invoices: InvoiceRow[]; clients: ClientRow[]; notice: string | null; error?: string; limited?: string }> {
   const [inv, cl] = await Promise.all([
-    supabase.from("invoices").select(INVOICE_SELECT).order("created_at", { ascending: false }),
-    supabase.from("invoice_clients").select("*").order("name"),
+    readAllRows<Record<string, unknown>>((from, to) => supabase.from("invoices").select(INVOICE_SELECT).order("created_at", { ascending: false }).order("id").range(from, to), INVOICE_LOAD_CAP),
+    readAllRows<Record<string, unknown>>((from, to) => supabase.from("invoice_clients").select("*").order("name").order("id").range(from, to), CLIENT_LOAD_CAP),
   ]);
   const err = inv.error?.message || cl.error?.message;
   if (err) return { invoices: [], clients: [], notice: missingTables(err) ? NOT_SWITCHED_ON : null, error: missingTables(err) ? undefined : err };
-  return { invoices: (inv.data ?? []).map((r) => shapeInvoice(r as Record<string, unknown>)), clients: (cl.data ?? []) as ClientRow[], notice: null };
+  const limited = [inv.capped && showingFirst(INVOICE_LOAD_CAP, "invoices (newest first)"), cl.capped && showingFirst(CLIENT_LOAD_CAP, "clients")].filter(Boolean).join(" ") || undefined;
+  return { invoices: inv.data.map((r) => shapeInvoice(r)), clients: cl.data as unknown as ClientRow[], notice: null, limited };
 }
 
 /**

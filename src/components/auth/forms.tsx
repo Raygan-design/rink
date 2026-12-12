@@ -44,7 +44,7 @@ function EmailField({ defaultValue, onValue, suggest, autoComplete = "email" }: 
         <input id="email-field" name="email" type="email" required autoComplete={autoComplete} autoCapitalize="none" spellCheck={false} placeholder="you@email.com" value={value} onChange={(e) => { setValue(e.target.value); onValue?.(e.target.value); }} className={input} />
       </span>
       {fix && dismissed !== value && (
-        <span role="status" className="mt-1.5 block text-xs text-muted">Did you mean <button type="button" onClick={() => { setValue(fix); onValue?.(fix); }} className="font-semibold text-ink underline">{fix}</button>? <button type="button" onClick={() => setDismissed(value)} className="underline">No, it is right</button></span>
+        <span role="status" className="mt-1.5 block text-xs text-muted">Did you mean <button type="button" onClick={() => { setValue(fix); onValue?.(fix); }} className="hit font-semibold text-ink underline">{fix}</button>? <button type="button" onClick={() => setDismissed(value)} className="hit underline">No, it is right</button></span>
       )}
     </div>
   );
@@ -239,7 +239,7 @@ export function CheckEmail({ email, onBack }: { email: string; onBack: () => voi
       <div className="h-px bg-line" />
       <button type="button" onClick={onBack} className="-my-3.5 flex w-fit items-center gap-1.5 py-3.5 text-sm font-semibold leading-[17px]"><ArrowLeft size={15} /> Wrong email? Go back</button>
       <p className="text-xs leading-[15px] text-muted">Tip: check your spam or promotions folder too.</p>
-      <p className="text-sm text-muted">Already have an account, or already confirmed? <Link href="/login" className="font-semibold text-accent">Log in</Link> or <Link href="/forgot-password" className="font-semibold text-accent">reset your password</Link>.</p>
+      <p className="text-sm text-muted">Already have an account, or already confirmed? <Link href="/login" className="hit font-semibold text-accent">Log in</Link> or <Link href="/forgot-password" className="hit font-semibold text-accent">reset your password</Link>.</p>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { PageEditor } from "@/components/editor/PageEditor";
 import { formChoices, withForms } from "@/lib/form-data";
 import { requirePage } from "@/lib/session";
 import { loadEvents } from "@/lib/queries";
+import { pageThrough } from "@/lib/page-through";
 import { getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
 import { isOwnSource } from "@/lib/track";
 import type { BlockRow } from "@/lib/types";
@@ -21,9 +22,11 @@ export default async function PageEditorRoute({ searchParams }: { searchParams: 
     .order("position");
 
   // "38 clicks this week" on a card's short link (Figma B2)
-  const { data: week } = await supabase.from("clicks").select("link_id").gte("ts", new Date(Date.now() - 7 * 86_400_000).toISOString()).limit(20000);
+  // read a page at a time (the database stops at 1,000 rows per request); the numbers show a "+" if the ceiling was reached
+  const weekSince = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const { rows: week, capped: weekCapped } = await pageThrough<{ link_id: string }>(() => supabase.from("clicks").select("link_id").gte("ts", weekSince).order("ts", { ascending: false }), 50_000);
   const perLink = new Map<string, number>();
-  for (const r of week ?? []) perLink.set(r.link_id as string, (perLink.get(r.link_id as string) ?? 0) + 1);
+  for (const r of week) perLink.set(r.link_id as string, (perLink.get(r.link_id as string) ?? 0) + 1);
 
   const forms = await formChoices(supabase);
   const blocks = await withForms(supabase, ((data ?? []) as unknown as (BlockRow & { link: { slug: string; destination: string; title: string; clicks?: { count: number }[] } | null })[]).map((b) => ({
@@ -34,7 +37,7 @@ export default async function PageEditorRoute({ searchParams }: { searchParams: 
   })) as BlockRow[]);
 
   // Smart tab: plan limit and a "most visitors come from…" idea.
-  const [plan, { views }] = await Promise.all([getPlan(supabase, user.id), loadEvents(supabase, 30)]);
+  const [plan, { views }] = await Promise.all([getPlan(supabase, user.id), loadEvents(supabase, 30, undefined, 5000)]);
   const counts = new Map<string, number>();
   for (const v of views) if (v.referrer && !isOwnSource(v.referrer)) counts.set(v.referrer, (counts.get(v.referrer) ?? 0) + 1);
   const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
@@ -47,6 +50,7 @@ export default async function PageEditorRoute({ searchParams }: { searchParams: 
       suggestion={suggestion}
       ruleCap={PLAN_LIMITS[plan].smartRules}
       welcome={Boolean(welcome)}
+      weekCapped={weekCapped}
       initialAdd={add && add.length < 2000 ? add : undefined}
       forms={forms}
       initialAddForm={addform && forms.some((f) => f.id === addform) ? addform : undefined}

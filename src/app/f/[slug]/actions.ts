@@ -9,7 +9,8 @@ import {
 } from "@/lib/forms";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { alertKind, emailMoreAnswers, emailNewAnswer } from "@/lib/form-alert";
-import { requestMeta } from "@/lib/track";
+import { networkBlockId, requestMeta } from "@/lib/track";
+import { verifyCaptcha } from "@/lib/recaptcha";
 
 export type SubmitResult =
   | { ok: true }
@@ -26,6 +27,14 @@ export async function submitForm(formData: FormData): Promise<SubmitResult> {
   if (!hasAdmin() || !SLUG_OK.test(slug)) return { ok: false, error: "This form isn’t available right now." };
   // a bot filled the hidden box: say thanks and keep nothing
   if (String(formData.get("contact_pref") ?? "")) return { ok: true };
+
+  // invisible Google check (only when both reCAPTCHA keys are set; without them forms work as before and the server logs a warning)
+  const hdrs = await headers();
+  const ip = (hdrs.get("x-forwarded-for") ?? "").split(",")[0].trim() || undefined;
+  if (process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY) {
+    const human = await verifyCaptcha(String(formData.get("captcha") ?? ""), "form_submit", ip);
+    if (!human.ok) return { ok: false, error: human.reason === "missing" ? "We couldn’t check that you’re a person. Reload the page and try again." : "That looked like an automatic request. Please try again." };
+  } else await verifyCaptcha("", "form_submit"); // no site key: nothing to check, but this logs the missing-key warning once
 
   const admin = createAdmin();
   const { data: form } = await admin.from("forms").select("id,owner,title,status,questions,max_answers,close_on,one_per_person,notify_email").eq("slug", slug).maybeSingle();
@@ -79,9 +88,17 @@ export async function submitForm(formData: FormData): Promise<SubmitResult> {
   }
 
   // ask the database whether this form can take an answer from this visitor BEFORE uploading anything big
-  const visitor = requestMeta(await headers()).visitor_hash;
+  const visitor = requestMeta(hdrs).visitor_hash;
+  // the network (/24 or /64) as a second hourly limit: changing the browser name does not get around it
+  const net = networkBlockId(hdrs);
+  // the code for this send (made by the form page): a repeat of the same code saves nothing more
+  const rawSubmission = String(formData.get("submission_id") ?? "");
+  const submission = /^[a-f0-9-]{16,64}$/i.test(rawSubmission) ? rawSubmission.toLowerCase() : null;
+  const gone = (e: { code?: string; message: string }) => e.code === "PGRST202" || e.code === "42883" || /could not find the function/i.test(e.message);
   if (files.length) {
-    const { data: gate } = await admin.rpc("form_gate", { p_form: form.id, p_visitor: visitor });
+    // (the longer call needs migration 0050; until it is run the older one is used)
+    const first = await admin.rpc("form_gate", { p_form: form.id, p_visitor: visitor, p_net: net });
+    const gate = first.error && gone(first.error) ? (await admin.rpc("form_gate", { p_form: form.id, p_visitor: visitor })).data : first.data;
     if (gate === "busy") return { ok: false, error: "A lot of answers were sent from this connection in the last hour. Please try again a little later." };
     if (gate === "closed" || gate === "missing") return { ok: false, closed: true };
   }
@@ -105,10 +122,14 @@ export async function submitForm(formData: FormData): Promise<SubmitResult> {
   // Save in one locked step (migration 0029): it re-checks open / full / closing day and one visitor's hourly limit
   // while holding the form, so many people pressing Send at once cannot go past "max answers".
   const undo = async () => { if (saved.length) await admin.storage.from(FILES_BUCKET).remove(saved); };
-  const { data: res, error: rpcError } = await admin.rpc("form_submit", { p_form: form.id, p_visitor: visitor, p_answers: answers });
+  let saveCall = await admin.rpc("form_submit", { p_form: form.id, p_visitor: visitor, p_answers: answers, p_submission: submission, p_net: net });
+  // migration 0050 not run yet: the older save (no repeat check, no network limit)
+  if (saveCall.error && gone(saveCall.error)) saveCall = await admin.rpc("form_submit", { p_form: form.id, p_visitor: visitor, p_answers: answers });
+  const { data: res, error: rpcError } = saveCall;
   let recent: number | undefined;
   let total: number | undefined;
-  if (rpcError && (rpcError.code === "PGRST202" || rpcError.code === "42883" || /could not find the function/i.test(rpcError.message))) {
+  let duplicate = false;
+  if (rpcError && gone(rpcError)) {
     // migration 0029 isn't installed yet: the older, unlocked save
     const { error } = await admin.from("form_responses").insert({ form_id: form.id, answers });
     if (error) {
@@ -121,7 +142,8 @@ export async function submitForm(formData: FormData): Promise<SubmitResult> {
     if (rpcError.message.includes("rate_limit")) return { ok: false, error: "Lots of answers are coming in at once. Please wait a moment and send again." };
     return { ok: false, error: "We couldn’t send that. Please try again." };
   } else {
-    const r = (res ?? {}) as { status?: string; recent?: number; total?: number };
+    const r = (res ?? {}) as { status?: string; recent?: number; total?: number; duplicate?: boolean };
+    duplicate = r.duplicate === true;
     if (r.status !== "ok") {
       await undo();
       if (r.status === "busy") return { ok: false, error: "A lot of answers were sent from this connection in the last hour. Please try again a little later." };
@@ -129,7 +151,9 @@ export async function submitForm(formData: FormData): Promise<SubmitResult> {
     }
     recent = r.recent; total = r.total;
   }
-  if (form.notify_email !== false) await alertOwner(admin, form, questions, answers, recent, total);
+  // a repeat of a send that was already saved: the person sees thanks, but the owner is not emailed twice and nothing is added
+  if (duplicate) await undo();
+  if (form.notify_email !== false && !duplicate) await alertOwner(admin, form, questions, answers, recent, total);
   if (form.one_per_person) (await cookies()).set(sentKey, "1", { maxAge: 60 * 60 * 24 * 365, httpOnly: true, sameSite: "lax", path: "/" });
   return { ok: true };
 }

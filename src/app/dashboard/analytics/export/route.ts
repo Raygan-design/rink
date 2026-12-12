@@ -42,9 +42,18 @@ export async function GET(req: NextRequest) {
   if (!auth.user) return new NextResponse("Please sign in", { status: 401 });
 
   const plan = await getPlan(supabase, auth.user.id);
-  if (!PLAN_LIMITS[plan].csvExport) return new NextResponse("Downloads are on the Starter plan and above", { status: 403 });
-
   const q = req.nextUrl.searchParams;
+  /** back to the screen the owner came from, with a plain-words note, instead of saving an error message as a file */
+  const backWith = (why: "plan" | "empty") => {
+    const id = q.get("id") ?? "";
+    const base = q.get("kind") === "link" && UUID.test(id) ? `/dashboard/analytics/${id}` : "/dashboard/analytics";
+    const keep = new URLSearchParams();
+    for (const k of ["range", "from", "to", "src", "country", "device", "city", "browser", "os"]) { const v = q.get(k); if (v) keep.set(k, v); }
+    keep.set("export", why);
+    return NextResponse.redirect(new URL(`${base}?${keep}`, req.url), 303);
+  };
+  if (!PLAN_LIMITS[plan].csvExport) return backWith("plan");
+
   const kind = q.get("kind") === "link" ? "link" : "page";
   const tz = tzFromCookie(req.cookies.get("rink_tz")?.value);
   const params: Params = Object.fromEntries(["range", "from", "to", "src", "country", "device", "city", "browser", "os"].map((k) => [k, q.get(k) ?? undefined]));
@@ -86,6 +95,7 @@ export async function GET(req: NextRequest) {
     if (!link) return new NextResponse("Not found", { status: 404 });
     const { data: rows, error } = await readAll<Record<string, string | null>>(() => within(supabase.from("clicks").select(cols).eq("link_id", id), filters).order("ts", { ascending: false }) as never);
     if (error) return new NextResponse("Could not read your data", { status: 500 });
+    if (!(rows ?? []).length) return backWith("empty");
     body += line(["Date and time (" + tz + ")", "Country", "City", "Device", "Browser", "System", "Source", "Opened by"]);
     for (const r of rows ?? []) body += line([when(r.ts as string, tz), r.country, r.city, r.device, r.browser, r.os, shortSource(sourceLabel({ tag: r.bio_tag, referrer: r.referrer, via: r.via }, places, "place")), r.via === "qr" ? "QR code" : "Link"]);
     name = `rink-${String(link.slug).replace(/[^a-z0-9_-]/gi, "")}-${range ? range + "d" : "all-time"}`;
@@ -102,6 +112,7 @@ export async function GET(req: NextRequest) {
     const ids = [...new Set(((taps.data ?? []) as { link_id?: string | null }[]).map((r) => r.link_id).filter((x): x is string => !!x))];
     const { data: titles } = ids.length ? await supabase.from("links").select("id,title,destination").in("id", ids.slice(0, 500)) : { data: [] };
     const nameOf = new Map((titles ?? []).map((l) => [l.id as string, (l.title as string) || (l.destination as string)]));
+    if (!(views.data ?? []).length && !(taps.data ?? []).length) return backWith("empty");
     body += line(["What", "Date and time (" + tz + ")", "Card", "Country", "City", "Device", "Browser", "System", "Source", "Opened by"]);
     type Row = { ts: string; country: string | null; city: string | null; device: string | null; browser: string | null; os: string | null; referrer: string | null; bio_tag: string | null; via: string | null };
     const all: (Row & { kind: string; card: string })[] = [

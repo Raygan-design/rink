@@ -33,3 +33,6 @@ end $$;
 drop trigger if exists pages_retire_username on public.pages;
 create trigger pages_retire_username before insert or update of username or delete on public.pages
   for each row execute function public.pages_retire_username();
+
+-- UNDO NOTE (not run): the new "held_until" column and the retire-username trigger can be dropped with a NEW numbered migration
+-- (alter table public.retired_usernames drop column held_until; restore the older pages_retire_username() from 0039). Never edit this file once applied; restore from a backup if data was lost.

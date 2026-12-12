@@ -36,4 +36,14 @@ describe("verifyCaptcha", () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("down"); }));
     expect((await verifyCaptcha("tok", "shorten")).ok).toBe(true);
   });
+  it("refuses anonymous creation in production when Google is the problem", async () => {
+    process.env.RECAPTCHA_SECRET_KEY = "s";
+    vi.stubEnv("NODE_ENV", "production");
+    reply({}, false);
+    expect(await verifyCaptcha("tok", "shorten", undefined, { strict: true })).toEqual({ ok: false, reason: "unavailable" });
+    expect((await verifyCaptcha("tok", "shorten")).ok).toBe(true);
+    vi.unstubAllEnvs();
+    reply({}, false);
+    expect((await verifyCaptcha("tok", "shorten", undefined, { strict: true })).ok).toBe(true);
+  });
 });

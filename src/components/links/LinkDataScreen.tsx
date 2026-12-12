@@ -27,6 +27,8 @@ export function LinkDataScreen({ d, base = "/dashboard", error, demo, controls, 
   const filtered = (d.filtering?.active.length ?? 0) > 0;
   const empty = d.clicks === 0 && !filtered;
   const none = d.clicks === 0;
+  // this link has had clicks before: an empty period means "try a longer one", not "share your link"
+  const hadClicks = (d.extra?.lifetime.total ?? 0) > 0;
   const back = `/dashboard/analytics/${d.id}`;
   const vs = d.period ? d.period.before : d.range === 7 ? "last week" : `the ${d.range} days before`;
   return (
@@ -107,7 +109,7 @@ export function LinkDataScreen({ d, base = "/dashboard", error, demo, controls, 
             </>}
           </div>
           <Bars days={d.days} empty={empty} />
-          {empty && <p className="mt-3 text-center text-[13px] text-muted">No clicks yet. Share your link and the days fill in here.</p>}
+          {empty && <p className="mt-3 text-center text-[13px] text-muted">{hadClicks ? "No clicks in this period. Try a longer one." : "No clicks yet. Share your link and the days fill in here."}</p>}
         </section>
 
         {none && filtered ? (
@@ -118,8 +120,8 @@ export function LinkDataScreen({ d, base = "/dashboard", error, demo, controls, 
         ) : empty ? (
           <section className="flex flex-col items-center rounded-[20px] border border-line bg-surface px-5 py-12 text-center">
             <Illustration name="links" className="w-[190px] md:w-[240px]" />
-            <h2 className="mt-4 font-display text-[22px] font-bold leading-tight md:text-2xl">No clicks yet</h2>
-            <p className="mt-2 max-w-[460px] text-sm leading-[21px] text-muted">Share your link and every click shows up here: when, where from and on what.</p>
+            <h2 className="mt-4 font-display text-[22px] font-bold leading-tight md:text-2xl">{hadClicks ? "No clicks in this period" : "No clicks yet"}</h2>
+            <p className="mt-2 max-w-[460px] text-sm leading-[21px] text-muted">{hadClicks ? "No clicks in this period. Try a longer one." : "Share your link and every click shows up here: when, where from and on what."}</p>
             <CopyBtn text={d.short} icon={false} label="Copy link" className="mt-5 inline-flex h-11 items-center gap-2 rounded-xl bg-ink px-5 text-sm font-semibold text-white hover:brightness-125 active:scale-[0.97]" />
           </section>
         ) : (

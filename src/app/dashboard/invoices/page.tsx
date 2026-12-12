@@ -28,6 +28,7 @@ export default async function Invoices({ searchParams }: { searchParams: Promise
       saysPaid={saysPaidRows(data.invoices)}
       error={error ?? data.error}
       notice={data.notice ?? undefined}
+      limited={data.limited}
     />
   );
 }
