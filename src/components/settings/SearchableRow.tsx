@@ -29,6 +29,7 @@ export function SearchableRow({ on: initial, address, demo }: { on: boolean; add
           </div>
           <Switch on={on} onChange={change} label="Show my page in Google" />
         </div>
+        <p className="mt-2 text-xs leading-[15px] text-muted md:text-[13px] md:leading-4">Google can take a few days or weeks to show or hide your page after you change this. It is not instant.</p>
         {error && <p role="alert" className="mt-2 text-xs font-medium text-danger">{error}</p>}
       </section>
     </div>

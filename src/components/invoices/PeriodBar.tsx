@@ -64,11 +64,13 @@ export function PeriodBar({ base, current, label, line, months, currencies, curr
     </button>
   );
   return (
-    <div className="flex items-center gap-3 md:min-h-11 md:gap-4">
-      <div className="min-w-0 flex-1">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 md:min-h-11 md:flex-nowrap md:gap-4">
+      <div className="min-w-0 flex-1 max-md:basis-[150px]">
         <h2 className="truncate font-display text-lg font-bold leading-[1.28] md:text-xl md:leading-[26px]">{label}</h2>
         {line && <p className="mt-px truncate text-xs text-muted md:mt-0.5 md:text-[13px] md:leading-4">{line}</p>}
       </div>
+      {/* on a phone the two buttons stay together and drop under the month when they do not fit beside it */}
+      <div className="flex shrink-0 items-center gap-2 max-md:ml-auto md:contents">
       {currencies && currencies.length > 1 && curNow && (
         <div ref={curBox} className="relative shrink-0">
           <button type="button" onClick={() => setCurOpen((o) => !o)} aria-haspopup="menu" aria-expanded={curOpen} aria-label={`Money shown in ${curNow.label}. Change currency`}
@@ -107,6 +109,7 @@ export function PeriodBar({ base, current, label, line, months, currencies, curr
             </>}
           </div>
         )}
+      </div>
       </div>
     </div>
   );

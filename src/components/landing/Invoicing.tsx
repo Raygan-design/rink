@@ -94,7 +94,7 @@ export function Invoicing() {
           <div className="ml-auto text-right"><p className="text-[10px] text-muted">Sent 18 Nov 2026</p><p className="text-xs font-semibold">Due 2 Dec 2026</p>
             {sent && <span className="rk-pop mt-1 inline-block rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-ink">Sent</span>}</div>
         </div>
-        <div className="flex gap-2 pb-1.5 text-[10px] font-semibold text-muted"><span>Description</span><span className="ml-auto">Qty</span><span className="w-[72px] text-right">Amount</span></div>
+        <div className="flex gap-[18px] px-1.5 pb-1.5 text-[10px] font-semibold text-muted"><span>Description</span><span className="ml-auto">Qty</span><span className="w-[72px] text-right">Amount</span></div>
         {lines.map((l, i) => (
           <div key={`${l.id}${cur}${flash?.i === i ? flash.n : ""}`} className={cx("flex items-center gap-[18px] rounded-lg px-1.5 py-[7px] text-xs", flash?.i === i && "rk-flash")}>
             <span className={cx("min-w-0 truncate", !l.title && "text-muted")}>{l.title || "New line"}</span><span className="ml-auto">{l.q}</span><span className="w-[72px] text-right font-semibold">{c.fmt(l.amount)}</span>

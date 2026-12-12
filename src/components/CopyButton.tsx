@@ -10,7 +10,7 @@ export function CopyButton({ text, label, className }: { text: string; label?: s
     <button
       type="button"
       aria-label={`Copy ${text}`}
-      className={className ?? "inline-flex items-center gap-1.5 rounded-lg p-1.5 text-muted hover:bg-subtle hover:text-ink"}
+      className={className ?? "hit inline-flex items-center gap-1.5 rounded-lg p-1.5 text-muted hover:bg-subtle hover:text-ink"}
       onClick={async () => {
         try {
           await copyOrThrow(text);

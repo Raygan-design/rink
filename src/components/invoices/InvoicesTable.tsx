@@ -39,7 +39,7 @@ function RowMenu({ r, base, demo }: { r: InvoiceListRow; base: string; demo?: bo
     if (!r.url) return;
     try { await copyOrThrow(r.url); setCopied(true); setTimeout(() => { setCopied(false); setOpen(false); }, 900); } catch { setOpen(false); }
   };
-  const item = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium hover:bg-app";
+  const item = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium hover:bg-app max-md:min-h-11";
   const act = (action: (fd: FormData) => Promise<void>, children: ReactNode, ask?: string, danger?: boolean) => (
     <form action={demo ? undefined : action} onSubmit={(e) => { if (ask && !window.confirm(ask)) e.preventDefault(); }}>
       <input type="hidden" name="id" value={r.id} />

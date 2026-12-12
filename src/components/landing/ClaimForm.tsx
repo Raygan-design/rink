@@ -80,8 +80,8 @@ export function ClaimForm({ dark, className }: { dark?: boolean; className?: str
       >
         <label className="flex min-w-0 flex-1 flex-wrap rounded-xl focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-2 items-center gap-x-0.5 px-2.5 py-2.5 text-base max-[389px]:px-1.5 sm:px-0 sm:text-lg">
           <span className="shrink-0 font-medium text-muted">{BRAND.host}/</span>
-          {/* on a very narrow screen the box drops under "rinkbio.com/" so it keeps at least 200px to type in */}
-          <span className="flex min-w-[200px] flex-1 items-center gap-1 sm:min-w-0">
+          {/* on a very narrow screen the box drops under "rinkbio.com/" so it keeps at least 150px to type in */}
+          <span className="flex min-w-[150px] flex-1 items-center gap-1 sm:min-w-0">
           <input
             name="claim" value={name}
             onChange={(e) => {

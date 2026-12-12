@@ -49,10 +49,10 @@ export function LinkDataScreen({ d, base = "/dashboard", error, demo, controls, 
             {d.tile ? <BrandTile k={d.tile} size={44} radius={12} />
               : <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#3B82F6] text-white"><Globe size={22} /></span>}
             <div className="min-w-0 flex-1 basis-[140px]">
-              <p className="line-clamp-2 break-all font-display text-[20px] font-bold leading-tight sm:truncate sm:text-2xl" title={d.short}>{d.short.replace(/^https?:\/\//, "")}</p>
-              <p className="mt-0.5 line-clamp-2 break-all text-xs text-muted sm:truncate">{d.line}</p>
+              <p className="line-clamp-2 break-words font-display text-[20px] font-bold leading-tight sm:truncate sm:text-2xl" title={d.short}>{d.short.replace(/^https?:\/\//, "")}</p>
+              <p className="mt-0.5 line-clamp-2 break-words text-xs text-muted sm:truncate">{d.line}</p>
             </div>
-            <span className="flex shrink-0 items-center gap-1.5 sm:ml-auto xl:ml-4">
+            <span className="flex shrink-0 items-center gap-1.5 max-sm:basis-full sm:ml-auto xl:ml-4">
               {d.protected && <span className="inline-flex items-center gap-1 rounded-full bg-subtle px-2 py-[3px] text-xs font-semibold leading-[13px] text-muted"><Lock size={11} /> Password</span>}
               <span className={cx("rounded-full px-2 py-[3px] text-xs font-semibold leading-[13px]", STATUS[d.status])}>{d.status}</span>
             </span>

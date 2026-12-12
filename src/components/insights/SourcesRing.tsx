@@ -53,7 +53,7 @@ export function SourcesRing({ rows, visits }: { rows: BarRow[]; visits: number }
               {x.tile && <BrandTile k={x.tile} size={18} radius={5} />}
               {/* a phone says "Instagram  52%" in one line; a computer puts the share a little further on, in bold */}
               <span className="flex min-w-0 items-baseline gap-1.5 md:gap-[26px]">
-                <span className="min-w-0 truncate font-medium" title={x.note}>{name(x)}</span>
+                <span className="min-w-0 font-medium" title={x.note}>{name(x)}</span>
                 <span className="shrink-0 font-medium md:font-semibold">{on === i ? `${fmtNumber(count(x))} · ${x.pct}%` : `${x.pct}%`}</span>
               </span>
             </button>

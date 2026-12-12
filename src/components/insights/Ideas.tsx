@@ -37,17 +37,17 @@ export function IdeasPanel({ ideas }: { ideas: Idea[] }) {
     <section aria-label="Ideas for you" className="flex flex-col gap-2.5">
       <div className="flex items-center justify-between gap-3 px-1">
         <h2 className="flex items-center gap-1.5 text-[15px] font-semibold"><Lightbulb size={16} className="text-accent" aria-hidden /> Ideas for you</h2>
-        <button type="button" onClick={() => update(["all"])} className="text-[13px] font-medium text-muted hover:text-ink">Hide ideas</button>
+        <button type="button" onClick={() => update(["all"])} className="hit text-[13px] font-medium text-muted hover:text-ink">Hide ideas</button>
       </div>
       <div className="swipe-row -mx-4 snap-x snap-mandatory scroll-px-4 gap-3 px-4 md:mx-0 md:grid md:snap-none md:grid-cols-3 md:px-0">
         {shown.map((i) => (
           <div key={i.id} className="relative flex w-[290px] snap-start flex-col gap-1.5 rounded-[20px] border border-line bg-surface p-4 md:w-auto md:px-5 md:py-[18px]">
-            <button type="button" aria-label={`Close this idea: ${i.title}`} onClick={() => update([...hidden, i.id])} className="absolute right-3 top-3 grid h-7 w-7 place-items-center rounded-full text-muted hover:bg-app hover:text-ink">
+            <button type="button" aria-label={`Close this idea: ${i.title}`} onClick={() => update([...hidden, i.id])} className="absolute right-3 top-3 grid h-7 w-7 place-items-center rounded-full text-muted before:absolute before:-inset-2 before:content-[''] hover:bg-app hover:text-ink">
               <X size={14} aria-hidden />
             </button>
             <p className="pr-7 text-[14px] font-semibold leading-5">{i.title}</p>
             <p className="text-[13px] leading-5 text-muted">{i.body}</p>
-            {i.cta && <Link href={i.cta.href} className="mt-auto pt-2 text-[13px] font-semibold text-accent hover:underline">{i.cta.label} →</Link>}
+            {i.cta && <Link href={i.cta.href} className="hit mt-auto pt-2 text-[13px] font-semibold text-accent hover:underline">{i.cta.label} →</Link>}
           </div>
         ))}
       </div>

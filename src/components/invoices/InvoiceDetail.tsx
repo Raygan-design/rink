@@ -102,14 +102,14 @@ export function InvoiceDetail({
         {open && <a href={wa} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp reminder" title="WhatsApp reminder" className={cx(ghost, "max-lg:hidden")}><BellRing size={15} /><span className="hidden xl:inline"> WhatsApp reminder</span></a>}
         {open && <a href={mail} aria-label="Email reminder" title="Email reminder" className={cx(ghost, "max-lg:hidden")}><Mail size={15} /><span className="hidden xl:inline"> Email reminder</span></a>}
         {open && left > 0 && (
-          <MarkPaidButton demo={demo} info={markInfo} startOpen={record} className="inline-flex items-center gap-2 rounded-xl bg-accent px-3.5 py-2 text-[13px] font-semibold text-white hover:brightness-95">
+          <MarkPaidButton demo={demo} info={markInfo} startOpen={record} className="hit inline-flex items-center gap-2 rounded-xl bg-accent px-3.5 py-2 text-[13px] font-semibold text-white hover:brightness-95">
             <Check size={15} /> Mark as paid
           </MarkPaidButton>
         )}
       </>}
       phoneActions={<>
         {open && left > 0 && (
-          <MarkPaidButton demo={demo} info={markInfo} startOpen={record} className="inline-flex items-center gap-2 rounded-xl bg-accent px-3.5 py-2 text-[13px] font-semibold text-white hover:brightness-95">
+          <MarkPaidButton demo={demo} info={markInfo} startOpen={record} className="hit inline-flex items-center gap-2 rounded-xl bg-accent px-3.5 py-2 text-[13px] font-semibold text-white hover:brightness-95">
             <Check size={15} /> Mark as paid
           </MarkPaidButton>
         )}
@@ -184,7 +184,7 @@ export function InvoiceDetail({
                 <Wallet size={22} className="text-muted" />
                 <p className="text-[13px] font-semibold">Nothing recorded yet</p>
                 <p className="text-xs text-muted">When the money lands, record it here and your totals update.</p>
-                {open && <MarkPaidButton demo={demo} info={markInfo} className="mt-1 inline-flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-2 text-[13px] font-semibold text-white"><Plus size={15} /> Record a payment</MarkPaidButton>}
+                {open && <MarkPaidButton demo={demo} info={markInfo} className="hit mt-1 inline-flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-2 text-[13px] font-semibold text-white"><Plus size={15} /> Record a payment</MarkPaidButton>}
               </div>
             ) : (
               <>
@@ -205,14 +205,14 @@ export function InvoiceDetail({
                     </li>
                   ))}
                 </ul>
-                {open && left > 0 && <MarkPaidButton demo={demo} info={markInfo} className="mt-2 inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-2 text-[13px] font-semibold hover:bg-subtle"><Plus size={15} /> Record another payment</MarkPaidButton>}
+                {open && left > 0 && <MarkPaidButton demo={demo} info={markInfo} className="hit mt-2 inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-2 text-[13px] font-semibold hover:bg-subtle"><Plus size={15} /> Record another payment</MarkPaidButton>}
               </>
             )}
           </section>
         </div>
 
         <div className="space-y-4">
-          <section className={cx(card, "p-[18px]")}>
+          <section className={cx(card, "p-5")}>
             <h2 className="text-[15px] font-semibold">{inv.status === "draft" ? "The link to send" : "The link you sent"}</h2>
             <div className="mt-2.5 flex items-center gap-2 rounded-[11px] bg-app py-1.5 pl-3 pr-1.5">
               <span className="min-w-0 flex-1 truncate text-xs font-semibold">{publicUrl.replace(/^https?:\/\//, "")}</span>
@@ -227,8 +227,8 @@ export function InvoiceDetail({
           {CLIENT_REMINDER_EMAILS && open && <AutoRemind id={inv.id} on={Boolean(inv.auto_remind)} name={name} email={inv.client?.email ?? ""} demo={demo} />}
 
           {clientStat && (
-            <section className={cx(card, "space-y-3 p-[18px]")}>
-              <Link href={`${base}/clients?c=${clientStat.id}`} className="flex items-center gap-2.5">
+            <section className={cx(card, "space-y-3 p-5")}>
+              <Link href={`${base}/clients?c=${clientStat.id}`} className="flex items-center gap-2.5 max-md:min-h-11">
                 <ClientDot name={clientStat.name} size={36} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{clientStat.name}</span>
@@ -246,7 +246,7 @@ export function InvoiceDetail({
               ? act(reopenInvoice, <><RotateCcw size={14} /> Open it again</>, cx(ghost, "text-xs"))
               : inv.status !== "paid" && paid > 0
               ? <p className="rounded-xl bg-app px-3.5 py-2.5 text-xs text-muted">This invoice has payments. Refund or remove them first to cancel it.</p>
-              : inv.status !== "paid" && act(cancelInvoice, <>Cancel this invoice</>, "inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-[13px] font-semibold text-danger hover:bg-[#FEE4E2]", `Cancel ${inv.number}? Your client will see it was cancelled. You can open it again later.`)}
+              : inv.status !== "paid" && act(cancelInvoice, <>Cancel this invoice</>, "inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 max-md:min-h-11 text-[13px] font-semibold text-danger hover:bg-[#FEE4E2]", `Cancel ${inv.number}? Your client will see it was cancelled. You can open it again later.`)}
             <DeleteInvoice id={inv.id} number={inv.number} client={inv.status !== "draft" ? name : undefined} demo={demo}
               paidLabel={paid > 0 ? m(paid) : undefined}
               changes={paid > 0 && sums && sums.currency === inv.currency ? [
@@ -254,7 +254,7 @@ export function InvoiceDetail({
                 ...(paidThisMonth > 0 ? [["Paid this month", m(sums.paidThisMonth), m(Math.max(0, sums.paidThisMonth - paidThisMonth))] as [string, string, string]] : []),
                 ...(clientStat ? [[`${clientStat.name}, paid you`, m(clientStat.paidMain), m(Math.max(0, clientStat.paidMain - paid))] as [string, string, string]] : []),
               ] : []}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-danger hover:bg-[#FEE4E2]">
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 max-md:min-h-11 text-xs font-semibold text-danger hover:bg-[#FEE4E2]">
               <Trash2 size={14} /> Delete this invoice
             </DeleteInvoice>
           </section>

@@ -16,7 +16,7 @@ export function TabbedPanels({ tabs, cols, label }: { tabs: { key: string; label
         <div role="tablist" aria-label={label} className="grid gap-0.5 rounded-full bg-subtle p-[3px]" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
           {tabs.map((t) => (
             <button key={t.key} type="button" role="tab" aria-selected={cur.key === t.key} onClick={() => setOn(t.key)}
-              className={cx("h-8 rounded-full text-[13px] transition", cur.key === t.key ? "bg-surface font-semibold text-ink shadow-[0_1px_3px_rgba(0,0,0,0.08)]" : "font-medium text-muted")}>
+              className={cx("h-11 rounded-full text-[13px] transition", cur.key === t.key ? "bg-surface font-semibold text-ink shadow-[0_1px_3px_rgba(0,0,0,0.08)]" : "font-medium text-muted")}>
               {t.label}
             </button>
           ))}

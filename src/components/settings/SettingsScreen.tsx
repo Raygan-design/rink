@@ -11,6 +11,7 @@ import {
 } from "@/components/settings/SettingsParts";
 import { cx } from "@/lib/utils";
 import { BillingScreen, type BillingProps } from "@/components/settings/BillingScreen";
+import { NotificationsTab } from "@/components/settings/NotificationsTab";
 import { CountryRow } from "@/components/settings/CountryRow";
 import type { Currency } from "@/lib/currency";
 
@@ -31,6 +32,8 @@ export interface SettingsData {
   host: string;
   /** "Show my page in Google"; true unless the creator turned it off */
   searchable?: boolean;
+  /** saved email choices (Settings → Notifications); empty means the defaults */
+  emailPrefs?: Record<string, boolean>;
   lastChanged: string | null;
   hasPassword: boolean;
   hasGoogle: boolean;
@@ -63,7 +66,7 @@ export function SettingsScreen({ d, tab = "account", phoneList, base = "/dashboa
     link: { label: "Your link", value: link, name: "username", prefix: d.host, maxLength: 30, action: changeUsername, demo,
       warn: `Your old link, ${link}, stops working. You can change your link once every 21 days.`, locked: d.linkLocked ?? undefined },
   };
-  const TITLES: Record<SettingsTab, string> = { account: "Account", security: "Security", billing: "Plan and billing", domain: "Your domain" };
+  const TITLES: Record<SettingsTab, string> = { account: "Account", security: "Security", notifications: "Notifications", billing: "Plan and billing", domain: "Your domain" };
   const title = (
     <>
       {phoneList
@@ -100,13 +103,10 @@ export function SettingsScreen({ d, tab = "account", phoneList, base = "/dashboa
                 <CountryRow country={d.billing.country} demo={demo} />
                 <ChecklistRow />
               </section>
-              <section className="flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-5">
-                <h2 className="text-base font-semibold leading-[19px]">Emails from Rink</h2>
-                <ul className="flex flex-col gap-3 text-sm leading-[19px]">
-                  <li><b>Security and account emails.</b> Codes, password and email changes, two-step login. These are always sent and can’t be turned off, so you hear about anything odd on your account.</li>
-                  <li><b>New form answers.</b> Switch “Email me new answers” on or off for each form, in the form’s Settings.</li>
-                </ul>
-              </section>
+              <Link href={`${base}/settings?tab=notifications`} className="flex min-h-14 items-center justify-between gap-3 rounded-[20px] border border-line bg-surface px-5 py-4 text-sm font-semibold hover:bg-app">
+                Choose which emails you get
+                <span aria-hidden className="text-lg leading-none text-muted">›</span>
+              </Link>
               <SearchableRow on={d.searchable !== false} address={link} demo={demo} />
               <DeleteAccount username={d.username} hasPassword={d.hasPassword} demo={demo} />
               {/* phones: Log out lives here, the computer has it in the list on the left */}
@@ -133,6 +133,7 @@ export function SettingsScreen({ d, tab = "account", phoneList, base = "/dashboa
               </section>
             </>
           )}
+          {tab === "notifications" && <NotificationsTab prefs={d.emailPrefs ?? {}} demo={demo} />}
           {tab === "billing" && (
             <BillingScreen b={{ ...d.billing, email: d.email }} demo={demo} />
           )}

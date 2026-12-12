@@ -68,7 +68,7 @@ export function SendSheet({ info, onClose, onSent, demo }: { info: SendInfo; onC
             <h2 className="font-display text-[22px] font-bold">Send {doc.toLowerCase()} {info.number}</h2>
             <p className="mt-0.5 text-[13px] text-muted">{[info.client?.name, info.total, info.due].filter(Boolean).join(" · ")}</p>
           </div>
-          <button type="button" aria-label="Close" onClick={onClose} className="rounded-[10px] bg-app p-2 hover:bg-subtle"><X size={16} /></button>
+          <button type="button" aria-label="Close" onClick={onClose} className="hit rounded-[10px] bg-app p-2 hover:bg-subtle"><X size={16} /></button>
         </div>
 
         {draft && !mark && (
@@ -85,7 +85,7 @@ export function SendSheet({ info, onClose, onSent, demo }: { info: SendInfo; onC
 
         <div className="flex items-center gap-2.5 rounded-[13px] bg-app py-2 pl-3.5 pr-2">
           <span className="min-w-0 flex-1 truncate text-sm font-semibold">{info.url.replace(/^https?:\/\//, "")}</span>
-          <span onClick={sent}><CopyButton text={info.url} label="Copy link" className="inline-flex items-center gap-1.5 rounded-[11px] bg-ink px-3.5 py-2 text-white" /></span>
+          <span onClick={sent}><CopyButton text={info.url} label="Copy link" className="hit inline-flex items-center gap-1.5 rounded-[11px] bg-ink px-3.5 py-2 text-white" /></span>
         </div>
 
         <div className="flex flex-col gap-2.5 sm:flex-row">

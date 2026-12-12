@@ -143,8 +143,10 @@ function UserMenu({ user, demo }: { user: NavUser; demo: boolean }) {
       <button type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="menu" aria-expanded={open}
         className={cx("flex min-h-11 w-full items-center gap-2 rounded-[12px] px-2 text-left hover:bg-app", open && "bg-app")}>
         <Avatar user={user} />
-        <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{user.name}</span>
-        <span className="shrink-0 rounded-full bg-app px-2 py-1 text-xs font-semibold text-muted">{user.plan}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[13px] font-semibold leading-4">{user.name}</span>
+          <span className="block text-xs font-medium leading-4 text-muted">{user.plan}</span>
+        </span>
         <ChevronUp size={16} className={cx("shrink-0 text-muted transition-transform", open && "rotate-180")} />
       </button>
       <FeedbackDialog open={feedback} onClose={() => setFeedback(false)} demo={demo} />

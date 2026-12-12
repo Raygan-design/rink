@@ -382,10 +382,10 @@ function Detail({ form, r, demo, tz, copied, onCopy }: { form: FormRow; r: Respo
                       <a href={demo ? "#" : `${base}/${form.id}/file?r=${r.id}&q=${q.id}`} target="_blank" rel="noopener noreferrer" className={line}><Download size={16} /> Download</a>
                     </span>
                   ) : q.type === "email" ? (
-                    <span className="flex items-center gap-2"><a href={`mailto:${encodeURIComponent(String(a))}`} className="font-medium text-accent hover:underline">{String(a)}</a>
-                      <button type="button" aria-label="Copy the email" onClick={() => copyOne(String(a))} className="text-[#666C77] hover:text-ink"><Copy size={14} /></button></span>
+                    <span className="flex items-center gap-2"><a href={`mailto:${encodeURIComponent(String(a))}`} className="hit font-medium text-accent hover:underline">{String(a)}</a>
+                      <button type="button" aria-label="Copy the email" onClick={() => copyOne(String(a))} className="hit -m-2 p-2 text-[#666C77] hover:text-ink"><Copy size={14} /></button></span>
                   ) : q.type === "url" && webLink(String(a)) ? <a href={webLink(String(a)) as string} target="_blank" rel="noopener noreferrer nofollow ugc" className="break-all font-medium text-accent hover:underline">{String(a)}</a>
-                  : q.type === "phone" ? <a href={`tel:${String(a).replace(/[^\d+]/g, "")}`} className="font-medium text-accent hover:underline">{String(a)}</a>
+                  : q.type === "phone" ? <a href={`tel:${String(a).replace(/[^\d+]/g, "")}`} className="hit font-medium text-accent hover:underline">{String(a)}</a>
                   : q.type === "rating" ? (
                     <span className="flex items-center gap-2">
                       <span className="flex gap-0.5">{[1, 2, 3, 4, 5].map((n) => <Star key={n} size={18} strokeWidth={1.8} fill={Number(a) >= n ? "#D97F14" : "none"} color={Number(a) >= n ? "#D97F14" : "#D5D7DA"} />)}</span>

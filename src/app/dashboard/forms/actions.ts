@@ -12,6 +12,7 @@ import { requirePage } from "@/lib/session";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { newFormSlug } from "@/lib/form-link";
 import { removeFormFiles } from "@/lib/form-files";
+import { emailPref } from "@/lib/email-prefs";
 
 // A "use server" file may only export async functions. Constants live in src/lib/forms.ts.
 
@@ -44,12 +45,14 @@ async function insertWithLink(supabase: Awaited<ReturnType<typeof requirePage>>[
 
 /** Makes a form from a template and opens it. Fields: template, title. The link is made for them. */
 export async function createForm(formData: FormData) {
-  const { supabase, user } = await requirePage();
+  const { supabase, user, page } = await requirePage();
   const t = templateByKey(String(formData.get("template") ?? "blank"));
   const title = (String(formData.get("title") ?? "").trim() || t.title).slice(0, 80);
   const made = await insertWithLink(supabase, {
     owner: user.id, title, template: t.key, questions: questionsFromTemplate(t.key),
     description: "", look: { follow: true }, status: "open",
+    // Settings → Notifications: "New answers" off means new forms start with the email switch off
+    notify_email: emailPref(page.email_prefs, "form_answers"),
   });
   if (!made.id) redirect(`/dashboard/forms?error=${encodeURIComponent(friendly(made.error?.message ?? "Couldn’t make that form."))}`);
   touch();

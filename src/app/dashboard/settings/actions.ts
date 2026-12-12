@@ -11,6 +11,7 @@ import { weakPassword } from "@/lib/password-strength";
 import { sendSecurityAlert } from "@/lib/security-alert";
 import { looksLikeBackupCode } from "@/lib/backup-codes";
 import { clearBackupCodes, replaceBackupCodes, spendBackupCode } from "@/lib/backup-codes-store";
+import { canChangePref, cleanPrefs } from "@/lib/email-prefs";
 import { maskEmail } from "@/lib/mask";
 import { requirePage } from "@/lib/session";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
@@ -43,6 +44,17 @@ export async function setSearchable(on: boolean): Promise<SettingsState> {
   revalidatePath("/dashboard/settings");
   revalidatePath(`/${page.username}`);
   return { message: on ? "Your page can be found in Google." : "Your page is hidden from Google." };
+}
+
+/** Settings → Notifications: one email switch. Only real, unlocked rows can change; everything is merged into the signed-in owner's own page row. */
+export async function saveEmailPref(key: string, on: boolean): Promise<SettingsState> {
+  if (typeof key !== "string" || typeof on !== "boolean" || !canChangePref(key)) return { error: "That one can’t be changed." };
+  const { supabase, page } = await requirePage();
+  const next = { ...cleanPrefs(page.email_prefs), [key]: on };
+  const { error } = await supabase.from("pages").update({ email_prefs: next }).eq("id", page.id).eq("owner", page.owner);
+  if (error) return { error: /email_prefs/i.test(error.message) ? "This isn't switched on yet. Try again soon." : (console.error("[settings] email pref:", error.message), "That didn't save. Please try again.") };
+  revalidatePath("/dashboard/settings");
+  return { message: "Saved." };
 }
 
 export async function sendPasswordLink(): Promise<SettingsState> {

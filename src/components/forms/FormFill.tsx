@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useCaptcha } from "@/components/public/useCaptcha";
-import { AlertCircle, Calendar, Check, ChevronDown, Clock, ImageIcon, Link2, Loader2, Lock, Mail, Star, Upload, X } from "lucide-react";
+import { AlertCircle, Calendar, Check, Clock, ImageIcon, Link2, Loader2, Lock, Mail, Star, Upload, X } from "lucide-react";
 import { submitForm } from "@/app/f/[slug]/actions";
 import { linkify } from "@/lib/linkify";
 import { LogoMark } from "@/components/LogoMark";
@@ -279,11 +279,10 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                       const local = locals[q.id] ?? (typeof v === "string" ? v.replace(/^\+\d+\s?/, "") : "");
                       return (
                         <span className={cx(fieldCls, dim, "flex-wrap")} style={{ ...fieldR, ...bad }}>
-                          <span className="relative flex shrink-0 items-center gap-1.5 border-r border-[#E9EAEB] pr-2.5">
-                            <select aria-label="Country code" value={code} aria-disabled={sending || undefined} onChange={(e) => setPhone(q.id, e.target.value, local)} className="-my-3 appearance-none bg-transparent py-3 pr-4">
+                          <span className="relative flex shrink-0 items-center border-r border-[#E9EAEB]">
+                            <select aria-label="Country code" value={code} aria-disabled={sending || undefined} onChange={(e) => setPhone(q.id, e.target.value, local)} className="-my-3 appearance-none bg-transparent py-3 !pr-8">
                               {CODES.map((c) => <option key={c} value={c}>{c}</option>)}
                             </select>
-                            <ChevronDown size={14} className="pointer-events-none absolute right-2.5 text-[#535862]" />
                           </span>
                           <input {...inputProps} type="tel" inputMode="tel" autoComplete="tel-national" placeholder="24 123 4567" value={local} onChange={(e) => setPhone(q.id, code, e.target.value)} className="h-11 min-w-[9ch] flex-1 bg-transparent" />
                         </span>
@@ -298,11 +297,10 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                       return (
                         <span className={cx(fieldCls, dim)} style={{ ...fieldR, ...bad }}>
                           {choices.length > 1 ? (
-                            <span className="relative flex shrink-0 items-center gap-1.5 border-r border-[#E9EAEB] pr-2.5">
-                              <select aria-label="Currency" value={code} aria-disabled={sending || undefined} onChange={(e) => setAmount(q.id, e.target.value, typed)} className="-my-3 appearance-none bg-transparent py-3 pr-4">
+                            <span className="relative flex shrink-0 items-center border-r border-[#E9EAEB]">
+                              <select aria-label="Currency" value={code} aria-disabled={sending || undefined} onChange={(e) => setAmount(q.id, e.target.value, typed)} className="-my-3 appearance-none bg-transparent py-3 !pr-8">
                                 {choices.map((c) => <option key={c} value={c}>{c}</option>)}
                               </select>
-                              <ChevronDown size={14} className="pointer-events-none absolute right-2.5 text-[#535862]" />
                             </span>
                           ) : null}
                           <span className="shrink-0 font-medium text-[#535862]" aria-hidden>{sym}</span>
@@ -316,11 +314,10 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                     case "dropdown":
                       return (
                         <span className={cx(fieldCls, dim, "relative")} style={{ ...fieldR, ...bad }}>
-                          <select {...inputProps} value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className={cx("h-11 min-w-0 flex-1 appearance-none bg-transparent pr-6", !v && "text-[#666C77]")}>
+                          <select {...inputProps} value={(v as string) ?? ""} onChange={(e) => set(q.id, e.target.value)} className={cx("h-11 min-w-0 flex-1 appearance-none bg-transparent", !v && "text-[#666C77]")}>
                             <option value="">Choose one</option>
                             {q.options.map((o) => <option key={o} value={o}>{o}</option>)}
                           </select>
-                          <ChevronDown size={17} className="pointer-events-none absolute right-3.5 text-[#14130F]" />
                         </span>
                       );
                     case "choice":

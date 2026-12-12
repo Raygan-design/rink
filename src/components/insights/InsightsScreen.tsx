@@ -193,7 +193,7 @@ function ShareRows({ rows, lead, empty, nameW }: { rows: BarRow[]; lead: (r: Bar
       {rows.map((r) => (
         <li key={r.label} className="group flex items-center gap-2.5 md:gap-3">
           {lead(r)}
-          <span className={cx("w-24 min-w-0 shrink truncate text-[13px] font-medium md:text-sm", nameW)}>{r.label}</span>
+          <span className={cx("w-[104px] min-w-0 shrink truncate text-[13px] font-medium md:text-sm", nameW)}>{r.label}</span>
           <span className="block h-1.5 w-[124px] min-w-6 shrink rounded-full bg-subtle md:w-[300px]"><i className="block h-full rounded-full bg-accent" style={{ width: `${r.pct ? Math.max(2, r.pct) : 0}%` }} /></span>
           <span className="ml-auto text-xs font-semibold md:text-[13px]">
             {r.n !== undefined ? <><span className="group-hover:hidden">{r.pct}%</span><span className="hidden group-hover:inline">{fmtNumber(r.n)} · {r.pct}%</span></> : `${r.pct}%`}

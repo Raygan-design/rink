@@ -835,10 +835,10 @@ export function PageEditor({
         </span>
         <span className="flex-1" />
         <a href={`/${page.username}`} target="_blank" rel="noopener noreferrer" aria-label="View your page full screen"
-          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-sm font-semibold hover:bg-subtle md:h-auto md:w-auto md:gap-2 md:px-3 md:py-2 lg:px-4">
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-sm font-semibold hover:bg-subtle md:h-auto md:w-auto md:gap-2 md:px-3 md:py-2 lg:px-4">
           <Eye size={18} className="md:hidden" /><ExternalLink size={16} className="hidden md:block" /> <span className="hidden sm:inline md:hidden lg:inline">View page</span>
         </a>
-        <button onClick={() => setSharing(true)} aria-label="Share" className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-accent px-3 text-sm font-semibold text-white hover:brightness-95 max-[359px]:w-10 max-[359px]:px-0 md:h-auto md:gap-2 md:px-4 md:py-2">
+        <button onClick={() => setSharing(true)} aria-label="Share" className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-accent px-3 text-sm font-semibold text-white hover:brightness-95 max-[359px]:w-11 max-[359px]:px-0 md:h-auto md:gap-2 md:px-4 md:py-2">
           <Share2 size={16} /> <span className="max-[359px]:sr-only">Share</span>
         </button>
         <div className="hidden md:contents">{barEnd}</div>
@@ -1968,7 +1968,7 @@ function DesignPanel({
 
 /** ↶ ↷ for the page editor's top bar (computer) and its bottom bar (phone). */
 function UndoButtons({ undo, redo, canUndo, canRedo }: { undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean }) {
-  const btn = cx("grid place-items-center rounded-xl border border-line bg-surface text-ink hover:bg-subtle disabled:opacity-35", "h-10 w-10 lg:h-9 lg:w-9");
+  const btn = cx("grid place-items-center rounded-xl border border-line bg-surface text-ink hover:bg-subtle disabled:opacity-35", "h-11 w-11 md:h-10 md:w-10 lg:h-9 lg:w-9");
   return (
     <>
       <button type="button" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo (⌘Z)" className={btn}><Undo2 size={17} /></button>

@@ -432,7 +432,7 @@ export function InvoiceEditor({
                 <div className="flex min-w-0 flex-1 rounded-xl bg-subtle p-1" role="tablist">
                   {SEGMENTS.map(([n, l]) => (
                     <button key={n} type="button" role="tab" aria-selected={step === n} onClick={() => pickSeg(n)}
-                      className={cx("h-9 min-w-0 flex-1 rounded-[9px] text-[13px]", step === n ? "bg-surface font-semibold" : "font-medium text-muted")}>{l}</button>
+                      className={cx("hit h-9 min-w-0 flex-1 rounded-[9px] text-[13px]", step === n ? "bg-surface font-semibold" : "font-medium text-muted")}>{l}</button>
                   ))}
                 </div>
                 {undoBtns("flex items-center gap-1")}
@@ -528,7 +528,7 @@ function StepTabs({ step, onStep }: { step: Step; onStep: (s: Step) => void }) {
         const on = s.n === step, done = s.n < step;
         return (
           <button key={s.n} type="button" role="tab" aria-selected={on} onClick={() => onStep(s.n)}
-            className={cx("flex flex-1 items-center justify-center gap-1.5 rounded-[9px] py-[7px] text-[13px]", on ? "bg-surface font-semibold" : done ? "font-medium text-ink" : "font-medium text-muted hover:text-ink")}>
+            className={cx("hit flex flex-1 items-center justify-center gap-1.5 rounded-[9px] py-[7px] text-[13px]", on ? "bg-surface font-semibold" : done ? "font-medium text-ink" : "font-medium text-muted hover:text-ink")}>
             <span className={cx("grid h-[18px] w-[18px] place-items-center rounded-full text-xs font-bold", done ? "bg-ok text-white" : on ? "bg-ink text-white" : "bg-line text-muted")}>
               {done ? <Check size={11} strokeWidth={3} /> : s.n}
             </span>
@@ -584,7 +584,7 @@ function WhoStep({ inv, patch, clients, client, onClientAdded, onPick, demo, foc
               <span className="block truncate text-sm font-semibold">{client.name}</span>
               <span className="block truncate text-xs text-muted">{client.email || client.phone || "No email or phone yet"}</span>
             </span>
-            <button type="button" onClick={() => { setPicking(true); setQ(""); }} className="rounded-[9px] border border-line bg-surface px-3 py-2.5 text-xs font-semibold hover:bg-subtle sm:px-2.5 sm:py-1.5">Change</button>
+            <button type="button" onClick={() => { setPicking(true); setQ(""); }} className="hit rounded-[9px] border border-line bg-surface px-3 py-2.5 text-xs font-semibold hover:bg-subtle sm:px-2.5 sm:py-1.5">Change</button>
           </div>
         ) : (
           <div>
@@ -647,7 +647,7 @@ function WhoStep({ inv, patch, clients, client, onClientAdded, onPick, demo, foc
       <div className="flex flex-wrap gap-1.5">
         {DUE_CHOICES.map((d) => (
           <button key={d.days} type="button" onClick={() => patch({ due_date: addDays(inv.issue_date, d.days) }, 0)}
-            className={cx("rounded-full px-3.5 py-2.5 text-xs font-semibold sm:px-3 sm:py-1.5", days === d.days ? "bg-ink text-white" : "border border-line bg-surface hover:bg-subtle")}>{d.label}</button>
+            className={cx("hit rounded-full px-3.5 py-2.5 text-xs font-semibold sm:px-3 sm:py-1.5", days === d.days ? "bg-ink text-white" : "border border-line bg-surface hover:bg-subtle")}>{d.label}</button>
         ))}
       </div>
     </>
@@ -793,7 +793,7 @@ function WhatStep({ inv, look, patch, total, deposit }: { inv: Edit; look: Invoi
           onChange={(v) => patch({ deposit_percent: v ? 50 : 0 }, 0)}>
           {inv.deposit_percent > 0 && <div className="flex gap-1.5">
             {[25, 50, 75].map((p) => <button key={p} type="button" onClick={() => patch({ deposit_percent: p }, 0)}
-              className={cx("rounded-full px-3.5 py-2.5 text-xs font-semibold sm:px-3 sm:py-1.5", inv.deposit_percent === p ? "bg-ink text-white" : "border border-line bg-surface hover:bg-subtle")}>{p}%</button>)}
+              className={cx("hit rounded-full px-3.5 py-2.5 text-xs font-semibold sm:px-3 sm:py-1.5", inv.deposit_percent === p ? "bg-ink text-white" : "border border-line bg-surface hover:bg-subtle")}>{p}%</button>)}
           </div>}
         </Switch>
       </div>

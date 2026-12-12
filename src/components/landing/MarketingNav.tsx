@@ -86,7 +86,7 @@ export function MarketingNav({ page }: { page: "landing" | "shorten" }) {
     <>
       <header data-marketing-nav
         className={cx("sticky top-0 z-40 transition-[background-color,box-shadow] duration-200", scrolled ? "bg-surface shadow-[0_6px_24px_rgba(20,19,15,0.08)]" : "bg-surface")}>
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-2 px-4 min-[390px]:px-5 lg:h-[76px] lg:px-10 xl:px-[120px]">
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-2 px-4 min-[390px]:px-6 lg:h-[76px] lg:px-10 xl:px-[120px]">
           <Logo />
           <nav aria-label="Main" className="hidden flex-1 items-center justify-center gap-6 lg:flex xl:gap-8">
             {ITEMS.map((i) => {
@@ -115,7 +115,7 @@ export function MarketingNav({ page }: { page: "landing" | "shorten" }) {
       {/* phone: full-screen menu (Figma "Phone · menu open") */}
       {open && (
         <div ref={menu} role="dialog" aria-modal="true" aria-label="Menu" className="rk-fade fixed inset-0 z-50 flex flex-col overflow-y-auto bg-surface lg:hidden">
-          <div className="flex h-16 shrink-0 items-center px-5">
+          <div className="flex h-16 shrink-0 items-center px-6">
             <Logo />
             <button type="button" onClick={() => setOpen(false)} aria-label="Close the menu" className="ml-auto grid h-11 w-11 place-items-center rounded-xl bg-app"><X size={16} /></button>
           </div>

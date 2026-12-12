@@ -86,6 +86,8 @@ export interface PageRow {
   published: boolean;
   /** false = keep this page out of Google (migration 0022); missing before it is run, which counts as true */
   searchable?: boolean;
+  /** which emails the owner wants (migration 0054); missing or empty means the defaults */
+  email_prefs?: Record<string, unknown> | null;
   created_at: string;
 }
 

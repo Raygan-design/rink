@@ -49,7 +49,7 @@ export function DashPage({
     : <Suspense fallback={null}><MeButton /></Suspense>;
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-x-2 border-b border-line bg-surface pl-5 pr-4 md:h-16 md:gap-x-3 md:px-7">
+      <header className="sticky top-0 z-[35] flex h-14 items-center gap-x-2 border-b border-line bg-surface pl-5 pr-4 md:h-16 md:gap-x-3 md:px-7">
         {centre && <div className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 lg:block">{centre}</div>}
         {typeof title === "string"
           ? <h1 className="min-w-0 flex-1 break-words font-display text-xl font-bold">{title}</h1>

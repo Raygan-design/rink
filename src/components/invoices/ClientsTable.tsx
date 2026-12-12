@@ -81,7 +81,7 @@ export function ClientsTable({ clients, selected, base, demo }: { clients: Clien
                 <ClientDot name={c.name} size={30} />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold">{c.name}</span>
-                  <span className="block truncate text-xs text-muted md:hidden lg:max-xl:block">{c.invoices === 1 ? "1 invoice" : `${c.invoices} invoices`}{c.owes !== "—" ? ` · owes ${c.owes}` : ""}</span>
+                  <span className="block text-xs text-muted md:hidden lg:max-xl:block lg:max-xl:truncate">{c.invoices === 1 ? "1 invoice" : `${c.invoices} invoices`}{c.owes !== "—" ? ` · owes ${c.owes}` : ""}</span>
                 </span>
               </span>
               <span className="pointer-events-none hidden text-[13px] md:block lg:max-xl:hidden">{c.invoices}</span>

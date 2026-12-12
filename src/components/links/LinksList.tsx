@@ -379,7 +379,7 @@ export function LinksList({ links, base = "/dashboard", demo, freshId }: { links
               <span className="pointer-events-none flex w-fit min-w-0 max-w-full items-center gap-1.5">
                 {/* one button that is the short link and the copy icon together: a 44px tap target that stays inside this line's own width, so it never covers the buttons beside the row */}
                 <button type="button" aria-label={copiedId === l.id ? "Copied" : `Copy short link ${l.short.replace(/^https?:\/\//, "")}`} onClick={async () => { if (await copyText(l.short)) { setCopiedId(l.id); setTimeout(() => setCopiedId((c) => (c === l.id ? null : c)), 1800); } }}
-                  className={cx("pointer-events-auto relative z-10 -my-3.5 flex min-w-0 items-center gap-1.5 py-3.5 text-xs font-medium sm:-my-1 sm:py-1", copiedId === l.id ? "text-ok-ink" : "text-accent")}>
+                  className={cx("pointer-events-auto relative z-10 -my-3.5 flex min-h-11 min-w-0 items-center gap-1.5 text-xs font-medium sm:-my-1 sm:min-h-0 sm:py-1", copiedId === l.id ? "text-ok-ink" : "text-accent")}>
                   <span className="min-w-0 truncate" title={l.short}>{l.short.replace(/^https?:\/\//, "")}</span>
                   {copiedId === l.id ? <Check size={13} strokeWidth={3} className="shrink-0" /> : <Copy size={13} className="shrink-0 text-muted" />}
                 </button>

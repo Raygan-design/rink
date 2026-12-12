@@ -219,7 +219,8 @@ function AreaChart({ values, labels, titles, gran = "day", name, unit, color, da
               style={{ background: color, left: `${(x(hot) / W) * 100}%`, top: `${(y(values[hot]) / H) * 100}%` }} />
           </>
         )}
-        <span className="pointer-events-none absolute right-0 top-0 rounded-md bg-surface/90 px-1.5 text-xs font-medium text-muted">{fmtNumber(nice)}{unit}</span>
+        {/* the top number sits at the right, unless the latest point is up there (then it would hide the dot): left */}
+        <span className={cx("pointer-events-none absolute top-0 rounded-md bg-surface/90 px-1.5 text-xs font-medium text-muted", last >= 0 && box.h > 0 && py(values[last]) < 24 ? "left-0" : "right-0")}>{fmtNumber(nice)}{unit}</span>
       </div>
       {hot !== null && card && days[hot] && <ChartCard left={card.left} top={card.top} title={titles?.[hot] ?? labels[hot]} rows={rows(days[hot])} />}
       <div className="mt-2 flex justify-between text-xs text-muted">

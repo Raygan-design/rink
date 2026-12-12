@@ -5,7 +5,7 @@ import { useModal } from "@/components/useModal";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Check, ClipboardPaste, Copy, Download, CreditCard, Eye, EyeOff, Globe, LogOut, Mail, ShieldCheck, User, X } from "lucide-react";
+import { Bell, Check, ClipboardPaste, Copy, Download, CreditCard, Eye, EyeOff, Globe, LogOut, Mail, ShieldCheck, User, X } from "lucide-react";
 import { connectGoogle } from "@/app/(auth)/actions";
 import { FeedbackDialog } from "@/components/FeedbackDialog";
 import { LogOutDialog } from "@/components/LogOutDialog";
@@ -415,12 +415,13 @@ export function PlanCard({ plan, usage }: { plan: string; usage: Usage[] }) {
 
 
 /** Computer: the list on the left. Each item opens its own page of Settings (Figma D6, D6b, D6c). */
-export type SettingsTab = "account" | "security" | "billing" | "domain";
+export type SettingsTab = "account" | "security" | "notifications" | "billing" | "domain";
 export function SettingsNav({ tab, base, demo }: { tab: SettingsTab; base: string; demo?: boolean }) {
   const [ask, setAsk] = useState(false);
   const items: { id: SettingsTab; label: string; Icon: typeof User }[] = [
     { id: "account", label: "Account", Icon: User },
     { id: "security", label: "Security", Icon: ShieldCheck },
+    { id: "notifications", label: "Notifications", Icon: Bell },
     { id: "billing", label: "Plan and billing", Icon: CreditCard },
     { id: "domain", label: "Your domain", Icon: Globe },
   ];
@@ -891,6 +892,9 @@ export function SettingsList({ name, address, avatar, accent, plan, email, twoSt
       <Group title="Security">
         <Row tab="security" label="Password and log in" />
         <Row tab="security" label="Two-step login" pill={<span className={cx("rounded-full px-2 py-[3px] text-xs font-semibold", twoStep ? "bg-ok-soft text-ok-ink" : "bg-subtle text-muted")}>{twoStep ? "On" : "Off"}</span>} />
+      </Group>
+      <Group title="Notifications">
+        <Row tab="notifications" label="Emails from Rink" />
       </Group>
       <Group title="Plan and domain">
         <Row tab="billing" label="Plan and billing" value={plan} />

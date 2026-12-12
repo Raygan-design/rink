@@ -75,11 +75,13 @@ function Radio({ on, title, sub, onClick, disabled }: { on: boolean; title: Reac
   );
 }
 function Seg({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: { v: string; label: string; tag?: string }[] }) {
+  // Same look as the Monthly / Yearly switch on the landing page.
   return (
-    <div className="inline-flex gap-0.5 rounded-[10px] bg-accent-soft p-[3px]" role="group">
+    <div className="relative flex gap-1 rounded-[14px] border border-line bg-surface p-1" role="group" aria-label="Billing">
       {options.map((o) => (
-        <button key={o.v} type="button" onClick={() => onChange(o.v)} aria-pressed={value === o.v} className={cx(hit, "flex items-center gap-1.5 rounded-lg px-3 py-2.5 text-[13px]", value === o.v ? "bg-surface font-semibold" : "font-medium text-ink")}>
-          {o.label}{o.tag && <span className="rounded-md bg-ok-soft px-1.5 py-0.5 text-[11px] font-semibold text-ok-ink">{o.tag}</span>}
+        <button key={o.v} type="button" onClick={() => onChange(o.v)} aria-pressed={value === o.v}
+          className={cx("flex min-h-11 items-center gap-2 rounded-[10px] px-3.5 text-[13px] font-semibold transition-colors duration-200", value === o.v ? "bg-ink text-white" : "text-muted")}>
+          {o.label}{o.tag && <span className={cx("rounded-full px-2 py-[3px] text-[10px] font-semibold", value === o.v ? "bg-white/20 text-white" : "bg-ink text-white")}>{o.tag}</span>}
         </button>
       ))}
     </div>
@@ -369,7 +371,7 @@ function PlansWindow({ cur, country, sub, testMode, pending, onClose, onPick, on
     <Dialog open onClose={onClose} width={880} title="Choose a plan" sub="Pick the plan that fits. You can change or cancel any time.">
       <div className="flex flex-wrap items-center gap-2.5">
         <label className="sr-only" htmlFor="plan-currency">Currency</label>
-        <select id="plan-currency" value={view} onChange={(e) => setView(e.target.value as BillingCurrency)} className="min-h-[39px] rounded-[10px] border border-[#d5d7da] bg-surface px-3 text-[13px] font-semibold outline-none">
+        <select id="plan-currency" value={view} onChange={(e) => setView(e.target.value as BillingCurrency)} className="min-h-11 rounded-xl border border-line bg-surface px-3.5 text-[13px] font-semibold outline-none focus:border-ink">
           <option value="GHS">GHS · Ghana cedis</option><option value="USD">USD · US dollars</option>
         </select>
         <span className="ml-auto"><Seg value={period} onChange={(v) => setPeriod(v as Period)} options={[{ v: "monthly", label: "Monthly" }, { v: "yearly", label: "Yearly", tag: saveTag(["starter", "pro"], view) }]} /></span>

@@ -23,7 +23,7 @@ export function SaysPaidNotice({ rows, demo, back }: { rows: SaysPaid[]; demo?: 
         {rows.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
             <span className="min-w-[180px] flex-1">
-              <Link href={r.href} className="block text-sm font-semibold text-ink hover:underline">
+              <Link href={r.href} className="hit block text-sm font-semibold text-ink hover:underline">
                 {r.client || "Your client"} · {r.amount}
               </Link>
               <span className="block text-xs text-ok-ink">{r.number} · your client says they paid{r.claimAmount ? ` ${money(r.currency, r.claimAmount)}` : ""} on {niceDate(r.at)}{r.claimRef ? ` · reference “${r.claimRef}”` : ""}. Check it landed, then record it.</span>
@@ -40,7 +40,7 @@ export function SaysPaidNotice({ rows, demo, back }: { rows: SaysPaid[]; demo?: 
               <form action={clearSaysPaid}>
                 <input type="hidden" name="id" value={r.id} />
                 {back && <input type="hidden" name="back" value={back} />}
-                <button className="shrink-0 whitespace-nowrap rounded-[10px] px-2.5 py-2 text-xs font-semibold text-ok-ink hover:bg-ok/10">Not yet</button>
+                <button className="hit shrink-0 whitespace-nowrap rounded-[10px] px-2.5 py-2 text-xs font-semibold text-ok-ink hover:bg-ok/10">Not yet</button>
               </form>
             )}
           </li>

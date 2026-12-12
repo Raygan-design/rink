@@ -13,7 +13,7 @@ import { cx } from "@/lib/utils";
 import { copyOrThrow } from "@/lib/copy";
 import { useModal } from "@/components/useModal";
 
-const item = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[9px] text-left text-[13px] font-medium hover:bg-app";
+const item = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[9px] text-left text-[13px] font-medium hover:bg-app max-md:min-h-11";
 const sheetItem = "flex min-h-[52px] w-full items-center gap-3.5 px-1.5 text-left text-[15px] font-medium";
 
 /** The "..." on a form row (Figma G4a, and the sheet on a phone): copy its link, share it (the share window), copy the form, close or reopen it, delete it. Tapping the row opens it. */

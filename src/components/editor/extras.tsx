@@ -217,7 +217,7 @@ export function ShareModal({ url, name, onClose, title = "Share your page", qr: 
       <div className="max-h-[92dvh] w-full max-w-[600px] space-y-5 overflow-y-auto rounded-3xl bg-surface p-6 text-ink shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center">
           <h2 className="font-display text-[22px] font-bold">{title}</h2>
-          <button aria-label="Close" onClick={onClose} className="ml-auto rounded-lg p-1.5 text-muted hover:bg-subtle"><X size={20} /></button>
+          <button aria-label="Close" onClick={onClose} className="hit relative ml-auto rounded-lg p-1.5 text-muted hover:bg-subtle"><X size={20} /></button>
         </div>
         {notice && (
           <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl bg-[#FFFAEB] px-4 py-3 text-[13.5px] leading-[18px] text-[#B54708]">

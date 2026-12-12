@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { SettingsScreen } from "@/components/settings/SettingsScreen";
 import { BRAND } from "@/lib/brand";
 import { backupCodesLeft } from "@/lib/backup-codes-store";
+import { cleanPrefs } from "@/lib/email-prefs";
 import { currencyForCountry } from "@/lib/currency";
 import { loadBilling, syncBilling, testPayments } from "@/lib/billing-server";
 import { hasAdmin } from "@/lib/supabase/admin";
@@ -29,7 +30,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
 
   return (
     // "changed=email" only counts if no new email is still waiting (the other link may be unopened)
-    <SettingsScreen phoneList={!sp.tab && !sp.plans && !sp.changed} notice={sp.changed === "half" || (sp.changed === "email" && user.new_email) ? "half" : sp.changed === "email" ? "done" : undefined} tab={sp.plans === "1" || sp.tab === "billing" ? "billing" : sp.tab === "domain" ? "domain" : sp.tab === "security" ? "security" : "account"} d={{
+    <SettingsScreen phoneList={!sp.tab && !sp.plans && !sp.changed} notice={sp.changed === "half" || (sp.changed === "email" && user.new_email) ? "half" : sp.changed === "email" ? "done" : undefined} tab={sp.plans === "1" || sp.tab === "billing" ? "billing" : sp.tab === "domain" ? "domain" : sp.tab === "security" ? "security" : sp.tab === "notifications" ? "notifications" : "account"} d={{
       user: { name: page.display_name || page.username, avatar: page.avatar_url, accent: page.theme.accent, plan: PLAN_NAME[plan] },
       name: page.display_name,
       email: user.email ?? "",
@@ -39,6 +40,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       linkLocked: lockedLine(page.username_changed_at),
       host: `${BRAND.host}/`,
       searchable: page.searchable !== false,
+      emailPrefs: cleanPrefs(page.email_prefs),
       hasPassword: providers.has("email"),
       hasGoogle: providers.has("google"),
       twoStep: (user.factors ?? []).some((f) => f.factor_type === "totp" && f.status === "verified"),

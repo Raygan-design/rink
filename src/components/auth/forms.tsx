@@ -237,7 +237,7 @@ export function CheckEmail({ email, onBack }: { email: string; onBack: () => voi
         <button disabled={pending} className="-my-3.5 py-3.5 font-semibold text-accent disabled:opacity-60">{pending ? "Sending…" : "Send a new code"}</button>
       </form>
       <div className="h-px bg-line" />
-      <button type="button" onClick={onBack} className="-my-3.5 flex w-fit items-center gap-1.5 py-3.5 text-sm font-semibold leading-[17px]"><ArrowLeft size={15} /> Wrong email? Go back</button>
+      <button type="button" onClick={onBack} className="-mb-1.5 -mt-3.5 flex w-fit items-center gap-1.5 py-3.5 text-sm font-semibold leading-[17px]"><ArrowLeft size={15} /> Wrong email? Go back</button>
       <p className="text-xs leading-[15px] text-muted">Tip: check your spam or promotions folder too.</p>
       <p className="text-sm text-muted">Already have an account, or already confirmed? <Link href="/login" className="hit font-semibold text-accent">Log in</Link> or <Link href="/forgot-password" className="hit font-semibold text-accent">reset your password</Link>.</p>
     </div>

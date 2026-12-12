@@ -4,6 +4,7 @@ import {
   type Method, type Period, type Receipt, type Sub, type SubRow,
 } from "@/lib/billing";
 import { sendBillingEmail } from "@/lib/billing-email";
+import { ownerWantsEmail } from "@/lib/email-prefs-server";
 import { billingCurrency, money, type PaidPlan } from "@/lib/currency";
 import type { PlanKey } from "@/lib/plan-limits";
 import { createAdmin } from "@/lib/supabase/admin";
@@ -158,14 +159,14 @@ export async function syncBilling(userId: string, now = new Date()): Promise<str
     const { data: claimed } = await db.from("subscriptions").update({ reminder_sent_for: sub.period_end })
       .eq("user_id", userId).eq("period_end", sub.period_end).is("reminder_sent_for", null).select("user_id");
     if (!claimed?.length) return "reminded";
-    const to = await ownerEmail(userId);
+    const to = (await ownerWantsEmail(userId, "billing_receipts")) ? await ownerEmail(userId) : null;
     if (to) await sendBillingEmail(to, { kind: "ends_soon", plan: planName, date: dayLong(sub.period_end) });
     return "reminded";
   }
   if (step.t === "lapse") {
     const r = await failPeriod({ userId, key: idemKey("fail", userId, isoKey(sub.period_end), "momo"), sub, reason: "momo", method: null });
     if (!r.ok) return `lapse:${r.reason}`;
-    const to = await ownerEmail(userId);
+    const to = (await ownerWantsEmail(userId, "billing_receipts")) ? await ownerEmail(userId) : null;
     if (to) await sendBillingEmail(to, { kind: "ended", plan: planName, date: dayLong(sub.period_end), keepUntil: dayLong(graceEndsOn(now.toISOString())) });
     return "lapsed";
   }

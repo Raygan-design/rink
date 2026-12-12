@@ -305,7 +305,7 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open:
                 <section>
                   {/* one line on a computer ("Or choose what to add"); "Your profiles" and "Blocks" on a phone (Figma G10 / Phone · Add to your page) */}
                   <h3 className="mb-2.5 text-[13px] font-semibold text-muted">{linksOnly ? "Where does it go?" : <><span className="md:hidden">Your profiles</span><span className="hidden md:inline">Or choose what to add</span></>}</h3>
-                  <ul className="grid grid-cols-6 gap-1 md:gap-2">
+                  <ul className="grid grid-cols-4 gap-2 md:grid-cols-6">
                     {platforms.map((o) => (
                       <li key={o.id}>
                         <button type="button" onClick={() => choose(o)} disabled={busy}
@@ -317,7 +317,7 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open:
                     ))}
                   </ul>
                   {!q && !allPlatforms && (
-                    <button type="button" onClick={() => setAllPlatforms(true)} className="mt-2 py-1 text-left text-xs font-medium text-[#E04A26] hover:underline">More: Facebook, LinkedIn, Snapchat, Telegram, website…</button>
+                    <button type="button" onClick={() => setAllPlatforms(true)} className="hit mt-2 py-1 text-left text-xs font-medium text-[#E04A26] hover:underline">More: Facebook, LinkedIn, Snapchat, Telegram, website…</button>
                   )}
                 </section>
               )}

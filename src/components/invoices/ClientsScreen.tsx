@@ -27,10 +27,11 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice, 
 
   return (
     <DashPage demo={demo}
+      tight
       title="Invoices"
       centre={<SectionTabs items={INVOICE_TABS("clients", base)} />}
       actions={<>
-        <Link href={`${base}/clients?add=1`} className="hit inline-flex items-center gap-[7px] whitespace-nowrap rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95"><Plus size={16} /> Add a client</Link>
+        <Link href={`${base}/clients?add=1`} className="hit inline-flex items-center gap-[7px] whitespace-nowrap rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95"><Plus size={16} /> <span>Add<span className="max-md:hidden"> a client</span></span></Link>
       </>}
     >
       {notice && <PageAlert tone="notice" param="notice" message={notice} className="mb-5" />}

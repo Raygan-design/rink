@@ -50,10 +50,10 @@ export function MarkPaid({ info, onClose, demo }: { info: MarkPaidInfo; onClose:
     }
   };
 
-  const chip = (on: boolean) => cx("rounded-full px-3 py-2 text-xs font-semibold", on ? "bg-ink text-white" : "border border-line bg-surface hover:bg-subtle");
+  const chip = (on: boolean) => cx("hit rounded-full px-3 py-2 text-xs font-semibold", on ? "bg-ink text-white" : "border border-line bg-surface hover:bg-subtle");
 
   return (
-    <div ref={box} className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={`Mark ${info.number} as paid`}>
+    <div ref={box} className="fixed inset-0 z-50 grid place-items-center !whitespace-normal p-4" role="dialog" aria-modal="true" aria-label={`Mark ${info.number} as paid`}>
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink/35" />
       <form onSubmit={submit} className="relative max-h-[92dvh] w-full max-w-[600px] space-y-[18px] overflow-y-auto rounded-[22px] bg-surface p-6 shadow-2xl md:p-7">
         <div className="flex items-start gap-3">
@@ -110,9 +110,9 @@ export function MarkPaid({ info, onClose, demo }: { info: MarkPaidInfo; onClose:
         {error && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">{error}</p>}
 
         <div className="flex flex-wrap items-center gap-2.5 pt-1">
-          <p className="min-w-[200px] flex-1 text-xs leading-relaxed text-muted">Rink does not move money. Recording it keeps your totals right.</p>
-          <button type="button" onClick={onClose} className="rounded-xl border border-line px-4 py-2.5 text-[13px] font-semibold hover:bg-subtle">Cancel</button>
-          <button disabled={busy || (info.left > 0 && n > info.left)} className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-[13px] font-semibold text-white hover:brightness-95 disabled:opacity-60">
+          <p className="min-w-[200px] flex-1 text-xs leading-relaxed text-muted max-sm:basis-full">Rink does not move money. Recording it keeps your totals right.</p>
+          <button type="button" onClick={onClose} className="hit rounded-xl border border-line px-4 py-2.5 text-[13px] font-semibold hover:bg-subtle max-sm:min-h-11 max-sm:flex-1">Cancel</button>
+          <button disabled={busy || (info.left > 0 && n > info.left)} className="hit inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-[13px] font-semibold text-white hover:brightness-95 disabled:opacity-60 max-sm:min-h-11 max-sm:flex-1">
             {busy ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} {full ? "Mark as paid" : "Record payment"}
           </button>
         </div>

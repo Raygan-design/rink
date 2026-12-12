@@ -10,7 +10,7 @@ import { useModal } from "@/components/useModal";
 import { useInertBehind } from "@/components/Dialog";
 import { fmtNumber } from "@/lib/utils";
 
-const small = "inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app active:scale-[0.97]";
+const small = "inline-flex h-11 items-center gap-1.5 rounded-xl md:h-10 border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app active:scale-[0.97]";
 
 /** Keeps a window's focus inside it (Tab, Escape) and switches the page behind off until it closes. Adds no box of its own. */
 function Lock({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
@@ -28,7 +28,7 @@ export function LinkDataButtons({ id, short, slug, title, clicks, paused, back, 
   const [del, setDel] = useState(false);
   return (
     <>
-      <CopyBtn text={short} icon={false} label="Copy link" className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-ink px-4 text-[13px] font-semibold text-white hover:brightness-125 active:scale-[0.97]">
+      <CopyBtn text={short} icon={false} label="Copy link" className="inline-flex h-11 items-center gap-1.5 rounded-xl md:h-10 bg-ink px-4 text-[13px] font-semibold text-white hover:brightness-125 active:scale-[0.97]">
         <Copy size={15} /> Copy link
       </CopyBtn>
       <button type="button" onClick={() => setQr(true)} className={small}><QrCode size={15} /> QR code</button>
@@ -40,7 +40,7 @@ export function LinkDataButtons({ id, short, slug, title, clicks, paused, back, 
           ? <button type="button" className={small}>{paused ? <><Play size={15} /> Turn back on</> : <><Pause size={15} /> Pause</>}</button>
           : <SubmitButton pendingText="Working…" className={small}>{paused ? <><Play size={15} /> Turn back on</> : <><Pause size={15} /> Pause</>}</SubmitButton>}
       </form>
-      <button type="button" onClick={() => setDel(true)} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 text-[13px] font-semibold text-danger hover:bg-[#FEF3F2] active:scale-[0.97]"><Trash2 size={15} /> Delete</button>
+      <button type="button" onClick={() => setDel(true)} className="inline-flex h-11 items-center gap-1.5 rounded-xl md:h-10 border border-line bg-surface px-3.5 text-[13px] font-semibold text-danger hover:bg-[#FEF3F2] active:scale-[0.97]"><Trash2 size={15} /> Delete</button>
       {qr && <ShareModal url={short} name={slug} title="Short link QR" onClose={() => setQr(false)} />}
       {del && (
         <Lock onClose={() => setDel(false)}>

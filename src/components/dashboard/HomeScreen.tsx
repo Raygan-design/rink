@@ -159,8 +159,8 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
         )}
 
         {/* 2 · the chart and your page */}
-        <div className="grid gap-4 min-[1180px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <section className={cx(card, "flex h-[292px] min-w-0 flex-col p-[18px]")}>
+        <div className="grid gap-4 min-[1180px]:grid-cols-3">
+          <section className={cx(card, "flex h-[292px] min-w-0 flex-col p-[18px] min-[1180px]:col-span-2")}>
             {first ? <HomeChartEmpty url={d.url} /> : <HomeChart days={d.days} maxDays={d.maxDays} />}
           </section>
 
@@ -288,7 +288,7 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
                 <div className="flex items-center text-xs"><span className="font-semibold">Finish setting up</span><span className="ml-auto text-[#A4A7AE]">{doneCount} of {d.steps.length}</span></div>
                 <div className="h-1.5 rounded-[3px] bg-white/15"><div className="h-full rounded-[3px] bg-accent" style={{ width: `${(doneCount / d.steps.length) * 100}%` }} /></div>
                 <div className="flex items-center gap-2 text-xs font-medium">
-                  <span className="min-w-0 flex-1 truncate"><Bell size={12} className="mr-1 inline text-[#A4A7AE]" />Next: {next.label.charAt(0).toLowerCase() + next.label.slice(1)}</span>
+                  <span className="min-w-0 flex-1"><Bell size={12} className="mr-1 inline text-[#A4A7AE]" />Next: {next.label.charAt(0).toLowerCase() + next.label.slice(1)}</span>
                   {next.action.kind === "link"
                     ? <Link href={next.action.href} className="-my-2.5 shrink-0 py-2.5 pl-2 font-semibold text-accent-ink hover:underline">{next.action.label}</Link>
                     : next.action.kind === "copy"
