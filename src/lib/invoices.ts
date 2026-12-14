@@ -44,6 +44,8 @@ export interface InvoiceLook {
   stamp: boolean;
   /** let the client download a PDF */
   pdf: boolean;
+  /** the small "Made with Rink" mark at the bottom of the invoice and its PDF (a link to rinkbio.com). Missing = shown. Only paid plans can switch it off; the public page ignores "off" for free plans. */
+  credit?: boolean;
   /** the owner's own wording for the fixed words on the invoice ("Invoice" -> "Quote", "Qty" -> "Hours"); missing means the default */
   labels?: Partial<Record<LabelKey, string>>;
   /** which of the optional columns show (missing = the layout's usual: Qty on both, Price only on Band) and the owner's own extra columns */
@@ -488,6 +490,7 @@ export function cleanLook(raw: unknown): InvoiceLook {
     logo: /^https:\/\//.test(logo) ? logo : "",
     stamp: o.stamp === undefined ? DEFAULT_LOOK.stamp : Boolean(o.stamp),
     pdf: o.pdf === undefined ? DEFAULT_LOOK.pdf : Boolean(o.pdf),
+    ...(o.credit === false ? { credit: false } : {}),
     ...cleanLabels(o.labels),
     ...cleanColumns(o.columns),
     ...(typeof o.tagline === "string" ? { tagline: str(o.tagline, 80) } : {}),
@@ -513,6 +516,30 @@ export function cleanTemplates(raw: unknown): LookTemplate[] {
 export function lookOf(inv: Pick<InvoiceRow, "look"> | null | undefined, billing: Pick<Required<Billing>, "look" | "tagline">): InvoiceLook {
   const look = cleanLook(inv?.look ?? billing.look);
   return look.tagline === undefined ? { ...look, tagline: billing.tagline } : look;
+}
+
+/** Do two looks come out the same on paper? Compares what a client would see (layout, style, colour, font, logo, wording, columns, tagline), not how it is stored. */
+export function sameLook(a: InvoiceLook, b: InvoiceLook, tagline: string): boolean {
+  const key = (l: InvoiceLook) => JSON.stringify({
+    layout: l.layout, template: l.template, colour: l.colour.toLowerCase(), font: l.font, logo: l.logo, stamp: l.stamp, pdf: l.pdf, credit: l.credit !== false,
+    labels: LABELS.filter((x) => (l.labels?.[x.key] ?? "").trim() && l.labels?.[x.key] !== x.fallback).map((x) => [x.key, l.labels?.[x.key]]),
+    qty: showsColumn(l, "qty"), price: showsColumn(l, "price"), extras: (l.columns?.extras ?? []).map((c) => c.name.trim().toLowerCase()),
+    tagline: (l.tagline ?? tagline).trim(),
+  });
+  return key(a) === key(b);
+}
+
+/**
+ * The name of a template this look already matches, so "Save as template" can say so first:
+ * one the owner saved, or one of our two starting layouts. Null when it is new.
+ */
+export function lookTwin(look: InvoiceLook, billing: Required<Billing>, justSaved: { name: string; look: InvoiceLook }[] = []): string | null {
+  const mine = [...billing.templates, ...justSaved].find((t) => sameLook(look, t.look, billing.tagline));
+  if (mine) return `your “${mine.name}” template`;
+  for (const [choice, name] of [["band", "Band"], ["side", "Side panel"]] as const) {
+    if (sameLook(look, startingLook(billing, choice), billing.tagline)) return `our ${name} starting layout`;
+  }
+  return null;
 }
 
 /** What a new invoice starts with: a saved template ("t:<id>"), or a layout ("band" / "side") with the owner's usual colour, font, logo and look. */

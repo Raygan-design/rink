@@ -1,3 +1,4 @@
+import { getPlan } from "@/lib/plan-limits";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -78,7 +79,9 @@ export default async function InvoiceLink({ params, searchParams }: { params: Pr
   }
 
   const billing = cleanBilling(page.billing);
-  const look = lookOf(inv, billing);
+  const plan = await getPlan(admin, inv.owner);
+  // only paid plans can switch the "Made with Rink" mark off
+  const look = plan === "free" ? { ...lookOf(inv, billing), credit: true } : lookOf(inv, billing);
   return <PublicView inv={inv} billing={billing} look={look} owner={{ name: page.display_name || page.username, tagline: look.tagline ?? billing.tagline, avatar: page.avatar_url }} preview={isOwner} autoPrint={print === "1"} />;
 }
 

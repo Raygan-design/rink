@@ -131,7 +131,7 @@ export function PublicInvoice({
                 )}
               </div>
               {canSay && !said && <p className="text-center text-xs text-muted print:hidden">Tapping “I have paid this” lets {first} know to check. It does not move any money.</p>}
-              <p className="pt-3 text-center text-xs text-muted">Made with Rink<span className="print:hidden"> · <a href="/" className="-my-3 inline-block py-3 font-semibold text-accent hover:underline">Make your own invoice</a>{!demo && !preview && <> · <a href={`/report?invoice=${encodeURIComponent(slug)}`} rel="nofollow" className="-my-3 inline-block py-3 font-semibold text-muted hover:underline">Report</a></>}</span></p>
+              <p className="pt-3 text-center text-xs text-muted">{look.credit !== false && <>Made with Rink<span className="print:hidden"> · <a href="/" className="-my-3 inline-block py-3 font-semibold text-accent hover:underline">Make your own invoice</a></span></>}<span className="print:hidden">{look.credit !== false && !demo && !preview && " · "}{!demo && !preview && <><a href={`/report?invoice=${encodeURIComponent(slug)}`} rel="nofollow" className="-my-3 inline-block py-3 font-semibold text-muted hover:underline">Report</a></>}</span></p>
             </div>
           } />
       </div>

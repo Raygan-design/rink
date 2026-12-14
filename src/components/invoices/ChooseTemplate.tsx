@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { Plus, X } from "lucide-react";
+import { Plus, Trash2, X } from "lucide-react";
 import { createInvoice, deleteTemplate, invoiceStartOptions, makeTemplateDefault, renameTemplate, type TemplateChoice } from "@/app/dashboard/invoices/actions";
 import { SubmitButton } from "@/components/forms/SubmitButton";
 import type { InvoiceLayout } from "@/lib/invoices";
@@ -63,7 +63,8 @@ function Chooser({ clientId, demo, onClose }: { clientId?: string; demo?: boolea
   const [saved, setSaved] = useState<TemplateChoice[]>(demo ? [{ id: "d1", name: "Photo shoot", isDefault: true, summary: "Quote, Hours · Band, Bold" }, { id: "d2", name: "Wedding quotes", isDefault: false, summary: "Quote, Deposit · Side panel, Clean" }] : []);
   const [menu, setMenu] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; v: string } | null>(null);
-  const [sure, setSure] = useState<string | null>(null);
+  const [asking, setAsking] = useState<{ id: string; name: string } | null>(null); // the "Delete this template?" window
+  const [deleting, setDeleting] = useState(false);
   const [problem, setProblem] = useState("");
   const run = async (fn: () => Promise<{ ok: boolean; error?: string }>, after: () => void) => {
     setProblem("");
@@ -137,7 +138,7 @@ function Chooser({ clientId, demo, onClose }: { clientId?: string; demo?: boolea
                       <span className="block text-[12.5px] text-muted max-md:line-clamp-2 md:truncate">{t.summary}</span>
                     </span>
                   </button>
-                  <button type="button" aria-label={`Actions for ${t.name}`} aria-expanded={menu === t.id} onClick={() => { setMenu(menu === t.id ? null : t.id); setSure(null); }} className="hit grid h-8 w-8 shrink-0 place-items-center rounded-lg text-lg font-bold text-muted hover:bg-app">⋯</button>
+                  <button type="button" aria-label={`Actions for ${t.name}`} aria-expanded={menu === t.id} onClick={() => { setMenu(menu === t.id ? null : t.id); }} className="hit grid h-8 w-8 shrink-0 place-items-center rounded-lg text-lg font-bold text-muted hover:bg-app">⋯</button>
                   <span className={cx("grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full border-2", on ? "border-ink" : "border-[#d5d7da]")}>{on && <i className="block h-2 w-2 rounded-full bg-ink" />}</span>
                   {menu === t.id && (
                     <>
@@ -145,9 +146,7 @@ function Chooser({ clientId, demo, onClose }: { clientId?: string; demo?: boolea
                       <div role="menu" ref={revealOnOpen} className="scroll-mb-5 absolute right-10 top-[calc(100%-6px)] z-20 flex min-w-[170px] flex-col rounded-xl border border-line bg-surface p-1.5 shadow-[0_8px_20px_-4px_rgba(20,19,15,0.16)]">
                         <button role="menuitem" type="button" className="rounded-lg px-3 py-2 text-left text-[13px] max-md:min-h-11 font-medium hover:bg-subtle" onClick={() => { setMenu(null); setRenaming({ id: t.id, v: t.name }); }}>Rename</button>
                         <button role="menuitem" type="button" className="rounded-lg px-3 py-2 text-left text-[13px] max-md:min-h-11 font-medium hover:bg-subtle" onClick={() => run(() => makeTemplateDefault(t.isDefault ? null : t.id), () => { setSaved((l) => l.map((x) => ({ ...x, isDefault: t.isDefault ? false : x.id === t.id }))); setMenu(null); })}>{t.isDefault ? "Not the default" : "Make default"}</button>
-                        {sure === t.id
-                          ? <button role="menuitem" type="button" className="rounded-lg bg-[#FEF3F2] px-3 py-2 text-left text-[13px] max-md:min-h-11 font-semibold text-danger" onClick={() => run(() => deleteTemplate(t.id), () => { setSaved((l) => l.filter((x) => x.id !== t.id)); if (layout === `t:${t.id}`) setLayout("band"); setMenu(null); setSure(null); })}>Yes, delete it</button>
-                          : <button role="menuitem" type="button" className="rounded-lg px-3 py-2 text-left text-[13px] max-md:min-h-11 font-medium text-danger hover:bg-subtle" onClick={() => setSure(t.id)}>Delete</button>}
+                        <button role="menuitem" type="button" className="rounded-lg px-3 py-2 text-left text-[13px] max-md:min-h-11 font-medium text-danger hover:bg-subtle" onClick={() => { setMenu(null); setProblem(""); setAsking({ id: t.id, name: t.name }); }}>Delete</button>
                       </div>
                     </>
                   )}
@@ -165,6 +164,28 @@ function Chooser({ clientId, demo, onClose }: { clientId?: string; demo?: boolea
             : <SubmitButton busy="Making it" className={go}>Use this template</SubmitButton>}
         </div>
       </form>
+      {asking && (
+        <div className="fixed inset-0 z-[60] grid place-items-center p-4" role="alertdialog" aria-modal="true" aria-label="Delete template"
+          onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setAsking(null); } }}>
+          <button type="button" aria-label="Close" tabIndex={-1} onClick={() => setAsking(null)} className="absolute inset-0 cursor-default bg-ink/45" />
+          <div className="relative flex w-full max-w-[440px] flex-col gap-[18px] rounded-3xl bg-surface p-7 shadow-[0_16px_40px_rgba(0,0,0,0.14)]">
+            <span className="grid h-11 w-11 place-items-center rounded-full bg-[#FEF3F2] text-danger"><Trash2 size={20} /></span>
+            <div>
+              <h2 className="font-display text-[22px] font-bold">Delete “{asking.name}”?</h2>
+              <p className="mt-1.5 text-sm text-muted">Invoices you already made from it keep their look. This can’t be undone.</p>
+            </div>
+            {problem && <p role="alert" className="rounded-lg bg-[#FEF3F2] px-3 py-2 text-[13px] text-danger">{problem}</p>}
+            <div className="flex justify-end gap-2.5">
+              <button type="button" autoFocus onClick={() => setAsking(null)} className="inline-flex h-11 items-center rounded-[11px] border border-line px-5 text-sm font-semibold hover:bg-app">Keep</button>
+              <button type="button" disabled={deleting} onClick={async () => {
+                const t = asking; setDeleting(true);
+                await run(() => deleteTemplate(t.id), () => { setSaved((l) => l.filter((x) => x.id !== t.id)); if (layout === `t:${t.id}`) setLayout("band"); setAsking(null); });
+                setDeleting(false);
+              }} className="inline-flex h-11 items-center rounded-[11px] bg-danger px-5 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-70">{deleting ? "Deleting…" : "Delete"}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
-  ArrowDown, ArrowRight, ArrowUp, Banknote, Bookmark, Check, Copy, Eye, ImageIcon, Landmark, Link2, Loader2, MoreHorizontal, Pencil, Plus, Redo2, Search, Send, Smartphone, Trash2, Undo2, Wallet, X,
+  ArrowDown, ArrowRight, ArrowUp, Banknote, Bookmark, Check, Copy, Eye, ImageIcon, Landmark, Link2, Loader2, Lock, MoreHorizontal, Pencil, Plus, Redo2, Search, Send, Smartphone, Trash2, Undo2, Wallet, X,
 } from "lucide-react";
 import { addClient, saveBilling, saveBrand, saveInvoice, saveTemplate, suggestInvoiceNumber, uploadInvoiceLogo, type InvoicePatch } from "@/app/dashboard/invoices/actions";
 import { InvoicePaper, type PaperOwner, type PaperPart } from "@/components/invoices/InvoicePaper";
@@ -20,7 +20,7 @@ import { CURRENCIES, type Currency } from "@/lib/currency";
 import { CurrencyPicker } from "@/components/invoices/CurrencyPicker";
 import { FONTS } from "@/lib/font-stacks";
 import {
-  addDays, daysBetween, lookOf, DUE_CHOICES, dueText, LOOK_COLOURS, LOOK_FONTS, money, newId, niceDate, COLUMN_LIMITS, INVOICE_LIMITS, LABEL_MAX, LABELS, LAYOUTS, overTotalLimit, showsColumn, PAY_KINDS, payFor, round2, shownStatus, TEMPLATES, totals,
+  addDays, daysBetween, lookOf, lookTwin, DUE_CHOICES, dueText, LOOK_COLOURS, LOOK_FONTS, money, newId, niceDate, COLUMN_LIMITS, INVOICE_LIMITS, LABEL_MAX, LABELS, LAYOUTS, overTotalLimit, showsColumn, PAY_KINDS, payFor, round2, shownStatus, TEMPLATES, totals,
   type Billing, type InvoiceItem, type InvoiceLook, type InvoiceRow, type InvoiceStatus, type PayKind, type PayMethod,
   word,
 } from "@/lib/invoices";
@@ -109,9 +109,9 @@ const input = `w-full ${field}`;
 const label = "mb-1.5 block text-[13px] font-semibold";
 
 export function InvoiceEditor({
-  initial, clients: initialClients, billing, owner, switchItems, publicUrl, demo, startStep = 1, otherCurrencies = [], home = "GHS",
+  initial, clients: initialClients, billing, owner, switchItems, publicUrl, demo, startStep = 1, otherCurrencies = [], home = "GHS", canHideCredit = true,
 }: {
-  initial: InvoiceRow; clients: ClientLite[]; billing: Required<Billing>; owner: PaperOwner;
+  initial: InvoiceRow; clients: ClientLite[]; billing: Required<Billing>; owner: PaperOwner; /** paid plans can switch the "Made with Rink" mark off */ canHideCredit?: boolean;
   switchItems: SwitchItem[]; publicUrl: string; demo?: boolean; startStep?: Step;
   /** the currencies of the owner's other invoices: a new one for them gets the "new currency" window, once */
   otherCurrencies?: Currency[];
@@ -139,6 +139,7 @@ export function InvoiceEditor({
   const [pay, setPay] = useState<PayMethod[]>(billing.pay);
   // this invoice's own look: changing a word or a column here changes only this invoice
   const [look, setLook] = useState<InvoiceLook>(() => lookOf(initial, billing));
+  const [justSaved, setJustSaved] = useState<{ name: string; look: InvoiceLook }[]>([]); // templates saved in this visit, so a second save of the same look is noticed
   const tagline = look.tagline ?? billing.tagline;
   const [saveOpen, setSaveOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -347,7 +348,7 @@ export function InvoiceEditor({
             className="min-h-11 rounded-xl bg-accent px-4 py-2.5 text-[13px] font-semibold text-white hover:brightness-95 disabled:opacity-50">Save the new amounts</button>
         </div>
       </Dialog>
-      {saveOpen && <SaveTemplateWindow look={look} demo={demo} onClose={() => setSaveOpen(false)} onSaved={(name) => { setSaveOpen(false); say(`Saved “${name}”. Pick it when you start a new invoice.`); }} />}
+      {saveOpen && <SaveTemplateWindow look={look} twin={lookTwin(look, billing, justSaved)} demo={demo} onClose={() => setSaveOpen(false)} onSaved={(name) => { setJustSaved((l) => [...l, { name, look }]); setSaveOpen(false); say(`Saved “${name}”. Pick it when you start a new invoice.`); }} />}
       {toast && <div role="status" className="fixed left-1/2 top-[76px] z-[70] flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-ink px-4 py-3 text-[13.5px] font-medium text-white shadow-lg"><span className="font-bold text-[#17B26A]">✓</span>{toast}</div>}
     </>
   );
@@ -378,7 +379,7 @@ export function InvoiceEditor({
                 patch({ items: invRef.current.items.map((i) => ({ ...i, qty: 1, price: round2(i.qty * i.price) })) }, 0);
                 say("Each line now shows its full amount, so the total is the same. Undo brings the quantities back.");
               }
-            }} tagline={tagline} setTagline={(v) => patchBilling({ look: { ...billRef.current.look, tagline: v } }, 700)} avatar={owner.avatar} demo={demo} track={track} />}
+            }} tagline={tagline} setTagline={(v) => patchBilling({ look: { ...billRef.current.look, tagline: v } }, 700)} avatar={owner.avatar} demo={demo} track={track} canHideCredit={canHideCredit} />}
     </>
   );
 
@@ -946,7 +947,7 @@ function PayStep({ inv, patch, pay, setPay, focus, home }: { home: Currency; inv
 
 // ───────────────────────── 4 · how it looks
 /** "Save as template" (Figma F26): keeps this invoice's whole look so the next invoice starts filled in. */
-function SaveTemplateWindow({ look, demo, onClose, onSaved }: { look: InvoiceLook; demo?: boolean; onClose: () => void; onSaved: (name: string) => void }) {
+function SaveTemplateWindow({ look, twin, demo, onClose, onSaved }: { look: InvoiceLook; /** a template this look already matches */ twin: string | null; demo?: boolean; onClose: () => void; onSaved: (name: string) => void }) {
   const [name, setName] = useState("");
   const [makeDefault, setMakeDefault] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -967,6 +968,12 @@ function SaveTemplateWindow({ look, demo, onClose, onSaved }: { look: InvoiceLoo
   ];
   return (
     <Dialog open onClose={onClose} width={560} title="Save as template" sub="Next time, pick it and your invoice is already filled in.">
+      {twin && (
+        <div role="status" className="rounded-xl bg-[#FFF4D6] px-3.5 py-3 text-[#7A5A00]">
+          <p className="text-[13px] font-semibold">This looks the same as {twin}</p>
+          <p className="text-[12.5px]">Change something first, like the colour, a word or a column, so the new template is worth keeping. You can still save it as it is.</p>
+        </div>
+      )}
       <label className="flex flex-col gap-1.5 text-[13px] font-semibold">Template name
         <input value={name} onChange={(e) => { setName(e.target.value); setErr(""); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void save(); } }} maxLength={40} autoFocus placeholder="Photo shoot" aria-invalid={!!err}
           className={cx("min-h-11 rounded-[11px] border px-3.5 text-base font-normal outline-none focus:border-ink sm:text-sm", err ? "border-2 border-danger" : "border-[#d5d7da]")} />
@@ -992,7 +999,8 @@ function SaveTemplateWindow({ look, demo, onClose, onSaved }: { look: InvoiceLoo
   );
 }
 
-function LookStep({ look, setLook, tagline, setTagline, avatar, demo, track }: {
+function LookStep({ look, setLook, tagline, setTagline, avatar, demo, track, canHideCredit }: {
+  canHideCredit: boolean;
   look: InvoiceLook; setLook: (l: InvoiceLook, ms?: number) => void; tagline: string; setTagline: (v: string) => void; avatar: string | null; demo?: boolean;
   track: <T extends { ok: boolean; error?: string }>(p: Promise<T>) => Promise<T>;
 }) {
@@ -1138,6 +1146,10 @@ function LookStep({ look, setLook, tagline, setTagline, avatar, demo, track }: {
       <div className="space-y-3">
         <div className="flex items-center gap-2.5"><span className="flex-1 text-[13px] font-semibold">Show a PAID stamp once it is paid</span><Toggle on={look.stamp} onChange={(v) => set({ stamp: v }, 0)} label="Show a paid stamp" /></div>
         <div className="flex items-center gap-2.5"><span className="flex-1 text-[13px] font-semibold">Let them download a PDF</span><Toggle on={look.pdf} onChange={(v) => set({ pdf: v }, 0)} label="Let them download a PDF" /></div>
+        {canHideCredit
+          ? <div className="flex items-center gap-2.5"><span className="flex-1"><span className="block text-[13px] font-semibold">Show “Made with Rink” at the bottom</span><span className="block text-xs font-normal text-muted">A small link to Rink, also in the PDF.</span></span><Toggle on={look.credit !== false} onChange={(v) => set({ credit: v ? undefined : false }, 0)} label="Show Made with Rink" /></div>
+          : <div className="flex items-center gap-2.5"><span className="flex-1"><span className="block text-[13px] font-semibold">Show “Made with Rink” at the bottom</span><span className="block text-xs font-normal text-muted">A small link to Rink, also in the PDF. Hide it on the Starter plan and above.</span></span>
+              <a href="/dashboard/settings?tab=billing" className="hit inline-flex h-8 items-center gap-1.5 rounded-full bg-subtle px-3 text-xs font-semibold text-muted hover:text-ink"><Lock size={12} aria-hidden /> Starter</a></div>}
       </div>
       <p className="text-xs text-muted">This look is kept for this invoice. Save it as a template to use it again.</p>
     </>

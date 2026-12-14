@@ -1,3 +1,4 @@
+import { getPlan } from "@/lib/plan-limits";
 import { viewerTimeZone } from "@/lib/stats-load";
 import { todayIn } from "@/lib/range";
 import { notFound, redirect } from "next/navigation";
@@ -29,6 +30,7 @@ export default async function EditInvoice({ params, searchParams }: { params: Pr
       home={await homeCurrency(page.owner)}
       otherCurrencies={currenciesUsed(data.invoices.filter((i) => i.id !== inv.id))}
       publicUrl={invoiceUrl(inv.slug)}
+      canHideCredit={(await getPlan(supabase, page.owner)) !== "free"}
       startStep={s === 2 || s === 3 || s === 4 ? s : inv.client_id ? 2 : 1}
     />
   );

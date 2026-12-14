@@ -1,5 +1,6 @@
 "use client";
 
+import { RinkCredit } from "@/components/invoices/RinkCredit";
 import type { ReactNode } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { FONTS } from "@/lib/font-stacks";
@@ -106,6 +107,8 @@ export function InvoicePaperSide({
         </div>
 
         <div className="border-t pt-4 @md:pt-[clamp(14px,3.16cqw,24px)] lg:pt-[clamp(14px,3.16cqw,24px)]" style={{ borderColor: rule }}>
+          {part("who", (
+            <div>
           <div className="flex items-baseline justify-between gap-3 @md:block lg:block">
             <p className="text-[10px] font-semibold uppercase tracking-[0.08em]" style={{ color: soft }}>{word(look, "doc")}</p>
             <p className="break-all text-[15px] font-bold @md:mt-1 lg:mt-1 @md:text-[clamp(13px,2.37cqw,18px)] lg:text-[clamp(13px,2.37cqw,18px)]" style={display}>{inv.number}</p>
@@ -120,6 +123,8 @@ export function InvoicePaperSide({
             {inv.due_date && <p><span className="hidden text-[11px] font-medium @md:block lg:block @md:text-[clamp(9.5px,1.45cqw,11px)] lg:text-[clamp(9.5px,1.45cqw,11px)]" style={{ color: label }}>Due</span><span className="text-xs font-semibold @md:mt-0.5 lg:mt-0.5 @md:block lg:block @md:text-[clamp(11px,1.84cqw,14px)] lg:text-[clamp(11px,1.84cqw,14px)]"><span className="@md:hidden lg:hidden">Due </span>{niceDate(inv.due_date)}</span></p>}
           </div>
           {badge && <div className="mt-3 @md:mt-[clamp(14px,3.16cqw,24px)] lg:mt-[clamp(14px,3.16cqw,24px)] [&>span]:!mt-0 [&>span]:!bg-[var(--pill-bg)] [&>span]:!text-[var(--pill-fg)]" style={pillVars}>{badge}</div>}
+            </div>
+          ))}
         </div>
 
         {/* computer only: how to pay sits in the column */}
@@ -173,17 +178,19 @@ export function InvoicePaperSide({
           </div>
         ))}
 
+        {part("what", (
         <div className="print-keep mt-1 flex w-full flex-col items-end gap-2 @md:mt-0 lg:mt-0 @md:gap-2 lg:gap-2">
-          <Row label={word(look, "subtotal")} value={m(t.subtotal)} />
-          {t.discount > 0 && <Row label={inv.discount_percent ? `Discount (${inv.discount_percent}%)` : "Discount"} value={`-${m(t.discount)}`} />}
-          {t.tax > 0 && <Row label={`Tax (${inv.tax_percent}%)`} value={m(t.tax)} />}
-          <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
-            <span className="text-[13px] font-semibold">{look.labels?.total ? word(look, "total") : totalLabel}</span>
-            <span className={cx("font-bold leading-none tracking-tight [overflow-wrap:anywhere]", totalSize)} style={display}>{m(t.total)}</span>
+            <Row label={word(look, "subtotal")} value={m(t.subtotal)} />
+            {t.discount > 0 && <Row label={inv.discount_percent ? `Discount (${inv.discount_percent}%)` : "Discount"} value={`-${m(t.discount)}`} />}
+            {t.tax > 0 && <Row label={`Tax (${inv.tax_percent}%)`} value={m(t.tax)} />}
+            <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+              <span className="text-[13px] font-semibold">{look.labels?.total ? word(look, "total") : totalLabel}</span>
+              <span className={cx("font-bold leading-none tracking-tight [overflow-wrap:anywhere]", totalSize)} style={display}>{m(t.total)}</span>
+            </div>
+            {t.deposit > 0 && t.deposit < t.total && paid < t.deposit && <Row label={`Deposit to pay now (${inv.deposit_percent}%)`} value={m(t.deposit)} strong />}
+            {paid > 0 && inv.status !== "paid" && <><Row label="Paid so far" value={m(paid)} /><Row label="Left to pay" value={m(left)} strong /></>}
           </div>
-          {t.deposit > 0 && t.deposit < t.total && paid < t.deposit && <Row label={`Deposit to pay now (${inv.deposit_percent}%)`} value={m(t.deposit)} strong />}
-          {paid > 0 && inv.status !== "paid" && <><Row label="Paid so far" value={m(paid)} /><Row label="Left to pay" value={m(left)} strong /></>}
-        </div>
+        ))}
 
         {inv.note && part("pay", <p data-target={tg("note")} className="whitespace-pre-line text-xs leading-[18px] text-muted [overflow-wrap:anywhere]">{inv.note}</p>)}
 
@@ -212,7 +219,7 @@ export function InvoicePaperSide({
           ))}
         </div>
 
-        {footer ?? <p className="pt-1 text-center text-[10px] text-muted">Made with Rink</p>}
+        {footer ?? (look.credit === false ? null : <RinkCredit />)}
       </div>
 
       {inv.status === "paid" && look.stamp && (

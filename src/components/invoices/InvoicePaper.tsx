@@ -1,5 +1,6 @@
 "use client";
 
+import { RinkCredit } from "@/components/invoices/RinkCredit";
 import type { ReactNode } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { FONTS } from "@/lib/font-stacks";
@@ -140,23 +141,25 @@ export function InvoicePaper({
         ))}
 
         {/* the sums sit in their own box: small lines on top, then the amount to pay big on its own row */}
+        {part("what", (
         <div className="print-keep ml-auto w-full rounded-2xl border border-line bg-app text-[13px] sm:max-w-[330px]">
-          <div className="space-y-2.5 px-4 py-3.5">
-            <Row label={word(look, "subtotal")} value={m(t.subtotal)} />
-            {t.discount > 0 && <Row label={inv.discount_percent ? `Discount (${inv.discount_percent}%)` : "Discount"} value={`-${m(t.discount)}`} />}
-            {t.tax > 0 && <Row label={`Tax (${inv.tax_percent}%)`} value={m(t.tax)} />}
-          </div>
-          <div className="flex items-center justify-between gap-4 border-t border-line px-4 py-3.5">
-            <span className="shrink-0 text-[13px] font-semibold">{look.labels?.total ? word(look, "total") : totalLabel}</span>
-            <span className={cx("min-w-0 font-bold leading-none tracking-tight [overflow-wrap:anywhere]", totalSize)} style={display}>{totalText}</span>
-          </div>
-          {((t.deposit > 0 && t.deposit < t.total && paid < t.deposit) || (paid > 0 && inv.status !== "paid")) && (
-            <div className="space-y-2.5 border-t border-line px-4 py-3.5">
-              {t.deposit > 0 && t.deposit < t.total && paid < t.deposit && <Row label={`Deposit to pay now (${inv.deposit_percent}%)`} value={m(t.deposit)} strong />}
-              {paid > 0 && inv.status !== "paid" && <><Row label="Paid so far" value={m(paid)} /><Row label="Left to pay" value={m(left)} strong /></>}
+            <div className="space-y-2.5 px-4 py-3.5">
+              <Row label={word(look, "subtotal")} value={m(t.subtotal)} />
+              {t.discount > 0 && <Row label={inv.discount_percent ? `Discount (${inv.discount_percent}%)` : "Discount"} value={`-${m(t.discount)}`} />}
+              {t.tax > 0 && <Row label={`Tax (${inv.tax_percent}%)`} value={m(t.tax)} />}
             </div>
-          )}
-        </div>
+            <div className="flex items-center justify-between gap-4 border-t border-line px-4 py-3.5">
+              <span className="shrink-0 text-[13px] font-semibold">{look.labels?.total ? word(look, "total") : totalLabel}</span>
+              <span className={cx("min-w-0 font-bold leading-none tracking-tight [overflow-wrap:anywhere]", totalSize)} style={display}>{totalText}</span>
+            </div>
+            {((t.deposit > 0 && t.deposit < t.total && paid < t.deposit) || (paid > 0 && inv.status !== "paid")) && (
+              <div className="space-y-2.5 border-t border-line px-4 py-3.5">
+                {t.deposit > 0 && t.deposit < t.total && paid < t.deposit && <Row label={`Deposit to pay now (${inv.deposit_percent}%)`} value={m(t.deposit)} strong />}
+                {paid > 0 && inv.status !== "paid" && <><Row label="Paid so far" value={m(paid)} /><Row label="Left to pay" value={m(left)} strong /></>}
+              </div>
+            )}
+          </div>
+        ), "mt-1")}
 
         {!hidePay && part("pay", (
           <div className="print-keep rounded-xl bg-app px-4 py-3">
@@ -182,7 +185,7 @@ export function InvoicePaper({
         ))}
 
         {inv.note && part("pay", <p data-target={tg("note")} className="whitespace-pre-line text-[11px] leading-relaxed text-muted [overflow-wrap:anywhere]">{inv.note}</p>)}
-        {footer ?? <p className="pt-1 text-center text-[10px] text-muted">Made with Rink</p>}
+        {footer ?? (look.credit === false ? null : <RinkCredit />)}
       </div>
 
       {inv.status === "paid" && look.stamp && (
