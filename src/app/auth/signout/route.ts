@@ -31,7 +31,10 @@ export async function POST(request: NextRequest) {
   const form = await request.formData().catch(() => null);
   const scope = form?.get("scope") === "local" ? "local" : "global";
 
-  const response = NextResponse.redirect(`${origin}/`, { status: 303 });
+  // "Log out and create a new account" brings the picked name along (only a plain name is accepted, never a link)
+  const then = String(form?.get("claim") ?? "").toLowerCase();
+  const back = /^[a-z0-9._-]{3,30}$/.test(then) ? `/signup?claim=${encodeURIComponent(then)}` : "/";
+  const response = NextResponse.redirect(`${origin}${back}`, { status: 303 });
   response.headers.set("cache-control", "no-store");
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

@@ -40,7 +40,10 @@ export async function middleware(request: NextRequest) {
     url.search = `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
     return NextResponse.redirect(url);
   }
-  if (user && AUTH_ONLY.includes(path)) {
+  // someone who typed a name to claim on the landing page, but is already logged in: show them who they are
+  // logged in as (and the choice), instead of dropping them into that account without a word
+  const claiming = path === "/signup" && /^[a-z0-9._-]{3,30}$/.test((request.nextUrl.searchParams.get("claim") ?? "").toLowerCase());
+  if (user && AUTH_ONLY.includes(path) && !claiming) {
     const url = request.nextUrl.clone();
     // already logged in: a safe ?next= is followed
     const next = request.nextUrl.searchParams.get("next");

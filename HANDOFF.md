@@ -613,3 +613,11 @@ Decisions: the plan costs the same everywhere (US$ is the base); the landing pag
 - **Charging is unchanged:** cedis for Ghana, US dollars for everyone else (the payment account can charge only those two). Plan page line now says so.
 - **Migration `supabase/migrations/0055_any_currency.sql` (lets invoices use any currency): run on staging 2026-12-14 (checked). NOT yet run on live (`rink`); run it when `main` goes live.** Without it, picking a new currency on an invoice fails to save.
 - **Figma:** updated the country line, plan line and landing pricing (US$ default and the currency pill). Invoice currency frames drawn 2026-12-14 in section F (y=11000): F3b Currency list, F3c More currencies (desktop), and the two phone versions. The field label in all invoice editor frames now reads "Currency" (was "Money") with "GHS · Ghana cedis".
+
+## Already logged in, then "Claim your link" (2026-12-14, in code and Figma, not pushed)
+Problem: someone still logged in who typed a name on the landing page was sent straight to their old dashboard (the middleware bounces a logged-in visitor away from `/signup`), and the name was lost.
+- Now `/signup?claim=name` is let through when logged in (`src/middleware.ts`, only with a valid name). The page shows `src/components/auth/AlreadyLoggedIn.tsx`: "You're already logged in", the email partly hidden (`maskEmail`), **Go to my dashboard**, and **Log out and create a new account**. The second one posts to `/auth/signout` with `scope=local` and `claim=name`; the route then sends them to `/signup?claim=name` (only a plain name is accepted).
+- If the login check fails for any reason, the normal sign-up form shows.
+- Decision: no switching between accounts for now (big to build, risky on shared phones). If people ask, build several pages under one login instead.
+- Figma: E0c · Already logged in (from Claim your link) at 120,3440 in section E, and the phone version at 1608,3440.
+- Not done: the landing page button still says "Claim your link" when logged in (the page is static; it would need a client-side check). Tested logged out locally only; the logged-in screen needs a check on staging after push.

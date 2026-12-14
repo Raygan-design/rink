@@ -4,6 +4,8 @@ import { SignupPanel } from "@/components/auth/forms";
 import { SupportLine } from "@/components/auth/SupportLine";
 import { KeepPlan } from "@/components/auth/KeepPlan";
 import { KeepClaim } from "@/components/landing/KeepClaim";
+import { AlreadyLoggedIn } from "@/components/auth/AlreadyLoggedIn";
+import { createClient } from "@/lib/supabase/server";
 import { BRAND } from "@/lib/brand";
 import { SUPPORT_FROM } from "@/lib/support";
 
@@ -22,6 +24,18 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
   // "reserved" (like admin) is not the same as taken by someone
   const reserved = !!check && !check.ok && /reserved/i.test(check.reason ?? "");
   const claim = free ? wanted : "";
+  // already logged in (the middleware lets a visitor with a picked name through): say so, and offer the choice
+  if (wanted) {
+    // if the check itself fails, carry on with the normal sign-up form
+    const email = await (async () => { try { return (await (await createClient()).auth.getUser()).data.user?.email ?? null; } catch { return null; } })();
+    if (email) {
+      return (
+        <AuthShell>
+          <AlreadyLoggedIn email={email} host={BRAND.host} name={free ? wanted : undefined} />
+        </AuthShell>
+      );
+    }
+  }
   return (
     <AuthShell mode="signup" claim={claim || undefined}>
       {claim && <KeepClaim name={claim} />}
