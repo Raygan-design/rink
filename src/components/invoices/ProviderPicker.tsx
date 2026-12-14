@@ -16,14 +16,16 @@ export function ProviderPicker({ kind, home, value, onChange, className }: {
   const [typed, setTyped] = useState(false); // false: show the whole list of their country, even though a name is filled in
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
-  const items = suggest(kind, home, typed ? value : "");
+  const items = suggest(kind, home, typed ? value : "", typed ? 60 : 1000);
   const bank = kind === "bank";
   const placeholder = bank ? "Search for a bank" : "Choose mobile money provider";
   const choose = (name: string) => { onChange(name); setOpen(false); setTyped(false); };
   const q = value.trim();
   const custom = typed && q && !items.some((o) => o.name.toLowerCase() === q.toLowerCase());
   const empty = !items.length && !custom;
-  const here = items.filter((o) => o.here), elsewhere = items.filter((o) => !o.here);
+  // one heading per country, in the order they come: the owner's country first
+  const groups: { country: string; here: boolean; list: typeof items }[] = [];
+  for (const o of items) { const g = groups[groups.length - 1]; if (g && g.country === o.country) g.list.push(o); else groups.push({ country: o.country, here: o.here, list: [o] }); }
   const head = "px-3 pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted";
   const row = (o: { name: string; country: string }, withCountry: boolean) => (
     <li key={o.name + o.country} role="option" aria-selected={o.name === value}>
@@ -52,10 +54,12 @@ export function ProviderPicker({ kind, home, value, onChange, className }: {
       </div>
       {open && !empty && (
         <ul id={id} role="listbox" className="absolute inset-x-0 top-full z-30 mt-1.5 max-h-[300px] overflow-y-auto overscroll-contain rounded-xl border border-line bg-surface pb-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.12)]">
-          {here.length > 0 && <li role="presentation" className={head}>{bank ? "Banks" : "Mobile money"} in {home.name}</li>}
-          {here.map((o) => row(o, false))}
-          {elsewhere.length > 0 && <li role="presentation" className={cx(head, here.length > 0 && "mt-1 border-t border-line pt-3")}>Other countries</li>}
-          {elsewhere.map((o) => row(o, true))}
+          {groups.map((g, i) => (
+            <li key={g.country} role="presentation">
+              <p className={cx(head, i > 0 && "pt-3")}>{g.here ? `${bank ? "Banks" : "Mobile money"} in ${home.name}` : g.country}</p>
+              <ul role="presentation">{g.list.map((o) => row(o, !g.here))}</ul>
+            </li>
+          ))}
           {custom && (
             <li role="presentation" className="mt-1 border-t border-line">
               <button type="button" onMouseDown={(e) => { e.preventDefault(); choose(q); }} className="w-full px-3 py-2 text-left hover:bg-app">

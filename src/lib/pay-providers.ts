@@ -172,16 +172,16 @@ export interface PayOption { name: string; country: string; here: boolean }
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 
 /**
- * What to suggest while someone types. With nothing typed: just their own country's list.
- * Typed text: matches in their country first, then every other country.
+ * What to show in the list. The owner's country comes first, then every other country (A to Z), so the list can just keep scrolling.
+ * Typed text narrows it to the matching banks or services, in that same order. Each option says which country it belongs to,
+ * so the list can put a heading above each country.
  */
-export function suggest(kind: "mobile_money" | "bank", home: PayCountry, query: string, limit = 8): PayOption[] {
+export function suggest(kind: "mobile_money" | "bank", home: PayCountry, query: string, limit = 60): PayOption[] {
   const q = norm(query);
   const pick = (c: PayCountry) => (kind === "bank" ? c.banks : c.mobile).map((name) => ({ name, country: c.name, here: c.code === home.code }));
-  const mine = pick(home);
-  if (!q) return mine;
+  const others = PAY_COUNTRIES.filter((c) => c.code !== home.code).sort((x, y) => x.name.localeCompare(y.name));
+  const all = [home, ...others].flatMap(pick);
   const hit = (o: PayOption) => norm(`${o.name} ${o.country}`).includes(q);
-  const others = PAY_COUNTRIES.filter((c) => c.code !== home.code).flatMap(pick);
   const seen = new Set<string>();
-  return [...mine.filter(hit), ...others.filter(hit)].filter((o) => (seen.has(o.name) ? false : (seen.add(o.name), true))).slice(0, limit);
+  return (q ? all.filter(hit) : all).filter((o) => { const k = o.name + "|" + o.country; return seen.has(k) ? false : (seen.add(k), true); }).slice(0, limit);
 }
