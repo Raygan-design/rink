@@ -1,0 +1,38 @@
+# Is rinkbio.com up? Every 5 minutes (GitHub may run it a few minutes late) this opens the main pages
+# on the live site. If one is down or slow twice in a row, the run turns red and GitHub emails the
+# repo owner ("Run failed: uptime"). It is a free safety net; a monitor outside GitHub (UptimeRobot
+# or Better Stack) is still better because it does not depend on GitHub being up.
+name: uptime
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the live site
+        run: |
+          fail=0
+          check() {
+            url="$1"; want="$2"
+            for try in 1 2; do
+              out=$(curl -s -o /tmp/body -m 15 -w "%{http_code} %{time_total}" "$url") || out="000 0"
+              code=${out%% *}; secs=${out##* }
+              if [ "$code" = "$want" ] && awk -v s="$secs" 'BEGIN{exit !(s < 10)}'; then
+                echo "ok   $url ($code, ${secs}s)"; return 0
+              fi
+              echo "try $try: $url answered $code in ${secs}s (wanted $want, under 10s)"
+              sleep 10
+            done
+            echo "DOWN $url"; fail=1
+          }
+          check https://rinkbio.com/ 200
+          check https://rinkbio.com/signup 200
+          check https://rinkbio.com/login 200
+          check https://rinkbio.com/api/geo 200
+          check https://rinkbio.com/robots.txt 200
+          # the home page must really be Rink, not an error page that happens to say 200
+          curl -s -m 15 https://rinkbio.com/ | grep -qi "rinkbio" || { echo "DOWN: home page does not look like Rink"; fail=1; }
+          exit $fail
