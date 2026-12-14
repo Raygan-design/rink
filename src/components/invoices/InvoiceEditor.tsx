@@ -10,6 +10,8 @@ import { InvoicePaper, type PaperOwner, type PaperPart } from "@/components/invo
 import { useCrop } from "@/components/PhotoCrop";
 import { InvoiceSwitcher, type SwitchItem } from "@/components/invoices/InvoiceSwitcher";
 import { SendSheet, Toggle } from "@/components/invoices/SendSheet";
+import { ProviderPicker } from "@/components/invoices/ProviderPicker";
+import { countryFor } from "@/lib/pay-providers";
 import { BottomSheet, type Snap } from "@/components/BottomSheet";
 import { StatusPill } from "@/components/invoices/StatusPill";
 import { NewCurrencyNotice } from "@/components/invoices/NewCurrencyNotice";
@@ -362,7 +364,7 @@ export function InvoiceEditor({
               onAddCurrency={(c) => { if (addedCurrencies.includes(c)) return; const next = [...addedCurrencies, c].slice(-12); setAddedCurrencies(next); if (!demo) void saveBilling({ currencies: next }); }}
               onClientAdded={(c) => { setClients((cs) => [...cs, c]); void pickClient(c.id); }} onPick={pickClient} />}
             {step === 2 && <WhatStep inv={inv} look={look} patch={patch} total={t.total} deposit={t.deposit} />}
-            {step === 3 && <PayStep inv={inv} patch={patch} pay={pay} setPay={(p) => patchBilling({ pay: p })} focus={focus} />}
+            {step === 3 && <PayStep home={home} inv={inv} patch={patch} pay={pay} setPay={(p) => patchBilling({ pay: p })} focus={focus} />}
             {step === 4 && <LookStep look={look} setLook={(l, ms) => {
               patchBilling({ look: l }, ms);
               // without a Quantity column every line is "one": the amount of each line is kept (quantity × price becomes the price), so the total does not change
@@ -825,7 +827,7 @@ function Switch({ title, sub, on, onChange, children }: { title: string; sub: st
 }
 
 // ───────────────────────── 3 · how to pay
-function PayStep({ inv, patch, pay, setPay, focus }: { inv: Edit; patch: (p: Partial<Edit>, ms?: number) => void; pay: PayMethod[]; setPay: (p: PayMethod[]) => void; focus?: { key: string; n: number } | null }) {
+function PayStep({ inv, patch, pay, setPay, focus, home }: { home: Currency; inv: Edit; patch: (p: Partial<Edit>, ms?: number) => void; pay: PayMethod[]; setPay: (p: PayMethod[]) => void; focus?: { key: string; n: number } | null }) {
   const [open, setOpen] = useState<string | null>(null);
   // tapping a way to pay on the invoice opens its details
   useEffect(() => { if (focus?.key.startsWith("pay:")) setOpen(focus.key.slice(4)); }, [focus]);
@@ -865,7 +867,11 @@ function PayStep({ inv, patch, pay, setPay, focus }: { inv: Edit; patch: (p: Par
               </div>
               {open === m.id && (
                 <div className="mt-3 space-y-2">
-                  <input value={m.label} maxLength={INVOICE_LIMITS.payLabel} onChange={(e) => edit(m.id, { label: e.target.value })} placeholder="Name, e.g. MTN Mobile Money" aria-label="Name" className={input} />
+                  {m.kind === "mobile_money" || m.kind === "bank"
+                    ? <ProviderPicker kind={m.kind} home={countryFor(home)} className={input}
+                        value={m.label === PAY_KINDS.find((k) => k.value === m.kind)?.label ? "" : m.label}
+                        onChange={(name) => edit(m.id, { label: name.slice(0, INVOICE_LIMITS.payLabel) || PAY_KINDS.find((k) => k.value === m.kind)!.label })} />
+                    : <input value={m.label} maxLength={INVOICE_LIMITS.payLabel} onChange={(e) => edit(m.id, { label: e.target.value })} placeholder="Name, e.g. Paystack" aria-label="Name" className={input} />}
                   <GrowBox dataField={`pay:${m.id}`} value={m.details} onChange={(v) => edit(m.id, { details: v })} ariaLabel="Details" maxLength={INVOICE_LIMITS.payDetails} multiline minRows={1}
                     placeholder={PAY_KINDS.find((k) => k.value === m.kind)?.example || "Details your client needs"} className={input} />
                   <div className="flex items-center">

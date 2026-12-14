@@ -158,6 +158,19 @@ function IconForm({ start, submitLabel, onSubmit, onCancel, extra }: {
   );
 }
 
+/** The link in a field with Copy beside it (Figma E5): "Copied" shows for a moment after pressing. */
+function LinkRow({ url, shown }: { url: string; shown: string }) {
+  const slash = shown.indexOf("/") + 1;
+  return (
+    <div className="flex items-center gap-2">
+      <p className="flex h-11 min-w-0 flex-1 items-center truncate rounded-xl border border-line bg-app px-3.5 text-sm" title={shown}>
+        <span className="truncate"><span className="text-muted">{shown.slice(0, slash)}</span><span className="font-semibold">{shown.slice(slash)}</span></span>
+      </p>
+      <CopyButton text={url} label="Copy link" className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold leading-none text-white hover:brightness-95" />
+    </div>
+  );
+}
+
 /**
  * Share your page (Figma E5): the QR beside the link, and ways to send it.
  */
@@ -225,35 +238,30 @@ export function ShareModal({ url, name, onClose, title = "Share your page", qr: 
             <button type="button" onClick={notice.onAction} className="shrink-0 rounded-[10px] bg-accent px-3.5 py-2 text-[13px] font-semibold text-white hover:brightness-95">{notice.action}</button>
           </div>
         )}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          {withQr && (
+        {withQr && (
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
             <span className="grid h-[132px] w-[132px] shrink-0 place-items-center rounded-2xl border border-line bg-white p-3">
               {qr
-                 
                 ? <img src={qr} alt={`QR code for ${name}`} className="h-full w-full" />
                 : <Loader2 className="animate-spin text-muted" />}
             </span>
-          )}
-          <div className="min-w-0">
-            <p className="truncate font-display text-[22px] font-bold">{shown}</p>
-            <div className="mt-2.5 flex flex-wrap gap-2">
-              <CopyButton text={url} label="Copy link" className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-accent px-3.5 text-[13px] font-semibold leading-none text-white" />
-              {withQr && (
-                <>
-                  <button type="button" disabled={!qr} onClick={() => { void downloadQr(qrUrl, file, "png"); }}
-                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-line px-3.5 text-[13px] font-semibold leading-none hover:bg-app disabled:opacity-50">
-                    <Download size={15} /> Download QR (PNG)
-                  </button>
-                  <button type="button" disabled={!qr} onClick={() => { void downloadQr(qrUrl, file, "svg"); }}
-                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-line px-3.5 text-[13px] font-semibold leading-none hover:bg-app disabled:opacity-50">
-                    <Download size={15} /> SVG
-                  </button>
-                </>
-              )}
+            <div className="min-w-0 flex-1">
+              <LinkRow url={url} shown={shown} />
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                <button type="button" disabled={!qr} onClick={() => { void downloadQr(qrUrl, file, "png"); }}
+                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-line px-3.5 text-[13px] font-semibold leading-none hover:bg-app disabled:opacity-50">
+                  <Download size={15} /> Download QR (PNG)
+                </button>
+                <button type="button" disabled={!qr} onClick={() => { void downloadQr(qrUrl, file, "svg"); }}
+                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-line px-3.5 text-[13px] font-semibold leading-none hover:bg-app disabled:opacity-50">
+                  <Download size={15} /> SVG
+                </button>
+              </div>
+              <p className="mt-2.5 text-xs text-muted">Print the QR on flyers, menus and posters. The PNG is 1024 px wide; the SVG stays sharp at any size.</p>
             </div>
-            {withQr && <p className="mt-2.5 text-xs text-muted">Print the QR on flyers, menus and posters. The PNG is 1024 px wide; the SVG stays sharp at any size.</p>}
           </div>
-        </div>
+        )}
+        {!withQr && <LinkRow url={url} shown={shown} />}
         <div>
           <p className="mb-2.5 text-[13px] font-semibold text-muted">Send it</p>
           <div className="relative">

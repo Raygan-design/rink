@@ -178,8 +178,8 @@ export const LOOK_COLOURS = ["#FF5A36", "#14130F", "#1F9D6B", "#2563EB", "#8B5CF
 export const LOOK_FONTS: FontKey[] = ["space-grotesk", "inter", "playfair"];
 
 export const PAY_KINDS: { value: PayKind; label: string; example: string }[] = [
-  { value: "mobile_money", label: "Mobile money", example: "MTN Mobile Money · 024 123 4567" },
-  { value: "bank", label: "Bank", example: "Absa · 0123456789" },
+  { value: "mobile_money", label: "Mobile money", example: "Number, e.g. 024 123 4567" },
+  { value: "bank", label: "Bank", example: "Account number, e.g. 0123456789" },
   { value: "link", label: "Payment link", example: "paystack.com/pay/you" },
   { value: "cash", label: "Cash", example: "Cash on the day" },
   { value: "other", label: "Other", example: "" },
@@ -194,7 +194,6 @@ export const PAID_BY: { value: PaidBy; label: string }[] = [
 ];
 
 export const DUE_CHOICES: { days: number; label: string }[] = [
-  { days: 0, label: "On receipt" },
   { days: 7, label: "7 days" },
   { days: 14, label: "14 days" },
   { days: 30, label: "30 days" },
