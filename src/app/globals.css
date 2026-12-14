@@ -438,7 +438,11 @@ select:not([multiple]):not([size]) {
   background-size: 16px 16px;
   padding-right: 40px;
   text-overflow: ellipsis;
+  /* one line, cut with … : a long name ("GHS · Ghana cedis") must not wrap inside the field or its list */
+  white-space: nowrap;
+  overflow: hidden;
 }
+select:not([multiple]):not([size]) option { white-space: nowrap; }
 select:not([multiple]):not([size]):disabled { opacity: 0.6; }
 @media (forced-colors: active) {
   select:not([multiple]):not([size]) { -webkit-appearance: auto; appearance: auto; padding-right: 12px; background-image: none; }

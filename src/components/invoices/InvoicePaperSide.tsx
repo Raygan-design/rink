@@ -39,13 +39,13 @@ export function InvoicePaperSide({
   const pillVars = { "--pill-bg": look.template === "bold" ? "#FFFFFF" : look.template === "classic" ? look.colour : `${look.colour}22`, "--pill-fg": look.template === "classic" ? readableOn(look.colour) : look.colour } as React.CSSProperties;
 
   const part = (key: PaperPart, children: ReactNode, extra?: string) => editing ? (
-    <div role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); onPick?.(key, (e.target as HTMLElement).closest("[data-target]")?.getAttribute("data-target") ?? undefined); }}
+    <div data-part={key} role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); onPick?.(key, (e.target as HTMLElement).closest("[data-target]")?.getAttribute("data-target") ?? undefined); }}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick?.(key); } }}
       className={cx("-mx-2 cursor-pointer rounded-xl px-2 py-2 outline-none transition",
         highlight === key ? "ring-2 ring-accent" : "hover:ring-2 hover:ring-accent/30 focus-visible:ring-2 focus-visible:ring-accent/60", extra)}>
       {children}
     </div>
-  ) : <div className={extra}>{children}</div>;
+  ) : <div data-part={key} className={extra}>{children}</div>;
 
   const showQty = showsColumn(look, "qty");
   const showPrice = showsColumn(look, "price");

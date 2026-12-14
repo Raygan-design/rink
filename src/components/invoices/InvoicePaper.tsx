@@ -73,13 +73,13 @@ export function InvoicePaper({
   const tg = (t: string) => (editing ? t : undefined);
 
   const part = (key: PaperPart, children: ReactNode, extra?: string) => editing ? (
-    <div role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); onPick?.(key, (e.target as HTMLElement).closest("[data-target]")?.getAttribute("data-target") ?? undefined); }}
+    <div data-part={key} role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); onPick?.(key, (e.target as HTMLElement).closest("[data-target]")?.getAttribute("data-target") ?? undefined); }}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick?.(key); } }}
       className={cx("-mx-2 cursor-pointer rounded-xl px-2 py-2 outline-none transition",
         highlight === key ? "ring-2 ring-accent" : "hover:ring-2 hover:ring-accent/30 focus-visible:ring-2 focus-visible:ring-accent/60", extra)}>
       {children}
     </div>
-  ) : <div className={extra}>{children}</div>;
+  ) : <div data-part={key} className={extra}>{children}</div>;
 
   return (
     <article className={cx("relative overflow-hidden rounded-2xl bg-white text-ink shadow-[0_10px_28px_rgba(0,0,0,0.12)]", className)}>

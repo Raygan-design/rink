@@ -67,30 +67,36 @@ function usePhone() {
   );
 }
 
-/** The invoice, small, in a dark phone-shaped frame above the form. Not tappable; it follows every keystroke. */
-function LivePreview({ children }: { children: React.ReactNode }) {
+/**
+ * The invoice, as a card across the top while you edit on a phone. No phone frame: it is the same card your client gets,
+ * scaled to fit the width. Not tappable; it follows every keystroke and scrolls to the part you are working on.
+ */
+function LivePreview({ children, step }: { children: React.ReactNode; step: Step }) {
   const box = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [w, setW] = useState(0);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    const measure = () => setW(el.clientWidth);
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const H = Math.max(0, size.h - 16);
-  const W = Math.max(0, Math.min(size.w - 32, 340, H * 0.62));
-  const zoom = Math.max(0.2, (W - 12) / 420);
+  // each step shows its own part of the invoice: who it is for, the lines, how to pay
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const sel = step === 1 ? '[data-part="who"]' : step === 2 ? '[data-part="what"]' : step === 3 ? '[data-part="pay"]' : "";
+    const t = sel ? el.querySelector<HTMLElement>(sel) : null;
+    const top = t ? Math.max(0, t.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 24) : 0;
+    el.scrollTo({ top, behavior: "smooth" });
+  }, [step]);
+  const zoom = Math.min(1.3, Math.max(0.3, (w - 24) / 420));
   return (
-    <div ref={box} className="relative min-h-0 flex-1 overflow-hidden bg-[#F2F4F7]">
-      {H > 90 && (
-        <div className="absolute left-1/2 top-2 -translate-x-1/2 rounded-[28px] bg-ink p-1.5" style={{ width: W, height: H }} aria-label="Live preview of your invoice" role="img">
-          <div className="h-full overflow-y-auto overflow-x-hidden rounded-[22px] bg-[#F2F4F7]">
-            <div aria-hidden className="pointer-events-none select-none p-3" style={{ zoom, width: 420 }}>{children}</div>
-          </div>
-        </div>
+    <div ref={box} className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#F2F4F7]" aria-label="Live preview of your invoice" role="img">
+      {w > 0 && (
+        <div aria-hidden className="pointer-events-none mx-auto select-none py-3" style={{ zoom, width: 420 }}>{children}</div>
       )}
     </div>
   );
@@ -423,7 +429,7 @@ export function InvoiceEditor({
           </div>
         ) : (
           <>
-            <LivePreview>{paperOn}</LivePreview>
+            <LivePreview step={step}>{paperOn}</LivePreview>
             <BottomSheet inline bare onClose={() => setSnap("peek")} snap={snap} onSnap={setSnap} half={Math.round((typeof window === "undefined" ? 812 : window.innerHeight) * 0.5)} peek={170} topGap={72}
               footer={(
                 <div className="flex items-center gap-2.5">
@@ -638,7 +644,7 @@ function WhoStep({ inv, patch, clients, client, onClientAdded, onPick, demo, foc
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] gap-2.5 md:grid-cols-2">
         <label className="block"><span className={label}>Invoice number</span>
           <input value={inv.number} maxLength={INVOICE_LIMITS.number} onChange={(e) => patch({ number: e.target.value })} className={cx(input, "font-semibold")} /></label>
         <label className="block"><span className={label}>Currency</span>
