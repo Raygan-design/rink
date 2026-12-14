@@ -643,6 +643,13 @@ export function cleanClaim(amount: unknown, ref: unknown): { amount: number | nu
 }
 
 /** What the Copy button on a payment method copies: the number or account itself, not the whole line with the name. */
+/** The address to open for a "Payment link" way to pay; null when the details are not a web address. */
+export function payLinkHref(details: string): string | null {
+  const t = (details.split(/\s/)[0] ?? "").trim();
+  if (!/^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(t)) return null;
+  return /^https?:\/\//i.test(t) ? t : `https://${t}`;
+}
+
 export function payCopyText(details: string): string {
   const first = details.split(/\r?\n/)[0] ?? "";
   const head = first.split(/\s[·|•–-]\s/)[0] ?? first;

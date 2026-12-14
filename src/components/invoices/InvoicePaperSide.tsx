@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { FONTS } from "@/lib/font-stacks";
-import { amountScale, money, showsColumn, word, niceDate, payCopyText, PAY_KINDS, totals, type InvoiceLook, type PayMethod } from "@/lib/invoices";
+import { amountScale, money, showsColumn, word, niceDate, payCopyText, payLinkHref, PAY_KINDS, totals, type InvoiceLook, type PayMethod } from "@/lib/invoices";
 import { cx, readableOn } from "@/lib/utils";
 import type { PaperClient, PaperInvoice, PaperOwner, PaperPart } from "./InvoicePaper";
 
@@ -80,7 +80,8 @@ export function InvoicePaperSide({
             <span className="block text-[11px] @md:text-[clamp(9.5px,1.45cqw,11px)] lg:text-[clamp(9.5px,1.45cqw,11px)]" style={{ color: label }}>{p.label || PAY_KINDS.find((k) => k.value === p.kind)?.label}</span>
             <span className="mt-0.5 block whitespace-pre-line text-xs font-semibold [overflow-wrap:anywhere] @md:text-[clamp(10px,1.71cqw,13px)] lg:text-[clamp(10px,1.71cqw,13px)]">{p.details}</span>
           </span>
-          {copyable && p.details && <CopyButton text={payCopyText(p.details)} label="Copy" className="hit inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-black/10 px-2.5 py-1.5 text-current hover:bg-black/15 print:hidden" />}
+          {copyable && p.kind === "link" && payLinkHref(p.details) && <a href={payLinkHref(p.details)!} target="_blank" rel="noopener noreferrer" className="hit inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-2.5 py-1.5 text-xs font-semibold text-white hover:brightness-95 print:hidden">Open</a>}
+                    {copyable && p.details && <CopyButton text={payCopyText(p.details)} label="Copy" className="hit inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-black/10 px-2.5 py-1.5 text-current hover:bg-black/15 print:hidden" />}
         </li>
       ))}
     </ul>
@@ -201,7 +202,8 @@ export function InvoicePaperSide({
                         <span className="block text-[11px] text-muted">{p.label || PAY_KINDS.find((k) => k.value === p.kind)?.label}</span>
                         <span className="block whitespace-pre-line text-xs font-semibold [overflow-wrap:anywhere]">{p.details}</span>
                       </span>
-                      {copyable && p.details && <CopyButton text={payCopyText(p.details)} label="Copy" className="hit inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-ink hover:bg-subtle print:hidden" />}
+                      {copyable && p.kind === "link" && payLinkHref(p.details) && <a href={payLinkHref(p.details)!} target="_blank" rel="noopener noreferrer" className="hit inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-2.5 py-1.5 text-xs font-semibold text-white hover:brightness-95 print:hidden">Open</a>}
+                    {copyable && p.details && <CopyButton text={payCopyText(p.details)} label="Copy" className="hit inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-ink hover:bg-subtle print:hidden" />}
                     </li>
                   ))}
                 </ul>

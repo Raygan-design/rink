@@ -839,7 +839,7 @@ function PayStep({ inv, patch, pay, setPay, focus, home }: { home: Currency; inv
     const m: PayMethod = { id: newId(), kind, label: kind === "other" ? "" : k.label, details: "" };
     setPay([...pay, m]);
     patch({ pay_ids: [...inv.pay_ids, m.id] }, 0);
-    setOpen(m.id);
+    if (kind !== "cash") setOpen(m.id);
   };
   const edit = (id: string, p: Partial<PayMethod>) => setPay(pay.map((m) => (m.id === id ? { ...m, ...p } : m)));
   const remove = (id: string) => { setPay(pay.filter((m) => m.id !== id)); patch({ pay_ids: inv.pay_ids.filter((x) => x !== id) }, 0); };
@@ -861,12 +861,13 @@ function PayStep({ inv, patch, pay, setPay, focus, home }: { home: Currency; inv
                 <span className={cx("grid h-8 w-8 shrink-0 place-items-center rounded-[9px]", on ? "bg-accent-soft text-accent" : "bg-subtle text-muted")}><Icon size={16} /></span>
                 <button type="button" onClick={() => setOpen(open === m.id ? null : m.id)} className="min-w-0 flex-1 text-left">
                   <span className={cx("block truncate text-[13px] font-semibold", !on && "text-muted")}>{m.label || "Untitled"}</span>
-                  <span className="block truncate text-xs text-muted">{m.details || "Tap to add the details"}</span>
+                  <span className="block truncate text-xs text-muted">{m.details || (m.kind === "cash" ? "Nothing to add" : "Tap to add the details")}</span>
                 </button>
                 <Toggle on={on} onChange={(v) => toggle(m.id, v)} label={`Show ${m.label} on this invoice`} />
               </div>
               {open === m.id && (
                 <div className="mt-3 space-y-2">
+                  {m.kind !== "cash" && (<>
                   {m.kind === "mobile_money" || m.kind === "bank"
                     ? <ProviderPicker kind={m.kind} home={countryFor(home)} className={input}
                         value={m.label === PAY_KINDS.find((k) => k.value === m.kind)?.label ? "" : m.label}
@@ -874,6 +875,7 @@ function PayStep({ inv, patch, pay, setPay, focus, home }: { home: Currency; inv
                     : <input value={m.label} maxLength={INVOICE_LIMITS.payLabel} onChange={(e) => edit(m.id, { label: e.target.value })} placeholder="Name, e.g. Paystack" aria-label="Name" className={input} />}
                   <GrowBox dataField={`pay:${m.id}`} value={m.details} onChange={(v) => edit(m.id, { details: v })} ariaLabel="Details" maxLength={INVOICE_LIMITS.payDetails} multiline minRows={1}
                     placeholder={PAY_KINDS.find((k) => k.value === m.kind)?.example || "Details your client needs"} className={input} />
+                  </>)}
                   <div className="flex items-center">
                     <button type="button" onClick={() => remove(m.id)} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-danger hover:bg-[#FEE4E2] md:min-h-0"><Trash2 size={13} /> Remove</button>
                     <button type="button" onClick={() => setOpen(null)} className="ml-auto inline-flex min-h-11 items-center rounded-lg bg-subtle px-3 py-1.5 text-xs font-semibold md:min-h-0">Done</button>
