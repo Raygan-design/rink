@@ -604,12 +604,12 @@ Added, all from the code and cloned from existing frames: **B13b** (Smart rule w
 - Phone number frames (3 desktop, 3 phone) moved to the "Archive · not in code" page, because the Account tab has no Phone number row (PhoneField exists in code but is not used). The section M caption was fixed. Forgot-password-by-text frames were left.
 - Checked by screenshot only; nothing was run in the app.
 
-## Country, currency and prices (2026-12-14, on staging branch, not pushed)
+## Country, currency and prices (2026-12-14, pushed to staging, tested there)
 Decisions: the plan costs the same everywhere (US$ is the base); the landing page shows it in the visitor's currency; Country in Settings only sets the currency new invoices start in.
 - **Country** is saved once, from Vercel's `x-vercel-ip-country` header (`ensureCountry` in `src/lib/billing-server.ts`, called on onboarding and Settings). Unknown means US dollars. Settings lets them change it; the dropdown has every country (`src/lib/world.ts`).
 - **Currencies:** `Currency` is now any 3-letter code. `src/lib/world.ts` has every country's currency, names and signs (from the browser's own tables). `src/lib/currency.ts` has `RATES` (working rates, re-check before charging), `PRICES` (GHS and NGN written out, the rest from US$ and `RATES`, rounded with `niceRound`).
 - **Landing page:** prices in the visitor's currency, a dropdown beside Monthly/Yearly, remembered in localStorage. `GET /api/geo` returns the country. US$ when unknown. New sub copy, plus a line: charged in cedis in Ghana and US dollars elsewhere.
 - **Invoices:** currency picker = home currency, US$, GHS, NGN, ZAR, KES, then ones they added; "More currencies…" searches all. Added ones are saved in `pages.billing.currencies`. New invoices start in the last one used, else the page's saved one, else the country's.
 - **Charging is unchanged:** cedis for Ghana, US dollars for everyone else (the payment account can charge only those two). Plan page line now says so.
-- **Migration to run on both databases: `supabase/migrations/0055_any_currency.sql`** (lets invoices use any currency). Without it, picking a new currency on an invoice fails to save.
-- **Figma:** updated the country line, plan line and landing pricing (US$ default and the currency pill). Not drawn yet: the invoice currency list with "More currencies" window.
+- **Migration `supabase/migrations/0055_any_currency.sql` (lets invoices use any currency): run on staging 2026-12-14 (checked). NOT yet run on live (`rink`); run it when `main` goes live.** Without it, picking a new currency on an invoice fails to save.
+- **Figma:** updated the country line, plan line and landing pricing (US$ default and the currency pill). Invoice currency frames drawn 2026-12-14 in section F (y=11000): F3b Currency list, F3c More currencies (desktop), and the two phone versions. The field label in all invoice editor frames now reads "Currency" (was "Money") with "GHS · Ghana cedis".
