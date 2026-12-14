@@ -1,6 +1,8 @@
 import "server-only";
+import { headers } from "next/headers";
+import { hasAdmin } from "@/lib/supabase/admin";
 import {
-  chargeFor, dayLong, expiryState, graceEndsOn, idemKey, isoKey, methodTitle, planStep, renewalTerms, renewalWindow,
+  isCountry, chargeFor, dayLong, expiryState, graceEndsOn, idemKey, isoKey, methodTitle, planStep, renewalTerms, renewalWindow,
   type Method, type Period, type Receipt, type Sub, type SubRow,
 } from "@/lib/billing";
 import { sendBillingEmail } from "@/lib/billing-email";
@@ -28,6 +30,22 @@ export interface BillingData { country: string | null; sub: SubRow | null; metho
 /** A database that doesn't have migration 0045 yet. Billing then refuses to change anything (fail closed). */
 export const missingMigration = (e: { message?: string } | null | undefined) =>
   !!e?.message && /function .* does not exist|could not find the function|relation .* does not exist|column .* does not exist|schema cache/i.test(e.message);
+
+/**
+ * The country of the account. Set once, the first time we see it, from where the person is connecting (Vercel's header),
+ * so there is nothing to choose at sign-up. They can change it in Settings. "" or an unknown code leaves it empty.
+ */
+export async function ensureCountry(userId: string): Promise<string | null> {
+  if (!hasAdmin()) return null;
+  const db = createAdmin();
+  const { data } = await db.from("accounts").select("country").eq("user_id", userId).maybeSingle();
+  const have = (data as { country?: string | null } | null)?.country ?? null;
+  if (have) return have;
+  const seen = ((await headers()).get("x-vercel-ip-country") ?? "").toUpperCase();
+  if (!isCountry(seen)) return null;
+  await db.from("accounts").update({ country: seen }).eq("user_id", userId).is("country", null);
+  return seen;
+}
 
 export async function loadBilling(userId: string): Promise<BillingData> {
   const db = createAdmin();

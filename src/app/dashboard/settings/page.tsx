@@ -4,7 +4,7 @@ import { BRAND } from "@/lib/brand";
 import { backupCodesLeft } from "@/lib/backup-codes-store";
 import { cleanPrefs } from "@/lib/email-prefs";
 import { currencyForCountry } from "@/lib/currency";
-import { loadBilling, syncBilling, testPayments } from "@/lib/billing-server";
+import { ensureCountry, loadBilling, syncBilling, testPayments } from "@/lib/billing-server";
 import { hasAdmin } from "@/lib/supabase/admin";
 import { getPlan, PLAN_LIMITS, PLAN_NAME } from "@/lib/plan-limits";
 import { requirePage } from "@/lib/session";
@@ -23,6 +23,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const { supabase, user, page } = await requirePage();
   if (hasAdmin()) await syncBilling(user.id).catch(() => {});
   const plan = await getPlan(supabase, user.id);
+  if (hasAdmin()) await ensureCountry(user.id).catch(() => null);
   const bill = hasAdmin() ? await loadBilling(user.id) : { country: null, sub: null, methods: [], receipts: [] };
   const limits = PLAN_LIMITS[plan];
   const meta = (user.user_metadata ?? {}) as { password_changed_at?: string };
@@ -53,7 +54,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       ],
       domainIdea: domainIdea(page.display_name, page.username),
       support: process.env.SUPPORT_EMAIL || null,
-      currency: currencyForCountry((await headers()).get("x-vercel-ip-country")),
+      currency: currencyForCountry(bill.country ?? (await headers()).get("x-vercel-ip-country")),
       billing: { ...bill, testMode: testPayments() },
     }} />
   );

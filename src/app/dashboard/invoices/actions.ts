@@ -8,7 +8,8 @@ import { todayIn } from "@/lib/range";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { CURRENCY_LIST, currencyForCountry, type Currency } from "@/lib/currency";
+import { CURRENCY_LIST, type Currency } from "@/lib/currency";
+import { homeCurrency } from "@/lib/home-currency";
 import {
   addDays, cleanBilling, cleanItems, cleanLook, cleanPay, INVOICE_LIMITS, isStandardNumber, missingTables, negativeItemProblem, nextNumber, numberForClient, overTotalLimit, paidSoFar, PAID_BY,
   money, round2, shapeInvoice, startingLook, TEMPLATE_LIMIT, TEMPLATE_NAME_MAX, totals, type Billing, type InvoiceLook, type ClientRow, type InvoiceItem, type InvoiceStatus, type PaidBy,
@@ -115,8 +116,7 @@ export async function createInvoice(formData: FormData) {
   const { data: rows, error: readErr } = await supabase.from("invoices").select("currency").eq("owner", user.id).order("created_at", { ascending: false }).limit(1);
   if (readErr) redirect(`/dashboard/invoices?error=${encodeURIComponent(friendly(readErr.message))}`);
   // the money you used last time; on a first invoice, the one saved on the page or your country's
-  const country = (await headers()).get("x-vercel-ip-country");
-  const currency = (rows?.[0]?.currency as Currency | undefined) ?? ((page.billing as Billing | undefined)?.currency ? billing.currency : currencyForCountry(country));
+  const currency = (rows?.[0]?.currency as Currency | undefined) ?? ((page.billing as Billing | undefined)?.currency ? billing.currency : await homeCurrency(user.id));
   const today = todayIn(await viewerTimeZone());
   let id: string | null = null;
   let lastError = "Couldn’t make the invoice.";

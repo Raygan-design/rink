@@ -1,34 +1,52 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, Minus, Plus } from "lucide-react";
+import { Check, ChevronDown, Minus, Plus } from "lucide-react";
 import { QS } from "@/components/landing/faq";
 import { ClaimForm } from "@/components/landing/ClaimForm";
 import { Reveal, Tween } from "@/components/landing/motion";
 import { Eyebrow } from "@/components/landing/parts";
 import { cx } from "@/lib/utils";
+import { CURRENCIES, currencyForCountry, money, PRICE_CURRENCIES, PRICES } from "@/lib/currency";
 
 /** Pricing, Questions and the final call (Figma L1/L2). */
 
 type Feat = [string, boolean?];
-const PLANS: { name: string; yearly: number; monthly: number; lead?: string; hot?: boolean; features: Feat[]; cta: string }[] = [
-  { name: "Free", yearly: 0, monthly: 0, cta: "Start free", features: [["Unlimited links and tiles"], ["Themes, fonts and card pictures"], ["YouTube and Spotify players"], ["Short links"], ["1 Smart page rule"], ["7-day analytics"], ["Invoices and forms"], ["“Made with Rink” footer"]] },
-  { name: "Starter", yearly: 35, monthly: 45, lead: "Everything in Free, plus:", cta: "Choose Starter", features: [["3 Smart page rules"], ["30-day analytics + CSV download"], ["Schedule tiles", true]] },
-  { name: "Pro", yearly: 70, monthly: 85, lead: "Everything in Starter, plus:", hot: true, cta: "Choose Pro", features: [["Remove the footer", true], ["Your own domain", true], ["Up to 20 Smart page rules"], ["All-time analytics"], ["Upload your own fonts", true]] },
+const PLANS: { name: string; key: "free" | "starter" | "pro"; lead?: string; hot?: boolean; features: Feat[]; cta: string }[] = [
+  { name: "Free", key: "free", cta: "Start free", features: [["Unlimited links and tiles"], ["Themes, fonts and card pictures"], ["YouTube and Spotify players"], ["Short links"], ["1 Smart page rule"], ["7-day analytics"], ["Invoices and forms"], ["“Made with Rink” footer"]] },
+  { name: "Starter", key: "starter", lead: "Everything in Free, plus:", cta: "Choose Starter", features: [["3 Smart page rules"], ["30-day analytics + CSV download"], ["Schedule tiles", true]] },
+  { name: "Pro", key: "pro", lead: "Everything in Starter, plus:", hot: true, cta: "Choose Pro", features: [["Remove the footer", true], ["Your own domain", true], ["Up to 20 Smart page rules"], ["All-time analytics"], ["Upload your own fonts", true]] },
 ];
-const USD: Record<string, [number, number]> = { Starter: [3, 4], Pro: [6, 7] };
-const cedi = (n: number) => `GH₵${Math.round(n).toLocaleString("en-US")}`;
+/** the currency a visitor last picked here, so it stays picked */
+const KEY = "rk-price-currency";
 
 export function Pricing() {
   const [yearly, setYearly] = useState(false);
+  // US dollars until we know better: the country the visitor is in decides, and they can switch
+  const [cur, setCur] = useState("USD");
+  useEffect(() => {
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(KEY); } catch { /* private mode */ }
+    if (saved && PRICES[saved]) { setCur(saved); return; }
+    let live = true;
+    fetch("/api/geo").then((r) => r.json()).then((d: { country?: string }) => {
+      const c = currencyForCountry(d.country);
+      if (live && PRICES[c]) setCur(c);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  const pick = (c: string) => { setCur(c); try { localStorage.setItem(KEY, c); } catch { /* private mode */ } };
+  const price = (key: "free" | "starter" | "pro", y: boolean) => (key === "free" ? 0 : PRICES[cur][key][y ? 0 : 1]);
+  const fmt = (n: number) => money(cur, n);
   return (
     <section id="pricing" className="mx-auto flex w-full max-w-[820px] xl:max-w-[1440px] flex-col items-center gap-[22px] px-6 py-14 xl:gap-10 xl:px-[120px] xl:py-28">
       <Reveal className="flex flex-col items-center gap-3 text-center xl:gap-3.5">
         <Eyebrow>Pricing</Eyebrow>
         <h2 className="font-display text-[32px] font-bold leading-[35px] tracking-[-0.02em] xl:text-[52px] xl:leading-[56px]">Start free.<br className="hidden xl:block" /> Upgrade when you need more.</h2>
-        <p className="text-sm text-muted xl:text-base">Prices in cedis (you pay in US dollars outside Ghana). Paid plans open soon: pick one now and we save it. Cancel any time.</p>
+        <p className="text-sm text-muted xl:text-base">It’s completely free to get started. Paid plans open soon: pick one now and we save it. Cancel any time.</p>
       </Reveal>
+      <div className="flex flex-wrap items-center justify-center gap-3">
       <div role="group" aria-label="Billing" className="relative flex gap-1 rounded-[14px] border border-line bg-surface p-1">
         {([[false, "Monthly"], [true, "Yearly"]] as const).map(([v, l]) => (
           <button key={l} type="button" onClick={() => setYearly(v)} aria-pressed={yearly === v}
@@ -37,6 +55,14 @@ export function Pricing() {
           </button>
         ))}
       </div>
+      <label className="relative flex min-h-[52px] items-center rounded-[14px] border border-line bg-surface">
+        <span className="sr-only">Show prices in</span>
+        <select value={cur} onChange={(e) => pick(e.target.value)} className="h-full min-h-[50px] cursor-pointer appearance-none rounded-[14px] bg-transparent py-2 pl-4 pr-10 text-[13px] font-semibold xl:text-sm">
+          {PRICE_CURRENCIES.map((c) => <option key={c} value={c}>{c} · {CURRENCIES[c].label}</option>)}
+        </select>
+        <ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-3.5 text-muted" />
+      </label>
+      </div>
       <Reveal className="grid w-full gap-4 md:grid-cols-3">
         {PLANS.map((p) => {
           const dk = !!p.hot;
@@ -44,13 +70,12 @@ export function Pricing() {
             <div key={p.name} className={cx("rk-lift flex flex-col rounded-[22px] p-[22px] xl:rounded-3xl xl:p-[26px]", dk ? "bg-ink text-white shadow-[0_14px_36px_rgba(20,19,15,0.16)]" : "border border-line bg-surface")}>
               <div className="flex h-7 items-center"><p className="font-display text-xl font-bold tracking-[-0.01em]">{p.name}</p>{dk && <span className="ml-auto rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-white">Most picked</span>}</div>
               <div className="mt-2 flex items-end gap-2 xl:mt-4 xl:flex-col xl:items-start xl:gap-0">
-                <p className="font-display text-[34px] font-bold tracking-[-0.015em] xl:text-[40px]"><Tween value={yearly ? p.yearly : p.monthly} format={cedi} /></p>
+                <p className="font-display text-[34px] font-bold tracking-[-0.015em] xl:text-[40px]"><Tween value={price(p.key, yearly)} format={fmt} /></p>
                 <p className={cx("pb-1.5 text-xs xl:pb-0", dk ? "text-[#A4A7AE]" : "text-muted")}>{p.name === "Free" ? "forever" : yearly ? "/ month, billed yearly" : "/ month, billed monthly"}</p>
               </div>
               <p className={cx("min-h-[15px] text-[11px] font-semibold", dk ? "text-[#FFB4A3]" : "text-accent")}>
-                {p.name === "Free" ? "" : yearly ? `${cedi(p.monthly)} billed monthly` : `Save ${Math.round((1 - p.yearly / p.monthly) * 100)}% billed yearly`}
+                {p.key === "free" ? "" : yearly ? `${fmt(price(p.key, false))} billed monthly` : `Save ${Math.round((1 - price(p.key, true) / price(p.key, false)) * 100)}% billed yearly`}
               </p>
-              {p.name !== "Free" && <p className={cx("text-[11px]", dk ? "text-[#A4A7AE]" : "text-muted")}>Outside Ghana: US${USD[p.name][yearly ? 0 : 1]} / month</p>}
               <div className="mt-3 flex flex-1 flex-col gap-2 xl:mt-[18px] xl:gap-[9px]">
                 {p.lead && <p className={cx("text-xs font-semibold", dk ? "text-[#A4A7AE]" : "text-muted")}>{p.lead}</p>}
                 {p.features.map(([f, soon]) => (
@@ -68,6 +93,7 @@ export function Pricing() {
           );
         })}
       </Reveal>
+      <p className="max-w-[560px] text-center text-xs text-muted">The price is the same everywhere, shown in your currency. When you pay, you are charged in cedis in Ghana and in US dollars everywhere else.</p>
     </section>
   );
 }

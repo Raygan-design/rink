@@ -1,3 +1,4 @@
+import { ALL_COUNTRIES } from "@/lib/world";
 import { billingCurrency, money, PRICES, type BillingCurrency, type PaidPlan } from "@/lib/currency";
 
 /** Plan, payment methods and receipts: the rules, with no database in them (so they can be tested). */
@@ -42,24 +43,14 @@ export const NETWORKS: { brand: "mtn" | "telecel" | "airteltigo"; name: string }
 ];
 export const networkName = (b: string) => NETWORKS.find((n) => n.brand === b)?.name ?? "Mobile money";
 
-/** Countries to pick from. Ghana is the only one that pays in cedis; every other country pays in US dollars. */
-export const COUNTRIES: { code: string; name: string }[] = [
-  { code: "GH", name: "Ghana" }, { code: "NG", name: "Nigeria" }, { code: "KE", name: "Kenya" }, { code: "ZA", name: "South Africa" },
-  { code: "TZ", name: "Tanzania" }, { code: "UG", name: "Uganda" }, { code: "RW", name: "Rwanda" }, { code: "ZM", name: "Zambia" },
-  { code: "ZW", name: "Zimbabwe" }, { code: "SN", name: "Senegal" }, { code: "CI", name: "Côte d'Ivoire" }, { code: "CM", name: "Cameroon" },
-  { code: "EG", name: "Egypt" }, { code: "MA", name: "Morocco" }, { code: "ET", name: "Ethiopia" }, { code: "SL", name: "Sierra Leone" },
-  { code: "LR", name: "Liberia" }, { code: "GM", name: "Gambia" }, { code: "BJ", name: "Benin" }, { code: "TG", name: "Togo" },
-  { code: "GB", name: "United Kingdom" }, { code: "US", name: "United States" }, { code: "CA", name: "Canada" }, { code: "DE", name: "Germany" },
-  { code: "FR", name: "France" }, { code: "AE", name: "United Arab Emirates" }, { code: "IN", name: "India" }, { code: "BR", name: "Brazil" },
-];
+/** Every country in the world, A to Z (see world.ts). */
+export const COUNTRIES: { code: string; name: string }[] = ALL_COUNTRIES;
 export const isCountry = (c: unknown): c is string => typeof c === "string" && COUNTRIES.some((x) => x.code === c);
 export const countryName = (c: string | null | undefined) => COUNTRIES.find((x) => x.code === (c ?? "").toUpperCase())?.name ?? "Other";
 
 export const CURRENCY_NAME: Record<BillingCurrency, string> = { GHS: "cedis (GH₵)", USD: "US dollars (US$)" };
-export const countryLine = (country: string | null | undefined) => {
-  const c = billingCurrency(country);
-  return c === "GHS" ? "Prices are in cedis (GH₵), from your country (Ghana)." : `Prices are in US dollars (US$)${country ? `, from your country (${countryName(country)})` : ", the default"}.`;
-};
+export const countryLine = (country: string | null | undefined) =>
+  billingCurrency(country) === "GHS" ? "You are charged in cedis (GH₵). The price is the same everywhere." : "You are charged in US dollars (US$). The price is the same everywhere.";
 
 /** What one period costs, whole numbers (see the table in currency.ts). Yearly is twelve months at the yearly rate. */
 export function chargeFor(plan: PaidPlan, currency: BillingCurrency, period: Period): number {

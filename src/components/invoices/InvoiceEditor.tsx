@@ -14,7 +14,8 @@ import { BottomSheet, type Snap } from "@/components/BottomSheet";
 import { StatusPill } from "@/components/invoices/StatusPill";
 import { NewCurrencyNotice } from "@/components/invoices/NewCurrencyNotice";
 import { GrowBox, NumField } from "@/components/invoices/fields";
-import { CURRENCIES, CURRENCY_LIST, type Currency } from "@/lib/currency";
+import { CURRENCIES, type Currency } from "@/lib/currency";
+import { CurrencyPicker } from "@/components/invoices/CurrencyPicker";
 import { FONTS } from "@/lib/font-stacks";
 import {
   addDays, daysBetween, lookOf, DUE_CHOICES, dueText, LOOK_COLOURS, LOOK_FONTS, money, newId, niceDate, COLUMN_LIMITS, INVOICE_LIMITS, LABEL_MAX, LABELS, LAYOUTS, overTotalLimit, showsColumn, PAY_KINDS, payFor, round2, shownStatus, TEMPLATES, totals,
@@ -100,13 +101,16 @@ const input = `w-full ${field}`;
 const label = "mb-1.5 block text-[13px] font-semibold";
 
 export function InvoiceEditor({
-  initial, clients: initialClients, billing, owner, switchItems, publicUrl, demo, startStep = 1, otherCurrencies = [],
+  initial, clients: initialClients, billing, owner, switchItems, publicUrl, demo, startStep = 1, otherCurrencies = [], home = "GHS",
 }: {
   initial: InvoiceRow; clients: ClientLite[]; billing: Required<Billing>; owner: PaperOwner;
   switchItems: SwitchItem[]; publicUrl: string; demo?: boolean; startStep?: Step;
   /** the currencies of the owner's other invoices: a new one for them gets the "new currency" window, once */
   otherCurrencies?: Currency[];
+  /** the currency of the owner's country: first in the list */
+  home?: Currency;
 }) {
+  const [addedCurrencies, setAddedCurrencies] = useState<Currency[]>(billing.currencies ?? []);
   const [inv, setInv] = useState<Edit>({
     client_id: initial.client_id, number: initial.number, currency: initial.currency, issue_date: initial.issue_date,
     due_date: initial.due_date, items: initial.items.length ? initial.items : [{ id: newId(), title: "", qty: 1, price: 0 }],
@@ -354,7 +358,8 @@ export function InvoiceEditor({
 
   const stepBody = (
     <>
-            {step === 1 && <WhoStep inv={inv} patch={patch} clients={clients} client={client} demo={demo} focus={focus}
+            {step === 1 && <WhoStep inv={inv} patch={patch} clients={clients} client={client} demo={demo} focus={focus} home={home} added={addedCurrencies}
+              onAddCurrency={(c) => { if (addedCurrencies.includes(c)) return; const next = [...addedCurrencies, c].slice(-12); setAddedCurrencies(next); if (!demo) void saveBilling({ currencies: next }); }}
               onClientAdded={(c) => { setClients((cs) => [...cs, c]); void pickClient(c.id); }} onPick={pickClient} />}
             {step === 2 && <WhatStep inv={inv} look={look} patch={patch} total={t.total} deposit={t.deposit} />}
             {step === 3 && <PayStep inv={inv} patch={patch} pay={pay} setPay={(p) => patchBilling({ pay: p })} focus={focus} />}
@@ -541,9 +546,10 @@ function StepTabs({ step, onStep }: { step: Step; onStep: (s: Step) => void }) {
 }
 
 // ───────────────────────── 1 · who and when
-function WhoStep({ inv, patch, clients, client, onClientAdded, onPick, demo, focus }: {
+function WhoStep({ inv, patch, clients, client, onClientAdded, onPick, demo, focus, home, added, onAddCurrency }: {
   inv: Edit; patch: (p: Partial<Edit>, ms?: number) => void; clients: ClientLite[]; client: ClientLite | null;
   onClientAdded: (c: ClientLite) => void; onPick: (id: string) => void | Promise<void>; demo?: boolean; focus?: { key: string; n: number } | null;
+  home: Currency; added: Currency[]; onAddCurrency: (c: Currency) => void;
 }) {
   const [picking, setPicking] = useState(!client);
   // tapping the client on the invoice opens the box to change them
@@ -634,9 +640,9 @@ function WhoStep({ inv, patch, clients, client, onClientAdded, onPick, demo, foc
         <label className="block"><span className={label}>Invoice number</span>
           <input value={inv.number} maxLength={INVOICE_LIMITS.number} onChange={(e) => patch({ number: e.target.value })} className={cx(input, "font-semibold")} /></label>
         <label className="block"><span className={label}>Currency</span>
-          <select value={inv.currency} onChange={(e) => patch({ currency: e.target.value as Currency }, 0)} className={input}>
-            {CURRENCY_LIST.map((c) => <option key={c} value={c}>{CURRENCIES[c].symbol} {CURRENCIES[c].label.split(" ").pop()}</option>)}
-          </select></label>
+          <CurrencyPicker value={inv.currency} home={home} added={added} className={input}
+            onChange={(c) => patch({ currency: c }, 0)}
+            onAdd={onAddCurrency} /></label>
       </div>
       <div className="grid grid-cols-2 gap-2.5">
         <label className="block"><span className={label}>Date</span>

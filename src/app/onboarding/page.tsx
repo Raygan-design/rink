@@ -1,3 +1,4 @@
+import { ensureCountry } from "@/lib/billing-server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { DIAL_CODES } from "@/lib/blocks";
@@ -22,6 +23,8 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
   const raw = ((Array.isArray(asked) ? asked[0] : asked) ?? meta.claim ?? "").toLowerCase();
   const claim = /^[a-z0-9._-]{3,30}$/.test(raw) ? raw : "";
   // phone numbers typed the local way (0801…) get the country code of where the person is signing up from
+  // the country is saved now, from the same place, so Settings and invoices start with it
+  await ensureCountry(data.user.id).catch(() => null);
   const cc = DIAL_CODES[((await headers()).get("x-vercel-ip-country") ?? "").toUpperCase()] ?? "233";
   return <OnboardingFlow defaultName={meta.full_name ?? meta.name ?? ""} defaultClaim={claim} cc={cc} />;
 }

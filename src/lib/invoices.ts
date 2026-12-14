@@ -84,6 +84,8 @@ export function word(look: Pick<InvoiceLook, "labels">, key: LabelKey): string {
 export interface Billing {
   tagline?: string;
   currency?: Currency;
+  /** extra currencies the owner added with "More currencies" on an invoice */
+  currencies?: Currency[];
   dueDays?: number;
   pay?: PayMethod[];
   /** the colour, font, logo and look the owner used last: new invoices start from it (the words and columns do not) */
@@ -561,6 +563,16 @@ function cleanLabels(raw: unknown): { labels?: Partial<Record<LabelKey, string>>
   return Object.keys(out).length ? { labels: out } : {};
 }
 
+/** Currency codes the owner added, real ones only, no repeats, at most 12. */
+function cleanCurrencies(raw: unknown): Currency[] {
+  const out: Currency[] = [];
+  for (const v of Array.isArray(raw) ? raw : []) {
+    const c = String(v ?? "").toUpperCase();
+    if ((CURRENCY_LIST as string[]).includes(c) && !out.includes(c)) out.push(c);
+  }
+  return out.slice(0, 12);
+}
+
 export function cleanBilling(raw: unknown): Required<Billing> {
   const o = (raw ?? {}) as Record<string, unknown>;
   const cur = String(o.currency ?? "").toUpperCase();
@@ -568,6 +580,7 @@ export function cleanBilling(raw: unknown): Required<Billing> {
   return {
     tagline: str(o.tagline, 80),
     currency: (CURRENCY_LIST as string[]).includes(cur) ? (cur as Currency) : "GHS",
+    currencies: cleanCurrencies(o.currencies),
     dueDays: Number.isFinite(due) ? Math.min(365, Math.max(0, Math.round(due))) : 14,
     pay: cleanPay(o.pay),
     look: cleanLook(o.look),

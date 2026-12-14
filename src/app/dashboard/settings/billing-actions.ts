@@ -6,7 +6,7 @@ import {
   type Brand, type Method, type Period, type Receipt, type SubRow,
 } from "@/lib/billing";
 import { attemptCharge, chargePeriod, loadBilling, loadReceipts, renewWith, setPlan, testPayments, type ChargeTry, type RpcResult } from "@/lib/billing-server";
-import { billingCurrency, money, type PaidPlan } from "@/lib/currency";
+import { billingCurrency, CURRENCIES, currencyForCountry, money, type PaidPlan } from "@/lib/currency";
 import { requirePage } from "@/lib/session";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -39,7 +39,7 @@ export async function setCountry(code: string): Promise<BillingResult> {
   const { error } = await c.db.from("accounts").update({ country: code }).eq("user_id", c.user.id);
   if (error) return { error: miss(error) };
   revalidatePath("/dashboard/settings");
-  return { message: billingCurrency(code) === "GHS" ? "Country saved. You pay in cedis (GH₵)." : "Country saved. You pay in US dollars (US$)." };
+  return { message: `Country saved. New invoices start in ${CURRENCIES[currencyForCountry(code)].label}. Your plan price does not change.` };
 }
 
 /** Test cards while no payment provider is connected. 0002 always declines, to try a failed payment. */

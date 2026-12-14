@@ -3,14 +3,14 @@
 import { useState, useTransition } from "react";
 import { setCountry } from "@/app/dashboard/settings/billing-actions";
 import { COUNTRIES } from "@/lib/billing";
-import { billingCurrency } from "@/lib/currency";
+import { CURRENCIES, currencyForCountry } from "@/lib/currency";
 
-/** Country (Figma D6 Account): decides the currency prices and payments are in. US dollars unless it is Ghana. */
+/** Country (Figma D6 Account): the currency new invoices start in. It never changes what a plan costs. */
 export function CountryRow({ country, demo }: { country: string | null; demo?: boolean }) {
   const [value, setValue] = useState(country ?? "");
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [pending, start] = useTransition();
-  const cur = billingCurrency(value || null);
+  const cur = currencyForCountry(value || null);
   return (
     <div id="country" className="scroll-mt-24">
       <div className="flex items-center gap-3 py-1">
@@ -28,7 +28,7 @@ export function CountryRow({ country, demo }: { country: string | null; demo?: b
         </select>
       </div>
       <p className={msg && !msg.ok ? "mt-1 text-xs text-danger" : "mt-1 text-xs text-muted"} role={msg ? "status" : undefined}>
-        {msg?.t ?? (cur === "GHS" ? "Decides your prices. You pay in cedis (GH₵)." : "Decides your prices. Everyone starts in US dollars (US$). Choose Ghana to pay in cedis (GH₵).")}
+        {msg?.t ?? `New invoices start in ${CURRENCIES[cur].label}. Your plan costs the same everywhere.`}
       </p>
     </div>
   );

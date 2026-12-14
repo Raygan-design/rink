@@ -587,3 +587,29 @@ Done from a 50-scenario review. Migrations to run on BOTH databases (all safe to
 - Row caps: invoices and clients load up to 20,000 each, the data export up to 200,000 rows per list; screens say "Showing the first N" when a cap is hit.
 - Short links with no owner show a "You are leaving rinkbio.com" page before redirecting.
 - Still open on purpose: (1) the script part of the Content-Security-Policy is report-only (a nonce would make every page render per visit and the repo has inline scripts; `src/lib/csp.ts` has `noncePolicy` ready); (2) white text on the orange buttons is about 3:1, which needs a Figma decision first.
+
+## Figma synced: password reset link page and the "leaving" page (2026-12-14)
+Checked the 12 Dec hardening pass against Figma. The Settings **Notifications** tab was already drawn and matches the code (frame "D6 · Settings · Notifications", outside the sections at the far right of the V3 page). Added: **E0h** (reset link opens "Set a new password" with a Continue button, `/auth/continue`) and **E0i** (reset link that doesn't work: "Ask for a new link") in section E, with phone versions at the end of the phone Forgot password row in section M; **"You are leaving rinkbio.com"** (short links made with no account), desktop and phone, in section N after the link state pages. Text, order and colours copied from the code. Code unchanged. Still not drawn: Smart rule condition rows, Terms and Privacy pages, the "Showing the first N" cap notes on Invoices and Clients, and the other Settings tabs have not been re-measured.
+
+### Figma synced, second round (2026-12-14)
+Added, all from the code and cloned from existing frames: **B13b** (Smart rule window with every condition row: comes from, is in, has visited before, is on a phone, after/before a date, with the cookie, VPN and Lagos-time notes) and **B13c** (the IF part when empty, "This can never match" and the 5-condition limit message), below B13 in section B; **F2c** and **F11b** (Invoices and Clients with the yellow "Showing the first 20,000 invoices/clients. Older ones are not listed here." bar) in section F; **Terms of use** and **Privacy**, desktop and phone, at the bottom of section N. Terms and Privacy show the layout and the first sections only (the words live in `src/app/terms/page.tsx` and `privacy/page.tsx`). Still not done: the Security, Plan and billing and Your domain Settings tabs (and their phone frames) have not been re-measured against the code.
+
+## Figma synced: Settings tabs re-measured (2026-12-14)
+- Every desktop Settings frame (55 of them: Account dialogs, Security, Plan and billing and its windows, Your domain) now has the full left list: Account, Security, Notifications, Plan and billing, Your domain, Log out.
+- Security (desktop): added the grey line under "How you log in" and "Extra protection", as in the code.
+- Plan and billing (all D6b frames): "Payment methods", "+ Add payment method", "No payment methods yet", "...each receipt shows here.", "Download receipt".
+- Phone · Settings is now the list the code draws: profile card, Account (Name, Email, Your link), Security, Notifications, Plan and domain, then feedback, Help, Log out.
+- Phone · Settings · Security is rebuilt from the code (the two cards, fields stacked). Phone · Account: the "Emails from Rink" block became the "Choose which emails you get" row; the "Search" label is gone.
+- New phone frames in section M: "Phone · Settings · Your domain" and "Phone · Settings · Plan and billing".
+- Phone number frames (3 desktop, 3 phone) moved to the "Archive · not in code" page, because the Account tab has no Phone number row (PhoneField exists in code but is not used). The section M caption was fixed. Forgot-password-by-text frames were left.
+- Checked by screenshot only; nothing was run in the app.
+
+## Country, currency and prices (2026-12-14, on staging branch, not pushed)
+Decisions: the plan costs the same everywhere (US$ is the base); the landing page shows it in the visitor's currency; Country in Settings only sets the currency new invoices start in.
+- **Country** is saved once, from Vercel's `x-vercel-ip-country` header (`ensureCountry` in `src/lib/billing-server.ts`, called on onboarding and Settings). Unknown means US dollars. Settings lets them change it; the dropdown has every country (`src/lib/world.ts`).
+- **Currencies:** `Currency` is now any 3-letter code. `src/lib/world.ts` has every country's currency, names and signs (from the browser's own tables). `src/lib/currency.ts` has `RATES` (working rates, re-check before charging), `PRICES` (GHS and NGN written out, the rest from US$ and `RATES`, rounded with `niceRound`).
+- **Landing page:** prices in the visitor's currency, a dropdown beside Monthly/Yearly, remembered in localStorage. `GET /api/geo` returns the country. US$ when unknown. New sub copy, plus a line: charged in cedis in Ghana and US dollars elsewhere.
+- **Invoices:** currency picker = home currency, US$, GHS, NGN, ZAR, KES, then ones they added; "More currencies…" searches all. Added ones are saved in `pages.billing.currencies`. New invoices start in the last one used, else the page's saved one, else the country's.
+- **Charging is unchanged:** cedis for Ghana, US dollars for everyone else (the payment account can charge only those two). Plan page line now says so.
+- **Migration to run on both databases: `supabase/migrations/0055_any_currency.sql`** (lets invoices use any currency). Without it, picking a new currency on an invoice fails to save.
+- **Figma:** updated the country line, plan line and landing pricing (US$ default and the currency pill). Not drawn yet: the invoice currency list with "More currencies" window.
