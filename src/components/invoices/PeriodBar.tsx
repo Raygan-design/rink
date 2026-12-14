@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarDays, Check, ChevronDown } from "lucide-react";
-import { cx } from "@/lib/utils";
+import { cx, revealOnOpen } from "@/lib/utils";
 
 const CHOICES: [string, string][] = [["this-month", "This month"], ["last-month", "Last month"], ["3m", "Last 3 months"], ["year", "This year"], ["all", "All time"]];
 
@@ -78,7 +78,7 @@ export function PeriodBar({ base, current, label, line, months, currencies, curr
             {curNow.symbol} <ChevronDown size={15} className={cx("text-muted transition", curOpen && "rotate-180")} />
           </button>
           {curOpen && (
-            <div role="menu" className="absolute right-0 top-12 z-40 w-[min(330px,calc(100vw-32px))] rounded-2xl border border-line bg-surface p-2 shadow-[0_12px_32px_rgba(20,19,15,0.14)]">
+            <div role="menu" ref={revealOnOpen} className="scroll-mb-5 absolute right-0 top-12 z-40 w-[min(330px,calc(100vw-32px))] rounded-2xl border border-line bg-surface p-2 shadow-[0_12px_32px_rgba(20,19,15,0.14)]">
               <p className="px-3 pb-1 pt-1 text-xs text-muted">Show your money in</p>
               {currencies.map((c) => (
                 <button key={c.code} type="button" role="menuitemradio" aria-checked={c.code === currency} onClick={() => goCur(c.code)}
@@ -100,7 +100,7 @@ export function PeriodBar({ base, current, label, line, months, currencies, curr
           <CalendarDays size={16} className="text-muted" /> {named} <ChevronDown size={15} className={cx("text-muted transition", open && "rotate-180")} />
         </button>
         {open && (
-          <div role="menu" className="absolute right-0 top-12 z-40 max-h-[70dvh] w-60 overflow-y-auto rounded-2xl border border-line bg-surface p-1.5 shadow-[0_12px_32px_rgba(20,19,15,0.14)]">
+          <div role="menu" ref={revealOnOpen} className="scroll-mb-5 absolute right-0 top-12 z-40 max-h-[70dvh] w-60 overflow-y-auto rounded-2xl border border-line bg-surface p-1.5 shadow-[0_12px_32px_rgba(20,19,15,0.14)]">
             {CHOICES.map(([k, l]) => item(k, l))}
             {months.length > 0 && <>
               <div className="mx-2 my-1.5 border-t border-line" />

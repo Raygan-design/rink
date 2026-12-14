@@ -175,3 +175,6 @@ export function mixHex(a: string, b: string, t: number) {
   const c = (i: number) => Math.round(n(a, i) + (n(b, i) - n(a, i)) * t).toString(16).padStart(2, "0");
   return `#${c(0)}${c(2)}${c(4)}`;
 }
+
+/** A ref for a pop-up menu: when it opens, scroll whatever holds it just far enough that all of it can be seen, so nobody has to scroll to reach the last item. */
+export const revealOnOpen = (el: HTMLElement | null) => { el?.scrollIntoView({ block: "nearest", behavior: "smooth" }); };

@@ -24,7 +24,7 @@ import {
   type Billing, type InvoiceItem, type InvoiceLook, type InvoiceRow, type InvoiceStatus, type PayKind, type PayMethod,
   word,
 } from "@/lib/invoices";
-import { cx } from "@/lib/utils";
+import { cx, revealOnOpen } from "@/lib/utils";
 import { ClientDot } from "@/components/invoices/ClientDot";
 import { DeleteInvoice } from "@/components/invoices/DeleteInvoice";
 import { useHistory, useUndoKeys } from "@/components/editor/useHistory";
@@ -833,12 +833,26 @@ function Switch({ title, sub, on, onChange, children }: { title: string; sub: st
 }
 
 // ───────────────────────── 3 · how to pay
+const PAY_HINTS: Record<PayKind, string> = {
+  bank: "Account number at a bank", mobile_money: "MTN, Telecel, M-Pesa and more", cash: "Pay on the day, nothing to add",
+  link: "Paystack, Flutterwave or any web link", other: "Anything else",
+};
+
 function PayStep({ inv, patch, pay, setPay, focus, home }: { home: Currency; inv: Edit; patch: (p: Partial<Edit>, ms?: number) => void; pay: PayMethod[]; setPay: (p: PayMethod[]) => void; focus?: { key: string; n: number } | null }) {
   const [open, setOpen] = useState<string | null>(null);
   // tapping a way to pay on the invoice opens its details
   useEffect(() => { if (focus?.key.startsWith("pay:")) setOpen(focus.key.slice(4)); }, [focus]);
 
   const atPayCap = pay.length >= INVOICE_LIMITS.payMethods;
+  const [menu, setMenu] = useState(false);
+  const menuBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const away = (e: MouseEvent) => { if (!menuBox.current?.contains(e.target as Node)) setMenu(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
+    document.addEventListener("mousedown", away); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, [menu]);
   const add = (kind: PayKind) => {
     if (atPayCap) return;
     const k = PAY_KINDS.find((x) => x.value === kind)!;
@@ -903,13 +917,24 @@ function PayStep({ inv, patch, pay, setPay, focus, home }: { home: Currency; inv
       {atPayCap ? (
         <p className="rounded-xl bg-app px-3 py-3 text-center text-xs text-muted">You can save up to {INVOICE_LIMITS.payMethods} ways to pay. Remove one to add another.</p>
       ) : (<>
-      {/* Figma F5: the button, then one chip per kind; a chip adds that kind straight away */}
-      <button type="button" onClick={() => add(PAY_KINDS.find((k) => !pay.some((m) => m.kind === k.value))?.value ?? "other")}
-        className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-line py-2.5 text-[13px] font-semibold hover:bg-app">
-        <Plus size={15} /> Add a way to pay
-      </button>
-      <div className="flex flex-wrap gap-1.5">
-        {PAY_KINDS.map((k) => <button key={k.value} type="button" onClick={() => add(k.value)} className="hit rounded-full bg-app px-2.5 py-1.5 text-xs font-medium text-muted hover:bg-subtle hover:text-ink">{k.label}</button>)}
+      {/* Figma F5 / F5d: the button opens a menu, so people choose what to add instead of getting a guess */}
+      <div ref={menuBox} className="relative">
+        <button type="button" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}
+          className={cx("flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed py-2.5 text-[13px] font-semibold hover:bg-app", menu ? "border-accent" : "border-line")}>
+          <Plus size={15} /> Add a way to pay
+        </button>
+        {menu && (
+          <ul role="menu" ref={revealOnOpen} className="scroll-mb-5 absolute inset-x-0 top-full z-30 mt-1.5 rounded-2xl border border-line bg-surface py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.12)]">
+            {PAY_KINDS.map((k) => (
+              <li key={k.value} role="none">
+                <button type="button" role="menuitem" onClick={() => { setMenu(false); add(k.value); }} className="block w-full px-3.5 py-2 text-left hover:bg-app">
+                  <span className="block text-[13px] font-semibold">{k.label}</span>
+                  <span className="block text-xs text-muted">{PAY_HINTS[k.value]}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
       </>)}
       <label className="block pt-1"><span className={label}>Note at the bottom</span>

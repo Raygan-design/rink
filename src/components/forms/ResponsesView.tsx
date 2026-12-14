@@ -8,7 +8,7 @@ import { bulkResponses, countResponses, deleteResponses, markResponses } from "@
 import { TYPE_ICON } from "@/components/forms/ui";
 import { lastAnswerLabel, sentLabel } from "@/lib/form-labels";
 import { dayIn, isEmpty, QTYPE_LABEL, webLink, shownAnswer, SUMMARY_PERIODS, summaryFor, type Answer, type FileAnswer, type FormRow, type Question, type ResponseRow, type SummaryPeriod } from "@/lib/forms";
-import { cx, plural } from "@/lib/utils";
+import { cx, plural, revealOnOpen } from "@/lib/utils";
 import { copyOrThrow } from "@/lib/copy";
 import { useModal } from "@/components/useModal";
 
@@ -457,7 +457,7 @@ function PeriodMenu({ period, onPick }: { period: SummaryPeriod; onPick: (p: Sum
         <Calendar size={16} /> {short} <ChevronDown size={16} className={cx("transition", open && "rotate-180")} />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-12 z-40 w-60 rounded-2xl border border-line bg-surface p-1.5 shadow-[0_12px_32px_rgba(20,19,15,0.14)]">
+        <div role="menu" ref={revealOnOpen} className="scroll-mb-5 absolute right-0 top-12 z-40 w-60 rounded-2xl border border-line bg-surface p-1.5 shadow-[0_12px_32px_rgba(20,19,15,0.14)]">
           {SUMMARY_PERIODS.map(([k, label]) => (
             <button key={k} type="button" role="menuitemradio" aria-checked={period === k} onClick={() => { onPick(k); setOpen(false); }}
               className={cx("flex min-h-11 w-full items-center gap-2 rounded-[10px] px-3 text-left text-[13px] hover:bg-app md:min-h-10", period === k ? "bg-app font-semibold" : "font-medium")}>
