@@ -180,7 +180,9 @@ export function suggest(kind: "mobile_money" | "bank", home: PayCountry, query: 
   const q = norm(query);
   const pick = (c: PayCountry) => (kind === "bank" ? c.banks : c.mobile).map((name) => ({ name, country: c.name, here: c.code === home.code }));
   const others = PAY_COUNTRIES.filter((c) => c.code !== home.code).sort((x, y) => x.name.localeCompare(y.name));
-  const all = [home, ...others].flatMap(pick);
+  // mobile money: only the owner's country until they search (other countries still turn up when they type);
+  // if their country has none, show them all
+  const all = (kind === "mobile_money" && !q && home.mobile.length ? [home] : [home, ...others]).flatMap(pick);
   const hit = (o: PayOption) => norm(`${o.name} ${o.country}`).includes(q);
   const seen = new Set<string>();
   return (q ? all.filter(hit) : all).filter((o) => { const k = o.name + "|" + o.country; return seen.has(k) ? false : (seen.add(k), true); }).slice(0, limit);

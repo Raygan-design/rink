@@ -15,6 +15,13 @@ describe("pay providers", () => {
     expect(suggest("bank", gh, "kcb").some((o) => o.country === "Kenya")).toBe(true);
     expect(suggest("bank", gh, "uganda").every((o) => o.country === "Uganda")).toBe(true);
   });
+  it("mobile money shows only the owner's country until they search", () => {
+    const gh = countryFor("GHS");
+    expect(new Set(suggest("mobile_money", gh, "").map((o) => o.country))).toEqual(new Set(["Ghana"]));
+    expect(suggest("mobile_money", gh, "m-pesa").some((o) => o.country === "Kenya")).toBe(true);
+    // South Africa has no mobile money listed, so they see every country instead of an empty list
+    expect(suggest("mobile_money", countryFor("ZAR"), "").length).toBeGreaterThan(10);
+  });
   it("Nigerian wallet apps can be found as banks too", () => {
     expect(suggest("bank", countryFor("NGN"), "opay").map((o) => o.name)).toContain("OPay");
   });
