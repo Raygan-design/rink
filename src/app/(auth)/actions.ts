@@ -33,7 +33,7 @@ const digitsOf = (v: string) => v.replace(/[٠-٩]/g, (d) => String(d.charCodeAt
 const tooLong = (v: string) => new TextEncoder().encode(v).length > 72;
 
 const NOT_CONFIGURED: FormState = {
-  error: "Supabase isn't set up yet. Add your keys to .env.local (see README).",
+  error: "Sign-in isn't available right now. Please try again later.",
 };
 
 /** A real-looking email: one @, a domain of letters, numbers and dashes, and an ending of letters ("ama@gmail" or "a@b..com" is a typo). */

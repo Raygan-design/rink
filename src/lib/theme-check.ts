@@ -6,10 +6,10 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 
 /** The one set of checks for a page's look, used when it is saved from the editor and when a page is first made. */
 export function checkTheme(t: Theme): { theme: Theme } | { error: string } {
-  if (!t || typeof t !== "object") return { error: "That look isn't valid." };
+  if (!t || typeof t !== "object") return { error: "We couldn't use that look. Pick another one, or refresh the page." };
   const colours = [t.bg, t.text, t.accent, t.button, t.buttonText];
-  if (!colours.every((c) => typeof c === "string" && HEX.test(c))) return { error: "That colour isn't valid." };
-  if (t.bg2 && !HEX.test(t.bg2)) return { error: "That colour isn't valid." };
+  if (!colours.every((c) => typeof c === "string" && HEX.test(c))) return { error: "We can't use that colour. Pick it again." };
+  if (t.bg2 && !HEX.test(t.bg2)) return { error: "We can't use that colour. Pick it again." };
   if (t.bgImage && !isOwnImage(t.bgImage)) return { error: "That background photo isn't valid. Upload it again." };
   const theme: Theme = {
     ...t,

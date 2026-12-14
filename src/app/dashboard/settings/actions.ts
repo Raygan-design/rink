@@ -200,7 +200,7 @@ export async function verifyEmailCode(_: SettingsState, formData: FormData): Pro
     return { error: "That didn't work. Please try again in a minute." };
   }
   // with "Secure email change" on, the new address alone isn't enough: nothing has changed yet
-  if (!data.session && data.user?.email !== waiting) return { error: "Almost: your account also wants a code from your old email. Please contact support." };
+  if (!data.session && data.user?.email !== waiting) return { error: "Your account needs one more code, sent to your old email address. Write to support@rinkbio.com and we will finish this for you." };
   await tries.right();
   await endEmailChange();
   // anyone else signed in on another device is signed out: whoever changes the email, the other devices must not stay in

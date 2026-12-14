@@ -99,7 +99,7 @@ export async function submitForm(formData: FormData): Promise<SubmitResult> {
     // (the longer call needs migration 0050; until it is run the older one is used)
     const first = await admin.rpc("form_gate", { p_form: form.id, p_visitor: visitor, p_net: net });
     const gate = first.error && gone(first.error) ? (await admin.rpc("form_gate", { p_form: form.id, p_visitor: visitor })).data : first.data;
-    if (gate === "busy") return { ok: false, error: "A lot of answers were sent from this connection in the last hour. Please try again a little later." };
+    if (gate === "busy") return { ok: false, error: "Too many answers were sent from this network in the last hour. Please try again a little later." };
     if (gate === "closed" || gate === "missing") return { ok: false, closed: true };
   }
 
@@ -146,7 +146,7 @@ export async function submitForm(formData: FormData): Promise<SubmitResult> {
     duplicate = r.duplicate === true;
     if (r.status !== "ok") {
       await undo();
-      if (r.status === "busy") return { ok: false, error: "A lot of answers were sent from this connection in the last hour. Please try again a little later." };
+      if (r.status === "busy") return { ok: false, error: "Too many answers were sent from this network in the last hour. Please try again a little later." };
       return { ok: false, closed: true };
     }
     recent = r.recent; total = r.total;

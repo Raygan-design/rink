@@ -85,7 +85,7 @@ export async function addMethod(input: { kind: "momo"; network: string; number: 
 export async function makeDefault(id: string): Promise<BillingResult> {
   const c = await start(); if (!c) return { error: MISSING };
   const { methods, sub } = await loadBilling(c.user.id);
-  const m = methods.find((x) => x.id === id); if (!m) return { error: "That method is gone." };
+  const m = methods.find((x) => x.id === id); if (!m) return { error: "That payment method was already removed. Refresh the page." };
   if (m.is_default) return done("Already your default.");
   const old = methods.find((x) => x.is_default);
   const steps = [
@@ -102,7 +102,7 @@ export async function makeDefault(id: string): Promise<BillingResult> {
 export async function makeBackup(id: string): Promise<BillingResult> {
   const c = await start(); if (!c) return { error: MISSING };
   const { methods } = await loadBilling(c.user.id);
-  const m = methods.find((x) => x.id === id); if (!m) return { error: "That method is gone." };
+  const m = methods.find((x) => x.id === id); if (!m) return { error: "That payment method was already removed. Refresh the page." };
   if (m.is_default) return { error: "Your default can't also be your backup." };
   await c.db.from("payment_methods").update({ is_backup: false }).eq("user_id", c.user.id).eq("is_backup", true);
   const { error } = await c.db.from("payment_methods").update({ is_backup: true }).eq("id", id).eq("user_id", c.user.id);

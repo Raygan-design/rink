@@ -300,7 +300,7 @@ export async function updateBlock(id: string, patch: BlockPatch): Promise<Result
 
 export async function reorderBlocks(ids: string[]): Promise<Result> {
   const { supabase, page } = await requirePage();
-  if (!Array.isArray(ids) || ids.length > MAX_CARDS + 40) return fail("Too many cards to reorder.");
+  if (!Array.isArray(ids) || ids.length > MAX_CARDS + 40) return fail("You have too many cards to move at once. Refresh the page and try again.");
   if (!ids.every((id) => typeof id === "string" && UUID.test(id)) || new Set(ids).size !== ids.length) return fail("That order isn't valid. Refresh the page.");
   // every id must be one of this owner's own cards
   if (ids.length) {
@@ -339,14 +339,14 @@ export async function deleteBlock(id: string): Promise<Result> {
  */
 export async function restoreBlock(b: BlockRow): Promise<Result<{ block: BlockRow }>> {
   const { supabase, user, page } = await requirePage();
-  if (!b || typeof b.id !== "string" || !UUID.test(b.id)) return fail("Couldn't bring that card back.");
+  if (!b || typeof b.id !== "string" || !UUID.test(b.id)) return fail("Couldn't bring that card back. Refresh the page and try again.");
   // the card must not exist on someone else's page; the owner and page ids the browser sent are ignored
   const { data: there } = await supabase.from("blocks").select("id,page_id").eq("id", b.id).maybeSingle();
   if (there && there.page_id !== page.id) return fail("That card isn't on your page.");
   if (!there && (await atCap(supabase, page.id))) return fail(CAP_MESSAGE);
   const kinds: BlockKind[] = Object.keys(DEFAULT_SIZE) as BlockKind[];
-  if (b.kind !== "link" && !kinds.includes(b.kind)) return fail("Couldn't bring that card back.");
-  if (!["s", "w", "t", "l", "full"].includes(b.size)) return fail("Couldn't bring that card back.");
+  if (b.kind !== "link" && !kinds.includes(b.kind)) return fail("Couldn't bring that card back. Refresh the page and try again.");
+  if (!["s", "w", "t", "l", "full"].includes(b.size)) return fail("Couldn't bring that card back. Refresh the page and try again.");
 
   // same checks as editing a card
   const data: Record<string, string> = {};
@@ -367,11 +367,11 @@ export async function restoreBlock(b: BlockRow): Promise<Result<{ block: BlockRo
     if (link) linkId = link.id as string;
     else {
       const destination = b.link?.destination ?? "";
-      if (!isLinkUrl(destination)) return fail("Couldn't bring that card back.");
+      if (!isLinkUrl(destination)) return fail("Couldn't bring that card back. Refresh the page and try again.");
       const unsafe = await assertDestination(destination, { email: true });
       if (unsafe) return fail(unsafe);
       const made = await insertShortLink(supabase, user.id, { title: (b.link?.title || data.title || destination).slice(0, 80), destination });
-      if (!made.link) return fail(made.error ?? "Couldn't bring that card back.");
+      if (!made.link) return fail(made.error ?? "Couldn't bring that card back. Refresh the page and try again.");
       linkId = made.link.id;
     }
   }
@@ -384,7 +384,7 @@ export async function restoreBlock(b: BlockRow): Promise<Result<{ block: BlockRo
     ? supabase.from("blocks").update(row).eq("id", b.id).eq("page_id", page.id).select(BLOCK_SELECT).single()
     : supabase.from("blocks").insert(row).select(BLOCK_SELECT).single();
   const { data: saved, error } = await q;
-  if (error || !saved) return fail(error?.message ?? "Couldn't bring that card back.");
+  if (error || !saved) return fail(error?.message ?? "Couldn't bring that card back. Refresh the page and try again.");
   touch();
   return { ok: true, block: shape(saved) };
 }
