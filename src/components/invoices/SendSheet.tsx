@@ -44,7 +44,7 @@ export function SendSheet({ info, onClose, onSent, demo }: { info: SendInfo; onC
     try {
       const r = await markSent(info.id);
       if (r.ok) { posthogTrack("invoice_sent"); onSent?.(); return true; }
-      else { setDone(false); setSendError("It is shared, but we couldn’t mark it as sent. Tap Try again when you are back online."); }
+      else { setDone(false); setSendError(r.error ? `It is shared, but we couldn’t mark it as sent. ${r.error}` : "It is shared, but we couldn’t mark it as sent. Tap Try again."); }
     } catch {
       setDone(false); setSendError("It is shared, but we couldn’t mark it as sent. Check your connection and tap Try again.");
     }
