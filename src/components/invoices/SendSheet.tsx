@@ -1,7 +1,7 @@
 "use client";
 
 import { track as posthogTrack } from "@/lib/posthog";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Download, Mail, MessageCircle, X } from "lucide-react";
 import { markSent } from "@/app/dashboard/invoices/actions";
 import { CopyButton } from "@/components/CopyButton";
@@ -26,27 +26,30 @@ export interface SendInfo {
   currency?: string;
 }
 
-/** Send the invoice link: copy it, WhatsApp, email or PDF. Opening it marks a draft as sent. */
+/** Send the invoice link: copy it, WhatsApp, email or PDF. With “Mark it as sent” on, using any option or closing this marks a draft as sent. */
 export function SendSheet({ info, onClose, onSent, demo }: { info: SendInfo; onClose: () => void; onSent?: () => void; demo?: boolean }) {
   const draft = info.status === "draft";
   const box = useRef<HTMLDivElement>(null);
-  useModal(true, box, onClose);
+  const [closing, setClosing] = useState(false);
+  // with "Mark it as sent" on, closing the sheet counts as sending: nothing else to press
+  const close = async () => { if (closing) return; setClosing(true); const ok = await sent(); setClosing(false); if (ok) onClose(); };
+  useModal(true, box, () => { void close(); });
+  const [mark, setMark] = useState(draft);
   const [done, setDone] = useState(false);
   const [sendError, setSendError] = useState("");
 
-  const sent = async () => {
-    if (!draft || done || demo) return;
+  const sent = async (): Promise<boolean> => {
+    if (!mark || !draft || done || demo) return true;
     setDone(true); setSendError("");
     try {
       const r = await markSent(info.id);
-      if (r.ok) { posthogTrack("invoice_sent"); onSent?.(); }
-      else { setDone(false); setSendError("We couldn’t mark it as sent. Tap Try again when you are back online."); }
+      if (r.ok) { posthogTrack("invoice_sent"); onSent?.(); return true; }
+      else { setDone(false); setSendError("It is shared, but we couldn’t mark it as sent. Tap Try again when you are back online."); }
     } catch {
-      setDone(false); setSendError("We couldn’t mark it as sent. Check your connection and tap Try again.");
+      setDone(false); setSendError("It is shared, but we couldn’t mark it as sent. Check your connection and tap Try again.");
     }
+    return false;
   };
-  // pressing Send it is the sending: the invoice is saved as sent the moment this opens, nothing else to do
-  useEffect(() => { void sent(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // things to know about this client before sending (the other warnings come from the editor)
   const contact = [
     info.client && !info.client.phone?.trim() && "Your client has no phone number, so WhatsApp will ask you to pick who to send it to.",
@@ -62,16 +65,19 @@ export function SendSheet({ info, onClose, onSent, demo }: { info: SendInfo; onC
 
   return (
     <div ref={box} className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={`Send ${doc.toLowerCase()} ${info.number}`}>
-      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink/35" />
+      <button type="button" aria-label="Close" onClick={() => { void close(); }} className="absolute inset-0 bg-ink/35" />
       <div className="relative max-h-[calc(100dvh-32px)] w-full max-w-[640px] space-y-[18px] overflow-y-auto overscroll-contain rounded-[22px] bg-surface p-6 shadow-2xl md:p-7">
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <h2 className="font-display text-[22px] font-bold">Send {doc.toLowerCase()} {info.number}</h2>
             <p className="mt-0.5 text-[13px] text-muted">{[info.client?.name, info.total, info.due].filter(Boolean).join(" · ")}</p>
           </div>
-          <button type="button" aria-label="Close" onClick={onClose} className="hit rounded-[10px] bg-app p-2 hover:bg-subtle"><X size={16} /></button>
+          <button type="button" aria-label="Close" onClick={() => { void close(); }} className="hit rounded-[10px] bg-app p-2 hover:bg-subtle"><X size={16} /></button>
         </div>
 
+        {draft && !mark && (
+          <p role="status" className="rounded-xl bg-[#FFF4D6] px-4 py-3 text-[13px] font-medium text-[#7A5A00]">Until it is marked as sent, your client can&apos;t open this link. Switch on “Mark it as sent” below first.</p>
+        )}
         {sendError && (
           <p role="alert" className="flex items-center gap-3 rounded-xl bg-[#FEF3F2] px-4 py-3 text-[13px] font-medium text-danger">
             <span className="min-w-0 flex-1">{sendError}</span>
@@ -96,6 +102,16 @@ export function SendSheet({ info, onClose, onSent, demo }: { info: SendInfo; onC
           <a href={mail} onClick={sent} className={cx(tile, "border border-line bg-surface hover:bg-subtle")}><Mail size={20} /> Email</a>
           <a href={`${info.url}?print=1`} target="_blank" rel="noopener noreferrer" className={cx(tile, "border border-line bg-surface hover:bg-subtle")}><Download size={20} /> Download PDF</a>
         </div>
+
+        {draft && (
+          <label className="flex cursor-pointer items-center gap-3 rounded-[13px] bg-app px-3.5 py-3">
+            <span className="min-w-0 flex-1">
+              <span className="block text-[13px] font-semibold">Mark it as sent</span>
+              <span className="block text-xs text-muted">It leaves Drafts and starts counting down to the due date.</span>
+            </span>
+            <Toggle on={mark} onChange={setMark} label="Mark it as sent" />
+          </label>
+        )}
 
         <p className="text-xs text-muted">Your client does not need an account. The link shows the invoice and how to pay you.</p>
       </div>
