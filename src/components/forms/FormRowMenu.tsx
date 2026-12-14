@@ -1,5 +1,6 @@
 "use client";
 
+import { whyFailed } from "@/lib/failed";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -38,7 +39,7 @@ export function FormRowMenu({ id, title, url, status, demo, className }: { id: s
       const r = await setFormStatus(id, status === "open" ? "closed" : "open");
       if (r.ok) { setErr(""); router.refresh(); }
       else setErr(r.error);
-    } catch { setErr("Couldn’t change that. Check your connection and try again."); }
+    } catch { setErr(whyFailed("change that")); }
     setBusy(false); close();
   };
   const qrHref = `${demo ? "/demo/dash/forms" : "/dashboard/forms"}/${id}?tab=share`;
@@ -153,7 +154,7 @@ function RenameDialog({ id, title, demo, onClose }: { id: string; title: string;
     try {
       const r = await saveForm(id, { title: t });
       if (r.ok) onClose(true); else setErr(r.error);
-    } catch { setErr("Couldn’t save that. Check your connection and try again."); }
+    } catch { setErr(whyFailed("save that")); }
     setBusy(false);
   };
   return createPortal(

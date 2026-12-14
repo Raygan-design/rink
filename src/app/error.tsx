@@ -17,7 +17,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
         <Logo className="mb-6" />
         <span aria-hidden className="grid h-16 w-16 place-items-center rounded-[20px] bg-accent-soft font-display text-3xl font-bold text-accent">!</span>
         <h1 className="font-display text-[28px] font-bold leading-tight md:text-[40px]">Something went wrong on our side</h1>
-        <p className="text-[15px] text-muted md:text-[17px]">Your page and your changes are safe. Try again in a moment. If it keeps happening, tell us and we will sort it out.</p>
+        <p className="text-[15px] text-muted md:text-[17px]">Your page and your changes are safe. Try again in a moment. If it keeps happening, write to support@rinkbio.com.</p>
         <div className="mt-2 flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row">
           <button type="button" onClick={reset} className={buttonClass("accent", "min-h-12")}>Try again</button>
           <Link href="/dashboard" className={buttonClass("ghost", "min-h-12")}>Go to Home</Link>

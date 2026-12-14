@@ -1,5 +1,6 @@
 "use server";
 
+import { plainError } from "@/lib/failed";
 import { trackServer } from "@/lib/posthog-server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -25,7 +26,7 @@ function friendly(message: string) {
   if (missingForms(message)) return NOT_SWITCHED_ON;
   if (message.includes("rate_limit:forms")) return "You’re making forms very quickly. Please wait a little and try again.";
   if (message.includes("forms_slug_key")) return "Someone already uses that link name. Try another.";
-  return message;
+  return plainError(message);
 }
 
 /**

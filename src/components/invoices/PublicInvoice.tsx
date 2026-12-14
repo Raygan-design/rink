@@ -1,5 +1,6 @@
 "use client";
 
+import { whyFailed } from "@/lib/failed";
 import { useCallback, useEffect, useState } from "react";
 import { BellRing, Check, Download, Loader2, Lock } from "lucide-react";
 import { clientSaysPaid } from "@/app/i/[slug]/actions";
@@ -55,7 +56,7 @@ export function PublicInvoice({
       if (r.ok) setSaid(true);
       else setTellError("Couldn’t send that. Please try again.");
     } catch {
-      setTellError("Couldn’t reach the server. Check your connection and try again.");
+      setTellError(whyFailed("send that"));
     }
     setBusy(false);
   };

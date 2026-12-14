@@ -1,5 +1,6 @@
 "use client";
 
+import { whyFailed } from "@/lib/failed";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { saveForm, type FormPatch } from "@/app/dashboard/forms/actions";
 import type { FormRow } from "@/lib/forms";
@@ -11,7 +12,7 @@ const pick = (f: FormRow): Draft => ({
   closed_message: f.closed_message, status: f.status, max_answers: f.max_answers, close_on: f.close_on, one_per_person: f.one_per_person, notify_email: f.notify_email,
 });
 
-export const OFFLINE = "Not saved. Check your connection.";
+export const OFFLINE = "Not saved. You are offline. It saves by itself when you are back online.";
 
 interface Ctx {
   form: FormRow;
@@ -65,7 +66,7 @@ export function FormDraftProvider({ form, demo, children }: { form: FormRow; dem
       if (r.conflict) stuck.current = true;
       return r;
     } catch {
-      return { ok: false as const, error: OFFLINE };
+      return { ok: false as const, error: whyFailed("save your form") };
     }
   }, [form.id]);
 

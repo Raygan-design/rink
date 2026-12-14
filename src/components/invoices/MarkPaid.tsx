@@ -1,5 +1,6 @@
 "use client";
 
+import { whyFailed } from "@/lib/failed";
 import { track as posthogTrack } from "@/lib/posthog";
 import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -45,7 +46,7 @@ export function MarkPaid({ info, onClose, demo }: { info: MarkPaidInfo; onClose:
       router.refresh();
       onClose();
     } catch {
-      setError("Couldn’t reach the server. Check your connection.");
+      setError(whyFailed("record that payment"));
       setBusy(false);
     }
   };

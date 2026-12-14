@@ -1,5 +1,6 @@
 "use client";
 
+import { whyFailed } from "@/lib/failed";
 import { track as posthogTrack } from "@/lib/posthog";
 import { useRef, useState } from "react";
 import { Download, Mail, MessageCircle, X } from "lucide-react";
@@ -37,6 +38,7 @@ export function SendSheet({ info, onClose, onSent, demo }: { info: SendInfo; onC
   const [mark, setMark] = useState(draft);
   const [done, setDone] = useState(false);
   const [sendError, setSendError] = useState("");
+  const [retry, setRetry] = useState(true);
 
   const sent = async (): Promise<boolean> => {
     if (!mark || !draft || done || demo) return true;
@@ -44,9 +46,10 @@ export function SendSheet({ info, onClose, onSent, demo }: { info: SendInfo; onC
     try {
       const r = await markSent(info.id);
       if (r.ok) { posthogTrack("invoice_sent"); onSent?.(); return true; }
-      else { setDone(false); setSendError(r.error ? `It is shared, but we couldn’t mark it as sent. ${r.error}` : "It is shared, but we couldn’t mark it as sent. Tap Try again."); }
+      // the server said no (for example nothing to ask for yet): retrying cannot help, so switch the option off and let the sheet close
+      else { setDone(false); setMark(false); setRetry(false); setSendError(`We couldn’t mark this invoice as sent. ${r.error ? `${r.error} ` : ""}It stays a draft, so your client can’t open the link yet.`); }
     } catch {
-      setDone(false); setSendError("It is shared, but we couldn’t mark it as sent. Check your connection and tap Try again.");
+      setDone(false); setRetry(true); setSendError(whyFailed("mark this invoice as sent"));
     }
     return false;
   };
@@ -81,7 +84,8 @@ export function SendSheet({ info, onClose, onSent, demo }: { info: SendInfo; onC
         {sendError && (
           <p role="alert" className="flex items-center gap-3 rounded-xl bg-[#FEF3F2] px-4 py-3 text-[13px] font-medium text-danger">
             <span className="min-w-0 flex-1">{sendError}</span>
-            <button type="button" onClick={sent} className="shrink-0 rounded-[10px] bg-danger px-3 py-1.5 text-xs font-semibold text-white">Try again</button>
+            {retry && <button type="button" onClick={() => { void sent(); }} className="shrink-0 rounded-[10px] bg-danger px-3 py-1.5 text-xs font-semibold text-white">Try again</button>}
+            {retry && <button type="button" onClick={onClose} className="shrink-0 rounded-[10px] border border-danger/40 px-3 py-1.5 text-xs font-semibold text-danger">Close anyway</button>}
           </p>
         )}
 

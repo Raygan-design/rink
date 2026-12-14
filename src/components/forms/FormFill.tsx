@@ -1,5 +1,6 @@
 "use client";
 
+import { whyFailed } from "@/lib/failed";
 import { useRef, useState } from "react";
 import { useCaptcha } from "@/components/public/useCaptcha";
 import { AlertCircle, Calendar, Check, Clock, ImageIcon, Link2, Loader2, Lock, Mail, Star, Upload, X } from "lucide-react";
@@ -190,7 +191,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
     fd.set("contact_pref", (top.current?.elements.namedItem("contact_pref") as HTMLInputElement | null)?.value ?? "");
     for (const [id, f] of Object.entries(files)) if (f) fd.set(`file:${id}`, f);
     let r;
-    try { r = await submitForm(fd); } catch { r = { ok: false as const, error: "Something went wrong. Check your connection and try again." }; }
+    try { r = await submitForm(fd); } catch { r = { ok: false as const, error: whyFailed("send your answers") }; }
     if (r.ok) { setState("done"); return; }
     if (r.closed) { setState("closed"); return; }
     setState("fill");

@@ -1,5 +1,6 @@
 "use client";
 
+import { whyFailed } from "@/lib/failed";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
@@ -197,9 +198,9 @@ export function InvoiceEditor({
     inflight.current++;
     setStatus("saving");
     let r: T;
-    try { r = await p; } catch { r = { ok: false, error: "Couldn’t reach the server. Check your connection." } as unknown as T; }
+    try { r = await p; } catch { r = { ok: false, error: whyFailed("save your invoice") } as unknown as T; }
     inflight.current--;
-    if (!r.ok) { setStatus("error"); setError(r.error ?? "Something went wrong."); }
+    if (!r.ok) { setStatus("error"); setError(r.error ?? "We couldn’t save your invoice. Try again in a moment."); }
     else if (inflight.current === 0 && !failed.current) { setStatus("saved"); setError(""); }
     return r;
   }, []);

@@ -1,5 +1,6 @@
 "use client";
 
+import { whyFailed } from "@/lib/failed";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -172,11 +173,11 @@ export function PageEditor({
     try {
       res = await p;
     } catch {
-      res = { ok: false, error: "Check your internet, then try again." } as never;
+      res = { ok: false, error: whyFailed("save your page") } as never;
     }
     inflight.current--;
     const r = res as unknown as { ok: boolean; error?: string };
-    if (!r.ok) { failed.current = true; setStatus("error"); setError(r.error ?? "Something went wrong."); }
+    if (!r.ok) { failed.current = true; setStatus("error"); setError(r.error ?? "We couldn’t save your page. Try again in a moment."); }
     else if (inflight.current === 0 && lost.current.size === 0) { failed.current = false; setStatus("saved"); setError(""); }
     return res;
   }, []);

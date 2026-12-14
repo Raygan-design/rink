@@ -70,7 +70,7 @@ function Chooser({ clientId, demo, onClose }: { clientId?: string; demo?: boolea
     setProblem("");
     if (demo) { after(); return; }
     const r = await fn();
-    if (r.ok) after(); else setProblem(r.error ?? "Something went wrong.");
+    if (r.ok) after(); else setProblem(r.error ?? "We couldn’t do that. Try again in a moment.");
   };
   const box = useRef<HTMLDivElement>(null);
   useModal(true, box, onClose);

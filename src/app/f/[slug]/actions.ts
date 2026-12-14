@@ -55,7 +55,7 @@ export async function submitForm(formData: FormData): Promise<SubmitResult> {
   try {
     const parsed = JSON.parse(String(formData.get("answers") ?? "{}"));
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) raw = parsed as Record<string, unknown>;
-  } catch { return { ok: false, error: "Something went wrong. Please try again." }; }
+  } catch { return { ok: false, error: "We couldn’t send your answers because of a problem on our side. Please try again in a moment." }; }
 
   const answers: Record<string, Answer> = {};
   const toCheck: Record<string, unknown> = {};

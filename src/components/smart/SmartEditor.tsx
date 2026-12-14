@@ -1,5 +1,6 @@
 "use client";
 
+import { whyFailed } from "@/lib/failed";
 import { useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
 import {
@@ -240,7 +241,7 @@ function RuleModal({ rule, blocks, theme, onClose, onSave }: { rule: SmartRule; 
     setErr("");
     setBusy(true);
     let msg: string | null;
-    try { msg = await onSave({ ...rule, when, then }); } catch { msg = "Check your internet, then try again."; }
+    try { msg = await onSave({ ...rule, when, then }); } catch { msg = whyFailed("save that rule"); }
     setBusy(false);
     if (msg) setErr(msg);
   };

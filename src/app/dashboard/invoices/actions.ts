@@ -1,5 +1,6 @@
 "use server";
 
+import { plainError } from "@/lib/failed";
 import { CLIENT_REMINDER_EMAILS } from "@/lib/reminders";
 import { sniffImage, EXT_OF } from "@/lib/image-bytes";
 import { trackServer } from "@/lib/posthog-server";
@@ -41,13 +42,13 @@ function contactProblem(email: string, phone: string): string | null {
 const CANCEL_WITH_PAYMENTS = "This invoice has payments. Refund or remove them first.";
 
 function friendly(message: string) {
-  if (missingTables(message)) return "Invoicing isn’t switched on yet. Run migration 0006 in Supabase.";
+  if (missingTables(message)) return "Invoices aren’t available right now. This is on our side, not yours. Try again in a little while.";
   if (message.includes("rate_limit:invoices")) return "You’re making invoices very quickly. Please wait a little and try again.";
   if (message.includes("invoices_owner_number_key")) return "You already have an invoice with that number.";
   if (message.includes("overpay:invoice")) return "That is more than is still owed on this invoice. Refresh the page and check the amount.";
   if (message.includes("cancel_with_payments")) return CANCEL_WITH_PAYMENTS;
   if (message.includes("payment_on_cancelled")) return "This invoice was cancelled. Open it again first.";
-  return message;
+  return plainError(message);
 }
 
 /** A sent invoice becomes paid when the money recorded reaches the total, and goes back if it drops. */
@@ -260,7 +261,7 @@ export async function saveInvoice(id: string, patch: InvoicePatch, opts: { confi
     if (Object.keys(update).length) ({ error } = await supabase.from("invoices").update(toWrite).eq("id", id));
     else error = null;
   }
-  if (error) return fail(/discount_percent/.test(error.message) ? "Percentage discounts need a database update first (migration 0023)." : /look/.test(error.message) ? "Saving the look needs a database update first (migration 0025)." : friendly(error.message));
+  if (error) return fail(/discount_percent/.test(error.message) ? "Percentage discounts aren’t available right now. Use an amount for now." : /look/.test(error.message) ? "Saving the look needs a database update first (migration 0025)." : friendly(error.message));
   if (update.items || "discount" in update || "discount_percent" in update || "tax_percent" in update) await settle(supabase, id);
   touch();
   return { ok: true };
@@ -460,7 +461,7 @@ export async function setAutoRemind(id: string, on: boolean): Promise<Result> {
     if (data.status !== "sent") return fail("Reminders start once the invoice is sent.");
   }
   const { error } = await supabase.from("invoices").update({ auto_remind: on }).eq("id", id);
-  if (error) return fail(/auto_remind/.test(error.message) ? "Automatic reminders need a database update first (migration 0028)." : friendly(error.message));
+  if (error) return fail(/auto_remind/.test(error.message) ? "Automatic reminders aren’t available right now. This is on our side. Try again later." : friendly(error.message));
   touch();
   return { ok: true };
 }

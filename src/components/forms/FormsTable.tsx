@@ -1,5 +1,6 @@
 "use client";
 
+import { whyFailed } from "@/lib/failed";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
@@ -69,7 +70,7 @@ export function FormsTable({ rows, demo, fab }: { rows: FormRowView[]; demo?: bo
     if (demo) { stopPicking(); return; }
     start(async () => {
       try { const r = await setFormsStatus(ids, "closed"); if (r.ok) { setErr(""); stopPicking(); router.refresh(); } else setErr(r.error); }
-      catch { setErr("Couldn’t close those. Check your connection and try again."); }
+      catch { setErr(whyFailed("close those forms")); }
     });
   };
   const deleteSome = () => {
@@ -78,7 +79,7 @@ export function FormsTable({ rows, demo, fab }: { rows: FormRowView[]; demo?: bo
     if (demo) { stopPicking(); return; }
     start(async () => {
       try { const r = await deleteForms(ids); if (r.ok) { setErr(""); stopPicking(); router.refresh(); } else setErr(r.error); }
-      catch { setErr("Couldn’t delete those. Check your connection and try again."); }
+      catch { setErr(whyFailed("delete those forms")); }
     });
   };
   const total = rows.reduce((s, r) => s + r.answers, 0);
