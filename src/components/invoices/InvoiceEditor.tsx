@@ -11,7 +11,7 @@ import { useCrop } from "@/components/PhotoCrop";
 import { InvoiceSwitcher, type SwitchItem } from "@/components/invoices/InvoiceSwitcher";
 import { SendSheet, Toggle } from "@/components/invoices/SendSheet";
 import { ProviderPicker } from "@/components/invoices/ProviderPicker";
-import { countryFor } from "@/lib/pay-providers";
+import { countryFor, branchWanted } from "@/lib/pay-providers";
 import { BottomSheet, type Snap } from "@/components/BottomSheet";
 import { StatusPill } from "@/components/invoices/StatusPill";
 import { NewCurrencyNotice } from "@/components/invoices/NewCurrencyNotice";
@@ -867,7 +867,7 @@ function PayStep({ inv, patch, pay, setPay, focus, home }: { home: Currency; inv
                 <span className={cx("grid h-8 w-8 shrink-0 place-items-center rounded-[9px]", on ? "bg-accent-soft text-accent" : "bg-subtle text-muted")}><Icon size={16} /></span>
                 <button type="button" onClick={() => setOpen(open === m.id ? null : m.id)} className="min-w-0 flex-1 text-left">
                   <span className={cx("block truncate text-[13px] font-semibold", !on && "text-muted")}>{m.label || "Untitled"}</span>
-                  <span className="block truncate text-xs text-muted">{m.details || (m.kind === "cash" ? "Nothing to add" : "Tap to add the details")}</span>
+                  <span className="block truncate text-xs text-muted">{[m.details, m.holder].filter(Boolean).join(" · ") || (m.kind === "cash" ? "Nothing to add" : "Tap to add the details")}</span>
                 </button>
                 <Toggle on={on} onChange={(v) => toggle(m.id, v)} label={`Show ${m.label} on this invoice`} />
               </div>
@@ -879,9 +879,17 @@ function PayStep({ inv, patch, pay, setPay, focus, home }: { home: Currency; inv
                         value={m.label === PAY_KINDS.find((k) => k.value === m.kind)?.label ? "" : m.label}
                         onChange={(name) => edit(m.id, { label: name.slice(0, INVOICE_LIMITS.payLabel) || PAY_KINDS.find((k) => k.value === m.kind)!.label })} />
                     : <input value={m.label} maxLength={INVOICE_LIMITS.payLabel} onChange={(e) => edit(m.id, { label: e.target.value })} placeholder="Name, e.g. Paystack" aria-label="Name" className={input} />}
-                  <GrowBox dataField={`pay:${m.id}`} value={m.details} onChange={(v) => edit(m.id, { details: v })} ariaLabel="Details" maxLength={INVOICE_LIMITS.payDetails} multiline minRows={1}
+                  <GrowBox dataField={`pay:${m.id}`} value={m.details} onChange={(v) => edit(m.id, { details: v })} ariaLabel={m.kind === "bank" ? "Account number" : m.kind === "mobile_money" ? "Number" : "Details"} maxLength={INVOICE_LIMITS.payDetails} multiline minRows={1}
                     placeholder={PAY_KINDS.find((k) => k.value === m.kind)?.example || "Details your client needs"} className={input} />
                   </>)}
+                  {(m.kind === "mobile_money" || m.kind === "bank") && (
+                    <input value={m.holder ?? ""} maxLength={INVOICE_LIMITS.payHolder} onChange={(e) => edit(m.id, { holder: e.target.value })}
+                      placeholder="Account name, e.g. Zuri Bloom" aria-label="Account name" className={input} />
+                  )}
+                  {m.kind === "bank" && (m.branch !== undefined || branchWanted(m.label, countryFor(home))
+                    ? <input value={m.branch ?? ""} maxLength={INVOICE_LIMITS.payHolder} onChange={(e) => edit(m.id, { branch: e.target.value })}
+                        placeholder="Branch (optional), e.g. Westlands" aria-label="Branch" className={input} />
+                    : <button type="button" onClick={() => edit(m.id, { branch: "" })} className="self-start py-0.5 text-xs font-semibold text-accent hover:underline">+ Add a branch (optional)</button>)}
                   <div className="flex items-center">
                     <button type="button" onClick={() => remove(m.id)} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-danger hover:bg-[#FEE4E2] md:min-h-0"><Trash2 size={13} /> Remove</button>
                     <button type="button" onClick={() => setOpen(null)} className="ml-auto inline-flex min-h-11 items-center rounded-lg bg-subtle px-3 py-1.5 text-xs font-semibold md:min-h-0">Done</button>

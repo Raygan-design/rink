@@ -19,7 +19,8 @@ export const isOpenStatus = (s: ShownStatus) => s === "sent" || s === "overdue" 
 
 export type PayKind = "mobile_money" | "bank" | "link" | "cash" | "other";
 /** One way to pay the owner. Saved once, switched on per invoice. */
-export interface PayMethod { id: string; kind: PayKind; label: string; details: string }
+/** holder: the name on the account; branch: the bank branch, if the bank needs one. Both are optional and older saved methods have neither. */
+export interface PayMethod { id: string; kind: PayKind; label: string; details: string; holder?: string; branch?: string }
 
 /** How a payment that landed was made. */
 export type PaidBy = "mobile_money" | "bank" | "cash" | "card" | "other";
@@ -384,6 +385,7 @@ export const INVOICE_LIMITS = {
   payMethods: 12,
   payLabel: 60,
   payDetails: 160,
+  payHolder: 60,
   qty: 1_000_000,
   /** the biggest an invoice (before tax) can be */
   total: 999_999_999.99,
@@ -471,7 +473,7 @@ export function cleanPay(raw: unknown): PayMethod[] {
   return raw.slice(0, INVOICE_LIMITS.payMethods).map((r) => {
     const o = (r ?? {}) as Record<string, unknown>;
     const kind = kinds.includes(o.kind as PayKind) ? (o.kind as PayKind) : "other";
-    return { id: str(o.id, 20) || newId(), kind, label: str(o.label, INVOICE_LIMITS.payLabel), details: str(o.details, INVOICE_LIMITS.payDetails) };
+    return { id: str(o.id, 20) || newId(), kind, label: str(o.label, INVOICE_LIMITS.payLabel), details: str(o.details, INVOICE_LIMITS.payDetails), holder: str(o.holder, INVOICE_LIMITS.payHolder) || undefined, branch: str(o.branch, INVOICE_LIMITS.payHolder) || undefined };
   }).filter((m) => m.label || m.details);
 }
 
@@ -648,6 +650,11 @@ export function payLinkHref(details: string): string | null {
   const t = (details.split(/\s/)[0] ?? "").trim();
   if (!/^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(t)) return null;
   return /^https?:\/\//i.test(t) ? t : `https://${t}`;
+}
+
+/** What a client reads under the number of a way to pay: the name on the account and the branch, each on its own line. */
+export function payMore(p: Pick<PayMethod, "holder" | "branch">): string {
+  return [p.holder ? `Account name: ${p.holder}` : "", p.branch ? `Branch: ${p.branch}` : ""].filter(Boolean).join("\n");
 }
 
 export function payCopyText(details: string): string {

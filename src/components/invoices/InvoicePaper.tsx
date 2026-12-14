@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { FONTS } from "@/lib/font-stacks";
 import {
-  amountScale, money, showsColumn, word, niceDate, payCopyText, payLinkHref, PAY_KINDS, totals, type InvoiceItem, type InvoiceLook, type InvoiceStatus, type PayMethod,
+  amountScale, money, showsColumn, word, niceDate, payCopyText, payLinkHref, payMore, PAY_KINDS, totals, type InvoiceItem, type InvoiceLook, type InvoiceStatus, type PayMethod,
 } from "@/lib/invoices";
 import type { Currency } from "@/lib/currency";
 import { cx, readableOn } from "@/lib/utils";
@@ -170,7 +170,7 @@ export function InvoicePaper({
                     {/* the invoice: name on the left, number on the right (Figma F3); the client's copy: stacked, with Copy */}
                     <span className={cx("min-w-0 flex-1", !copyable && "flex flex-wrap items-baseline justify-between gap-x-3")}>
                       <span className="block text-[11px] text-muted">{p.label || PAY_KINDS.find((k) => k.value === p.kind)?.label}</span>
-                      <span className="block whitespace-pre-line text-xs font-semibold [overflow-wrap:anywhere]">{p.details}</span>
+                      <span className="block whitespace-pre-line text-xs font-semibold [overflow-wrap:anywhere]">{p.details}{payMore(p) && <span className="mt-0.5 block whitespace-pre-line text-[11px] font-normal opacity-70">{payMore(p)}</span>}</span>
                     </span>
                     {copyable && p.kind === "link" && payLinkHref(p.details) && <a href={payLinkHref(p.details)!} target="_blank" rel="noopener noreferrer" className="hit inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-2.5 py-1.5 text-xs font-semibold text-white hover:brightness-95 print:hidden">Open</a>}
                     {copyable && p.details && <CopyButton text={payCopyText(p.details)} label="Copy" className="hit inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-app px-2.5 py-1.5 text-ink hover:bg-subtle print:hidden" />}
