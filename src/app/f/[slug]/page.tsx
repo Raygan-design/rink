@@ -43,7 +43,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     description,
     robots: { index: false, follow: false },
     openGraph: { type: "website", title, description, siteName: BRAND.displayName, url: `${BRAND.siteUrl}/f/${form.slug}` },
-    twitter: { card: "summary", title, description },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 
