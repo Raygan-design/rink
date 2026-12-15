@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
-import { ArrowLeft, Check, ChevronRight, Eye, Loader2, Plus, Sparkles, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Eye, GripVertical, Loader2, Sparkles, X } from "lucide-react";
 import { checkUsername, completeOnboarding } from "@/app/onboarding/actions";
 import { BrandTile } from "@/components/BrandIcon";
 import { AddPicker } from "@/components/editor/AddPicker";
@@ -18,7 +18,11 @@ import { cx } from "@/lib/utils";
 
 const STEPS = ["Your link", "Your profiles", "Your look"] as const;
 const DRAFT_KEY = "rink-onboarding-draft";
-const PROFILES = ["instagram", "tiktok", "youtube", "whatsapp", "x", "spotify", "facebook", "snapchat"];
+// four quick picks; "More" opens the full list (and any pasted link)
+const PROFILES = ["instagram", "tiktok", "youtube", "spotify"];
+
+const GHOST_BTN = "inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-5 text-[15px] font-semibold text-ink hover:border-ink/40 disabled:opacity-60";
+const MAIN_BTN = "inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-[15px] font-semibold text-white disabled:opacity-60";
 
 /** a phone is narrower than md (768px) */
 function usePhone() {
@@ -32,9 +36,12 @@ function usePhone() {
 }
 
 /** Your real page in a small dark phone frame; it changes the moment you pick a look. */
-function PagePreview({ children }: { children: React.ReactNode }) {
+function PagePreview({ children, peek, scrollKey, bg }: { children: React.ReactNode; /** the page colour, so the frame is filled when the page is short */ bg?: string; /** scrolls to the bottom when this changes (a card was added) */ scrollKey?: unknown; /** short box: the phone frame starts near the top and runs off the bottom, like the page editor */ peek?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
+  // a new card lands at the bottom of the page: scroll the preview so it is in view
+  useEffect(() => { const el = scroller.current; if (el && scrollKey !== undefined) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); }, [scrollKey]);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -44,19 +51,39 @@ function PagePreview({ children }: { children: React.ReactNode }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const H = Math.max(0, size.h - 12);
-  const W = Math.max(0, Math.min(size.w - 32, 300, H * 0.5));
+  const H = peek ? Math.max(0, size.h - 44) : Math.max(0, size.h - 12);
+  const W = Math.max(0, peek ? Math.min(size.w - 64, 250) : Math.min(size.w - 32, 300, H * 0.5));
   const zoom = Math.max(0.2, (W - 12) / 390);
   return (
-    <div ref={box} className="relative min-h-0 flex-1 overflow-hidden bg-[#F2F4F7]">
-      {H > 90 && (
-        <div className="absolute left-1/2 top-1.5 -translate-x-1/2 rounded-[28px] bg-ink p-1.5" style={{ width: W, height: H }} role="img" aria-label="Your page, with the look you picked">
-          <div className="overflow-hidden rounded-[22px]" style={{ height: H - 12 }}>
-            <div aria-hidden className="pointer-events-none select-none overflow-hidden" style={{ zoom, width: 390, height: (H - 12) / zoom }}>{children}</div>
+    <div ref={box} className={cx("relative overflow-hidden bg-[#F2F4F7]", peek ? "h-full" : "min-h-0 flex-1")}>
+      {peek && <p className="absolute left-3 top-3 z-10 w-fit rounded-full bg-surface px-3 py-1 text-[11px] font-semibold"><span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-ok align-middle" />Live preview</p>}
+      {(peek ? size.h > 90 : H > 90) && (
+        <div className={cx("absolute left-1/2 -translate-x-1/2 bg-ink p-1.5", peek ? "top-11 rounded-t-[34px] pb-0" : "top-1.5 rounded-[28px]")} style={{ width: W, height: H }} role="img" aria-label="Your page, with the look you picked">
+          <div className={cx("overflow-hidden", peek ? "rounded-t-[28px]" : "rounded-[22px]")} style={{ height: peek ? H - 6 : H - 12 }}>
+            {/* scrolls like the real page when there are more cards than fit; the cards themselves can't be clicked here */}
+            <div ref={scroller} className="overscroll-contain overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ height: peek ? H - 6 : H - 12 }}>
+              <div aria-hidden className="pointer-events-none select-none" style={{ background: bg, zoom, width: 390, minHeight: (peek ? H - 6 : H - 12) / zoom }}>{children}</div>
+            </div>
           </div>
         </div>
       )}
     </div>
+  );
+}
+
+/** the three bars at the top are buttons: go back to a step you passed, or forward one step (it checks the step first) */
+function StepBar({ step, onGo }: { step: number; onGo: (i: number) => void }) {
+  return (
+    <>
+      <div className="ml-auto flex items-center max-[339px]:hidden">
+        {STEPS.map((s, i) => (
+          <button key={s} type="button" onClick={() => onGo(i)} aria-label={`Step ${i + 1}: ${s}`} aria-current={i === step ? "step" : undefined} className="-my-3 px-[3px] py-3">
+            <i className={cx("block h-1.5 rounded-full transition-all", i === step ? "w-9 bg-accent" : i < step ? "w-5 bg-accent" : "w-5 bg-subtle")} />
+          </button>
+        ))}
+      </div>
+      <span className="whitespace-nowrap text-[13px] font-medium text-muted">Step {step + 1} of {STEPS.length}</span>
+    </>
   );
 }
 
@@ -218,19 +245,32 @@ export function OnboardingFlow({ defaultName, defaultClaim = "", cc = "233", dem
     return last ? l.filter((it) => it !== last) : [...l, { id: nextId.current++, platform: k, value: "", as: "card" }];
   });
   const last = step === STEPS.length - 1;
+  const go = (i: number) => { if (i === step) return; setError(""); if (i < step) setStep(i); else next(); };
+
+  // links can be dragged into a new order (on a keyboard: arrow up/down on the grip), like the cards in the page editor
+  const dragId = useRef<number | null>(null);
+  const [armed, setArmed] = useState<number | null>(null);
+  const moveTo = (from: number, to: number) => setItems((l) => {
+    const a = l.findIndex((x) => x.id === from), b = l.findIndex((x) => x.id === to);
+    if (a < 0 || b < 0 || a === b) return l;
+    const c = [...l]; const [m] = c.splice(a, 1); c.splice(b, 0, m); return c;
+  });
+  const nudge = (id: number, dir: -1 | 1) => setItems((l) => {
+    const a = l.findIndex((x) => x.id === id), b = a + dir;
+    if (a < 0 || b < 0 || b >= l.length) return l;
+    const c = [...l]; [c[a], c[b]] = [c[b], c[a]]; return c;
+  });
 
   // phones, last step: your real page above, the looks in a panel below (Figma "Pick a look · live")
   if (phone && step === 2) {
     return (
       <main className="fixed inset-0 z-40 flex flex-col bg-surface">
-        <div className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-4">
+        <div className="flex h-14 shrink-0 items-center gap-3 px-4">
           <Logo />
-          <div className="ml-auto flex items-center gap-1.5 max-[339px]:hidden">
-            {STEPS.map((s, i) => <i key={s} className={cx("h-1.5 rounded-full transition-all", i === step ? "w-9 bg-accent" : i < step ? "w-5 bg-accent" : "w-5 bg-subtle")} />)}
-          </div>
-          <span className="whitespace-nowrap text-[13px] font-medium text-muted">Step {step + 1} of {STEPS.length}</span>
+          <StepBar step={step} onGo={go} />
         </div>
-        <PagePreview><PublicPage page={previewPage} blocks={previewBlocks} preview /></PagePreview>
+        <button type="button" onClick={() => { setError(""); setStep(step - 1); }} className="mx-4 mb-2 inline-flex min-h-9 w-fit items-center gap-1 text-[13px] font-medium text-muted hover:text-ink"><ArrowLeft size={15} /> Back</button>
+        <div className="mx-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[20px]"><PagePreview bg={theme.bg}><PublicPage page={previewPage} blocks={previewBlocks} preview /></PagePreview></div>
         <section className="relative shrink-0 rounded-t-[24px] border-t border-line bg-surface">
           <div className="px-5 pb-1 pt-4">
             <h1 className="font-display text-xl font-bold leading-tight">Pick a look</h1>
@@ -259,9 +299,7 @@ export function OnboardingFlow({ defaultName, defaultClaim = "", cc = "233", dem
           </div>
           {error && <p role="alert" className="absolute inset-x-4 bottom-full mb-2 rounded-xl bg-[#FEF3F2] px-4 py-2.5 text-sm font-medium text-danger shadow-md">{error}</p>}
           <div className="flex items-center gap-2.5 border-t border-line px-4 pb-[max(env(safe-area-inset-bottom),14px)] pt-3">
-            <button type="button" onClick={() => { setError(""); setStep(step - 1); }} className="inline-flex h-12 items-center gap-1 rounded-xl border border-line px-4 text-[15px] font-semibold"><ArrowLeft size={16} /> Back</button>
-            <button type="button" onClick={next} disabled={pending}
-              className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-[15px] font-semibold text-white disabled:opacity-60">
+            <button type="button" onClick={next} disabled={pending} className={cx(MAIN_BTN, "flex-1")}>
               {pending ? <><Loader2 size={16} className="animate-spin" /> Publishing…</> : <><Sparkles size={16} /> Finish and go live</>}
             </button>
           </div>
@@ -279,10 +317,7 @@ export function OnboardingFlow({ defaultName, defaultClaim = "", cc = "233", dem
       <div className="flex min-w-0 flex-col px-5 pb-44 pt-5 sm:px-12 sm:py-7 lg:px-24 lg:pt-9">
         <div className="flex items-center gap-4">
           <Logo />
-          <div className="ml-auto flex items-center gap-1.5 max-[339px]:hidden">
-            {STEPS.map((s, i) => <i key={s} className={cx("h-1.5 rounded-full transition-all", i === step ? "w-9 bg-accent" : i < step ? "w-5 bg-accent" : "w-5 bg-subtle")} />)}
-          </div>
-          <span className="whitespace-nowrap text-[13px] font-medium text-muted">Step {step + 1} of {STEPS.length}</span>
+          <StepBar step={step} onGo={go} />
         </div>
 
         {/* top-aligned on a phone, so the keyboard doesn't push it around */}
@@ -327,45 +362,56 @@ export function OnboardingFlow({ defaultName, defaultClaim = "", cc = "233", dem
 
           {step === 1 && (
             <section className="space-y-5">
-              <Heading title="Where can people find you?" sub="Tap the ones you use and type your username. We make the link." />
-              <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
-                {PROFILES.map((k) => {
-                  const n = items.filter((it) => it.platform === k).length;
-                  const on = n > 0;
-                  return (
-                    <button key={k} type="button" onClick={() => toggle(k)} aria-pressed={on} aria-label={platformByKey(k).label}
-                      className={cx("relative grid place-items-center rounded-2xl border bg-surface py-3", on ? "border-2 border-ink" : "border-line hover:border-ink/30")}>
-                      <BrandTile k={k} size={34} />
-                      {on && <span className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-ok text-white"><Check size={11} strokeWidth={3} /></span>}
-                    </button>
-                  );
-                })}
+              <Heading title="Where can people find you?" sub="Tap an app, then type your username. Your page updates as you go." />
+              {/* on a phone and tablet the page sits right here, so you see each link land (a computer has it on the right) */}
+              <div className="h-[236px] overflow-hidden rounded-[20px] lg:hidden">
+                <PagePreview peek bg={theme.bg} scrollKey={cards.length + icons.length}><PublicPage page={previewPage} blocks={previewBlocks} preview /></PagePreview>
               </div>
-              <div className="space-y-2.5">
-                {items.map((it) => {
-                  const p = platformByKey(it.platform);
-                  return (
-                    <div key={it.id} className="rounded-xl border border-line bg-surface p-2.5">
-                      <div className="flex items-center gap-2">
-                        <HandleInput className="min-w-0 flex-1" platform={p} value={it.value} left={<BrandTile k={it.platform} size={24} />}
+              <div>
+                <p className="mb-2.5 text-[13px] font-semibold">Add yours</p>
+                <div className="flex flex-wrap gap-2.5">
+                  {PROFILES.map((k) => {
+                    const on = items.some((it) => it.platform === k);
+                    return (
+                      <button key={k} type="button" onClick={() => toggle(k)} aria-pressed={on} aria-label={platformByKey(k).label}
+                        className={cx("relative grid h-14 w-14 place-items-center rounded-2xl bg-surface", on ? "border-2 border-ink" : "border border-line hover:border-ink/30")}>
+                        <BrandTile k={k} size={34} radius={10} />
+                        {on && <span className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-ok text-white"><Check size={11} strokeWidth={3} /></span>}
+                      </button>
+                    );
+                  })}
+                  <button type="button" onClick={() => setPicking(true)} aria-label="More apps, or paste a link"
+                    className="grid h-14 w-14 place-items-center rounded-2xl border border-line bg-surface text-xs font-semibold text-muted hover:border-ink/30 hover:text-ink">More</button>
+                </div>
+              </div>
+              {items.length > 0 && (
+                <ul className="space-y-2.5">
+                  {items.map((it) => {
+                    const p = platformByKey(it.platform);
+                    return (
+                      <li key={it.id} draggable={armed === it.id}
+                        onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; dragId.current = it.id; }}
+                        onDragEnter={() => { if (dragId.current !== null) moveTo(dragId.current, it.id); }}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDragEnd={() => { dragId.current = null; setArmed(null); }}
+                        className={cx("flex flex-wrap items-center gap-x-1.5 gap-y-2 rounded-2xl border border-line bg-surface p-2", armed === it.id && "opacity-60")}>
+                        <button type="button" aria-label={`Move ${p.label}. Drag, or use the up and down arrow keys.`} onPointerDown={() => setArmed(it.id)} onPointerUp={() => setArmed(null)}
+                          onKeyDown={(e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); nudge(it.id, e.key === "ArrowUp" ? -1 : 1); } }}
+                          className="order-1 grid h-9 w-6 shrink-0 cursor-grab place-items-center text-muted hover:text-ink active:cursor-grabbing"><GripVertical size={16} /></button>
+                        <HandleInput className="order-2 min-w-[120px] flex-1" platform={p} value={it.value} left={<BrandTile k={it.platform} size={28} radius={8} />}
                           onValue={(v) => setItem(it.id, { value: v })} />
-                        <button type="button" aria-label={`Remove ${p.label}`} onClick={() => setItems((l) => l.filter((x) => x.id !== it.id))} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-subtle hover:text-ink"><X size={16} /></button>
-                      </div>
-                      <div className="mt-2 flex flex-wrap items-center gap-2 pl-0.5">
-                        <span className="text-xs font-medium text-muted">Show as</span>
-                        <div role="group" aria-label={`${p.label}: card or icon`} className="flex gap-0.5 rounded-full bg-subtle p-0.5">
+                        <div role="group" aria-label={`${p.label}: card or icon`} className="order-4 flex shrink-0 gap-0.5 rounded-full bg-subtle p-0.5 max-sm:ml-[30px] sm:order-3">
                           {([["card", "Card"], ["icon", "Icon"]] as const).map(([k, l]) => (
                             <button key={k} type="button" aria-pressed={it.as === k} onClick={() => setItem(it.id, { as: k })}
-                              className={cx("min-h-11 rounded-full px-4 text-xs font-semibold", it.as === k ? "bg-ink text-white" : "text-muted hover:text-ink")}>{l}</button>
+                              className={cx("min-h-9 rounded-full px-3 text-xs font-semibold", it.as === k ? "bg-ink text-white" : "text-muted hover:text-ink")}>{l}</button>
                           ))}
                         </div>
-                      </div>
-                    </div>
-                  );
-                })}
-                <button type="button" onClick={() => setPicking(true)} className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-semibold text-accent"><Plus size={15} /> Add another link</button>
-                <p className="text-xs text-muted">A second LinkedIn, a website, anything. Pick Card or Icon for each.</p>
-              </div>
+                        <button type="button" aria-label={`Remove ${p.label}`} onClick={() => setItems((l) => l.filter((x) => x.id !== it.id))} className="order-3 grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-subtle hover:text-ink sm:order-4"><X size={16} /></button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </section>
           )}
 
@@ -398,15 +444,14 @@ export function OnboardingFlow({ defaultName, defaultClaim = "", cc = "233", dem
 
           {error && <p role="alert" className="mt-5 rounded-xl bg-[#FEF3F2] px-4 py-3 text-sm font-medium text-danger">{error}</p>}
 
-          {/* on a phone the main button sits in a bar pinned to the bottom, always in reach */}
-          <div className="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line bg-surface px-4 pb-[max(env(safe-area-inset-bottom),14px)] pt-3 sm:static sm:mt-8 sm:border-0 sm:bg-transparent sm:p-0">
-            <button type="button" onClick={next} disabled={pending}
-              className={cx("inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-[15px] font-semibold text-white disabled:opacity-60 sm:flex-none sm:py-3", last ? "bg-accent" : "bg-ink")}>
-              {last ? (pending ? <><Loader2 size={16} className="animate-spin" /> Publishing…</> : <><Sparkles size={16} /> Finish and go live</>) : <><ChevronRight size={16} /> Continue</>}
-            </button>
-            {step === 1 && <button type="button" onClick={() => setStep(2)} className="min-h-11 px-1 text-sm font-medium text-muted hover:text-ink">Skip for now</button>}
-            <button type="button" onClick={() => setPeek(true)} className="inline-flex min-h-11 items-center justify-center gap-1.5 px-1 text-[13px] font-semibold text-muted lg:hidden">
-              <Eye size={15} /> <span className="max-[380px]:hidden">See my page so far</span><span className="min-[381px]:hidden">Preview</span>
+          {/* on a phone the buttons sit in a bar pinned to the bottom, always in reach: a quiet one on the left, the orange one on the right */}
+          <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-2.5 border-t border-line bg-surface px-4 pb-[max(env(safe-area-inset-bottom),14px)] pt-3 sm:static sm:mt-8 sm:gap-3 sm:border-0 sm:bg-transparent sm:p-0">
+            {step === 0 && (
+              <button type="button" onClick={() => setPeek(true)} className={cx(GHOST_BTN, "lg:hidden")}><Eye size={16} /> See my page</button>
+            )}
+            {step === 1 && <button type="button" onClick={() => setStep(2)} className={GHOST_BTN}>Skip for now</button>}
+            <button type="button" onClick={next} disabled={pending} className={cx(MAIN_BTN, "flex-1 sm:flex-none")}>
+              {last ? (pending ? <><Loader2 size={16} className="animate-spin" /> Publishing…</> : <><Sparkles size={16} /> Finish and go live</>) : <>Continue <ArrowRight size={16} /></>}
             </button>
           </div>
         </div>
