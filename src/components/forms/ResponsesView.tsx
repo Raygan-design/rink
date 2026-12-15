@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Calendar, Check, ChevronDown, ChevronUp, Copy, Download, ImageIcon, Inbox, List, Lock, Mail, MailOpen, Search, Star, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Calendar, Check, ChevronDown, ChevronUp, Copy, Download, ImageIcon, Inbox, List, Lock, Mail, MailOpen, Search, Star, Trash2 } from "lucide-react";
 import { bulkResponses, countResponses, deleteResponses, markResponses } from "@/app/dashboard/forms/actions";
 import { TYPE_ICON } from "@/components/forms/ui";
 import { lastAnswerLabel, sentLabel } from "@/lib/form-labels";
@@ -641,7 +641,11 @@ function SummaryView({ form, rows: allRows, view, base, csv, demo, tz = "UTC" }:
                           // a web link answer is a link people can open; web addresses inside typed answers are too
                           return href ? <a href={href} target="_blank" rel="noopener noreferrer nofollow ugc" className="break-all font-medium text-accent-ink hover:underline">{text}</a> : <>“{linkify(text, "font-medium text-accent-ink underline underline-offset-2")}”</>;
                         })()}</p>
-                        <p className="mt-1 text-xs text-[#666C77]">{nameOf(r)} · {lastAnswerLabel(r.created_at, tz).replace(" ago", " ago")}</p>
+                        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-[#666C77]">
+                          <span>{nameOf(r)} · {lastAnswerLabel(r.created_at, tz)}</span>
+                          {/* opens this person's whole answer in the Answers tab */}
+                          <Link href={`${here}?a=${r.id}`} aria-label={`See ${nameOf(r)}’s full answer`} className="hit inline-flex items-center gap-0.5 font-semibold text-accent-ink hover:underline">See full answer <ArrowRight size={12} /></Link>
+                        </p>
                       </li>
                     ))}</ul>
                     {n > 3 && !more[q.id] && <button type="button" onClick={() => setMore((m) => ({ ...m, [q.id]: true }))} className="w-fit text-[13px] font-semibold text-accent">Show all {n} answers</button>}
