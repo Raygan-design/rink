@@ -8,6 +8,7 @@ import { bulkResponses, countResponses, deleteResponses, markResponses } from "@
 import { TYPE_ICON } from "@/components/forms/ui";
 import { lastAnswerLabel, sentLabel } from "@/lib/form-labels";
 import { dayIn, isEmpty, QTYPE_LABEL, webLink, shownAnswer, SUMMARY_PERIODS, summaryFor, type Answer, type FileAnswer, type FormRow, type Question, type ResponseRow, type SummaryPeriod } from "@/lib/forms";
+import { linkify } from "@/lib/linkify";
 import { cx, plural, revealOnOpen } from "@/lib/utils";
 import { copyOrThrow } from "@/lib/copy";
 import { useModal } from "@/components/useModal";
@@ -497,10 +498,19 @@ function SummaryView({ form, rows: allRows, view, base, csv, demo, tz = "UTC" }:
   const rate = form.questions.find((x) => x.type === "rating");
   const rated = rate ? rows.map((r) => Number(r.answers[rate.id])).filter((n) => n >= 1 && n <= 5) : [];
   const avg = rated.length ? rated.reduce((s, n) => s + n, 0) / rated.length : 0;
+  // how many answers have every question done (a question that does not apply counts as done)
+  const full = rows.filter((r) => form.questions.every((x) => !isEmpty(r.answers[x.id]))).length;
+  // the answer picked most often in the first pick-one question
+  const pickQ = form.questions.find((x) => x.type === "choice" || x.type === "dropdown" || x.type === "yesno");
+  const picks = pickQ ? rows.map((r) => shownAnswer(pickQ, r.answers[pickQ.id])).filter(Boolean) : [];
+  const tally = new Map<string, number>();
+  for (const x of picks) tally.set(x, (tally.get(x) ?? 0) + 1);
+  const top = [...tally.entries()].sort((a, b) => b[1] - a[1]).map(([name, n]) => ({ name, n }))[0];
+  const perDay = total / Math.max(1, days.length);
   const tile = (label: string, value: string, note: string, tone?: "ok") => (
     <div className="flex h-[112px] flex-col justify-between rounded-2xl border border-line bg-surface px-[18px] py-4 md:h-[128px] md:rounded-[20px] md:px-5 md:py-[18px]">
       <p className="text-[13px] text-muted">{label}</p>
-      <div><p className="font-display text-[28px] font-bold leading-9 tracking-[-0.03em]">{value}</p><p className={cx("mt-0.5 text-xs", tone === "ok" ? "font-medium text-ok-ink" : "text-muted")}>{note}</p></div>
+      <div className="min-w-0"><p className={cx("truncate font-display font-bold leading-9 tracking-[-0.03em]", value.length > 9 ? "text-[20px]" : "text-[28px]")}>{value}</p><p className={cx("mt-0.5 line-clamp-2 text-xs", tone === "ok" ? "font-medium text-ok-ink" : "text-muted")}>{note}</p></div>
     </div>
   );
   const nameOf = (r: ResponseRow) => who(form, r);
@@ -523,8 +533,8 @@ function SummaryView({ form, rows: allRows, view, base, csv, demo, tz = "UTC" }:
             <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
               {tile("Answers", String(total), change, sum.before !== null && total > sum.before ? "ok" : undefined)}
               {tile("Waiting for you", String(unread), unread ? "new, not handled yet" : "all caught up")}
-              {rate ? tile("Average rating", avg ? avg.toFixed(1) : "–", `out of 5 stars · ${plural(rated.length, "rating")}`) : tile("Last answer", lastAnswerLabel(allRows[0].created_at, tz), sentLabel(allRows[0].created_at, tz).split(",")[0])}
-              {tile("Busiest day", busiest.c ? busiest.n : "–", `${plural(busiest.c, "answer")}`)}
+              {rate ? tile("Average rating", avg ? avg.toFixed(1) : "–", `out of 5 stars · ${plural(rated.length, "rating")}`) : tile("Filled in fully", `${Math.round((full / total) * 100)}%`, `${plural(full, "answer")} with every question done`)}
+              {pickQ ? tile("Most picked", top ? top.name : "–", top ? `${top.n} of ${picks.length} · ${pickQ.label}` : pickQ.label) : tile("Per day", perDay < 10 ? perDay.toFixed(1) : String(Math.round(perDay)), `answers a day · ${periodWords}`)}
             </div>
             <section className={cx(card, "rounded-[20px] px-[18px] pb-4 pt-[18px]")}>
               <h3 className="text-[15px] font-semibold leading-[18px]">Answers over time</h3>
@@ -625,7 +635,12 @@ function SummaryView({ form, rows: allRows, view, base, csv, demo, tz = "UTC" }:
                   <QCard key={q.id} q={q} title={q.label} sub={`${plural(n, "answer")} · newest first`}>
                     <ul className="flex flex-col">{list.map((r, i) => (
                       <li key={r.id} className={cx("py-3", i > 0 && "border-t border-line")}>
-                        <p className="line-clamp-2 text-[13px] leading-[18px]">“{shownAnswer(q, r.answers[q.id])}”</p>
+                        <p className="line-clamp-2 break-words text-[13px] leading-[18px]">{(() => {
+                          const text = shownAnswer(q, r.answers[q.id]);
+                          const href = q.type === "url" ? webLink(text) : null;
+                          // a web link answer is a link people can open; web addresses inside typed answers are too
+                          return href ? <a href={href} target="_blank" rel="noopener noreferrer nofollow ugc" className="break-all font-medium text-accent-ink hover:underline">{text}</a> : <>“{linkify(text, "font-medium text-accent-ink underline underline-offset-2")}”</>;
+                        })()}</p>
                         <p className="mt-1 text-xs text-[#666C77]">{nameOf(r)} · {lastAnswerLabel(r.created_at, tz).replace(" ago", " ago")}</p>
                       </li>
                     ))}</ul>
