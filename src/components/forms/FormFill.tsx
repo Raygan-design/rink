@@ -27,7 +27,7 @@ export interface FillForm {
 }
 export interface FillOwner { name: string; username: string; avatar: string | null }
 
-/** What the form really looks like: the page's own look, with any changes made on the Look tab on top. */
+/** What the form really looks like: the page's own look, with any changes made on the Design tab on top. */
 export function resolveLook(theme: Theme, look: FormLook) {
   const own = !look.follow;
   const bg = own && look.bg ? look.bg : theme.bg;
@@ -98,7 +98,7 @@ function newSubmissionId() {
 
 /**
  * The form a visitor fills in (Figma G9 to G9d): the form, errors in plain words, sending, thank you, and closed.
- * Also used as the preview on the Look tab, where sending is switched off. It sizes itself to the room it is given
+ * Also used as the preview on the Design tab, where sending is switched off. It sizes itself to the room it is given
  * (a phone, or the computer frame), not to the screen.
  */
 export function FormFill({ form, slug, theme, owner, preview = false, forceState, alreadySent = false }: { form: FillForm; slug: string; theme: Theme; owner: FillOwner; preview?: boolean; forceState?: "done" | "closed"; /** this browser sent the form before (one answer for each person) */ alreadySent?: boolean }) {

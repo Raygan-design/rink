@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Check, ChevronDown, ClipboardList, Copy, GripVertical, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, ClipboardList, Copy, GripVertical, ImagePlus, Plus, Trash2, Upload, X } from "lucide-react";
 import { countResponses } from "@/app/dashboard/forms/actions";
 import { useModal } from "@/components/useModal";
 import { FloatingMenu } from "@/components/FloatingMenu";
 import { useFormDraft } from "@/components/forms/FormDraft";
+import { Cover, resolveLook } from "@/components/forms/FormFill";
+import { useFormCover } from "@/components/forms/useFormCover";
 import { AutoText, Switch, TYPE_GROUPS, TYPE_ICON } from "@/components/forms/ui";
 import { currencyChoices, FORM_CURRENCIES, hasOptions, MAX_OPTIONS, MAX_QUESTIONS, newId, QTYPE_LABEL, type QType, type Question } from "@/lib/forms";
+import type { Theme } from "@/lib/types";
 import { cx } from "@/lib/utils";
 
 const row = "flex h-10 items-center gap-3 px-1";
@@ -89,7 +92,7 @@ function TypePicker({ value, onPick }: { value: QType; onPick: (t: QType) => voi
 }
 
 /** The Questions tab (Figma G6): the form's name card, each question as a card, Add question, and what people see after they send. */
-export function FormQuestions() {
+export function FormQuestions({ theme }: { theme: Theme }) {
   const { draft, change, form, demo } = useFormDraft();
   const [open, setOpen] = useState<string | null>(null);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
@@ -219,6 +222,8 @@ export function FormQuestions() {
   const openCard = (id: string) => { setOpen(id); focusNext.current = { id, on: "label" }; };
 
   const accentBar = draft.look.accent ?? "#FF5A36";
+  const L = resolveLook(theme, draft.look);
+  const cover = useFormCover();
   const grip = (id: string, i: number) => (
     <button type="button" aria-label="Drag to move this question" onPointerDown={(e) => startDrag(e, id)} onPointerMove={overDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag}
       onClick={(e) => e.stopPropagation()}
@@ -228,6 +233,20 @@ export function FormQuestions() {
 
   return (
     <div className="mx-auto flex w-full max-w-[720px] flex-col gap-3 px-4 pb-24 pt-3.5 md:gap-3.5 md:px-0 md:pb-10 md:pt-6">
+      {/* the picture over the form, same one as on the Design tab (Figma G6) */}
+      {cover.ui}
+      {L.cover ? (
+        <div className="relative overflow-hidden rounded-2xl border border-line">
+          <Cover accent={L.accent} image={draft.look.coverImage} className="h-[120px] md:h-[180px]" />
+          <div className="absolute right-3 top-3 flex gap-2">
+            <button type="button" onClick={cover.choose} className="hit inline-flex h-[34px] items-center gap-[7px] rounded-[11px] bg-white px-3 text-[13px] font-semibold text-ink shadow-[0_2px_8px_rgba(0,0,0,0.16)] hover:bg-app"><Upload size={16} /> Change cover</button>
+            <button type="button" onClick={cover.remove} className="hit inline-flex h-[34px] items-center rounded-[11px] bg-white px-3 text-[13px] font-semibold text-ink shadow-[0_2px_8px_rgba(0,0,0,0.16)] hover:bg-app">Remove</button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" onClick={cover.choose} className="hit flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-[#D5D7DA] bg-surface text-[13px] font-semibold text-ink hover:bg-app"><ImagePlus size={16} /> Add a cover picture</button>
+      )}
+      {cover.message && <p role="alert" className="-mt-1 text-xs font-medium text-danger">{cover.message}</p>}
       {/* the name and the line under it */}
       <section className="relative overflow-hidden rounded-2xl border border-line bg-surface px-5 pb-5 pt-[22px] md:px-7 md:pb-6 md:pt-[26px]">
         <span aria-hidden className="mb-3 grid h-9 w-9 place-items-center rounded-[10px]" style={{ background: `${accentBar}1F`, color: accentBar }}><ClipboardList size={18} strokeWidth={1.9} /></span>

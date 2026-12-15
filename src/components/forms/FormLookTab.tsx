@@ -5,14 +5,14 @@ import { Lock, Upload } from "lucide-react";
 import { Cover, FormFill, resolveLook, type FillOwner } from "@/components/forms/FormFill";
 import { useFormDraft } from "@/components/forms/FormDraft";
 import { Switch } from "@/components/forms/ui";
-import { useCrop } from "@/components/PhotoCrop";
+import { useFormCover } from "@/components/forms/useFormCover";
 import { FONTS } from "@/lib/font-stacks";
 import type { FormLook } from "@/lib/forms";
 import type { FontKey, Theme } from "@/lib/types";
 import { cx } from "@/lib/utils";
 
-const ACCENTS = ["#FF5A36", "#14130F", "#1F9D6B", "#2E90FA", "#7A5AF8", "#EE46BC", "#D97F14", "#C9261A", "#0E9384", "#175CD3", "#C11574", "#667085"];
-const BACKGROUNDS = ["#FBF4EC", "#FFFFFF", "#F2F4F7", "#14130F", "#FFF1EC", "#ECFDF3", "#EFF8FF", "#F4F3FF", "#FDF2FA", "#FFFAEB", "#101828", "#000000"];
+const ACCENTS = ["#FF5A36", "#14130F", "#1F9D6B", "#2E90FA"];
+const BACKGROUNDS = ["#FBF4EC", "#FFFFFF", "#F2F4F7", "#14130F"];
 const TEXTS = ["#14130F", "#FFFFFF", "#535862", "#101828"];
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const HEX6 = /^#[0-9a-fA-F]{6}$/;
@@ -96,36 +96,15 @@ function Segments<T extends string>({ value, options, onChange }: { value: T; op
   );
 }
 
-/** Cuts a picture to 1200 wide and turns it into a small JPEG, so it can live with the form. */
-async function shrink(file: File): Promise<string | null> {
-  if (!file.type.startsWith("image/")) return null;
-  const img = await new Promise<HTMLImageElement | null>((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = URL.createObjectURL(file); });
-  if (!img) return null;
-  const w = 1200, h = 400;
-  const c = document.createElement("canvas");
-  c.width = w; c.height = h;
-  const ctx = c.getContext("2d");
-  if (!ctx) return null;
-  const scale = Math.max(w / img.width, h / img.height);
-  ctx.drawImage(img, (w - img.width * scale) / 2, (h - img.height * scale) / 2, img.width * scale, img.height * scale);
-  for (const q of [0.8, 0.65, 0.5, 0.35]) {
-    const url = c.toDataURL("image/jpeg", q);
-    if (url.length < 390_000) return url;
-  }
-  return null;
-}
-
-/** The Look tab (Figma G7): the form as people see it, with the choices beside it. */
+/** The Design tab (Figma G7): the form as people see it, with the choices beside it. */
 export function FormLookTab({ theme, owner, canHideCredit = true, billing }: { theme: Theme; owner: FillOwner; canHideCredit?: boolean; billing?: string }) {
   const { form, draft, change, slug } = useFormDraft();
   const look = draft.look;
   const L = resolveLook(theme, look);
   const [device, setDevice] = useState<"phone" | "computer">("computer");
   const [thanks, setThanks] = useState(false);
-  const [coverMsg, setCoverMsg] = useState("");
-  const file = useRef<HTMLInputElement>(null);
   const preview = useRef<HTMLDivElement>(null);
-  const [cropDialog, crop] = useCrop();
+  const cover = useFormCover();
   // on a phone the preview starts as a phone
   useEffect(() => { if (window.matchMedia("(max-width: 767px)").matches) setDevice("phone"); }, []);
   const set = (p: Partial<FormLook>) => change("look", { ...look, ...p });
@@ -157,10 +136,10 @@ export function FormLookTab({ theme, owner, canHideCredit = true, billing }: { t
         </div>
       </div>
 
-      {cropDialog}
+      {cover.ui}
       <aside className="flex w-full shrink-0 flex-col gap-[18px] border-t border-line bg-surface px-5 pb-6 pt-5 md:w-[420px] md:border-l md:border-t-0">
         <div>
-          <h2 className="font-display text-lg font-bold leading-[23px]">Look</h2>
+          <h2 className="font-display text-lg font-bold leading-[23px]">Design</h2>
           <p className="mt-0.5 text-[13px] leading-4 text-muted">How your form looks to people.</p>
         </div>
 
@@ -186,19 +165,10 @@ export function FormLookTab({ theme, owner, canHideCredit = true, billing }: { t
         <Section title="Cover picture" sub="Wide pictures work best, about 1200 × 400.">
           <div className="flex flex-wrap items-center gap-3">
             <div className="h-[54px] w-24 shrink-0 overflow-hidden rounded-[10px] border border-line">{L.cover ? <Cover accent={L.accent} image={look.coverImage} className="h-full w-full" /> : <span className="block h-full w-full bg-subtle" />}</div>
-            <button type="button" onClick={() => file.current?.click()} className="hit inline-flex h-9 items-center gap-[7px] rounded-[11px] border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app"><Upload size={16} /> Change</button>
-            <button type="button" disabled={!L.cover} onClick={() => set({ cover: false, coverImage: undefined })} className="hit inline-flex h-[34px] items-center rounded-[11px] bg-subtle px-3.5 text-[13px] font-semibold hover:brightness-95 disabled:opacity-50">Remove</button>
-            <input ref={file} type="file" accept="image/*" className="sr-only" onChange={async (e) => {
-              const picked = e.target.files?.[0]; e.target.value = "";
-              if (!picked) return;
-              // choose which part of the wide picture is used (drag and zoom), as a 3 : 1 strip
-              const f = await crop(picked, { shape: "banner", title: "Choose the part for the cover", max: 1200 });
-              if (!f) return;
-              const url = await shrink(f);
-              if (url) { set({ cover: true, coverImage: url }); setCoverMsg(""); } else setCoverMsg("That picture could not be used. Try a JPG or PNG.");
-            }} />
+            <button type="button" onClick={cover.choose} className="hit inline-flex h-9 items-center gap-[7px] rounded-[11px] border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app"><Upload size={16} /> Change</button>
+            <button type="button" disabled={!L.cover} onClick={cover.remove} className="hit inline-flex h-[34px] items-center rounded-[11px] bg-subtle px-3.5 text-[13px] font-semibold hover:brightness-95 disabled:opacity-50">Remove</button>
           </div>
-          {coverMsg && <p role="alert" className="text-xs font-medium text-danger">{coverMsg}</p>}
+          {cover.message && <p role="alert" className="text-xs font-medium text-danger">{cover.message}</p>}
         </Section>
         <Rule />
         <Section title="Buttons">

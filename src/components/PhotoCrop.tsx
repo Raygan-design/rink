@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Minus, Plus, X } from "lucide-react";
+import { Minus, Plus, RotateCw, X } from "lucide-react";
 import { cx } from "@/lib/utils";
 import { useModal } from "@/components/useModal";
 import { useInertBehind } from "@/components/Dialog";
@@ -48,6 +48,23 @@ export function useCrop(): [ReactNode, (file: File, opts: CropOptions) => Promis
     setJob(null);
   };
   return [job ? <CropDialog key={job.id} job={job} onDone={finish} /> : null, crop];
+}
+
+/** The same picture turned a quarter turn to the right (a phone photo that came in sideways). */
+async function turnRight(file: File): Promise<File> {
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const c = document.createElement("canvas");
+    c.width = bitmap.height; c.height = bitmap.width;
+    const g = c.getContext("2d");
+    if (!g) return file;
+    g.translate(c.width, 0); g.rotate(Math.PI / 2);
+    g.drawImage(bitmap, 0, 0);
+    bitmap.close?.();
+    const png = file.type === "image/png";
+    const blob: Blob | null = await new Promise((res) => c.toBlob(res, png ? "image/png" : "image/jpeg", 0.92));
+    return blob ? new File([blob], file.name, { type: blob.type }) : file;
+  } catch { return file; }
 }
 
 function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => void }) {
@@ -172,6 +189,8 @@ function CropDialog({ job, onDone }: { job: Job; onDone: (f: File | null) => voi
           <Minus size={16} />
           <input type="range" min={1} max={4} step={0.01} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} aria-label="Zoom" className="h-1.5 flex-1 accent-ink" />
           <Plus size={16} />
+          <button type="button" onClick={async () => setFile(await turnRight(file))} disabled={!img} aria-label="Turn the picture to the right" title="Turn the picture to the right"
+            className="hit ml-1 grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line text-ink hover:bg-app disabled:opacity-50"><RotateCw size={16} /></button>
         </label>
         {bad && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 text-sm font-medium text-danger">We can&apos;t open that photo. Please choose a different one (a JPG or PNG works best).</p>}
         {/* phone: one big "Use photo", "Choose another" under it; computer: a row */}

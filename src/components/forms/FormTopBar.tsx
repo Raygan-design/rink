@@ -23,7 +23,7 @@ export function FormTopBar({ on, unread, demo, bell }: { on: FormTab; unread: nu
   const tabs: { href: string; label: ReactNode; on: boolean }[] = [
     { href: `${base}/${form.id}`, label: "Questions", on: on === "questions" },
     { href: `${base}/${form.id}/responses`, label: <>Answers{unread > 0 && <span className="grid h-[15px] min-w-[15px] place-items-center rounded-full bg-accent px-[7px] text-[11px] font-semibold leading-[13px] text-white md:px-[7px]">{unread}</span>}</>, on: on === "responses" },
-    { href: `${base}/${form.id}?tab=look`, label: "Look", on: on === "look" },
+    { href: `${base}/${form.id}?tab=look`, label: "Design", on: on === "look" },
     { href: `${base}/${form.id}?tab=share`, label: "Settings", on: on === "share" },
   ];
   const tabBar = (
