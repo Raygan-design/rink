@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Lock, Upload } from "lucide-react";
 import { Cover, FormFill, resolveLook, type FillOwner } from "@/components/forms/FormFill";
 import { useFormDraft } from "@/components/forms/FormDraft";
+import { LinkText } from "@/components/forms/LinkText";
 import { Switch } from "@/components/forms/ui";
 import { useFormCover } from "@/components/forms/useFormCover";
 import { FONTS } from "@/lib/font-stacks";
@@ -189,8 +190,8 @@ export function FormLookTab({ theme, owner, canHideCredit = true, billing }: { t
         </Section>
         <Rule />
         <Section title="Thank-you message" sub="What people see after they send.">
-          <textarea value={draft.thank_you} rows={3} maxLength={300} onChange={(e) => change("thank_you", e.target.value)} aria-label="Thank-you message"
-            className="min-h-[84px] w-full resize-none rounded-xl border border-[#D5D7DA] bg-surface px-3.5 py-3 text-sm leading-[17px] focus:border-ink" />
+          <LinkText value={draft.thank_you} maxLength={300} onChange={(v) => change("thank_you", v)} aria-label="Thank-you message"
+            className="min-h-[84px] w-full rounded-xl border border-[#D5D7DA] bg-surface px-3.5 py-3 text-sm leading-[17px] focus:border-ink" />
           <button type="button" onClick={() => { setThanks((v) => !v); if (preview.current) preview.current.scrollTop = 0; if (window.matchMedia("(max-width: 767px)").matches) preview.current?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }} className="hit w-fit text-[13px] font-semibold text-accent">{thanks ? "Back to the form" : "See the thank-you screen"}</button>
         </Section>
         <Rule />

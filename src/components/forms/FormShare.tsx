@@ -9,7 +9,8 @@ import { saveForm } from "@/app/dashboard/forms/actions";
 import { DeleteFormDialog } from "@/components/forms/FormRowMenu";
 import { StatusPill } from "@/components/forms/FormsTable";
 import { useFormDraft } from "@/components/forms/FormDraft";
-import { AutoText, Switch } from "@/components/forms/ui";
+import { LinkText } from "@/components/forms/LinkText";
+import { Switch } from "@/components/forms/ui";
 import { pastCloseDay, slugify, slugProblem } from "@/lib/forms";
 import { cx } from "@/lib/utils";
 import { copyOrThrow } from "@/lib/copy";
@@ -128,10 +129,10 @@ export function FormShare({ siteUrl, ownerName, onPage, canQr = true, billing = 
       <section className={card}>
         <Head icon={Lock} title="Accepting responses" sub="Turn this off to close the form. Turn it back on any time."
           right={<span className="flex shrink-0 items-center gap-3"><StatusPill status={draft.status} /><Switch on={open} onChange={(v) => change("status", v ? "open" : draft.status === "draft" ? "draft" : "closed")} label="Accepting responses" /></span>} />
-        <label className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2">
           <span className={label}>When it is closed, people see</span>
-          <AutoText value={draft.closed_message} maxLength={300} onChange={(v) => change("closed_message", v)} className={cx(input, "min-h-12 h-auto resize-none py-3.5 leading-[17px]")} />
-        </label>
+          <LinkText value={draft.closed_message} maxLength={300} onChange={(v) => change("closed_message", v)} aria-label="When it is closed, people see" className={cx(input, "min-h-12 h-auto py-3.5 leading-[17px]")} />
+        </div>
         <div className="grid gap-3 md:grid-cols-2">
           <label className="flex flex-col gap-2">
             <span className={label}>Stop after this many answers <span className="ml-1 text-xs font-normal text-[#666C77]">optional</span></span>

@@ -8,6 +8,7 @@ import { FloatingMenu } from "@/components/FloatingMenu";
 import { useFormDraft } from "@/components/forms/FormDraft";
 import { Cover, resolveLook } from "@/components/forms/FormFill";
 import { useFormCover } from "@/components/forms/useFormCover";
+import { LinkText } from "@/components/forms/LinkText";
 import { AutoText, Switch, TYPE_GROUPS, TYPE_ICON } from "@/components/forms/ui";
 import { currencyChoices, FORM_CURRENCIES, hasOptions, MAX_OPTIONS, MAX_QUESTIONS, newId, QTYPE_LABEL, type QType, type Question } from "@/lib/forms";
 import type { Theme } from "@/lib/types";
@@ -248,12 +249,12 @@ export function FormQuestions({ theme }: { theme: Theme }) {
       )}
       {cover.message && <p role="alert" className="-mt-1 text-xs font-medium text-danger">{cover.message}</p>}
       {/* the name and the line under it */}
-      <section className="relative overflow-hidden rounded-2xl border border-line bg-surface px-5 pb-5 pt-[22px] md:px-7 md:pb-6 md:pt-[26px]">
+      <section className="relative z-10 rounded-2xl border border-line bg-surface px-5 pb-5 pt-[22px] md:px-7 md:pb-6 md:pt-[26px]">
         <span aria-hidden className="mb-3 grid h-9 w-9 place-items-center rounded-[10px]" style={{ background: `${accentBar}1F`, color: accentBar }}><ClipboardList size={18} strokeWidth={1.9} /></span>
         <input value={draft.title} maxLength={80} onChange={(e) => change("title", e.target.value)} aria-label="Form name" placeholder="Name your form"
           className="block w-full bg-transparent font-display text-2xl font-bold leading-[31px] md:text-[28px] md:leading-9" />
-        <AutoText value={draft.description} maxLength={400} onChange={(v) => change("description", v)} aria-label="A line under the name" placeholder="Tell people what this is for"
-          className="mt-2 block w-full resize-none bg-transparent text-sm leading-[17px] text-muted placeholder:text-[#666C77]" />
+        <LinkText value={draft.description} maxLength={400} onChange={(v) => change("description", v)} aria-label="A line under the name" placeholder="Tell people what this is for"
+          className="mt-2 block w-full bg-transparent text-sm leading-[17px] text-muted" />
       </section>
 
       <div ref={list} className="flex flex-col gap-3 md:gap-3.5">
@@ -408,11 +409,11 @@ export function FormQuestions({ theme }: { theme: Theme }) {
             <span className="mt-px block text-[12.5px] leading-[15px] text-muted">What people see once the form is sent</span>
           </span>
         </div>
-        <label className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2">
           <span className="text-[13px] font-semibold leading-4">Thank-you message</span>
-          <AutoText value={draft.thank_you} maxLength={300} onChange={(v) => change("thank_you", v)}
-            className="min-h-12 w-full resize-none rounded-xl border border-[#D5D7DA] bg-surface px-3.5 py-3.5 text-sm leading-[17px]" />
-        </label>
+          <LinkText value={draft.thank_you} maxLength={300} onChange={(v) => change("thank_you", v)} aria-label="Thank-you message"
+            className="min-h-12 w-full rounded-xl border border-[#D5D7DA] bg-surface px-3.5 py-3.5 text-sm leading-[17px] focus:border-ink" />
+        </div>
         <div className="flex items-center gap-2.5">
           <Switch on={draft.look.thanksButton !== false} onChange={(v) => change("look", { ...draft.look, thanksButton: v })} label="Show a button after sending" />
           <span className="text-[13.5px] font-medium">Show a button after sending</span>

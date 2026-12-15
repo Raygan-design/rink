@@ -5,6 +5,7 @@ import { cache } from "react";
 import { FormFill } from "@/components/forms/FormFill";
 import { BRAND } from "@/lib/brand";
 import { FORM_SELECT, pastCloseDay, shapeForm, SLUG_OK } from "@/lib/forms";
+import { plainText } from "@/lib/rich-link";
 import { getPlan } from "@/lib/plan-limits";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { createClient, hasSupabase } from "@/lib/supabase/server";
@@ -37,7 +38,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const who = page.display_name || page.username;
   // a draft, closed or full form doesn't share its name or questions, not even in a link preview
   const title = taking ? form.title : "This form";
-  const description = taking ? form.description || `A form from ${who}.` : `A form from ${who}.`;
+  const description = taking ? plainText(form.description) || `A form from ${who}.` : `A form from ${who}.`;
   return {
     title,
     description,

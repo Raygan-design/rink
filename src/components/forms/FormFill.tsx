@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { useCaptcha } from "@/components/public/useCaptcha";
 import { AlertCircle, Calendar, Check, Clock, ImageIcon, Link2, Loader2, Lock, Mail, Star, Upload, X } from "lucide-react";
 import { submitForm } from "@/app/f/[slug]/actions";
-import { linkify } from "@/lib/linkify";
+import { renderRich } from "@/lib/rich-render";
 import { LogoMark } from "@/components/LogoMark";
 import { FONTS } from "@/lib/font-stacks";
 import { shrinkImage } from "@/lib/shrink-image";
@@ -227,7 +227,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
         <div role="status" className="flex flex-col gap-3 px-5 pb-10 pt-2 @md:px-8">
           <span className="grid h-14 w-14 place-items-center rounded-full bg-[#F2F4F7] text-[#535862]"><Lock size={26} strokeWidth={1.7} /></span>
           <Heading className="font-[family-name:var(--fh)] text-[26px] font-bold leading-[33px] text-[#14130F] @md:text-[30px] @md:leading-[38px]">This form is closed</Heading>
-          <p className="whitespace-pre-line text-[15px] leading-[18px] text-[#535862]">{linkify(form.closed_message, "font-medium text-[#14130F] underline underline-offset-2")}</p>
+          <p className="whitespace-pre-line text-[15px] leading-[18px] text-[#535862]">{renderRich(form.closed_message, "font-medium text-[#14130F] underline underline-offset-2")}</p>
           {!preview && <a href={`/${owner.username}`} className={cx(mainBtn, "mt-1 w-fit border border-[#E9EAEB] bg-white text-[#14130F] hover:bg-[#F9FAFB]")} style={{ borderRadius: L.radius }}>Visit {first}’s page</a>}
         </div>
       );
@@ -238,7 +238,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
           <span className="grid h-14 w-14 place-items-center rounded-full bg-[#ECFDF3] text-[#067647]"><Check size={28} strokeWidth={2.2} /></span>
           <Heading className="font-[family-name:var(--fh)] text-[26px] font-bold leading-[33px] text-[#14130F] @md:text-[30px] @md:leading-[38px]">{thanks.title}</Heading>
           {alreadySent && <p className="text-[15px] leading-[18px] text-[#535862]">You already sent this form from this browser. Only one answer is allowed for each person.</p>}
-          {thanks.body && <p className="whitespace-pre-line text-[15px] leading-[18px] text-[#535862]">{linkify(thanks.body, "font-medium text-[#14130F] underline underline-offset-2")}</p>}
+          {thanks.body && <p className="whitespace-pre-line text-[15px] leading-[18px] text-[#535862]">{renderRich(thanks.body, "font-medium text-[#14130F] underline underline-offset-2")}</p>}
           <div className="mt-1 flex flex-wrap gap-2.5">
             {L.thanksButton && <a href={preview ? undefined : `/${owner.username}`} className={mainBtn} style={{ ...btnStyle, borderRadius: L.radius }}>Back to {first}’s page</a>}
             {!form.one_per_person && <button type="button" onClick={() => { setValues({}); setFiles({}); setErrors({}); setCodes({}); setLocals({}); setFormError(""); setFixList([]); setState("fill"); }} disabled={preview}
@@ -431,7 +431,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
               {preview
                 ? <p className="font-[family-name:var(--fh)] text-[26px] font-bold leading-[33px] @md:text-[30px] @md:leading-[38px]">{form.title}</p>
                 : <h1 className="font-[family-name:var(--fh)] text-[26px] font-bold leading-[33px] @md:text-[30px] @md:leading-[38px]">{form.title}</h1>}
-              {form.description && <p className="whitespace-pre-line text-[15px] leading-[18px] text-[#535862]">{linkify(form.description, "font-medium text-[#14130F] underline underline-offset-2")}</p>}
+              {form.description && <p className="whitespace-pre-line text-[15px] leading-[18px] text-[#535862]">{renderRich(form.description, "font-medium text-[#14130F] underline underline-offset-2")}</p>}
               {form.questions.some((q) => q.required) && <p className="text-xs leading-[15px] text-[#666C77]">* Required</p>}
             </>
           )}

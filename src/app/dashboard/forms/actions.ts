@@ -1,6 +1,7 @@
 "use server";
 
 import { plainError } from "@/lib/failed";
+import { clipRich } from "@/lib/rich-link";
 import { trackServer } from "@/lib/posthog-server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -87,10 +88,10 @@ export async function saveForm(id: string, patch: FormPatch, expectedUpdatedAt?:
   const { supabase } = await requirePage();
   const row: Record<string, unknown> = {};
   if (patch.title !== undefined) row.title = patch.title.trim().slice(0, 80) || "Untitled form";
-  if (patch.description !== undefined) row.description = patch.description.slice(0, 400);
+  if (patch.description !== undefined) row.description = clipRich(patch.description, 400);
   if (patch.button_label !== undefined) row.button_label = patch.button_label.trim().slice(0, 30) || "Send";
-  if (patch.thank_you !== undefined) row.thank_you = patch.thank_you.trim().slice(0, 300) || "Thank you. Your answers are in.";
-  if (patch.closed_message !== undefined) row.closed_message = patch.closed_message.trim().slice(0, 300) || "This form is not taking answers right now.";
+  if (patch.thank_you !== undefined) row.thank_you = clipRich(patch.thank_you.trim(), 300) || "Thank you. Your answers are in.";
+  if (patch.closed_message !== undefined) row.closed_message = clipRich(patch.closed_message.trim(), 300) || "This form is not taking answers right now.";
   if (patch.status === "draft" || patch.status === "open" || patch.status === "closed") row.status = patch.status;
   else if (patch.status !== undefined) return fail("That status isn’t one we know.");
   if (patch.max_answers !== undefined) {
