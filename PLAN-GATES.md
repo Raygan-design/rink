@@ -44,3 +44,7 @@ The days limit applies to page and link insights only. Invoice totals, money owe
 ## Downgrade rule (decided in the engineering review)
 
 Going down a plan never deletes or hides data. Over-limit items stay readable and exportable; the person just can't add new ones until they are back under the limit.
+
+## Decisions
+- Answers: unlimited on every plan (16 Dec).
+- Downloads (insights, forms, invoices CSV): Pro only; owner chose to keep it (16 Dec).
