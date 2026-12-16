@@ -1,6 +1,5 @@
 /**
- * Plans. The numbers on each plan are the Ghana cedi prices; what visitors see in other
- * currencies comes from src/lib/currency.ts (see the rates noted there).
+ * Plans. The yearly and monthly numbers are US dollars (the real prices per currency come from src/lib/currency.ts).
  * `soon` marks a feature that is planned but not built yet.
  */
 export interface Feature { t: string; soon?: boolean }
@@ -20,24 +19,25 @@ export const PLANS: Plan[] = [
   {
     key: "free", name: "Free", yearly: 0, monthly: 0,
     features: [
-      { t: "Unlimited links and tiles" }, { t: "Themes, fonts and card pictures" },
-      { t: "YouTube and Spotify players" }, { t: "Short links" }, { t: "Invoices and forms" }, { t: "1 Smart page rule" },
-      { t: "7-day analytics" }, { t: "“Made with Rink” footer" },
+      { t: "Unlimited links and tiles" }, { t: "Ready-made looks and 1 font" },
+      { t: "YouTube and Spotify players" }, { t: "Short links and QR codes" },
+      { t: "7 days of page insights" }, { t: "See examples of invoices and forms" }, { t: "“Made with Rink” footer" },
     ],
   },
   {
-    key: "starter", name: "Starter", yearly: 35, monthly: 45, lead: "Everything in Free, plus",
+    key: "starter", name: "Starter", yearly: 3, monthly: 4, lead: "Everything in Free, plus",
     features: [
-      { t: "3 Smart page rules" }, { t: "30-day analytics + CSV download" },
-      { t: "Schedule tiles", soon: true },
+      { t: "Up to 10 invoices a month" }, { t: "Up to 4 forms, 500 answers a month" },
+      { t: "90 days of page insights, 3 fonts" }, { t: "Remove “Made with Rink”", soon: true },
+      { t: "Passwords and expiry on links" }, { t: "Countdown and WhatsApp cards" },
     ],
   },
   {
-    key: "pro", name: "Pro", yearly: 70, monthly: 85, hot: true, lead: "Everything in Starter, plus",
+    key: "pro", name: "Pro", yearly: 6, monthly: 8, hot: true, lead: "Everything in Starter, plus",
     features: [
-      { t: "Remove the footer", soon: true }, { t: "Your own domain", soon: true },
-      { t: "Up to 20 Smart page rules" }, { t: "All-time analytics" },
-      { t: "Upload your own fonts", soon: true },
+      { t: "Unlimited invoices and forms" }, { t: "All-time page insights" },
+      { t: "Smart page rules" }, { t: "Data export (CSV) for insights, forms and invoices" },
+      { t: "Tip jar and form cards" },
     ],
   },
 ];

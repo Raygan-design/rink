@@ -50,7 +50,7 @@ export const parseCurrency = (v: unknown): Currency | null => {
 export type PaidPlan = "starter" | "pro";
 
 /** US$ for each plan: [billed yearly, billed monthly], both per month. The one price everything else follows. */
-const USD_PRICES: Record<PaidPlan, [number, number]> = { starter: [3, 4], pro: [6, 7] };
+const USD_PRICES: Record<PaidPlan, [number, number]> = { starter: [3, 4], pro: [6, 8] };
 
 /** Working rates: how many of each currency is US$1 (early November 2026). Re-check before charging anyone. */
 export const RATES: Record<string, number> = {
@@ -80,10 +80,10 @@ function derived(usd: [number, number], rate: number): [number, number] {
 
 /** [billed yearly, billed monthly], both per month */
 export const PRICES: Record<string, Record<PaidPlan, [number, number]>> = {
-  GHS: { starter: [35, 45], pro: [70, 85] },
-  NGN: { starter: [4200, 5400], pro: [8400, 10300] },
+  // Ghana pays cedis at a fixed, hand-set GH₵12 per US$1 (owner, 16 Dec 2026). Review the rate every 2 to 3 months.
+  GHS: { starter: [36, 48], pro: [72, 96] },
   USD: USD_PRICES,
-  ...Object.fromEntries(Object.keys(RATES).filter((c) => !["GHS", "NGN", "USD"].includes(c)).map((c) => [c, {
+  ...Object.fromEntries(Object.keys(RATES).filter((c) => !["GHS", "USD"].includes(c)).map((c) => [c, {
     starter: derived(USD_PRICES.starter, RATES[c]),
     pro: derived(USD_PRICES.pro, RATES[c]),
   }])),

@@ -14,9 +14,9 @@ import { CURRENCIES, currencyForCountry, money, PRICE_CURRENCIES, PRICES } from 
 
 type Feat = [string, boolean?];
 const PLANS: { name: string; key: "free" | "starter" | "pro"; lead?: string; hot?: boolean; features: Feat[]; cta: string }[] = [
-  { name: "Free", key: "free", cta: "Start free", features: [["Unlimited links and tiles"], ["Themes, fonts and card pictures"], ["YouTube and Spotify players"], ["Short links"], ["1 Smart page rule"], ["7-day analytics"], ["Invoices and forms"], ["“Made with Rink” footer"]] },
-  { name: "Starter", key: "starter", lead: "Everything in Free, plus:", cta: "Choose Starter", features: [["3 Smart page rules"], ["30-day analytics + CSV download"], ["Schedule tiles", true]] },
-  { name: "Pro", key: "pro", lead: "Everything in Starter, plus:", hot: true, cta: "Choose Pro", features: [["Remove the footer", true], ["Your own domain", true], ["Up to 20 Smart page rules"], ["All-time analytics"], ["Upload your own fonts", true]] },
+  { name: "Free", key: "free", cta: "Start free", features: [["Unlimited links and tiles"], ["Ready-made looks and 1 font"], ["YouTube and Spotify players"], ["Short links and QR codes"], ["7 days of page insights"], ["Two-step sign-in"], ["See examples of invoices and forms"], ["“Made with Rink” footer"]] },
+  { name: "Starter", key: "starter", lead: "Everything in Free, plus:", cta: "Choose Starter", features: [["Up to 10 invoices a month"], ["Up to 4 forms, 500 answers a month"], ["90 days of page insights, 3 fonts"], ["Remove “Made with Rink”", true], ["Passwords and expiry on links"], ["Countdown and WhatsApp cards"]] },
+  { name: "Pro", key: "pro", lead: "Everything in Starter, plus:", hot: true, cta: "Choose Pro", features: [["Unlimited invoices and forms"], ["All-time page insights"], ["Smart page rules"], ["Data export (CSV) for insights, forms and invoices"], ["Tip jar and form cards"]] },
 ];
 /** the currency a visitor last picked here, so it stays picked */
 const KEY = "rk-price-currency";
@@ -51,7 +51,7 @@ export function Pricing() {
         {([[false, "Monthly"], [true, "Yearly"]] as const).map(([v, l]) => (
           <button key={l} type="button" onClick={() => setYearly(v)} aria-pressed={yearly === v}
             className={cx("flex min-h-11 items-center gap-2 rounded-[10px] px-3.5 text-[13px] font-semibold transition-colors duration-200 xl:min-h-0 xl:px-[18px] xl:py-2.5 xl:text-sm", yearly === v ? "bg-ink text-white" : "text-muted")}>
-            {l}{v && <span className={cx("rounded-full px-2.5 py-1 text-[10px] font-semibold text-white xl:text-[11px]", yearly ? "bg-white/20" : "bg-ink")}>Save up to 22%</span>}
+            {l}{v && <span className={cx("rounded-full px-2.5 py-1 text-[10px] font-semibold text-white xl:text-[11px]", yearly ? "bg-white/20" : "bg-ink")}>Save {Math.max(...((["starter", "pro"] as const).map((k) => Math.round((1 - PRICES[cur][k][0] / PRICES[cur][k][1]) * 100))))}%</span>}
           </button>
         ))}
       </div>
