@@ -9,11 +9,13 @@ import type { ClientStat } from "@/lib/invoice-summary";
 import { cx } from "@/lib/utils";
 import { TemplateWindow } from "@/components/invoices/ChooseTemplate";
 import { ClientDot } from "@/components/invoices/ClientDot";
+import { ConfirmWindow } from "@/components/invoices/ConfirmButton";
 
 /** The ••• on each client: open, bill them, or remove them. */
 function ClientMenu({ c, base, demo }: { c: ClientStat; base: string; demo?: boolean }) {
   const [open, setOpen] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const box = useRef<HTMLButtonElement>(null);
   const closeMenu = useCallback(() => setOpen(false), []);
   const item = "flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left md:min-h-0 text-[13px] font-medium hover:bg-app";
@@ -25,12 +27,11 @@ function ClientMenu({ c, base, demo }: { c: ClientStat; base: string; demo?: boo
         <div>
           <Link href={`${base}/clients?c=${c.id}`} scroll={false} onClick={() => setOpen(false)} className={item}><ExternalLink size={15} className="text-muted" /> Open</Link>
           <button type="button" onClick={() => { setOpen(false); setPicking(true); }} className={item}><Plus size={15} className="text-muted" /> New invoice for them</button>
-          <form action={demo ? undefined : deleteClient} onSubmit={(e) => { if (!window.confirm(`Remove ${c.name}? Their invoices stay.`)) e.preventDefault(); }}>
-            <input type="hidden" name="id" value={c.id} />
-            <button type={demo ? "button" : "submit"} className={cx(item, "text-danger")}><Trash2 size={15} /> Remove client</button>
-          </form>
+          <button type="button" onClick={() => { setOpen(false); setRemoving(true); }} className={cx(item, "text-danger")}><Trash2 size={15} /> Remove client</button>
         </div>
       </FloatingMenu>
+      <ConfirmWindow open={removing} onClose={() => setRemoving(false)} action={deleteClient} id={c.id} demo={demo} icon={<Trash2 size={20} />}
+        text={{ title: `Remove ${c.name}?`, body: "Their invoices stay, but will no longer show who they are for.", confirm: "Remove client", keep: "Keep client", danger: true }} />
       {picking && <TemplateWindow clientId={c.id} demo={demo} onClose={() => setPicking(false)} />}
     </div>
   );

@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import { PageAlert } from "@/components/PageAlert";
 import Link from "next/link";
-import { BellRing, Check, Download, ExternalLink, Mail, Pencil, Plus, RotateCcw, Trash2, Wallet, X } from "lucide-react";
+import { Ban, BellRing, Check, Download, ExternalLink, Mail, Pencil, Plus, RotateCcw, Trash2, Wallet, X } from "lucide-react";
 import { cancelInvoice, deleteInvoice, deletePayment, reopenInvoice, unsendInvoice } from "@/app/dashboard/invoices/actions";
 import { DashPage } from "@/components/dashboard/DashPage";
 import { CopyButton } from "@/components/CopyButton";
-import { ConfirmButton } from "@/components/invoices/ConfirmButton";
+import { ConfirmButton, type ConfirmText } from "@/components/invoices/ConfirmButton";
 import { CLIENT_REMINDER_EMAILS } from "@/lib/reminders";
 import { AutoRemind } from "@/components/invoices/AutoRemind";
 import { DeleteInvoice } from "@/components/invoices/DeleteInvoice";
@@ -86,9 +86,11 @@ export function InvoiceDetail({
   const wa = `https://wa.me/${whatsappDigits(inv.client?.phone ?? "", inv.currency)}?text=${encodeURIComponent(reminder)}`;
   const mail = `mailto:${encodeURIComponent(inv.client?.email ?? "")}?subject=${encodeURIComponent(`Reminder: invoice ${inv.number}`)}&body=${encodeURIComponent(reminder)}`;
 
-  const act = (action: (fd: FormData) => Promise<void>, children: ReactNode, cls: string, ask?: string) => demo
+  const act = (action: (fd: FormData) => Promise<void>, children: ReactNode, cls: string, ask?: ConfirmText, icon?: ReactNode) => ask
+    ? <ConfirmButton text={ask} action={action} id={inv.id} demo={demo} icon={icon} className={cls}>{children}</ConfirmButton>
+    : demo
     ? <button type="button" className={cls}>{children}</button>
-    : <form action={action}><input type="hidden" name="id" value={inv.id} />{ask ? <ConfirmButton question={ask} className={cls}>{children}</ConfirmButton> : <button className={cls}>{children}</button>}</form>;
+    : <form action={action}><input type="hidden" name="id" value={inv.id} /><button className={cls}>{children}</button></form>;
 
   return (
     <DashPage demo={demo}
@@ -197,10 +199,9 @@ export function InvoiceDetail({
                         <span className="block truncate text-xs text-muted">{niceDate(p.paid_on)}{p.note ? ` · ${p.note}` : ""}</span>
                       </span>
                       {demo ? null : (
-                        <form action={deletePayment}>
-                          <input type="hidden" name="id" value={p.id} /><input type="hidden" name="invoice_id" value={inv.id} />
-                          <ConfirmButton question={`Remove this payment of ${m(p.amount)}? The invoice goes back to waiting for money, and your totals go down.`} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-muted hover:bg-subtle hover:text-danger"><Trash2 size={14} aria-hidden /> <span>Not paid after all</span></ConfirmButton>
-                        </form>
+                        <ConfirmButton action={deletePayment} id={p.id} fields={{ invoice_id: inv.id }} icon={<Trash2 size={20} />}
+                          text={{ title: `Remove this payment of ${m(p.amount)}?`, body: "The invoice goes back to waiting for money, and your totals go down.", confirm: "Remove payment", keep: "Keep it", danger: true }}
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-muted hover:bg-subtle hover:text-danger"><Trash2 size={14} aria-hidden /> <span>Not paid after all</span></ConfirmButton>
                       )}
                     </li>
                   ))}
@@ -242,12 +243,12 @@ export function InvoiceDetail({
           )}
 
           <section className="flex flex-col gap-2 [&>form>button]:w-full">
-            {inv.status === "sent" && !(paid > 0) && act(unsendInvoice, <><RotateCcw size={14} /> Back to draft</>, cx(ghost, "text-xs"), `Take ${inv.number} back to a draft? Your client won't be able to open the link until you send it again.`)}
+            {inv.status === "sent" && !(paid > 0) && act(unsendInvoice, <><RotateCcw size={14} /> Back to draft</>, cx(ghost, "text-xs"), { title: `Take ${inv.number} back to a draft?`, body: "Your client won't be able to open the link until you send it again. You can send it again whenever you like.", confirm: "Back to draft", keep: "Keep it sent" }, <RotateCcw size={20} />)}
             {inv.status === "cancelled"
               ? act(reopenInvoice, <><RotateCcw size={14} /> Open it again</>, cx(ghost, "text-xs"))
               : inv.status !== "paid" && paid > 0
               ? <p className="rounded-xl bg-app px-3.5 py-2.5 text-xs text-muted">This invoice has payments. Refund or remove them first to cancel it.</p>
-              : inv.status !== "paid" && act(cancelInvoice, <>Cancel this invoice</>, "inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 max-md:min-h-11 text-[13px] font-semibold text-danger hover:bg-[#FEE4E2]", `Cancel ${inv.number}? Your client will see it was cancelled. You can open it again later.`)}
+              : inv.status !== "paid" && act(cancelInvoice, <>Cancel this invoice</>, "inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FEF3F2] px-3.5 py-2.5 max-md:min-h-11 text-[13px] font-semibold text-danger hover:bg-[#FEE4E2]", { title: `Cancel ${inv.number}?`, body: "Your client will see it was cancelled. You can open it again later.", confirm: "Cancel invoice", keep: "Keep it", danger: true }, <Ban size={20} />)}
             <DeleteInvoice id={inv.id} number={inv.number} client={inv.status !== "draft" ? name : undefined} demo={demo}
               paidLabel={paid > 0 ? m(paid) : undefined}
               changes={paid > 0 && sums && sums.currency === inv.currency ? [

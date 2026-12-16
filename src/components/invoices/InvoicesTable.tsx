@@ -6,6 +6,7 @@ import { Ban, Check, CheckSquare, Copy, Link2, MoreHorizontal, Pencil, ReceiptTe
 import { FloatingMenu } from "@/components/FloatingMenu";
 import { cancelInvoice, duplicateInvoice, unsendInvoice } from "@/app/dashboard/invoices/actions";
 import { DeleteInvoice } from "@/components/invoices/DeleteInvoice";
+import { ConfirmWindow, type ConfirmText } from "@/components/invoices/ConfirmButton";
 import { DeleteMany } from "@/components/invoices/DeleteMany";
 import { EditInvoiceLink } from "@/components/invoices/EditInvoiceLink";
 import { ClientDot } from "@/components/invoices/ClientDot";
@@ -40,16 +41,21 @@ function RowMenu({ r, base, demo }: { r: InvoiceListRow; base: string; demo?: bo
     try { await copyOrThrow(r.url); setCopied(true); setTimeout(() => { setCopied(false); setOpen(false); }, 900); } catch { setOpen(false); }
   };
   const item = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium hover:bg-app max-md:min-h-11";
-  const act = (action: (fd: FormData) => Promise<void>, children: ReactNode, ask?: string, danger?: boolean) => (
-    <form action={demo ? undefined : action} onSubmit={(e) => { if (ask && !window.confirm(ask)) e.preventDefault(); }}>
+  // things that ask first open our own window (drawn outside the menu, so closing the menu doesn't lose it)
+  const [asking, setAsking] = useState<{ action: (fd: FormData) => Promise<void>; text: ConfirmText; icon: ReactNode } | null>(null);
+  const act = (action: (fd: FormData) => Promise<void>, children: ReactNode, ask?: ConfirmText, icon?: ReactNode) => ask ? (
+    <button type="button" onClick={() => { setOpen(false); setAsking({ action, text: ask, icon }); }} className={cx(item, ask.danger && "text-danger")}>{children}</button>
+  ) : (
+    <form action={demo ? undefined : action}>
       <input type="hidden" name="id" value={r.id} />
-      <button type={demo ? "button" : "submit"} className={cx(item, danger && "text-danger")}>{children}</button>
+      <button type={demo ? "button" : "submit"} className={item}>{children}</button>
     </form>
   );
   return (
     <div className="relative">
       <button ref={btn} type="button" onClick={() => setOpen(!open)} aria-label={`More for ${r.number}`} aria-expanded={open}
         className="hit grid h-7 w-7 place-items-center rounded-lg text-ink hover:bg-subtle"><MoreHorizontal size={17} /></button>
+      {asking && <ConfirmWindow open onClose={() => setAsking(null)} action={asking.action} id={r.id} demo={demo} icon={asking.icon} text={asking.text} />}
       <DeleteInvoice open={del} onClose={() => setDel(false)} id={r.id} number={r.number} client={r.status !== "draft" ? r.client || undefined : undefined} demo={demo}
         paidLabel={r.paid > 0 ? money(r.currency, r.paid) : undefined} />
       <FloatingMenu anchorRef={btn} open={open} onClose={closeMenu} width={192}>
@@ -58,8 +64,8 @@ function RowMenu({ r, base, demo }: { r: InvoiceListRow; base: string; demo?: bo
           {r.url && <button type="button" onClick={copy} className={item}>{copied ? <Check size={15} className="text-ok-ink" /> : <Link2 size={15} className="text-muted" />} {copied ? "Copied" : "Copy link"}</button>}
           {r.status !== "cancelled" && <EditInvoiceLink href={`${base}/${r.id}/edit`} number={r.number} paid={r.status === "paid"} className={item}><Pencil size={15} className="text-muted" /> Edit</EditInvoiceLink>}
           {act(duplicateInvoice, <><Copy size={15} className="text-muted" /> Make a copy</>)}
-          {(r.status === "sent" || r.status === "overdue") && !(r.paid > 0) && act(unsendInvoice, <><RotateCcw size={15} className="text-muted" /> Back to draft</>, `Take ${r.number} back to a draft? Your client won't be able to open the link until you send it again.`, true)}
-          {(r.status === "sent" || r.status === "overdue") && !(r.paid > 0) && act(cancelInvoice, <><Ban size={15} /> Cancel invoice</>, `Cancel ${r.number}? Your client will see it is cancelled.`, true)}
+          {(r.status === "sent" || r.status === "overdue") && !(r.paid > 0) && act(unsendInvoice, <><RotateCcw size={15} className={ "text-muted" } /> Back to draft</>, { title: `Take ${r.number} back to a draft?`, body: "Your client won't be able to open the link until you send it again. You can send it again whenever you like.", confirm: "Back to draft", keep: "Keep it sent" }, <RotateCcw size={20} />)}
+          {(r.status === "sent" || r.status === "overdue") && !(r.paid > 0) && act(cancelInvoice, <><Ban size={15} /> Cancel invoice</>, { title: `Cancel ${r.number}?`, body: "Your client will see it was cancelled. You can open it again later.", confirm: "Cancel invoice", keep: "Keep it", danger: true }, <Ban size={20} />)}
           {(r.status === "draft" || r.status === "cancelled") && (
             <button type="button" onClick={() => { setOpen(false); setDel(true); }} className={cx(item, "text-danger")}>
               <Trash2 size={15} /> {r.status === "draft" ? "Delete draft" : "Delete invoice"}
