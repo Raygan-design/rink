@@ -58,8 +58,10 @@ export function emailFeedback(a: { from: string | null | undefined; username: st
  * in Supabase and emailed.
  */
 function copyToDashForms(a: { from: string | null | undefined; username: string | null; kind: string; message: string; screen: string | null; shots?: unknown[] }) {
-  const id = process.env.DASHFORMS_PROJECT_ID;
-  if (!id || !/^[A-Za-z0-9_-]{6,64}$/.test(id)) return;
+  // a pasted id often carries a space or a line break at the end: trim it, so one stray character can't switch this off
+  const id = process.env.DASHFORMS_PROJECT_ID?.trim();
+  if (!id) { console.warn("[feedback] DASHFORMS_PROJECT_ID is not set, so the DashForms copy was not sent."); return; }
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(id)) { console.error("[feedback] DASHFORMS_PROJECT_ID does not look like a project id (letters, numbers, - and _ only), so the DashForms copy was not sent."); return; }
   after(async () => {
     try {
       const res = await fetch(`https://api.dashforms.dev/projects/${id}`, {
