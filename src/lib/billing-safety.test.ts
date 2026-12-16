@@ -90,20 +90,20 @@ describe("who may be charged", () => {
 
 describe("switching plans", () => {
   it("upgrade halfway charges the difference for the days left", () => {
-    // starter monthly GH₵45, 1 Dec -> 1 Jan; on 16.5 Dec half is left
-    const q = switchQuote({ plan: "starter", period: "monthly", amount: 45, currency: "GHS", period_end: "2027-01-01T00:00:00Z" }, "pro", new Date("2026-12-16T12:00:00Z"));
-    expect(q).toMatchObject({ kind: "upgrade", full: 85, credit: 23 });
-    if (q.kind === "upgrade") expect(q.charge).toBe(Math.round(85 * q.share) - 23);
+    // starter monthly GH₵48, 1 Dec -> 1 Jan; on 16.5 Dec half is left
+    const q = switchQuote({ plan: "starter", period: "monthly", amount: 48, currency: "GHS", period_end: "2027-01-01T00:00:00Z" }, "pro", new Date("2026-12-16T12:00:00Z"));
+    expect(q).toMatchObject({ kind: "upgrade", full: 96, credit: 24 });
+    if (q.kind === "upgrade") expect(q.charge).toBe(Math.round(96 * q.share) - 24);
   });
   it("upgrade on the last moment costs nothing, downgrade waits for the end", () => {
-    const s = { plan: "starter" as const, period: "monthly" as const, amount: 45, currency: "GHS" as const, period_end: "2027-01-01T00:00:00Z" };
+    const s = { plan: "starter" as const, period: "monthly" as const, amount: 48, currency: "GHS" as const, period_end: "2027-01-01T00:00:00Z" };
     expect(switchQuote(s, "pro", new Date("2027-01-01T00:00:00Z"))).toMatchObject({ kind: "upgrade", charge: 0 });
-    expect(switchQuote({ ...s, plan: "pro", amount: 85 }, "starter")).toEqual({ kind: "downgrade", on: s.period_end });
+    expect(switchQuote({ ...s, plan: "pro", amount: 96 }, "starter")).toEqual({ kind: "downgrade", on: s.period_end });
     expect(switchQuote(s, "starter")).toEqual({ kind: "same" });
   });
   it("a waiting downgrade or period switch is what the next renewal charges", () => {
     expect(renewalTerms(sub())).toEqual({ plan: "pro", period: "monthly", amount: 85 });
-    expect(renewalTerms(sub({ pending_plan: "starter" }))).toEqual({ plan: "starter", period: "monthly", amount: 45 });
+    expect(renewalTerms(sub({ pending_plan: "starter" }))).toEqual({ plan: "starter", period: "monthly", amount: 48 });
     expect(renewalTerms(sub({ pending_period: "yearly" }))).toEqual({ plan: "pro", period: "yearly", amount: chargeFor("pro", "GHS", "yearly") });
   });
 });

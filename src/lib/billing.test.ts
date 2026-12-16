@@ -11,8 +11,8 @@ describe("currency by country", () => {
     expect(billingCurrency("gh")).toBe("GHS");
   });
   it("charges twelve months of the yearly rate, or one monthly price", () => {
-    expect(chargeFor("pro", "GHS", "yearly")).toBe(840);
-    expect(chargeFor("pro", "GHS", "monthly")).toBe(85);
+    expect(chargeFor("pro", "GHS", "yearly")).toBe(864);
+    expect(chargeFor("pro", "GHS", "monthly")).toBe(96);
     expect(chargeFor("pro", "USD", "yearly")).toBe(72);
   });
 });
