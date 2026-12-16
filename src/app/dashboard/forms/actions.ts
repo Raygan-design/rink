@@ -3,6 +3,7 @@
 import { plainError } from "@/lib/failed";
 import { clipRich } from "@/lib/rich-link";
 import { trackServer } from "@/lib/posthog-server";
+import { planLimitMessage } from "@/lib/plan-limits";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
@@ -24,6 +25,8 @@ const fail = (error: string): { ok: false; error: string } => ({ ok: false, erro
 const touch = () => revalidatePath("/dashboard", "layout");
 
 function friendly(message: string) {
+  const planMsg = planLimitMessage(message);
+  if (planMsg) return planMsg;
   if (missingForms(message)) return NOT_SWITCHED_ON;
   if (message.includes("rate_limit:forms")) return "You’re making forms very quickly. Please wait a little and try again.";
   if (message.includes("forms_slug_key")) return "Someone already uses that link name. Try another.";

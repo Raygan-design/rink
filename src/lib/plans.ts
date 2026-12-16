@@ -27,7 +27,7 @@ export const PLANS: Plan[] = [
   {
     key: "starter", name: "Starter", yearly: 3, monthly: 4, lead: "Everything in Free, plus",
     features: [
-      { t: "Up to 10 invoices a month" }, { t: "Up to 4 forms, 500 answers a month" },
+      { t: "Up to 10 invoices a month" }, { t: "Up to 4 forms, unlimited answers" },
       { t: "90 days of page insights, 3 fonts" }, { t: "Remove “Made with Rink”", soon: true },
       { t: "Passwords and expiry on links" }, { t: "Countdown and WhatsApp cards" },
     ],

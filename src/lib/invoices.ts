@@ -55,7 +55,7 @@ export interface InvoiceLook {
 }
 /** A saved template: everything about how an invoice looks and reads, so a new invoice starts filled in. */
 export interface LookTemplate { id: string; name: string; look: InvoiceLook; isDefault?: boolean }
-export const TEMPLATE_LIMIT = 10;
+export const TEMPLATE_LIMIT = 50;
 export const TEMPLATE_NAME_MAX = 40;
 export const COLUMN_LIMITS = { extras: 2, name: 24, value: 60 } as const;
 /** Is the Qty / Price column shown? Band shows both by default; the Side panel shows Qty and keeps Price under the description. */

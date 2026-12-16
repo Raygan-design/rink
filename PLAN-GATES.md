@@ -8,7 +8,7 @@ Source: the "Rink Pricing Planner" claude.ai artifact (saved doc `pricing/plan`,
 |---|---|---|---|---|
 | Invoices a month | none (can't make invoices) | 10 | unlimited | not counted |
 | Forms | none | 4 | unlimited | not counted |
-| Answers a month (all forms) | none | 500 | unlimited | not counted |
+| Answers | none | unlimited | unlimited | not limited (owner, 16 Dec: Google Forms is free) |
 | Saved clients | none | 10 | unlimited | not counted |
 | Invoice templates | none | 1 | unlimited | 10 for everyone (`TEMPLATE_LIMIT`) |
 | Page insights history (visits and clicks only) | 7 days | 90 days | all time | free 7, starter **30**, pro all |

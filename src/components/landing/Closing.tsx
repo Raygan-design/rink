@@ -15,7 +15,7 @@ import { CURRENCIES, currencyForCountry, money, PRICE_CURRENCIES, PRICES } from 
 type Feat = [string, boolean?];
 const PLANS: { name: string; key: "free" | "starter" | "pro"; lead?: string; hot?: boolean; features: Feat[]; cta: string }[] = [
   { name: "Free", key: "free", cta: "Start free", features: [["Unlimited links and tiles"], ["Ready-made looks and 1 font"], ["YouTube and Spotify players"], ["Short links and QR codes"], ["7 days of page insights"], ["Two-step sign-in"], ["See examples of invoices and forms"], ["“Made with Rink” footer"]] },
-  { name: "Starter", key: "starter", lead: "Everything in Free, plus:", cta: "Choose Starter", features: [["Up to 10 invoices a month"], ["Up to 4 forms, 500 answers a month"], ["90 days of page insights, 3 fonts"], ["Remove “Made with Rink”", true], ["Passwords and expiry on links"], ["Countdown and WhatsApp cards"]] },
+  { name: "Starter", key: "starter", lead: "Everything in Free, plus:", cta: "Choose Starter", features: [["Up to 10 invoices a month"], ["Up to 4 forms, unlimited answers"], ["90 days of page insights, 3 fonts"], ["Remove “Made with Rink”", true], ["Passwords and expiry on links"], ["Countdown and WhatsApp cards"]] },
   { name: "Pro", key: "pro", lead: "Everything in Starter, plus:", hot: true, cta: "Choose Pro", features: [["Unlimited invoices and forms"], ["All-time page insights"], ["Smart page rules"], ["Data export (CSV) for insights, forms and invoices"], ["Tip jar and form cards"]] },
 ];
 /** the currency a visitor last picked here, so it stays picked */

@@ -6,6 +6,7 @@ import { sniffImage, EXT_OF } from "@/lib/image-bytes";
 import { trackServer } from "@/lib/posthog-server";
 import { viewerTimeZone } from "@/lib/stats-load";
 import { todayIn } from "@/lib/range";
+import { getPlan, PLAN_LIMITS, PLAN_NAME, planLimitMessage } from "@/lib/plan-limits";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -42,6 +43,8 @@ function contactProblem(email: string, phone: string): string | null {
 const CANCEL_WITH_PAYMENTS = "This invoice has payments. Refund or remove them first.";
 
 function friendly(message: string) {
+  const planMsg = planLimitMessage(message);
+  if (planMsg) return planMsg;
   if (missingTables(message)) return "Invoices aren’t available right now. This is on our side, not yours. Try again in a little while.";
   if (message.includes("rate_limit:invoices")) return "You’re making invoices very quickly. Please wait a little and try again.";
   if (message.includes("invoices_owner_number_key")) return "You already have an invoice with that number.";
@@ -589,12 +592,16 @@ async function writeTemplates(templates: ReturnType<typeof cleanBilling>["templa
 
 /** "Save as template": keeps this invoice's whole look (words, columns, line under the name, layout and look, colour, font, logo). */
 export async function saveTemplate(name: string, look: InvoiceLook, makeDefault: boolean): Promise<Result<{ id: string; name: string }>> {
-  const { page } = await requirePage();
+  const { supabase, user, page } = await requirePage();
   const clean = name.replace(/\s+/g, " ").trim().slice(0, TEMPLATE_NAME_MAX);
   if (!clean) return fail("Give the template a name.");
   const current = cleanBilling(page.billing);
   if (current.templates.some((t) => t.name.toLowerCase() === clean.toLowerCase())) return fail("You already have a template with that name.");
-  if (current.templates.length >= TEMPLATE_LIMIT) return fail(`You can keep ${TEMPLATE_LIMIT} templates. Delete one first.`);
+  const plan = await getPlan(supabase, user.id);
+  const cap = Math.min(PLAN_LIMITS[plan].templates ?? TEMPLATE_LIMIT, TEMPLATE_LIMIT);
+  if (current.templates.length >= cap) {
+    return fail(cap === 0 ? "Saved templates are on the Starter plan." : `Your ${PLAN_NAME[plan]} plan keeps ${cap} template${cap === 1 ? "" : "s"}. Delete one${plan === "pro" ? "" : " or upgrade to Pro for unlimited"}.`);
+  }
   const id = randomSlug(8);
   const list = [...current.templates.map((t) => (makeDefault ? { ...t, isDefault: false } : t)), { id, name: clean, look: cleanLook(look), ...(makeDefault ? { isDefault: true } : {}) }];
   const r = await writeTemplates(list);
