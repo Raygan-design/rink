@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { cleanNumberText } from "@/lib/invoices";
+import { cleanNumberText, typingNumber } from "@/lib/invoices";
 import { cx } from "@/lib/utils";
 
 /**
@@ -63,14 +63,14 @@ export function NumField({
   const [text, setText] = useState(show(value));
   const [msg, setMsg] = useState("");
   // the number changed from outside (undo, redo, another step): show it, unless it is just what we typed
-  useEffect(() => { setText((t) => ((Number(t) || 0) === value ? t : show(value))); }, [value]);
+  useEffect(() => { setText((t) => ((Number(cleanNumberText(t, decimals)) || 0) === value ? t : show(value))); }, [value]);
   return (
     <>
     <input inputMode="decimal" min={0} autoComplete="off" value={text} placeholder={placeholder} aria-label={ariaLabel} data-field={dataField} autoFocus={autoFocus}
       onChange={(e) => {
         const box = e.currentTarget;
-        const t = cleanNumberText(box.value, decimals);
-        const n = Number(t) || 0;
+        const t = typingNumber(box.value);
+        const n = Number(cleanNumberText(t, decimals)) || 0;
         // a minus sign: say so instead of quietly dropping it
         if (/-|\u2212/.test(box.value)) { setMsg(belowZero ?? "This can’t be below 0."); if (onValue(n) !== false) setText(t); return; }
         // a refused number: say why, next to the box, instead of quietly ignoring the key

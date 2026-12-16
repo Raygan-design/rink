@@ -9,6 +9,7 @@ import { renderRich } from "@/lib/rich-render";
 import { LogoMark } from "@/components/LogoMark";
 import { FONTS } from "@/lib/font-stacks";
 import { shrinkImage } from "@/lib/shrink-image";
+import { typingNumber } from "@/lib/invoices";
 import { fileIssue, fileProblem, FILE_HINT, FILE_SHORT, phoneAnswer, FILE_ACCEPT, MAX_FILE_BYTES, problemsFor, type FormLook, type FormStatus, type Question, amountAnswer, currencyChoices, FORM_CURRENCIES } from "@/lib/forms";
 import type { Theme } from "@/lib/types";
 import { cssUrl, cx, mixHex, readableOn, readableTextOn } from "@/lib/utils";
@@ -305,7 +306,7 @@ export function FormFill({ form, slug, theme, owner, preview = false, forceState
                             </span>
                           ) : null}
                           <span className="shrink-0 font-medium text-[#535862]" aria-hidden>{sym}</span>
-                          <input {...inputProps} inputMode="decimal" autoComplete="off" placeholder="0.00" maxLength={20} value={typed} onChange={(e) => setAmount(q.id, code, e.target.value)} className="h-11 min-w-0 flex-1 bg-transparent" />
+                          <input {...inputProps} inputMode="decimal" autoComplete="off" placeholder="0.00" maxLength={20} value={typed} onChange={(e) => setAmount(q.id, code, typingNumber(e.target.value))} className="h-11 min-w-0 flex-1 bg-transparent" />
                         </span>
                       );
                     }

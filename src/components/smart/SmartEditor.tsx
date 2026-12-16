@@ -42,7 +42,7 @@ export function PreviewAs({ v, onChange, matched }: { v: Visitor; onChange: (v: 
         <option value="">Anyone</option>{SOURCES.map((s) => <option key={s} value={s}>From {s}</option>)}
       </select>
       <select value={v.country} onChange={(e) => onChange({ ...v, country: e.target.value })} aria-label="Visitor is in" className={pill}>
-        <option value="">Anywhere</option>{COUNTRIES.map(([c, n]) => <option key={c} value={c}>In {n}</option>)}
+        <option value="">Anywhere</option>{COUNTRIES.map(([c, n]) => <option key={c} value={c} suppressHydrationWarning>In {n}</option>)}
       </select>
       <select value={v.device ?? "phone"} onChange={(e) => onChange({ ...v, device: e.target.value as "phone" | "computer" })} aria-label="Visitor is using" className={pill}>
         <option value="phone">On a phone</option><option value="computer">On a computer</option>
@@ -261,7 +261,7 @@ function RuleModal({ rule, blocks, theme, onClose, onSave }: { rule: SmartRule; 
                 <span className="w-28 shrink-0 text-[13px] font-semibold">{c.t === "source" ? "Comes from" : c.t === "country" ? "Is in" : c.t === "returning" || c.t === "device" ? "" : c.t === "before" ? "Before" : "After"}</span>
                 <div className="min-w-0 flex-1">
                   {c.t === "source" && <select className={input} value={c.v} onChange={(e) => setWhen(when.map((x, j) => (j === i ? { t: "source", v: e.target.value } : x)))}>{SOURCES.map((s) => <option key={s}>{s}</option>)}</select>}
-                  {c.t === "country" && <select className={input} value={c.v} onChange={(e) => setWhen(when.map((x, j) => (j === i ? { t: "country", v: e.target.value } : x)))}>{COUNTRIES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>}
+                  {c.t === "country" && <select className={input} value={c.v} onChange={(e) => setWhen(when.map((x, j) => (j === i ? { t: "country", v: e.target.value } : x)))}>{COUNTRIES.map(([k, n]) => <option key={k} value={k} suppressHydrationWarning>{n}</option>)}</select>}
                   {c.t === "returning" && <select className={input} value={c.v} onChange={(e) => setWhen(when.map((x, j) => (j === i ? { t: "returning", v: e.target.value as "yes" | "no" } : x)))}><option value="yes">Has visited before</option><option value="no">Is here for the first time</option></select>}
                   {c.t === "device" && <select className={input} value={c.v} onChange={(e) => setWhen(when.map((x, j) => (j === i ? { t: "device", v: e.target.value as "phone" | "computer" } : x)))}><option value="phone">Is on a phone</option><option value="computer">Is on a computer</option></select>}
                   {(c.t === "before" || c.t === "after") && <input type="datetime-local" className={input} value={toLocal(c.v)} onChange={(e) => { const d = fromLocal(e.target.value); if (!Number.isNaN(d.getTime())) setWhen(when.map((x, j) => (j === i ? { t: c.t, v: d.toISOString() } as Cond : x))); }} />}

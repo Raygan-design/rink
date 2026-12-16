@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { BellRing, Check, Download, Loader2, Lock } from "lucide-react";
 import { clientSaysPaid } from "@/app/i/[slug]/actions";
 import { InvoicePaper, type PaperClient, type PaperInvoice, type PaperOwner } from "@/components/invoices/InvoicePaper";
-import { cleanNumberText, dueText, money, totals, type InvoiceLook, type PayMethod, type ShownStatus } from "@/lib/invoices";
+import { cleanNumberText, typingNumber, dueText, money, totals, type InvoiceLook, type PayMethod, type ShownStatus } from "@/lib/invoices";
 import { BRAND } from "@/lib/brand";
 import { cx } from "@/lib/utils";
 
@@ -52,9 +52,9 @@ export function PublicInvoice({
     if (demo) { setSaid(true); return; }
     setBusy(true); setTellError("");
     try {
-      const r = await clientSaysPaid(slug, { amount: sentAmount, ref: sentRef });
+      const r = await clientSaysPaid(slug, { amount: cleanNumberText(sentAmount), ref: sentRef });
       if (r.ok) setSaid(true);
-      else setTellError("Couldn’t send that. Please try again.");
+      else setTellError("We couldn’t send your message. Please try again in a moment.");
     } catch {
       setTellError(whyFailed("send that"));
     }
@@ -101,7 +101,7 @@ export function PublicInvoice({
                         <p className="text-[13px] font-semibold">Help {first} find your payment <span className="font-normal text-muted">(optional)</span></p>
                         <label className="block">
                           <span className="mb-1 block text-xs text-muted">How much did you send?</span>
-                          <input inputMode="decimal" value={sentAmount} onChange={(e) => setSentAmount(cleanNumberText(e.target.value))} placeholder={String(left || "")} aria-label="How much you sent"
+                          <input inputMode="decimal" value={sentAmount} onChange={(e) => setSentAmount(typingNumber(e.target.value))} placeholder={String(left || "")} aria-label="How much you sent"
                             className="h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-sm focus:border-ink" />
                         </label>
                         <label className="block">

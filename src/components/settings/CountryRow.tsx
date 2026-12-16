@@ -24,7 +24,7 @@ export function CountryRow({ country, demo }: { country: string | null; demo?: b
           }}
           className="min-h-[39px] min-w-0 flex-1 rounded-[10px] border border-line bg-app px-3 text-sm outline-none focus:border-ink disabled:opacity-60">
           <option value="">Choose your country</option>
-          {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+          {COUNTRIES.map((c) => <option key={c.code} value={c.code} suppressHydrationWarning>{c.name}</option>)}
         </select>
       </div>
       <p className={msg && !msg.ok ? "mt-1 text-xs text-danger" : "mt-1 text-xs text-muted"} role={msg ? "status" : undefined}>

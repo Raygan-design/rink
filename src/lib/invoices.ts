@@ -405,12 +405,20 @@ export function overTotalLimit(items: Pick<InvoiceItem, "qty" | "price">[]) {
 }
 
 /**
+ * What a number box keeps while someone is still typing: digits, dots, commas and spaces only. A comma stays a comma until the box
+ * is left, because "12,5" is twelve and a half but "1,500" is fifteen hundred. Read it with cleanNumberText.
+ */
+export const typingNumber = (v: string): string => v.replace(/[^\d.,\s\u00a0]/g, "").slice(0, 24);
+
+/**
  * Cleans what someone types into a number box: digits and one decimal point, at most two decimals.
  * "1.2.3" becomes "1.23", "12abc" becomes "12", "-5" becomes "5", ".5" becomes "0.5".
  */
 export function cleanNumberText(v: string, decimals = 2): string {
   // amounts written the French way, with dots or spaces for thousands and a comma for cents: "1.500,50", "1 500,50"
   if (/^\s*\d{1,3}([.\s\u00a0]\d{3})*,\d{1,2}\s*$/.test(v)) v = v.replace(/[.\s\u00a0]/g, "").replace(",", ".");
+  // a phone keyboard whose decimal key is a comma: "12," while typing, "12,5", "0,75" (a comma with no dot and at most two digits after it)
+  else if (/^\s*\d*,\d{0,2}\s*$/.test(v)) v = v.replace(/\s/g, "").replace(",", ".");
   let out = "";
   let dot = false;
   let after = 0;

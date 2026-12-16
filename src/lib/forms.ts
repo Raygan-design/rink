@@ -1,4 +1,5 @@
 import type { FontKey } from "@/lib/types";
+import { cleanNumberText } from "@/lib/invoices";
 
 /**
  * Forms (migration 0018). Everything that is not a screen lives here so the builder, the public form,
@@ -57,7 +58,7 @@ export const currencyChoices = (q: Pick<Question, "currencies">): string[] => {
   return ok.length ? ok : FORM_CURRENCIES.map((c) => c.code);
 };
 /** "GHS 500" from a currency and what was typed ("" when nothing is typed). */
-export const amountAnswer = (code: string, typed: string): string => (typed.trim() ? `${code} ${typed.trim()}` : "");
+export const amountAnswer = (code: string, typed: string): string => { const n = cleanNumberText(typed).replace(/\.$/, ""); return n ? `${code} ${n}` : ""; };
 /** Splits a stored amount answer, or null when it is not one. */
 export function parseAmount(a: string): { code: string; value: string } | null {
   const m = /^([A-Z]{3}) (\d{1,12}(?:\.\d{1,2})?)$/.exec(a.replace(/(?<=\d),(?=\d{3}\b)/g, ""));

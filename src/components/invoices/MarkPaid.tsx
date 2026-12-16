@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Check, Loader2, X } from "lucide-react";
 import { recordPayment } from "@/app/dashboard/invoices/actions";
 import { CURRENCIES, type Currency } from "@/lib/currency";
-import { cleanNumberText, money, niceDate, PAID_BY, round2, todayISO, type PaidBy } from "@/lib/invoices";
+import { cleanNumberText, typingNumber, money, niceDate, PAID_BY, round2, todayISO, type PaidBy } from "@/lib/invoices";
 import { cx } from "@/lib/utils";
 import { useModal } from "@/components/useModal";
 
@@ -30,7 +30,7 @@ export function MarkPaid({ info, onClose, demo }: { info: MarkPaidInfo; onClose:
   // one key per window: a double tap or a retry after a lost reply is saved once, even across two tabs
   const idem = useRef("");
   if (!idem.current) idem.current = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
-  const n = round2(Number(amount));
+  const n = round2(Number(cleanNumberText(amount)));
   const full = n >= info.left;
 
   const submit = async (e: React.FormEvent) => {
@@ -69,10 +69,10 @@ export function MarkPaid({ info, onClose, demo }: { info: MarkPaidInfo; onClose:
           <legend className="mb-2 text-[13px] font-semibold">How much came in?</legend>
           <span className="flex items-center rounded-xl border border-line bg-surface px-3.5 py-3 text-sm focus-within:border-ink">
             <span className="mr-1 text-muted">{CURRENCIES[info.currency].symbol}</span>
-            <input inputMode="decimal" value={amount} onChange={(e) => { setAmount(cleanNumberText(e.target.value)); setAll(false); setError(""); }}
+            <input inputMode="decimal" value={amount} onChange={(e) => { setAmount(typingNumber(e.target.value)); setAll(false); setError(""); }}
               aria-label="Amount" className="min-w-0 flex-1 bg-transparent font-semibold outline-none" />
           </span>
-          {info.left > 0 && Number(amount) > info.left && (
+          {info.left > 0 && Number(cleanNumberText(amount)) > info.left && (
             <p role="status" className="text-xs font-medium text-[#B54708]">That is more than the {money(info.currency, info.left)} still owed. Check the amount: it can&apos;t be saved as it is.</p>
           )}
           <div className="flex gap-2">

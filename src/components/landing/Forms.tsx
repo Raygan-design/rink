@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Calendar, ChevronDown, ClipboardList, Clock, Copy, Plus, Star, X } from "lucide-react";
 import { TYPE_ICON } from "@/components/forms/ui";
@@ -96,8 +96,15 @@ export function Forms() {
   const [picking, setPicking] = useState(false);
   const [flash, setFlash] = useState<number | null>(null);
 
+  // what was changed under each start, so going to another start and back never loses the questions someone added
+  const kept = useRef<Record<string, { qs: Q[]; answers: Answer[]; total: number; fresh: number; sent: number }>>({});
   const pick = (s: Start) => {
-    setStartKey(s.key); setQs(withIds(s.qs)); setAnswers(withIds(s.answers)); setTotal(s.total); setFresh(1); setSent(0); setPicking(false); setFlash(null);
+    if (s.key === startKey) { setPicking(false); return; }
+    kept.current[startKey] = { qs, answers, total, fresh, sent };
+    const back = kept.current[s.key];
+    setStartKey(s.key);
+    setQs(back ? back.qs : withIds(s.qs)); setAnswers(back ? back.answers : withIds(s.answers)); setTotal(back ? back.total : s.total);
+    setFresh(back ? back.fresh : 1); setSent(back ? back.sent : 0); setPicking(false); setFlash(null);
   };
   const toggle = (id: number) => setQs((xs) => xs.map((x) => (x.id === id ? { ...x, req: !x.req } : x)));
   const remove = (id: number) => setQs((xs) => (xs.length > 1 ? xs.filter((x) => x.id !== id) : xs));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanNumberText, midSentence, whatsappDigits } from "@/lib/invoices";
+import { cleanNumberText, typingNumber, midSentence, whatsappDigits } from "@/lib/invoices";
 
 describe("WhatsApp numbers on invoices", () => {
   it("adds the country code to a local number", () => {
@@ -20,5 +20,16 @@ describe("invoice wording and amounts", () => {
     expect(cleanNumberText("1.500,50")).toBe("1500.50");
     expect(cleanNumberText("1 500,5")).toBe("1500.5");
     expect(cleanNumberText("1,250.50")).toBe("1250.50");
+  });
+  it("takes a comma as the decimal key while typing", () => {
+    const typed = (keys: string) => { let t = ""; for (const k of keys) t = typingNumber(t + k); return cleanNumberText(t); };
+    expect(typed("12,5")).toBe("12.5");
+    expect(typed("12,50")).toBe("12.50");
+    expect(typed("0,75")).toBe("0.75");
+    expect(typed("12,")).toBe("12.");
+    expect(typed("12.50")).toBe("12.50");
+    expect(typed("1,500")).toBe("1500");
+    expect(typed("1,250.50")).toBe("1250.50");
+    expect(typed("12abc")).toBe("12");
   });
 });
