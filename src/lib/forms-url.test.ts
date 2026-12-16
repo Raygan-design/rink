@@ -38,6 +38,9 @@ describe("amount questions", () => {
   it("builds and shows answers", () => {
     expect(amountAnswer("GHS", " 500 ")).toBe("GHS 500");
     expect(amountAnswer("GHS", "")).toBe("");
+    expect(amountAnswer("ZAR", "25,50")).toBe("ZAR 25.50");
+    expect(amountAnswer("NGN", "1,500")).toBe("NGN 1500");
+    expect(amountAnswer("GHS", "12.")).toBe("GHS 12");
     expect(parseAmount("USD 25.5")).toEqual({ code: "USD", value: "25.5" });
     expect(prettyAmount("GHS 1500")).toBe("GH₵1,500.00");
   });
