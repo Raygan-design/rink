@@ -57,18 +57,26 @@ export function emailFeedback(a: { from: string | null | undefined; username: st
  * DASHFORMS_PROJECT_ID (set in Vercel). Without it nothing is sent, and the message is still saved
  * in Supabase and emailed.
  */
-function copyToDashForms(a: { from: string | null | undefined; username: string | null; kind: string; message: string; screen: string | null; shots?: unknown[] }) {
+function copyToDashForms(a: { from: string | null | undefined; username: string | null; kind: string; message: string; screen: string | null; shots?: { filename: string; content: string }[] }) {
   // a pasted id often carries a space or a line break at the end: trim it, so one stray character can't switch this off
   const id = process.env.DASHFORMS_PROJECT_ID?.trim();
   if (!id) { console.warn("[feedback] DASHFORMS_PROJECT_ID is not set, so the DashForms copy was not sent."); return; }
   if (!/^[A-Za-z0-9_-]{6,64}$/.test(id)) { console.error("[feedback] DASHFORMS_PROJECT_ID does not look like a project id (letters, numbers, - and _ only), so the DashForms copy was not sent."); return; }
   after(async () => {
     try {
-      const res = await fetch(`https://api.dashforms.dev/projects/${id}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: a.from ?? "", page: a.username ? `rinkbio.com/${a.username}` : "", kind: KIND[a.kind] ?? "Other", message: a.message, screen: a.screen ?? "", screenshots: a.shots?.length ? `${a.shots.length} (in the email and in Supabase)` : "" }),
-      });
+      // sent as a form with files (not JSON) so DashForms keeps the real pictures, not just a count
+      const form = new FormData();
+      form.append("email", a.from ?? "");
+      form.append("page", a.username ? `rinkbio.com/${a.username}` : "");
+      form.append("kind", KIND[a.kind] ?? "Other");
+      form.append("message", a.message);
+      form.append("screen", a.screen ?? "");
+      for (const s of a.shots ?? []) {
+        const ext = s.filename.split(".").pop()?.toLowerCase();
+        const type = ext === "jpg" ? "image/jpeg" : ext === "webp" ? "image/webp" : "image/png";
+        form.append("screenshots", new Blob([Buffer.from(s.content, "base64")], { type }), s.filename);
+      }
+      const res = await fetch(`https://api.dashforms.dev/projects/${id}`, { method: "POST", body: form });
       if (!res.ok) console.error(`[feedback] DashForms answered ${res.status}`);
     } catch (e) {
       console.error("[feedback] could not reach DashForms", e);
