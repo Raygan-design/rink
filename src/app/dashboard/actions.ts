@@ -1,5 +1,6 @@
 "use server";
 
+import { plainError } from "@/lib/failed";
 import { trackServer } from "@/lib/posthog-server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -107,7 +108,7 @@ async function saveLink(formData: FormData): Promise<{ error?: string }> {
   }
   if (!Object.keys(patch).length) return done("");
   const { error } = await supabase.from("links").update(patch).eq("id", id).eq("owner", user.id);
-  if (error) return done("", error.code === "23505" ? "That short link name is already taken." : friendlyDbError(error.message) ?? error.message);
+  if (error) return done("", error.code === "23505" ? "That short link name is already taken." : friendlyDbError(error.message) ?? plainError(error.message));
   return {};
 }
 
@@ -127,7 +128,7 @@ export async function toggleLink(formData: FormData) {
   const { error } = await supabase.from("links").update({ active: str(formData, "active") === "true" }).eq("id", str(formData, "id"));
   // one card's Insights sends you back there; anything else goes to Links
   const back = str(formData, "back");
-  done(/^\/dashboard\/analytics\/[\w-]+$/.test(back) ? back : "/dashboard/links", error ? friendlyDbError(error.message) ?? error.message : undefined, str(formData, "active") === "true" ? "link-on" : "link-off");
+  done(/^\/dashboard\/analytics\/[\w-]+$/.test(back) ? back : "/dashboard/links", error ? friendlyDbError(error.message) ?? plainError(error.message) : undefined, str(formData, "active") === "true" ? "link-on" : "link-off");
 }
 
 export async function renameLink(formData: FormData) {
@@ -138,13 +139,13 @@ export async function renameLink(formData: FormData) {
   const to = /^\/dashboard\/analytics\/[\w-]+$/.test(back) ? back : "/dashboard/links";
   if (!title) return done(to, "Give the link a name.");
   const { error } = await supabase.from("links").update({ title }).eq("id", str(formData, "id"));
-  done(to, error ? friendlyDbError(error.message) ?? error.message : undefined, "link-renamed");
+  done(to, error ? friendlyDbError(error.message) ?? plainError(error.message) : undefined, "link-renamed");
 }
 
 export async function deleteLink(formData: FormData) {
   const { supabase } = await requirePage();
   const { error } = await supabase.from("links").delete().eq("id", str(formData, "id"));
-  done("/dashboard/links", error ? friendlyDbError(error.message) ?? error.message : undefined, "link-deleted");
+  done("/dashboard/links", error ? friendlyDbError(error.message) ?? plainError(error.message) : undefined, "link-deleted");
 }
 
 // ───────────────────────── bio links
@@ -159,11 +160,11 @@ export async function createBioLink(formData: FormData) {
   const taken = new Set((existing ?? []).map((e) => e.tag));
   for (let n = 2; taken.has(tag) && n < 20; n++) tag = `${platform.tag}${n}`;
   const { error } = await supabase.from("bio_links").insert({ page_id: page.id, platform: platform.key, label, tag });
-  done("/dashboard/bio-links", error ? friendlyDbError(error.message) ?? error.message : undefined, "place-added");
+  done("/dashboard/bio-links", error ? friendlyDbError(error.message) ?? plainError(error.message) : undefined, "place-added");
 }
 
 export async function deleteBioLink(formData: FormData) {
   const { supabase } = await requirePage();
   const { error } = await supabase.from("bio_links").delete().eq("id", str(formData, "id"));
-  done("/dashboard/bio-links", error ? friendlyDbError(error.message) ?? error.message : undefined, "place-removed");
+  done("/dashboard/bio-links", error ? friendlyDbError(error.message) ?? plainError(error.message) : undefined, "place-removed");
 }

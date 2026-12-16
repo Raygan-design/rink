@@ -48,7 +48,7 @@ export async function setSearchable(on: boolean): Promise<SettingsState> {
 
 /** Settings → Notifications: one email switch. Only real, unlocked rows can change; everything is merged into the signed-in owner's own page row. */
 export async function saveEmailPref(key: string, on: boolean): Promise<SettingsState> {
-  if (typeof key !== "string" || typeof on !== "boolean" || !canChangePref(key)) return { error: "That one can’t be changed." };
+  if (typeof key !== "string" || typeof on !== "boolean" || !canChangePref(key)) return { error: "We don’t know that email setting. Refresh the page and try again." };
   const { supabase, page } = await requirePage();
   const next = { ...cleanPrefs(page.email_prefs), [key]: on };
   const { error } = await supabase.from("pages").update({ email_prefs: next }).eq("id", page.id).eq("owner", page.owner);
@@ -59,7 +59,7 @@ export async function saveEmailPref(key: string, on: boolean): Promise<SettingsS
 
 export async function sendPasswordLink(): Promise<SettingsState> {
   const { user } = await requirePage();
-  if (!user.email) return { error: "No email on this account." };
+  if (!user.email) return { error: "This account has no email address, so we can’t send a link. Write to support@rinkbio.com and we will help." };
   await notePendingLink(user.email);
   // the link works in any browser or app (see lib/supabase/links)
   const { error } = await linkClient().auth.resetPasswordForEmail(user.email, { redirectTo: linkTo("/reset-password") });

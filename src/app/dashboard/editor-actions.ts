@@ -240,7 +240,7 @@ export interface BlockPatch {
 export async function updateBlock(id: string, patch: BlockPatch): Promise<Result> {
   const { supabase, user } = await requirePage();
   const { data: block } = await supabase.from("blocks").select("id,kind,link_id,data").eq("id", id).maybeSingle();
-  if (!block) return fail("That card is gone. Refresh the page.");
+  if (!block) return fail("That card was already deleted, maybe in another window. Refresh the page.");
 
   const data: Record<string, string> = { ...(block.data as Record<string, string>), ...(patch.data ?? {}) };
   if (patch.data && typeof patch.data.url === "string" && block.kind !== "link") {
@@ -301,11 +301,11 @@ export async function updateBlock(id: string, patch: BlockPatch): Promise<Result
 export async function reorderBlocks(ids: string[]): Promise<Result> {
   const { supabase, page } = await requirePage();
   if (!Array.isArray(ids) || ids.length > MAX_CARDS + 40) return fail("You have too many cards to move at once. Refresh the page and try again.");
-  if (!ids.every((id) => typeof id === "string" && UUID.test(id)) || new Set(ids).size !== ids.length) return fail("That order isn't valid. Refresh the page.");
+  if (!ids.every((id) => typeof id === "string" && UUID.test(id)) || new Set(ids).size !== ids.length) return fail("The order of your cards didn’t match what we have. Refresh the page and try again.");
   // every id must be one of this owner's own cards
   if (ids.length) {
     const { data: mine } = await supabase.from("blocks").select("id").eq("page_id", page.id).in("id", ids);
-    if ((mine ?? []).length !== ids.length) return fail("That order includes a card that isn't on your page. Refresh the page.");
+    if ((mine ?? []).length !== ids.length) return fail("One of those cards isn’t on your page any more. Refresh the page and try again.");
   }
   // one statement (migration 0042); until it is run, fall back to one update per card
   const { error: rpcError } = await supabase.rpc("reorder_blocks", { p_ids: ids });
@@ -342,7 +342,7 @@ export async function restoreBlock(b: BlockRow): Promise<Result<{ block: BlockRo
   if (!b || typeof b.id !== "string" || !UUID.test(b.id)) return fail("Couldn't bring that card back. Refresh the page and try again.");
   // the card must not exist on someone else's page; the owner and page ids the browser sent are ignored
   const { data: there } = await supabase.from("blocks").select("id,page_id").eq("id", b.id).maybeSingle();
-  if (there && there.page_id !== page.id) return fail("That card isn't on your page.");
+  if (there && there.page_id !== page.id) return fail("That card isn’t on your page. Refresh the page and try again.");
   if (!there && (await atCap(supabase, page.id))) return fail(CAP_MESSAGE);
   const kinds: BlockKind[] = Object.keys(DEFAULT_SIZE) as BlockKind[];
   if (b.kind !== "link" && !kinds.includes(b.kind)) return fail("Couldn't bring that card back. Refresh the page and try again.");
@@ -399,7 +399,7 @@ function validDate(v: unknown): string | null {
 export async function loadSitePreview(id: string, choose = false): Promise<Result<{ preview: string | null; applied: boolean }>> {
   const { supabase } = await requirePage();
   const { data: block } = await supabase.from("blocks").select("id,kind,data,link:links(destination)").eq("id", id).maybeSingle();
-  if (!block || block.kind !== "link") return fail("That card is gone. Refresh the page.");
+  if (!block || block.kind !== "link") return fail("That card was already deleted, maybe in another window. Refresh the page.");
   const link = block.link as unknown as { destination: string } | null;
   const address = link?.destination;
   if (!address || !wantsSitePreview(address)) return { ok: true, preview: null, applied: false };
@@ -407,7 +407,7 @@ export async function loadSitePreview(id: string, choose = false): Promise<Resul
   if (!preview) return { ok: true, preview: null, applied: false };
   // the lookup can take several seconds: read the card AGAIN now, so anything the owner changed meanwhile is kept
   const { data: fresh } = await supabase.from("blocks").select("data").eq("id", id).maybeSingle();
-  if (!fresh) return fail("That card is gone. Refresh the page.");
+  if (!fresh) return fail("That card was already deleted, maybe in another window. Refresh the page.");
   const data: Record<string, string> = { ...(fresh.data as Record<string, string>), preview };
   // Looked up automatically: only fill an empty choice, never replace a picture the owner chose.
   // Asked for with the button: the owner wants it, so use it.
@@ -424,7 +424,7 @@ export async function duplicateBlock(id: string): Promise<Result<{ block: BlockR
   const { supabase, user, page } = await requirePage();
   if (await atCap(supabase, page.id)) return fail(CAP_MESSAGE);
   const { data: src } = await supabase.from("blocks").select("*, link:links(slug,destination,title)").eq("id", id).maybeSingle();
-  if (!src) return fail("That card is gone. Refresh the page.");
+  if (!src) return fail("That card was already deleted, maybe in another window. Refresh the page.");
   let linkId: string | null = null;
   const srcLink = src.link as { destination: string; title: string } | null;
   if (src.link_id && srcLink) {

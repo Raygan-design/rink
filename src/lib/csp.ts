@@ -6,7 +6,8 @@
  *   base-uri 'self'         nobody can change where relative links point
  *   object-src 'none'       no plug-ins (Flash, Java applets and the like)
  *
- * WHAT IS ONLY REPORTED (Content-Security-Policy-Report-Only, blocks nothing, shows a console warning):
+ * WHAT IS ONLY REPORTED (Content-Security-Policy-Report-Only, blocks nothing, shows a console warning and sends a
+ *   short note to /api/csp-report, which writes one line to the Vercel logs: search them for "[csp]"):
  *   the strict policy below: scripts only from Rink, reCAPTCHA and PostHog, NO inline scripts, plus form-action.
  *   Rink still has a few inline scripts (the touch-start line in app/layout.tsx, the JSON-LD blocks, Next.js's own
  *   start-up code), so the strict policy shows warnings for them. That is expected: it is the to-do list for the
@@ -48,7 +49,7 @@ function build(script: string): string {
 }
 
 /** The strict policy: no inline scripts. Report-Only. */
-export const STRICT_POLICY = build(`'self' ${RECAPTCHA_SCRIPT} ${POSTHOG}${prod ? "" : " 'unsafe-eval'"}`);
+export const STRICT_POLICY = `${build(`'self' ${RECAPTCHA_SCRIPT} ${POSTHOG}${prod ? "" : " 'unsafe-eval'"}`)}; report-uri /api/csp-report`;
 
 /** The parts that are safe to enforce today. */
 export const ENFORCED_POLICY = "frame-ancestors 'none'; base-uri 'self'; object-src 'none'";

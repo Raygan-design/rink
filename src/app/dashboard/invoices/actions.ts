@@ -438,7 +438,7 @@ export async function recordPayment(input: NewPayment): Promise<Result<{ status:
   const method = PAID_BY.some((m) => m.value === input.method) ? input.method : "other";
   const key = /^[A-Za-z0-9_-]{8,64}$/.test(input.idem_key ?? "") ? input.idem_key : undefined;
   const { data: full } = await supabase.from("invoices").select("*, payments:invoice_payments(amount,paid_on)").eq("id", input.invoice_id).maybeSingle();
-  if (!full) return fail("That invoice is gone. Refresh the page.");
+  if (!full) return fail("That invoice was already deleted, maybe in another window. Refresh the page.");
   const inv = { id: String(full.id), status: String(full.status) };
   if (inv.status === "cancelled") return fail("This invoice was cancelled. Open it again first.");
   // a typo like 18,000 on a 1,800 invoice would inflate the earnings: refuse more than what is still owed
@@ -473,7 +473,7 @@ export async function setAutoRemind(id: string, on: boolean): Promise<Result> {
   if (!CLIENT_REMINDER_EMAILS) return fail("Automatic reminders aren’t available yet. Use the WhatsApp or Email reminder buttons on the invoice.");
   const { supabase } = await requirePage();
   const { data } = await supabase.from("invoices").select("status, client:invoice_clients(email)").eq("id", id).maybeSingle();
-  if (!data) return fail("That invoice is gone. Refresh the page.");
+  if (!data) return fail("That invoice was already deleted, maybe in another window. Refresh the page.");
   if (on) {
     const client = (Array.isArray(data.client) ? data.client[0] : data.client) as { email?: string } | null;
     if (!client?.email?.trim()) return fail("Add your client’s email first, so we know where to send it.");

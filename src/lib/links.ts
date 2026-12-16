@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LinkRow } from "@/lib/types";
+import { plainError } from "@/lib/failed";
 import { friendlyDbError } from "@/lib/plan-limits";
 import { assertDestination } from "@/lib/safe-url";
 import { randomSlug } from "@/lib/utils";
@@ -37,7 +38,7 @@ export async function insertShortLink(
       .select()
       .single();
     if (!error) return { link: data as LinkRow };
-    if (error.code !== "23505") return { error: friendlyDbError(error.message) ?? error.message };
+    if (error.code !== "23505") return { error: friendlyDbError(error.message) ?? plainError(error.message, "make that short link") };
     if (wanted) return { error: "That short link name is already taken." };
   }
   return { error: "Couldn't create a short link. Please try again." };

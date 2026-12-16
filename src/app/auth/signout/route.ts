@@ -53,7 +53,10 @@ export async function POST(request: NextRequest) {
     }
   }
   for (const c of request.cookies.getAll()) {
-    if (c.name.startsWith("sb-") || c.name === "rink_2fa") response.cookies.set(c.name, "", { maxAge: 0, path: "/" });
+    // Only the login cookies go. The "don't ask again on this device for 30 days" cookie (rink_2fa) stays on purpose:
+    // it belongs to this device, so logging out and back in on it must not ask for the two-step code again.
+    // "Forget trusted devices" in Settings, a password change and turning two-step off still stop it working.
+    if (c.name.startsWith("sb-")) response.cookies.set(c.name, "", { maxAge: 0, path: "/" });
   }
   return response;
 }

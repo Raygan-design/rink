@@ -93,7 +93,7 @@ export async function saveForm(id: string, patch: FormPatch, expectedUpdatedAt?:
   if (patch.thank_you !== undefined) row.thank_you = clipRich(patch.thank_you.trim(), 300) || "Thank you. Your answers are in.";
   if (patch.closed_message !== undefined) row.closed_message = clipRich(patch.closed_message.trim(), 300) || "This form is not taking answers right now.";
   if (patch.status === "draft" || patch.status === "open" || patch.status === "closed") row.status = patch.status;
-  else if (patch.status !== undefined) return fail("That status isn’t one we know.");
+  else if (patch.status !== undefined) return fail("We couldn’t change the form’s status. Refresh the page and try again.");
   if (patch.max_answers !== undefined) {
     const n = patch.max_answers === null ? null : Math.round(Number(patch.max_answers));
     // no number, zero or less means no limit

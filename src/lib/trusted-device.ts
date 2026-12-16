@@ -6,7 +6,7 @@ import { authSecret, authSecrets } from "@/lib/auth-secret";
  * After the right code is typed, this browser gets a signed cookie for 30 days, so the next login
  * from it goes straight in. The cookie is tied to this one account and this one authenticator, so:
  * it is useless on another account, it stops working the moment two-step login is turned off and on
- * again, and logging out removes it. Signed with a key only the server has (never sent anywhere),
+ * again. Logging out keeps it (it is the device that is trusted, not the login). Signed with a key only the server has (never sent anywhere),
  * so it can't be made up. Works in the middleware too (Web Crypto only).
  *
  * Each cookie also carries when it was made. The account keeps a "trust epoch" (app_metadata.trust_epoch,

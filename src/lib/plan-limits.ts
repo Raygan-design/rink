@@ -11,21 +11,49 @@ export type PlanKey = "free" | "starter" | "pro";
 
 export interface Limits {
   smartRules: number | null;
-  /** how far back analytics can look, in days */
+  /** how far back page and link insights can look, in days (invoice history is never limited) */
   historyDays: number;
   /** "All time" and "This year" (looking back past historyDays) */
   allTime: boolean;
   /** password and expiry on short links */
   linkProtection: boolean;
-  /** download the analytics as a spreadsheet (CSV) */
+  /** download the analytics, form answers and invoices as a spreadsheet (CSV) */
   csvExport: boolean;
+  /** new invoices a month; 0 = none (the plan can't make invoices) */
+  invoicesMonth: number | null;
+  /** forms you can have at once */
+  forms: number | null;
+  /** answers a month across all your forms */
+  answersMonth: number | null;
+  /** saved invoice clients */
+  clients: number | null;
+  /** saved invoice templates */
+  templates: number | null;
 }
 
-export const PLAN_LIMITS: Record<PlanKey, Limits> = {
-  free: { smartRules: 1, historyDays: 7, allTime: false, linkProtection: false, csvExport: false },
-  starter: { smartRules: 3, historyDays: 30, allTime: false, linkProtection: false, csvExport: true },
-  pro: { smartRules: null, historyDays: 3650, allTime: true, linkProtection: false, csvExport: true },
+/**
+ * THE SWITCH. Until paid plans can be bought, nobody can upgrade, so the new limits stay off and everyone
+ * keeps what they had (LAUNCH_LIMITS). Set PLAN_LIMITS_ON=1 in Vercel (staging first) AND turn on the database
+ * flag (supabase/migrations/0056: update public.app_flags set on_ = true where key = 'plan_limits') to switch both on.
+ * The two must always be switched together: the database enforces invoices, forms, answers and clients.
+ */
+export const plansOn = () => process.env.PLAN_LIMITS_ON === "1";
+
+/** What each plan gets once paid plans are on sale. Matches the pricing planner and PLAN-GATES.md. */
+export const PAID_LIMITS: Record<PlanKey, Limits> = {
+  free: { smartRules: 0, historyDays: 7, allTime: false, linkProtection: false, csvExport: false, invoicesMonth: 0, forms: 0, answersMonth: 0, clients: 0, templates: 0 },
+  starter: { smartRules: 0, historyDays: 90, allTime: false, linkProtection: true, csvExport: false, invoicesMonth: 10, forms: 4, answersMonth: 500, clients: 10, templates: 1 },
+  pro: { smartRules: null, historyDays: 3650, allTime: true, linkProtection: true, csvExport: true, invoicesMonth: null, forms: null, answersMonth: null, clients: null, templates: null },
 };
+
+/** What the app did before the paid limits (nothing about invoices, forms, answers or clients was limited). */
+export const LAUNCH_LIMITS: Record<PlanKey, Limits> = {
+  free: { smartRules: 1, historyDays: 7, allTime: false, linkProtection: false, csvExport: false, invoicesMonth: null, forms: null, answersMonth: null, clients: null, templates: 10 },
+  starter: { smartRules: 3, historyDays: 30, allTime: false, linkProtection: false, csvExport: true, invoicesMonth: null, forms: null, answersMonth: null, clients: null, templates: 10 },
+  pro: { smartRules: null, historyDays: 3650, allTime: true, linkProtection: false, csvExport: true, invoicesMonth: null, forms: null, answersMonth: null, clients: null, templates: 10 },
+};
+
+export const PLAN_LIMITS: Record<PlanKey, Limits> = plansOn() ? PAID_LIMITS : LAUNCH_LIMITS;
 
 export const PLAN_NAME: Record<PlanKey, string> = { free: "Free", starter: "Starter", pro: "Pro" };
 
@@ -52,6 +80,10 @@ const upgradeLine = (plan: PlanKey) => {
 /** Turns a database limit error into words a person can act on. Returns null for other errors. */
 export function friendlyDbError(message: string, plan: PlanKey = "free"): string | null {
   if (message.includes("plan_limit:smart_rules")) return `Your ${PLAN_NAME[plan]} plan includes ${fmtLimit(PLAN_LIMITS[plan].smartRules)} Smart page ${PLAN_LIMITS[plan].smartRules === 1 ? "rule" : "rules"}.${upgradeLine(plan)}`;
+  if (message.includes("plan_limit:invoices")) return plan === "free" ? "Invoices are on the Starter plan. Upgrade to send them." : `You've made all ${fmtLimit(PLAN_LIMITS[plan].invoicesMonth)} invoices your ${PLAN_NAME[plan]} plan includes this month.${upgradeLine(plan)}`;
+  if (message.includes("plan_limit:forms")) return plan === "free" ? "Forms are on the Starter plan. Upgrade to build them." : `You've used all ${fmtLimit(PLAN_LIMITS[plan].forms)} forms your ${PLAN_NAME[plan]} plan includes.${upgradeLine(plan)}`;
+  if (message.includes("plan_limit:clients")) return plan === "free" ? "Saved clients are on the Starter plan." : `You've saved ${fmtLimit(PLAN_LIMITS[plan].clients)} clients, the most your ${PLAN_NAME[plan]} plan keeps.${upgradeLine(plan)}`;
+  if (message.includes("plan_limit:answers")) return "This form isn't taking answers right now.";
   if (message.includes("plan_feature:link_protection")) return "Passwords and expiry dates on short links are not available.";
   if (message.includes("rate_limit:links_day")) return "You've made 300 links today, which is the most for one day. Try again tomorrow.";
   if (message.includes("rate_limit:links")) return "You're creating links very quickly. Please wait a little and try again.";
