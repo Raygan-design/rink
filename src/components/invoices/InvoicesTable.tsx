@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Ban, Check, CheckSquare, Copy, Link2, MoreHorizontal, Pencil, ReceiptText, Search, Trash2, X } from "lucide-react";
+import { Ban, Check, CheckSquare, Copy, Link2, MoreHorizontal, Pencil, ReceiptText, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { FloatingMenu } from "@/components/FloatingMenu";
-import { cancelInvoice, duplicateInvoice } from "@/app/dashboard/invoices/actions";
+import { cancelInvoice, duplicateInvoice, unsendInvoice } from "@/app/dashboard/invoices/actions";
 import { DeleteInvoice } from "@/components/invoices/DeleteInvoice";
 import { DeleteMany } from "@/components/invoices/DeleteMany";
 import { EditInvoiceLink } from "@/components/invoices/EditInvoiceLink";
@@ -58,6 +58,7 @@ function RowMenu({ r, base, demo }: { r: InvoiceListRow; base: string; demo?: bo
           {r.url && <button type="button" onClick={copy} className={item}>{copied ? <Check size={15} className="text-ok-ink" /> : <Link2 size={15} className="text-muted" />} {copied ? "Copied" : "Copy link"}</button>}
           {r.status !== "cancelled" && <EditInvoiceLink href={`${base}/${r.id}/edit`} number={r.number} paid={r.status === "paid"} className={item}><Pencil size={15} className="text-muted" /> Edit</EditInvoiceLink>}
           {act(duplicateInvoice, <><Copy size={15} className="text-muted" /> Make a copy</>)}
+          {(r.status === "sent" || r.status === "overdue") && !(r.paid > 0) && act(unsendInvoice, <><RotateCcw size={15} className="text-muted" /> Back to draft</>, `Take ${r.number} back to a draft? Your client won't be able to open the link until you send it again.`, true)}
           {(r.status === "sent" || r.status === "overdue") && !(r.paid > 0) && act(cancelInvoice, <><Ban size={15} /> Cancel invoice</>, `Cancel ${r.number}? Your client will see it is cancelled.`, true)}
           {(r.status === "draft" || r.status === "cancelled") && (
             <button type="button" onClick={() => { setOpen(false); setDel(true); }} className={cx(item, "text-danger")}>

@@ -9,6 +9,7 @@ export const DONE: Record<string, (n: number) => string> = {
   "invoices-deleted": (n) => (n === 1 ? "Invoice deleted" : `${n} invoices deleted`),
   "invoice-cancelled": () => "Invoice cancelled",
   "invoice-reopened": () => "Invoice reopened",
+  "invoice-unsent": () => "Back to a draft. Your client can't open the link until you send it again.",
   "invoice-copied": () => "Copied as a new draft",
   "payment-removed": () => "Payment removed",
   "paid-claim-cleared": () => "Marked as not paid yet",

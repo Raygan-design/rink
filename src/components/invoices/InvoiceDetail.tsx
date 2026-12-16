@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { PageAlert } from "@/components/PageAlert";
 import Link from "next/link";
 import { BellRing, Check, Download, ExternalLink, Mail, Pencil, Plus, RotateCcw, Trash2, Wallet, X } from "lucide-react";
-import { cancelInvoice, deleteInvoice, deletePayment, reopenInvoice } from "@/app/dashboard/invoices/actions";
+import { cancelInvoice, deleteInvoice, deletePayment, reopenInvoice, unsendInvoice } from "@/app/dashboard/invoices/actions";
 import { DashPage } from "@/components/dashboard/DashPage";
 import { CopyButton } from "@/components/CopyButton";
 import { ConfirmButton } from "@/components/invoices/ConfirmButton";
@@ -242,6 +242,7 @@ export function InvoiceDetail({
           )}
 
           <section className="flex flex-col gap-2 [&>form>button]:w-full">
+            {inv.status === "sent" && !(paid > 0) && act(unsendInvoice, <><RotateCcw size={14} /> Back to draft</>, cx(ghost, "text-xs"), `Take ${inv.number} back to a draft? Your client won't be able to open the link until you send it again.`)}
             {inv.status === "cancelled"
               ? act(reopenInvoice, <><RotateCcw size={14} /> Open it again</>, cx(ghost, "text-xs"))
               : inv.status !== "paid" && paid > 0

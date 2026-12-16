@@ -279,6 +279,25 @@ export async function markSent(id: string): Promise<Result> {
   return { ok: true };
 }
 
+/**
+ * Takes a sent invoice back to a draft, for when it went out by mistake or needs changes first.
+ * Only while no money has been recorded on it: a draft with payments would be an invoice that
+ * is half paid and invisible to the client. The client's link stops working until it is sent again.
+ */
+export async function unsendInvoice(formData: FormData) {
+  const { supabase } = await requirePage();
+  const id = String(formData.get("id"));
+  const { data: cur } = await supabase.from("invoices").select("status, payments:invoice_payments(id)").eq("id", id).maybeSingle();
+  if (!cur) redirect("/dashboard/invoices");
+  const payments = Array.isArray((cur as { payments?: unknown[] }).payments) ? (cur as { payments: unknown[] }).payments.length : 0;
+  if (cur.status === "draft") redirect(`/dashboard/invoices/${id}`);
+  if (cur.status !== "sent" || payments > 0) redirect(`/dashboard/invoices/${id}?error=${encodeURIComponent("This invoice has payments or is no longer open, so it can't go back to a draft. Remove the payments first.")}`);
+  const { error } = await supabase.from("invoices").update({ status: "draft", sent_at: null }).eq("id", id).eq("status", "sent");
+  if (error) redirect(`/dashboard/invoices/${id}?error=${encodeURIComponent(friendly(error.message))}`);
+  touch();
+  redirect(withDone(`/dashboard/invoices/${id}`, "invoice-unsent"));
+}
+
 export async function cancelInvoice(formData: FormData) {
   const { supabase } = await requirePage();
   const id = String(formData.get("id"));
