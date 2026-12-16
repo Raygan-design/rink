@@ -9,7 +9,7 @@ export default async function DemoInvoices({ searchParams }: { searchParams: Pro
   const invoices = empty ? [] : demoInvoices();
   return (
     <>
-      <InvoicesScreen demo error={error} summary={summarize(invoices, DEMO_BILLING.currency)} rows={listRows(inPeriod(invoices, period), undefined, "/demo/dash/invoices")}
+      <InvoicesScreen demo csv error={error} summary={summarize(invoices, DEMO_BILLING.currency)} rows={listRows(inPeriod(invoices, period), undefined, "/demo/dash/invoices")}
         period={summarizePeriod(invoices, DEMO_BILLING.currency, period)} hasAny={invoices.length > 0} lateElsewhere={lateFromOtherPeriods(invoices, period)} saysPaid={saysPaidRows(invoices, "/demo/dash/invoices")} />
     </>
   );

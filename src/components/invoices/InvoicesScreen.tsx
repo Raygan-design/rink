@@ -10,6 +10,7 @@ import { InvoicesTable } from "@/components/invoices/InvoicesTable";
 import { PrivateLinksNotice } from "@/components/invoices/PrivateLinksNotice";
 import { SaysPaidNotice, type SaysPaid } from "@/components/invoices/SaysPaidNotice";
 import type { InvoiceListRow, PeriodSummary, Summary } from "@/lib/invoice-summary";
+import { CsvButton } from "@/components/forms/ResponsesView";
 import { PeriodBar } from "@/components/invoices/PeriodBar";
 import { MoneyChart } from "@/components/invoices/MoneyChart";
 import { money, moneyCompact, niceDate } from "@/lib/invoices";
@@ -34,7 +35,7 @@ export function NewInvoiceButton({ demo, clientId, label = "New invoice", classN
 }
 
 /** Invoices has two screens here: the list of every invoice (view "list"), and the Analytics tab with what you made and what is still owed (view "analytics"). */
-export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], error, demo, notice, askPay = true, period, hasAny, legacyLinks = 0, lateElsewhere = 0, limited, currencies, alsoIn = [], defaultCurrency }: {
+export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], error, demo, notice, askPay = true, period, hasAny, legacyLinks = 0, lateElsewhere = 0, limited, currencies, alsoIn = [], defaultCurrency, csv = false }: {
   /** which tab this is */ view?: "list" | "analytics";
   summary: Summary; rows: InvoiceListRow[]; saysPaid?: SaysPaid[]; error?: string; demo?: boolean; notice?: string;
   /** a plain sentence when the list was cut at its ceiling ("Showing the first 20,000 invoices") */
@@ -53,11 +54,14 @@ export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], er
   /** the numbers for every other currency, for the "Also" lines and the chart card (never added to the main ones) */
   alsoIn?: { currency: Currency; period: PeriodSummary }[];
   defaultCurrency?: Currency;
+  /** the plan includes the CSV download (list view only) */
+  csv?: boolean;
 }) {
   const m = (n: number) => money(summary.currency, n);
   const base = demo ? "/demo/dash/invoices" : "/dashboard/invoices";
   // the period menu lives on whichever tab you are on, and keeps you there
   const here = view === "analytics" ? `${base}/analytics` : base;
+  const billing = demo ? "/demo/dash/settings?tab=billing" : "/dashboard/settings?tab=billing";
   const shell = (inner: React.ReactNode, max = "max-w-[1680px]") => (
     <DashPage demo={demo}
       max={max}
@@ -65,7 +69,7 @@ export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], er
       title="Invoices"
       centre={<SectionTabs items={INVOICE_TABS(view === "analytics" ? "analytics" : "invoices", base)} />}
       // on a phone the New invoice button floats above the tab bar instead
-      actions={<div className="max-md:hidden"><NewInvoiceButton demo={demo} /></div>}
+      actions={<div className="flex items-center gap-2 max-md:hidden">{view === "list" && hasAny && <CsvButton csv={csv} href={`${base}/export`} demo={demo} billing={billing} />}<NewInvoiceButton demo={demo} /></div>}
     >
       {inner}
     </DashPage>
@@ -183,6 +187,7 @@ export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], er
       {limited && <PageAlert tone="notice" param="notice" message={limited} />}
       {periodBar}
       {lateElsewhere > 0 && <p role="status" className="rounded-xl bg-[#FEF3F2] px-4 py-2.5 text-[13px] font-medium text-danger">{lateElsewhere === 1 ? "1 late invoice from another month is shown here too." : `${lateElsewhere} late invoices from other months are shown here too.`} Money you are still owed always shows.</p>}
+      {hasAny && <div className="flex justify-end md:hidden"><CsvButton csv={csv} href={`${base}/export`} demo={demo} billing={billing} /></div>}
       <PrivateLinksNotice count={legacyLinks} demo={demo} />
       <SaysPaidNotice rows={saysPaid} demo={demo} />
       <InvoicesTable fab={<NewInvoiceButton demo={demo} />} rows={rows} currency={summary.currency} base={base} demo={demo} allTime={summary.allTime}

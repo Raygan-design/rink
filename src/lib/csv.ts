@@ -1,4 +1,5 @@
 import { answerText, shownAnswer, type FormRow, type ResponseRow } from "@/lib/forms";
+import { paidSoFar, round2, shownStatus, STATUS_LABEL, totals, type InvoiceRow } from "@/lib/invoices";
 /**
  * One cell of a CSV file. Quotes are doubled. A cell that starts like a spreadsheet formula (= + - @) gets a
  * leading ' so Excel or Sheets show it as text and never run it: some of what we store (a place, a browser
@@ -39,6 +40,33 @@ export function formCsv(form: Pick<FormRow, "questions">, rows: ResponseRow[], t
       if (q.type === "date" || q.type === "time" || q.type === "rating") return t;
       return shownAnswer(q, a);
     })]);
+  }
+  return body;
+}
+
+// ───────────────────────── invoices as a spreadsheet
+
+/**
+ * The CSV of every invoice, newest first: one line per invoice. Money is a plain number (no symbol, no thousands comma) in
+ * its own currency, so a spreadsheet can add it up; the Currency column says which. Dates are 2026-12-12 so they sort.
+ * "Still owed" is only filled for invoices that are waiting for money (sent, part paid, late); a draft or a cancelled one
+ * owes nothing yet, and a paid one owes 0.
+ */
+export function invoicesCsv(invoices: InvoiceRow[], tz: string, today: string): string {
+  let body = csvLine(["Number", "Status", "Client", "Client email", "Client phone", "Issued", "Due", `Sent (${tz})`, `Paid on (${tz})`, "Currency", "What for", "Subtotal", "Discount", "Tax", "Total", "Paid so far", "Still owed"]);
+  for (const i of invoices) {
+    const t = totals(i);
+    const st = shownStatus(i, today);
+    // an older invoice marked paid with no payment lines counts as paid in full
+    const paid = i.status === "paid" && paidSoFar(i) === 0 ? t.total : paidSoFar(i);
+    const waiting = st === "sent" || st === "overdue" || st === "part";
+    body += csvLine([
+      i.number, STATUS_LABEL[st], i.client?.name ?? "", i.client?.email ?? "", i.client?.phone ?? "",
+      i.issue_date, i.due_date ?? "", i.sent_at ? csvWhen(i.sent_at, tz) : "", i.paid_at ? csvWhen(i.paid_at, tz) : "",
+      i.currency, i.items.map((x) => x.title.trim()).filter(Boolean).join("; "),
+      t.subtotal, t.discount, t.tax, t.total, paid,
+      waiting ? round2(Math.max(0, t.total - paid)) : i.status === "paid" ? 0 : "",
+    ]);
   }
   return body;
 }

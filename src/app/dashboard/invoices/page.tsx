@@ -4,6 +4,7 @@ import { isPrivateSlug } from "@/lib/invoice-link";
 import { inPeriod, lateFromOtherPeriods, listRows, mainCurrency, parsePeriod, saysPaidRows, summarize, summarizePeriod } from "@/lib/invoice-summary";
 import { viewerTimeZone } from "@/lib/stats-load";
 import { todayIn } from "@/lib/range";
+import { getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
 import { requirePage } from "@/lib/session";
 
 export const metadata = { title: "Invoices" };
@@ -13,7 +14,7 @@ export default async function Invoices({ searchParams }: { searchParams: Promise
   const error = sp.error;
   const period = parsePeriod(sp.period);
   const { supabase, page } = await requirePage();
-  const data = await loadInvoicing(supabase);
+  const [data, plan] = await Promise.all([loadInvoicing(supabase), getPlan(supabase, page.owner)]);
   const currency = mainCurrency(data.invoices, page.billing);
   // "today" and "overdue" follow the owner's own time zone, not the server's
   const today = todayIn(await viewerTimeZone());
@@ -29,6 +30,7 @@ export default async function Invoices({ searchParams }: { searchParams: Promise
       error={error ?? data.error}
       notice={data.notice ?? undefined}
       limited={data.limited}
+      csv={PLAN_LIMITS[plan].csvExport}
     />
   );
 }
