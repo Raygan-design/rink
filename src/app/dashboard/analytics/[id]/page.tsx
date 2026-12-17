@@ -27,7 +27,7 @@ export default async function LinkAnalytics({ params, searchParams }: { params: 
   const { sel, blocked } = parseSelection(sp, plan, today);
   const filters = parseFilters(sp);
   const controls = buildControls(`/dashboard/analytics/${id}`, sp, sel, plan, today);
-  const exportNote = sp.export === "plan" ? "Downloads are on the Starter plan and above." : sp.export === "empty" ? "No rows for these filters, so there is nothing to download." : undefined;
+  const exportNote = sp.export === "plan" ? "Downloads are on the Pro plan." : sp.export === "empty" ? "No rows for these filters, so there is nothing to download." : undefined;
   const notice = blocked ? `${blocked.label} is on the ${planNeeded(blocked, today)} plan and above. Showing the last 7 days.` : exportNote;
   const range = [7, 30, 90].includes(sel.days ?? 0) ? (sel.days as number) : 7;
   // the exact way (migrations 0012 to 0014); null until they have been run

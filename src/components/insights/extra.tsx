@@ -96,7 +96,7 @@ export function CsvButton({ extra, className }: { extra: StatsExtra; className?:
     return <a href={extra.exportHref} data-no-progress aria-label="Download CSV" className={cx(base, "rounded-xl before:absolute before:-inset-1 before:content-[''] hover:bg-app active:scale-[0.97]", className)}><Download size={15} aria-hidden /> <span className="hidden md:inline">Download CSV</span></a>;
   }
   return (
-    <span title="Downloads are on the Starter plan and above" aria-label="Download CSV, on the Starter plan and above" aria-disabled className={cx(base, "w-auto cursor-not-allowed gap-1.5 rounded-[18px] pl-3 pr-2.5 text-muted md:gap-2 md:rounded-xl md:pl-3.5", className)}>
+    <span title="Downloads are on the Pro plan" aria-label="Download CSV, on the Pro plan" aria-disabled className={cx(base, "w-auto cursor-not-allowed gap-1.5 rounded-[18px] pl-3 pr-2.5 text-muted md:gap-2 md:rounded-xl md:pl-3.5", className)}>
       <Lock size={11} aria-hidden /> <span className="md:hidden">CSV</span><span className="hidden md:inline">Download CSV</span> <span className="rounded-full bg-subtle px-[7px] py-[2px] text-[11px] font-semibold leading-[13px] text-muted">Starter</span>
     </span>
   );

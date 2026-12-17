@@ -12,7 +12,7 @@ import { insertShortLink } from "@/lib/links";
 import { assertDestination } from "@/lib/safe-url";
 import { findSitePreview } from "@/lib/site-preview";
 import { wantsSitePreview } from "@/lib/thumbs";
-import { CARD_NAME, cardNeeds, getPlan, PLAN_NAME } from "@/lib/plan-limits";
+import { CARD_NAME, cardNeeds, getPlan, PLAN_NAME, plansOn } from "@/lib/plan-limits";
 import { requirePage } from "@/lib/session";
 import { cleanSocials } from "@/lib/socials";
 import type { BlockKind, BlockRow, BlockSize, Social, Theme } from "@/lib/types";
@@ -50,10 +50,14 @@ export async function saveProfile(input: { display_name: string; bio: string }):
 
 /** Saves the look of the page. There is one layout (List), so it is always stored as "list" (the column and its old check stay in the database). */
 export async function saveDesign(input: { theme: Theme }): Promise<Result> {
-  const { supabase, page } = await requirePage();
+  const { supabase, page, user } = await requirePage();
   const checked = checkTheme(input.theme);
   if ("error" in checked) return fail(checked.error);
   const theme = checked.theme;
+  // a photo page background is on Starter; a page that already has one keeps it after a downgrade
+  if (plansOn() && theme.bgMode === "image" && (page.theme as Theme).bgMode !== "image" && (await getPlan(supabase, user.id)) === "free") {
+    return fail("A photo page background is on the Starter plan. Upgrade to use one.");
+  }
   const { error } = await supabase.from("pages").update({ layout: "list", theme }).eq("id", page.id);
   if (error) return fail(error.message);
   touch();
@@ -170,11 +174,18 @@ async function checkCardUrl(raw: string | undefined): Promise<{ url: string } | 
   return { url: dest };
 }
 
+/** A card the plan can't add yet. Used by add, duplicate and Undo, so no side door skips the lock. */
+async function cardLock(supabase: Awaited<ReturnType<typeof requirePage>>["supabase"], userId: string, kind: string): Promise<string | null> {
+  const need = cardNeeds(kind, await getPlan(supabase, userId));
+  if (!need) return null;
+  return `${CARD_NAME[kind] ?? "This card"} ${kind === "tip" ? "is" : "are"} on the ${PLAN_NAME[need]} plan. Upgrade to add ${kind === "tip" ? "it" : "them"}.`;
+}
+
 export async function addBlock(kind: BlockKind, extra?: Record<string, string>): Promise<Result<{ block: BlockRow }>> {
   const { supabase, page, user } = await requirePage();
   if (kind === "link") return fail("Paste a link to add one.");
-  const need = cardNeeds(kind, await getPlan(supabase, user.id));
-  if (need) return fail(`${CARD_NAME[kind] ?? "This card"} ${kind === "tip" ? "is" : "are"} on the ${PLAN_NAME[need]} plan. Upgrade to add ${kind === "tip" ? "it" : "them"}.`);
+  const locked = await cardLock(supabase, user.id, kind);
+  if (locked) return fail(locked);
   if (await atCap(supabase, page.id)) return fail(CAP_MESSAGE);
   if (extra && typeof extra.url === "string") {
     const c = await checkCardUrl(extra.url);
@@ -346,6 +357,7 @@ export async function restoreBlock(b: BlockRow): Promise<Result<{ block: BlockRo
   // the card must not exist on someone else's page; the owner and page ids the browser sent are ignored
   const { data: there } = await supabase.from("blocks").select("id,page_id").eq("id", b.id).maybeSingle();
   if (there && there.page_id !== page.id) return fail("That card isn’t on your page. Refresh the page and try again.");
+  if (!there) { const locked = await cardLock(supabase, user.id, String(b.kind)); if (locked) return fail(locked); }
   if (!there && (await atCap(supabase, page.id))) return fail(CAP_MESSAGE);
   const kinds: BlockKind[] = Object.keys(DEFAULT_SIZE) as BlockKind[];
   if (b.kind !== "link" && !kinds.includes(b.kind)) return fail("Couldn't bring that card back. Refresh the page and try again.");
@@ -428,6 +440,8 @@ export async function duplicateBlock(id: string): Promise<Result<{ block: BlockR
   if (await atCap(supabase, page.id)) return fail(CAP_MESSAGE);
   const { data: src } = await supabase.from("blocks").select("*, link:links(slug,destination,title)").eq("id", id).maybeSingle();
   if (!src) return fail("That card was already deleted, maybe in another window. Refresh the page.");
+  const locked = await cardLock(supabase, user.id, String(src.kind));
+  if (locked) return fail(locked);
   let linkId: string | null = null;
   const srcLink = src.link as { destination: string; title: string } | null;
   if (src.link_id && srcLink) {

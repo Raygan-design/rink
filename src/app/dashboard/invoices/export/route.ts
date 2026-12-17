@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return new NextResponse("Please sign in", { status: 401 });
   const plan = await getPlan(supabase, auth.user.id);
-  if (!PLAN_LIMITS[plan].csvExport) return new NextResponse("Downloads are on the Starter plan and above", { status: 403 });
+  if (!PLAN_LIMITS[plan].csvExport) return new NextResponse("Downloads are on the Pro plan", { status: 403 });
 
   const data = await loadInvoicing(supabase);
   if (data.error) return new NextResponse("Couldn't read your invoices. Please try again.", { status: 500 });

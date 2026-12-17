@@ -19,7 +19,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return new NextResponse("Please sign in", { status: 401 });
   const plan = await getPlan(supabase, auth.user.id);
-  if (!PLAN_LIMITS[plan].csvExport) return new NextResponse("Downloads are on the Starter plan and above", { status: 403 });
+  if (!PLAN_LIMITS[plan].csvExport) return new NextResponse("Downloads are on the Pro plan", { status: 403 });
 
   const { id } = await params;
   const form = await loadForm(supabase, id);
