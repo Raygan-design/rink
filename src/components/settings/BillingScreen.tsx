@@ -88,14 +88,20 @@ function Seg({ value, onChange, options }: { value: string; onChange: (v: string
   );
 }
 
-export function BillingScreen({ b, demo }: { b: BillingProps; demo?: boolean }) {
+/**
+ * Used from a locked Invoices / Forms screen: only the pay windows show, over the page the person is on (Figma U2 and U3).
+ * `start` is the plan they picked; `onBack` goes back to the two-plan window, `onPaid` shows the "You are on …" window.
+ */
+export interface InPlace { start: { plan: PaidPlan; period: Period }; onBack: () => void; onClose: () => void; onPaid: () => void }
+
+export function BillingScreen({ b, demo, inPlace }: { b: BillingProps; demo?: boolean; inPlace?: InPlace }) {
   const router = useRouter();
   const { sub, methods, receipts, country, testMode } = b;
   const cur = billingCurrency(country);
   const now = useMemo(() => new Date(), []);
   const view = subView(sub, methods, now);
   const planName = sub ? PLAN_NAME[sub.plan] : "Free";
-  const [w, setW] = useState<Win | null>(null);
+  const [w, setW] = useState<Win | null>(() => (inPlace ? (b.methods.length ? { t: "pay", plan: inPlace.start.plan, period: inPlace.start.period } : { t: "add", then: inPlace.start }) : null));
   const [err, setErr] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -105,7 +111,11 @@ export function BillingScreen({ b, demo }: { b: BillingProps; demo?: boolean }) 
   useEffect(() => () => window.clearTimeout(tt.current), []);
   // "Choose your plan" links from the welcome screen and the landing page open the plans window straight away
   useEffect(() => { if (!demo && /[?&]plans=1\b/.test(window.location.search)) { setW({ t: "plans" }); router.replace("/dashboard/settings?tab=billing", { scroll: false }); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const open = (x: Win | null) => { setErr(null); setMenu(null); setW(x); };
+  const open = (x: Win | null) => {
+    setErr(null); setMenu(null);
+    if (inPlace && (x === null || x.t === "plans")) { setW(null); (x === null ? inPlace.onClose : inPlace.onBack)(); return; }
+    setW(x);
+  };
   /** run a server action; a demo changes nothing */
   const act = (fn: () => Promise<BillingResult>, after?: (r: BillingResult) => void, again?: () => Promise<BillingResult>) => start(async () => {
     if (demo) { say("This is a demo. Nothing is saved."); return; }
@@ -114,7 +124,7 @@ export function BillingScreen({ b, demo }: { b: BillingProps; demo?: boolean }) 
     // the server wants a clear yes first (it says what will be charged): ask, then run `again`
     if (r.confirm && again) { setErr(null); setMenu(null); setW({ t: "confirm", text: r.confirm, run: again }); return; }
     setErr(null); if (r.message) say(r.message);
-    after?.(r); router.refresh();
+    after?.(r); if (!inPlace) router.refresh();
   });
 
   const usable = methods.filter((m) => expiryState(m) !== "expired");
@@ -258,7 +268,7 @@ export function BillingScreen({ b, demo }: { b: BillingProps; demo?: boolean }) 
   const ErrorLine = () => (err ? <p role="alert" className="rounded-lg bg-[#FEF3F2] px-3 py-2 text-[13px] text-danger">{err}</p> : null);
   return (
     <>
-      {planCard}{methodsCard}{receiptsCard}{tools}
+      {!inPlace && <>{planCard}{methodsCard}{receiptsCard}{tools}</>}
       {toast && <div role="status" className="fixed left-1/2 top-5 z-[70] flex -translate-x-1/2 items-center gap-3 rounded-xl bg-ink px-4 py-3 text-[13px] font-medium text-white shadow-lg"><span className="font-bold text-[#17B26A]">✓</span>{toast}</div>}
 
       {w?.t === "plans" && <PlansWindow {...{ cur, country, sub, testMode, pending }} onClose={close} onPick={(plan, period) => (methods.length ? open({ t: "pay", plan, period }) : open({ t: "add", then: { plan, period } }))} onSave={(plan, period) => act(() => savePlanInterest(plan, period), () => open(null))} onFree={() => open({ t: "cancel" })} />}
@@ -285,7 +295,7 @@ export function BillingScreen({ b, demo }: { b: BillingProps; demo?: boolean }) 
             {q?.kind === "downgrade" && <p className="text-xs text-muted">You keep {planName} until {dayLong(sub!.period_end)}. Then you move to {PLAN_NAME[p.plan]} at {later} {p.period === "yearly" ? "a year" : "a month"}. Nothing is charged today.</p>}
             {!testMode && <Note tone="info" title="Payments aren't switched on yet">Nothing is charged. Choosing a plan in the list saves your pick, and we tell you when you can pay.</Note>}
             <ErrorLine />
-            <button type="button" disabled={pending || !sel || !testMode} onClick={() => act(() => (q && q.kind !== "same" ? switchPlan(p.plan, p.period, sel!, true) : startPlan(p.plan, p.period, sel!)), close)} className={cx(orange, wide)}>{pending ? "Working…" : q?.kind === "downgrade" ? `Switch on ${dayLong(sub!.period_end)}` : `Pay ${fmtMoney(pc, amt)}`}</button>
+            <button type="button" disabled={pending || !sel || !testMode} onClick={() => act(() => (q && q.kind !== "same" ? switchPlan(p.plan, p.period, sel!, true) : startPlan(p.plan, p.period, sel!)), inPlace ? inPlace.onPaid : close)} className={cx(orange, wide)}>{pending ? "Working…" : q?.kind === "downgrade" ? `Switch on ${dayLong(sub!.period_end)}` : `Pay ${fmtMoney(pc, amt)}`}</button>
             <p className="text-center text-xs text-muted">{testMode ? "Test mode: this is pretend. No real money moves." : "Rink never sees your card number or mobile money PIN."} Cancel any time. {REFUND}</p>
           </Dialog>
         );

@@ -15,7 +15,7 @@ import type { Gate } from "@/lib/plan-gate";
 
 export function NewFormButton({ demo, label = "New form", className, gate }: { demo?: boolean; label?: string; className?: string; gate?: Gate }) {
   const cls = cx("hit inline-flex items-center justify-center gap-[7px] rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95", className);
-  if (gate?.blocked) return <GateButton gate={gate} className={cls}><Plus size={16} /> {label}</GateButton>;
+  if (gate?.blocked) return <GateButton gate={gate} className={cls} lockLabel="Upgrade"><Plus size={16} /> {label}</GateButton>;
   return (
     <Link href={demo ? "/demo/dash/forms/new" : "/dashboard/forms/new"}
       className={cx("hit inline-flex items-center justify-center gap-[7px] rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95", className)}>
@@ -37,7 +37,7 @@ export function FormsScreen({ forms, error, notice, demo, tz = "UTC", gate }: { 
     );
   }
 
-  if (forms.length === 0) {
+  if (forms.length === 0 || gate?.locked) {
     return (
       <DashPage demo={demo} title="Forms" tight actions={<NewFormButton demo={demo} gate={gate} />} actionsOnPhone={false}>
         {error && <PageAlert message={error} className="mb-5" />}
@@ -60,7 +60,7 @@ export function FormsScreen({ forms, error, notice, demo, tz = "UTC", gate }: { 
             </ol>
             <div className="flex w-full flex-wrap items-center justify-center gap-2.5 md:mt-1 md:w-auto">
               {gate?.blocked
-                ? <GateButton gate={gate} className="hit inline-flex h-[42px] w-full items-center justify-center gap-[7px] rounded-[11px] bg-accent px-[18px] text-sm font-semibold text-white hover:brightness-95 md:w-auto"><Plus size={18} /> Create your first form</GateButton>
+                ? <GateButton gate={gate} lockLabel="Upgrade to make forms" className="hit inline-flex h-[42px] w-full items-center justify-center gap-[7px] rounded-[11px] bg-accent px-[18px] text-sm font-semibold text-white hover:brightness-95 md:w-auto"><Plus size={18} /> Create your first form</GateButton>
                 : <Link href={newHref} className="hit inline-flex h-[42px] w-full items-center justify-center gap-[7px] rounded-[11px] bg-accent px-[18px] text-sm font-semibold text-white hover:brightness-95 md:w-auto"><Plus size={18} /> Create your first form</Link>}
               <Link href={demo ? "/demo/f" : "/demo/f"} target="_blank" className="hit hidden h-[44px] items-center justify-center gap-[7px] rounded-[11px] border border-line bg-surface px-[18px] text-sm font-semibold hover:bg-app md:inline-flex"><Eye size={18} /> See an example</Link>
             </div>
@@ -69,7 +69,7 @@ export function FormsScreen({ forms, error, notice, demo, tz = "UTC", gate }: { 
               {TEMPLATES.filter((t) => t.key !== "blank").map((t) => {
                 const Icon = templateIcon(t.key);
                 const chip = "hit inline-flex h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app";
-                if (gate?.blocked) return <GateButton key={t.key} gate={{ ...gate, full: false }} className={chip}><Icon size={14} strokeWidth={1.8} /> {t.key === "feedback" ? "Feedback" : t.name}</GateButton>;
+                if (gate?.blocked) return <GateButton key={t.key} gate={{ ...gate, full: false }} lockLabel={t.key === "feedback" ? "Feedback" : t.name} className={chip}><Icon size={14} strokeWidth={1.8} /> {t.key === "feedback" ? "Feedback" : t.name}</GateButton>;
                 return (
                   <Link key={t.key} href={`${newHref}?template=${t.key}`} className={chip}>
                     <Icon size={14} strokeWidth={1.8} /> {t.key === "feedback" ? "Feedback" : t.name}

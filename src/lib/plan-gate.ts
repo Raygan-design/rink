@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getPlan, PLAN_LIMITS, plansOn, type PlanKey } from "@/lib/plan-limits";
+import type { BillingProps } from "@/components/settings/BillingScreen";
 
 /**
  * What a screen needs to know to show the plan locks and limit banners (Figma section I).
@@ -18,6 +19,8 @@ export type Gate = {
   max: number | null;
   /** "1 January": when a monthly count starts again (invoices only) */
   resets: string;
+  /** only when blocked: what the pay windows need, so upgrading happens on this same screen */
+  billing?: BillingProps;
 };
 
 const NONE = (feature: Gate["feature"], plan: PlanKey): Gate => ({ feature, plan, locked: false, full: false, blocked: false, used: 0, max: null, resets: "" });
@@ -45,5 +48,13 @@ export async function loadGate(supabase: SupabaseClient, owner: string, feature:
   }
   const locked = max === 0;
   const full = !locked && used >= max;
-  return { feature, plan, locked, full, blocked: locked || full, used, max, resets: feature === "invoices" ? nextMonthStart() : "" };
+  const blocked = locked || full;
+  // loaded only here (and only when blocked): this file is also imported by tests that cannot load server-only code
+  const { loadBilling, testPayments } = await import("@/lib/billing-server");
+  const { hasAdmin } = await import("@/lib/supabase/admin");
+  const bill = blocked && hasAdmin() ? await loadBilling(owner) : blocked ? { country: null, sub: null, methods: [], receipts: [] } : null;
+  return {
+    feature, plan, locked, full, blocked, used, max, resets: feature === "invoices" ? nextMonthStart() : "",
+    billing: bill ? { ...bill, testMode: testPayments(), email: "" } : undefined,
+  };
 }
