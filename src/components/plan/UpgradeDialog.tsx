@@ -5,8 +5,8 @@ import { usePathname } from "next/navigation";
 import { Check, Lock, X } from "lucide-react";
 import { Dialog } from "@/components/Dialog";
 import { BillingScreen, type BillingProps } from "@/components/settings/BillingScreen";
-import { billingCurrency, type PaidPlan } from "@/lib/currency";
-import { fmtMoney, perMonth, type Period } from "@/lib/billing";
+import type { PaidPlan } from "@/lib/currency";
+import { fmtMoney, momoLine, perMonth, type Period } from "@/lib/billing";
 import { cx } from "@/lib/utils";
 import type { Gate } from "@/lib/plan-gate";
 
@@ -25,13 +25,14 @@ const FEATS: Record<PaidPlan, string[]> = {
  * A plan card. Starter and Pro look the same on purpose: the person picks. On hover the card gets the orange border
  * and its button turns orange (Figma "hovering a plan").
  */
-function PlanCard({ plan, cur, period, cta, onChoose, lead }: { plan: PaidPlan; cur: "GHS" | "USD"; period: Period; cta: string; onChoose: () => void; /** the thing the person tried to use: ticked if this plan has it, crossed if not */ lead?: { label: string; ok: boolean } }) {
+function PlanCard({ plan, cur, period, cta, onChoose, lead, ghana }: { plan: PaidPlan; cur: "GHS" | "USD"; ghana?: boolean; period: Period; cta: string; onChoose: () => void; /** the thing the person tried to use: ticked if this plan has it, crossed if not */ lead?: { label: string; ok: boolean } }) {
   const yearly = period === "yearly";
   return (
     <div className="group flex flex-col gap-3.5 rounded-2xl border border-line bg-surface p-5 transition hover:border-accent focus-within:border-accent">
       <p className="text-base font-semibold">{NAME[plan]}</p>
       <p className="flex items-end gap-1.5"><span className="font-display text-[34px] font-bold leading-none">{fmtMoney(cur, perMonth(plan, cur, period))}</span><span className="pb-0.5 text-sm text-muted">a month</span></p>
       <p className="text-[13px] text-muted">{yearly ? `Paid yearly. Or ${fmtMoney(cur, perMonth(plan, cur, "monthly"))} if you pay monthly.` : "Paid monthly. Pay yearly and save 25%."}</p>
+      {ghana && <p className="-mt-1.5 text-[12px] leading-[17px] text-muted">{momoLine(plan, period)}</p>}
       <ul className="flex flex-col gap-2.5">
         {lead && (lead.ok
           ? <li className="flex items-start gap-2.5 text-[13px] font-semibold"><Check size={15} strokeWidth={2.8} className="mt-px shrink-0 text-accent" aria-hidden />{lead.label}</li>
@@ -90,7 +91,8 @@ function PayInPlace({ bill, step, setStep, onClose }: { bill: BillingProps; step
   return <BillingScreen b={bill} inPlace={{ start: step, onBack: () => setStep({ t: "plans" }), onClose: () => { setStep({ t: "plans" }); onClose(); }, onPaid: () => { setStep({ t: "plans" }); onClose(); rememberUpgrade(step.plan); } }} />;
 }
 
-const curOf = (bill?: BillingProps): "GHS" | "USD" => (bill ? (billingCurrency(bill.country) as "GHS" | "USD") : "USD");
+/** prices are always shown in US$; Ghana mobile money is charged in cedis (a line under the price) */
+const isGh = (bill?: BillingProps) => (bill?.country ?? "").toUpperCase() === "GH";
 
 /**
  * The window a blocked button opens, and the whole way to paying, without leaving the screen (Figma I1 → U2 → U3).
@@ -103,7 +105,7 @@ export function UpgradeDialog({ gate, open, onClose }: { gate: Gate; open: boole
   const [period, setPeriod] = useState<Period>("yearly");
   const c = COPY[gate.feature];
   const bill = gate.billing;
-  const cur = curOf(bill);
+  const cur = "USD" as const, ghana = isGh(bill);
   const choose = (plan: PaidPlan) => setStep({ t: "pay", plan, period });
 
   if (step.t === "pay" && bill) return <PayInPlace bill={bill} step={step} setStep={setStep} onClose={onClose} />;
@@ -120,11 +122,11 @@ export function UpgradeDialog({ gate, open, onClose }: { gate: Gate; open: boole
         <PeriodSwitch period={period} setPeriod={setPeriod} />
         <div className="grid gap-3.5 sm:grid-cols-2">
           {(["starter", "pro"] as const).map((p) => (
-            <PlanCard key={p} plan={p} cur={cur} period={period} onChoose={() => choose(p)} cta={f?.plan === p ? (f.ranOut ? "Pay again" : `Renew ${NAME[p]}`) : `Choose ${NAME[p]}`} />
+            <PlanCard key={p} plan={p} cur={cur} ghana={ghana} period={period} onChoose={() => choose(p)} cta={f?.plan === p ? (f.ranOut ? "Pay again" : `Renew ${NAME[p]}`) : `Choose ${NAME[p]}`} />
           ))}
         </div>
         <p className="text-center text-xs leading-[18px] text-muted">
-          {cur === "GHS" ? "In Ghana you pay in cedis (GH₵). " : ""}Cancel any time. Everything you make stays yours.
+          Prices are in US dollars. Cancel any time. Everything you make stays yours.
         </p>
       </Dialog>
     );
@@ -139,6 +141,7 @@ export function UpgradeDialog({ gate, open, onClose }: { gate: Gate; open: boole
       <PeriodSwitch period={period} setPeriod={setPeriod} />
       <div className="rounded-xl border border-line bg-app p-[18px]">
         <p className="text-sm font-semibold">Pro · {fmtMoney(cur, perMonth("pro", cur, period))} a month, paid {period}</p>
+        {ghana && <p className="mt-1 text-[12px] text-muted">{momoLine("pro", period)}</p>}
         <p className="mt-1.5 text-[13px] leading-[19px] text-muted">Unlimited invoices and forms, all-time page insights, data export. Upgrading takes effect straight away.</p>
       </div>
       <button type="button" onClick={() => choose("pro")} className="hit inline-flex h-12 items-center justify-center rounded-[10px] bg-accent text-sm font-semibold text-white hover:brightness-95">Upgrade to Pro</button>
@@ -175,7 +178,7 @@ export function FeatureUpgradeDialog({ open, onClose, title, body, need, feature
 }) {
   const [step, setStep] = useState<Step>({ t: "plans" });
   const [period, setPeriod] = useState<Period>("yearly");
-  const cur = curOf(billing);
+  const cur = "USD" as const, ghana = isGh(billing);
   if (step.t === "pay" && billing) return <PayInPlace bill={billing} step={step} setStep={setStep} onClose={onClose} />;
   return (
     <Dialog open={open} onClose={onClose} title={title} width={760}>
@@ -183,7 +186,7 @@ export function FeatureUpgradeDialog({ open, onClose, title, body, need, feature
       <PeriodSwitch period={period} setPeriod={setPeriod} />
       <div className="grid gap-3.5 sm:grid-cols-2">
         {(["starter", "pro"] as const).map((p) => (
-          <PlanCard key={p} plan={p} cur={cur} period={period} lead={{ label: feature, ok: p === "pro" || need === "starter" }} cta={`Choose ${NAME[p]}`} onChoose={() => setStep({ t: "pay", plan: p, period })} />
+          <PlanCard key={p} plan={p} cur={cur} ghana={ghana} period={period} lead={{ label: feature, ok: p === "pro" || need === "starter" }} cta={`Choose ${NAME[p]}`} onChoose={() => setStep({ t: "pay", plan: p, period })} />
         ))}
       </div>
       <p className="text-center text-xs leading-[18px] text-muted">You pay in this window. Cancel any time. Your page and data stay as they are.</p>

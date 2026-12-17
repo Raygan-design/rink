@@ -41,7 +41,7 @@ export default function Terms() {
         { title: "5. Plans and payments", body: <>
           <p>Rink is free to start, with no card needed. We also offer paid plans (today called Starter and Pro) with more features. What each plan includes, and its price, is shown in the pricing section and in Settings before you pay.</p>
           <ul className={ul}>
-            <li><b className={b}>Paying.</b> You can pay monthly or yearly. You pay in Ghana cedis or US dollars, depending on your country, with mobile money or a card. Payments are handled by our payment provider, and Rink never sees or keeps your full card number or mobile money PIN.</li>
+            <li><b className={b}>Paying.</b> You can pay monthly or yearly. Prices are in US dollars. You pay in US dollars with a card, or in Ghana cedis (at a fixed rate shown before you pay) with mobile money in Ghana. Payments are handled by our payment provider, and Rink never sees or keeps your full card number or mobile money PIN.</li>
             <li><b className={b}>Opening soon.</b> Paid plans are opening step by step. Until paid plans are open for you, picking one only saves your choice, and nothing is charged. We will tell you when you can pay, and we will never charge you without a clear step where you confirm the price.</li>
             <li><b className={b}>Renewing.</b> A paid plan renews at the end of each period until you cancel. We charge the way of paying you chose.</li>
             <li><b className={b}>If a payment fails.</b> We will tell you and try again. You keep your plan for a short grace period, 7 days at the time of writing. If we still cannot take the payment, your page moves to Free. Nothing is deleted, but features that are only on a paid plan stop working.</li>

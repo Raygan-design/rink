@@ -21,21 +21,22 @@ export const PLANS: Plan[] = [
     features: [
       { t: "Unlimited links and tiles" }, { t: "Ready-made looks and 1 font" },
       { t: "YouTube and Spotify players" }, { t: "Short links and QR codes" },
-      { t: "7 days of page insights" }, { t: "See examples of invoices and forms" }, { t: "“Made with Rink” footer" },
+      { t: "7 days of page insights" }, { t: "Two-step sign-in" }, { t: "See examples of invoices and forms" }, { t: "“Made with Rink” footer" },
     ],
   },
   {
     key: "starter", name: "Starter", yearly: 3, monthly: 4, lead: "Everything in Free, plus",
     features: [
       { t: "Up to 10 invoices a month" }, { t: "Up to 4 forms, unlimited answers" },
+      { t: "Up to 10 saved clients and 1 invoice template" },
       { t: "90 days of page insights, 3 fonts" }, { t: "Remove “Made with Rink”", soon: true },
-      { t: "Passwords and expiry on links" }, { t: "Countdown and WhatsApp cards" },
+      { t: "Passwords and expiry on links" }, { t: "Countdown and WhatsApp cards" }, { t: "Photo page backgrounds" },
     ],
   },
   {
     key: "pro", name: "Pro", yearly: 6, monthly: 8, hot: true, lead: "Everything in Starter, plus",
     features: [
-      { t: "Unlimited invoices and forms" }, { t: "All-time page insights" },
+      { t: "Unlimited invoices, forms, saved clients and templates" }, { t: "All-time page insights" },
       { t: "Smart page rules" }, { t: "Data export (CSV) for insights, forms and invoices" },
       { t: "Tip jar and form cards" },
     ],

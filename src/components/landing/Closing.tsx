@@ -8,35 +8,23 @@ import { ClaimForm } from "@/components/landing/ClaimForm";
 import { Reveal, Tween } from "@/components/landing/motion";
 import { Eyebrow } from "@/components/landing/parts";
 import { cx } from "@/lib/utils";
-import { CURRENCIES, currencyForCountry, money, PRICE_CURRENCIES, PRICES } from "@/lib/currency";
+import { money, PRICES } from "@/lib/currency";
+import { PLANS as LIB_PLANS } from "@/lib/plans";
 
 /** Pricing, Questions and the final call (Figma L1/L2). */
 
 type Feat = [string, boolean?];
-const PLANS: { name: string; key: "free" | "starter" | "pro"; lead?: string; hot?: boolean; features: Feat[]; cta: string }[] = [
-  { name: "Free", key: "free", cta: "Start free", features: [["Unlimited links and tiles"], ["Ready-made looks and 1 font"], ["YouTube and Spotify players"], ["Short links and QR codes"], ["7 days of page insights"], ["Two-step sign-in"], ["See examples of invoices and forms"], ["“Made with Rink” footer"]] },
-  { name: "Starter", key: "starter", lead: "Everything in Free, plus:", cta: "Choose Starter", features: [["Up to 10 invoices a month"], ["Up to 4 forms, unlimited answers"], ["90 days of page insights, 3 fonts"], ["Remove “Made with Rink”", true], ["Passwords and expiry on links"], ["Countdown and WhatsApp cards"]] },
-  { name: "Pro", key: "pro", lead: "Everything in Starter, plus:", hot: true, cta: "Choose Pro", features: [["Unlimited invoices and forms"], ["All-time page insights"], ["Smart page rules"], ["Data export (CSV) for insights, forms and invoices"], ["Tip jar and form cards"]] },
-];
+const CTA = { free: "Start free", starter: "Choose Starter", pro: "Choose Pro" } as const;
+/** the same plan copy the app uses (src/lib/plans.ts), so the two never drift apart */
+const PLANS = LIB_PLANS.map((p) => ({ name: p.name, key: p.key, lead: p.lead ? `${p.lead}:` : undefined, hot: p.hot, cta: CTA[p.key], features: p.features.map((f): Feat => [f.t, f.soon]) }));
+
 /** the currency a visitor last picked here, so it stays picked */
 const KEY = "rk-price-currency";
 
 export function Pricing() {
   const [yearly, setYearly] = useState(false);
-  // US dollars until we know better: the country the visitor is in decides, and they can switch
-  const [cur, setCur] = useState("USD");
-  useEffect(() => {
-    let saved: string | null = null;
-    try { saved = localStorage.getItem(KEY); } catch { /* private mode */ }
-    if (saved && PRICES[saved]) { setCur(saved); return; }
-    let live = true;
-    fetch("/api/geo").then((r) => r.json()).then((d: { country?: string }) => {
-      const c = currencyForCountry(d.country);
-      if (live && PRICES[c]) setCur(c);
-    }).catch(() => {});
-    return () => { live = false; };
-  }, []);
-  const pick = (c: string) => { setCur(c); try { localStorage.setItem(KEY, c); } catch { /* private mode */ } };
+  // prices are in US dollars everywhere; mobile money in Ghana is charged in cedis (shown under the plans)
+  const cur = "USD";
   const price = (key: "free" | "starter" | "pro", y: boolean) => (key === "free" ? 0 : PRICES[cur][key][y ? 0 : 1]);
   const fmt = (n: number) => money(cur, n);
   return (
@@ -55,13 +43,6 @@ export function Pricing() {
           </button>
         ))}
       </div>
-      <label className="relative flex min-h-[52px] items-center rounded-[14px] border border-line bg-surface">
-        <span className="sr-only">Show prices in</span>
-        <select value={cur} onChange={(e) => pick(e.target.value)} className="h-full min-h-[50px] cursor-pointer appearance-none rounded-[14px] bg-transparent py-2 pl-4 pr-10 text-[13px] font-semibold xl:text-sm">
-          {PRICE_CURRENCIES.map((c) => <option key={c} value={c}>{c} · {CURRENCIES[c].label}</option>)}
-        </select>
-        <ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-3.5 text-muted" />
-      </label>
       </div>
       <Reveal className="grid w-full gap-4 md:grid-cols-3">
         {PLANS.map((p) => {
@@ -93,7 +74,7 @@ export function Pricing() {
           );
         })}
       </Reveal>
-      <p className="max-w-[560px] text-center text-xs text-muted">The price is the same everywhere, shown in your currency. When you pay, you are charged in cedis in Ghana and in US dollars everywhere else.</p>
+      <p className="max-w-[560px] text-center text-xs text-muted">Prices are in US dollars. Pay with a card and you are charged in US dollars. Pay with mobile money in Ghana and you are charged in cedis: Starter GH₵{yearly ? PRICES.GHS.starter[0] : PRICES.GHS.starter[1]} and Pro GH₵{yearly ? PRICES.GHS.pro[0] : PRICES.GHS.pro[1]} a month.</p>
     </section>
   );
 }

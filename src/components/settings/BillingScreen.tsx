@@ -7,7 +7,7 @@ import { addMethod, cancelPlan, makeBackup, makeDefault, moreReceipts, payAgain,
 import { Dialog } from "@/components/Dialog";
 import { SHORT } from "@/components/settings/SettingsParts";
 import {
-  canRemove, chargeFor, countryLine, countryName, dayLong, expiryState, fmtMoney, graceEndsOn, methodTitle, NETWORKS, perMonth, receiptNumber, subView, switchQuote,
+  canRemove, chargeFor, momoLine, chargeCurrencyFor, dayLong, expiryState, fmtMoney, graceEndsOn, methodTitle, NETWORKS, perMonth, receiptNumber, subView, switchQuote,
   type Method, type Period, type Receipt, type Sub, type SubRow,
 } from "@/lib/billing";
 import { BRAND } from "@/lib/brand";
@@ -97,7 +97,7 @@ export interface InPlace { start: { plan: PaidPlan; period: Period }; onBack: ()
 export function BillingScreen({ b, demo, inPlace }: { b: BillingProps; demo?: boolean; inPlace?: InPlace }) {
   const router = useRouter();
   const { sub, methods, receipts, country, testMode } = b;
-  const cur = billingCurrency(country);
+  const cur: BillingCurrency = "USD"; // prices are shown in US$; mobile money is charged in cedis (see momoLine)
   const now = useMemo(() => new Date(), []);
   const view = subView(sub, methods, now);
   const planName = sub ? PLAN_NAME[sub.plan] : "Free";
@@ -165,10 +165,6 @@ export function BillingScreen({ b, demo, inPlace }: { b: BillingProps; demo?: bo
         {sub && <button type="button" onClick={() => open({ t: "manage" })} className={light}>Manage billing</button>}
         {sub && view !== "ending" && <button type="button" onClick={() => open({ t: "cancel" })} className={light}>Cancel plan</button>}
       </div>
-      <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
-        <span>{countryLine(country)}</span>
-        <Link href={`${demo ? "/demo/dash" : "/dashboard"}/settings?tab=account#country`} className="inline-flex min-h-11 items-center font-semibold text-accent">Change country</Link>
-      </p>
       <button type="button" onClick={() => open({ t: "plans" })} className={cx(hit, "self-start text-[13px] text-muted underline")}>View all plans and features</button>
     </section>
   );
@@ -277,19 +273,20 @@ export function BillingScreen({ b, demo, inPlace }: { b: BillingProps; demo?: bo
         const p = w; const sel = p.method ?? (usable.find((m) => m.id === defaultId) ?? usable[0])?.id;
         // switching from a running plan: upgrade pays the difference for the days left; downgrade waits for the end of the period
         const q = sub && sub.status === "active" ? switchQuote(sub, p.plan, now) : null;
-        const pc = q && q.kind !== "same" ? sub!.currency : cur;
-        const amt = q?.kind === "upgrade" ? q.charge : q?.kind === "downgrade" ? 0 : chargeFor(p.plan, cur, p.period);
+        const selMethod = methods.find((m) => m.id === sel);
+        const pc = q && q.kind !== "same" ? sub!.currency : chargeCurrencyFor(selMethod?.kind);
+        const amt = q?.kind === "upgrade" ? q.charge : q?.kind === "downgrade" ? 0 : chargeFor(p.plan, pc, p.period);
         const later = fmtMoney(pc, chargeFor(p.plan, pc, p.period));
         return (
           <Dialog open onClose={close} title={`${sub?.plan === p.plan ? "Pay for" : q?.kind === "downgrade" ? "Switch to" : "Upgrade to"} ${PLAN_NAME[p.plan]}`} sub={SHORT[p.plan].slice(0, 2).join(", ") + " and more."} back={{ label: "Back to plans", onClick: () => open({ t: "plans" }) }}>
             <Seg value={p.period} onChange={(v) => setW({ ...p, period: v as Period })} options={[{ v: "monthly", label: "Monthly" }, { v: "yearly", label: "Yearly", tag: saveTag([p.plan], cur) }]} />
-            <div className="flex items-center gap-2 rounded-[10px] bg-app px-3 py-2.5"><div className="flex-1"><p className="text-[13px] font-semibold">Country: {countryName(country)}</p><p className="text-xs text-muted">Prices in {cur === "GHS" ? "cedis (GH₵)" : "US dollars (US$)"}</p></div><Link href={`${demo ? "/demo/dash" : "/dashboard"}/settings?tab=account#country`} onClick={close} className={cx(hit, "text-[13px] font-semibold text-accent")}>Change</Link></div>
             <div className="flex flex-col gap-2"><p className="text-[13px] font-semibold">Pay with</p>
               {usable.map((m) => <Radio key={m.id} on={sel === m.id} onClick={() => setW({ ...p, method: m.id })} title={methodTitle(m)} sub={m.kind === "momo" ? "You approve on your phone and renew by hand" : "Renews by itself"} />)}
               <button type="button" onClick={() => open({ t: "add", then: { plan: p.plan, period: p.period } })} className="rounded-xl border border-[#d5d7da] px-3.5 py-3 text-left text-[13px] font-semibold hover:bg-app">+ Add a payment method</button>
             </div>
             <hr className="border-line" />
             <div className="flex text-[13px]"><span className="text-muted">{PLAN_NAME[p.plan]}, {p.period}</span><span className="ml-auto text-muted">{fmtMoney(cur, perMonth(p.plan, cur, p.period))} a month</span></div>
+            {pc === "GHS" && !(q && q.kind !== "same") && <p className="text-xs text-muted">Mobile money is charged in cedis: {fmtMoney("GHS", perMonth(p.plan, "GHS", p.period))} a month{p.period === "yearly" ? `, ${fmtMoney("GHS", chargeFor(p.plan, "GHS", "yearly"))} for the year` : ""}.</p>}
             <div className="flex items-baseline"><span className="text-[13px] text-muted">Pay today</span><span className="ml-auto text-sm font-semibold">{fmtMoney(pc, amt)}</span></div>
             {q?.kind === "upgrade" && <p className="text-xs text-muted">You pay {fmtMoney(pc, q.charge)} now for the rest of this period ({fmtMoney(pc, q.credit)} you already paid for {planName} is taken off). From {dayLong(sub!.period_end)}, {PLAN_NAME[p.plan]} is {later} {p.period === "yearly" ? "a year" : "a month"}.</p>}
             {q?.kind === "downgrade" && <p className="text-xs text-muted">You keep {planName} until {dayLong(sub!.period_end)}. Then you move to {PLAN_NAME[p.plan]} at {later} {p.period === "yearly" ? "a year" : "a month"}. Nothing is charged today.</p>}
@@ -327,7 +324,6 @@ export function BillingScreen({ b, demo, inPlace }: { b: BillingProps; demo?: bo
           ] as [string, string, string, string, () => void][]).map(([l, main, subt, a, fn]) => (
             <div key={l} className="flex items-center gap-3 rounded-xl bg-app px-3.5 py-3"><div className="flex-1"><p className="text-xs text-muted">{l}</p><p className="text-sm font-semibold">{main}</p><p className="text-xs text-muted">{subt}</p></div><button type="button" disabled={pending} onClick={fn} className={cx(hit, "text-[13px] font-semibold text-accent")}>{a}</button></div>
           ))}
-          <div className="flex items-center gap-3 rounded-xl bg-app px-3.5 py-3"><div className="flex-1"><p className="text-xs text-muted">Country and prices</p><p className="text-sm font-semibold">{countryName(country)} · {cur === "GHS" ? "cedis (GH₵)" : "US dollars (US$)"}</p><p className="text-xs text-muted">Changes the prices you see and pay</p></div><Link href={`${demo ? "/demo/dash" : "/dashboard"}/settings?tab=account#country`} onClick={close} className={cx(hit, "text-[13px] font-semibold text-accent")}>Change</Link></div>
           <div className="flex items-center gap-3 rounded-xl bg-app px-3.5 py-3"><div className="flex-1"><p className="text-xs text-muted">Receipts go to</p><p className="text-sm font-semibold">{b.email}</p></div></div>
           <ErrorLine />
           <button type="button" onClick={close} className={cx(dark, wide)}>Done</button>
@@ -375,15 +371,11 @@ export function BillingScreen({ b, demo, inPlace }: { b: BillingProps; demo?: bo
 function PlansWindow({ cur, country, sub, testMode, pending, onClose, onPick, onSave, onFree }: {
   cur: BillingCurrency; country: string | null; sub: Sub | null; testMode: boolean; pending: boolean; onClose: () => void; onPick: (p: PaidPlan, period: Period) => void; onSave: (p: PaidPlan, period: Period) => void; onFree: () => void;
 }) {
-  const [view, setView] = useState<BillingCurrency>(cur);
+  const view: BillingCurrency = "USD";
   const [period, setPeriod] = useState<Period>("monthly");
   return (
     <Dialog open onClose={onClose} width={880} title="Choose a plan" sub="Pick the plan that fits. You can change or cancel any time.">
       <div className="flex flex-wrap items-center gap-2.5">
-        <label className="sr-only" htmlFor="plan-currency">Currency</label>
-        <select id="plan-currency" value={view} onChange={(e) => setView(e.target.value as BillingCurrency)} className="min-h-11 rounded-xl border border-line bg-surface px-3.5 text-[13px] font-semibold outline-none focus:border-ink">
-          <option value="GHS">GHS · Ghana cedis</option><option value="USD">USD · US dollars</option>
-        </select>
         <span className="ml-auto"><Seg value={period} onChange={(v) => setPeriod(v as Period)} options={[{ v: "monthly", label: "Monthly" }, { v: "yearly", label: "Yearly", tag: saveTag(["starter", "pro"], view) }]} /></span>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -391,18 +383,19 @@ function PlansWindow({ cur, country, sub, testMode, pending, onClose, onPick, on
           const current = (sub?.plan ?? "free") === p.key;
           const price = p.key === "free" ? 0 : perMonth(p.key as PaidPlan, view, period);
           return (
-            <div key={p.key} className={cx("flex flex-col gap-2 rounded-2xl bg-surface p-4", current ? "border-2 border-ink" : p.hot ? "border-2 border-accent" : "border border-line")}>
-              <p className="flex items-center gap-1.5 text-[15px] font-semibold">{p.name}{current && <Pill>Your plan</Pill>}{p.hot && !current && <span className="rounded-full bg-accent px-2 py-[3px] text-xs font-semibold text-white">Most picked</span>}</p>
+            <div key={p.key} className={cx("flex flex-col gap-2 rounded-2xl bg-surface p-4", current ? "border-2 border-ink" : "border border-line hover:border-accent")}>
+              <p className="flex items-center gap-1.5 text-[15px] font-semibold">{p.name}{current && <Pill>Your plan</Pill>}</p>
               <p className="flex flex-wrap items-baseline gap-x-1.5"><span className="font-display text-[26px] font-bold leading-8">{fmtMoney(view, price)}</span><span className="text-xs text-muted">{p.key === "free" ? "forever" : `a month, billed ${period}`}</span></p>
               <ul className="flex flex-1 flex-col gap-1.5">{SHORT[p.key].map((f) => <li key={f} className="flex gap-2 text-[13px]"><span className="font-bold text-ok">✓</span>{f}</li>)}</ul>
               {p.key === "free"
                 ? <button type="button" disabled={!sub} onClick={onFree} className={cx(light, "min-h-11 text-sm")}>{sub ? "Switch to Free" : "Current plan"}</button>
-                : <button type="button" disabled={current || pending} onClick={() => (testMode ? onPick(p.key as PaidPlan, period) : onSave(p.key as PaidPlan, period))} className={cx(p.hot && !current ? orange : light, "min-h-11 text-sm")}>{current ? "Current plan" : !testMode ? `Choose ${p.name}` : sub ? `Switch to ${p.name}` : `Choose ${p.name}`}</button>}
+                : <button type="button" disabled={current || pending} onClick={() => (testMode ? onPick(p.key as PaidPlan, period) : onSave(p.key as PaidPlan, period))} className={cx(light, "min-h-11 text-sm")}>{current ? "Current plan" : !testMode ? `Choose ${p.name}` : sub ? `Switch to ${p.name}` : `Choose ${p.name}`}</button>}
             </div>
           );
         })}
       </div>
-      <p className="text-center text-xs text-muted">{view !== cur ? `You are looking at prices in ${view === "GHS" ? "cedis (GH₵)" : "US dollars (US$)"}. You pay in ${cur === "GHS" ? "cedis (GH₵)" : "US dollars (US$)"} because your country is ${country ? countryName(country) : "not set"}.` : countryLine(country)} Mobile money and cards both work in Ghana; elsewhere it is card. {REFUND}</p>
+      {country?.toUpperCase() === "GH" && <p className="text-center text-xs text-muted">{momoLine("starter", period)} Pro: {momoLine("pro", period).replace("Paying with mobile money in Ghana? You pay ", "")}</p>}
+      <p className="text-center text-xs text-muted">Prices are in US dollars. Cards are charged in US dollars. {REFUND}</p>
     </Dialog>
   );
 }

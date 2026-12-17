@@ -49,8 +49,11 @@ export const isCountry = (c: unknown): c is string => typeof c === "string" && C
 export const countryName = (c: string | null | undefined) => COUNTRIES.find((x) => x.code === (c ?? "").toUpperCase())?.name ?? "Other";
 
 export const CURRENCY_NAME: Record<BillingCurrency, string> = { GHS: "cedis (GH₵)", USD: "US dollars (US$)" };
-export const countryLine = (country: string | null | undefined) =>
-  billingCurrency(country) === "GHS" ? "You are charged in cedis (GH₵). The price is the same everywhere." : "You are charged in US dollars (US$). The price is the same everywhere.";
+/** Prices are shown in US$ everywhere. Mobile money (Ghana only) is charged in cedis at a fixed rate: this says how much. */
+export const momoLine = (plan: PaidPlan, period: Period) =>
+  `Paying with mobile money in Ghana? You pay ${fmtMoney("GHS", perMonth(plan, "GHS", period))} a month${period === "yearly" ? ` (${fmtMoney("GHS", chargeFor(plan, "GHS", "yearly"))} a year)` : ""}.`;
+/** What you are charged in, by how you pay: mobile money is cedis, a card is US dollars. */
+export const chargeCurrencyFor = (kind: string | null | undefined): BillingCurrency => (kind === "momo" ? "GHS" : "USD");
 
 /** What one period costs, whole numbers (see the table in currency.ts). Yearly is twelve months at the yearly rate. */
 export function chargeFor(plan: PaidPlan, currency: BillingCurrency, period: Period): number {

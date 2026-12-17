@@ -407,7 +407,7 @@ export function PlanCard({ plan, usage }: { plan: string; usage: Usage[] }) {
             </div>
           );
         })}
-        <p className="text-xs text-muted">Paid plans are opening soon. Pick one and we will save it. You will pay in cedis, naira or dollars, with mobile money or card.</p>
+        <p className="text-xs text-muted">Paid plans are opening soon. Pick one and we will save it. Prices are in US dollars. Mobile money in Ghana is charged in cedis.</p>
       </div>
     </section>
   );
@@ -444,11 +444,8 @@ export function SettingsNav({ tab, base, demo }: { tab: SettingsTab; base: strin
 }
 
 /** Plan and billing: the three plans, with Monthly / Yearly (Figma D6b). */
-export const SHORT: Record<string, string[]> = {
-  free: ["Unlimited links and tiles", "Short links and QR codes", "7 days of page insights", "See examples of invoices and forms"],
-  starter: ["Up to 10 invoices a month", "Up to 4 forms, unlimited answers", "90 days of page insights", "3 fonts"],
-  pro: ["Unlimited invoices and forms", "All-time page insights", "Smart page rules", "Data export (CSV)"],
-};
+/** the same plan copy as the landing page (src/lib/plans.ts) */
+export const SHORT: Record<string, string[]> = Object.fromEntries(PLANS.map((p) => [p.key, p.features.map((f) => f.t)]));
 export function PlansGrid({ currency, current }: { currency: Currency; current: string }) {
   const [yearly, setYearly] = useState(true);
   const best = bestSavingFor(currency);
@@ -465,7 +462,7 @@ export function PlansGrid({ currency, current }: { currency: Currency; current: 
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         {PLANS.map((p) => {
-          const you = p.name === current, hot = !!p.hot;
+          const you = p.name === current, hot = false; // inside the app both paid plans look the same
           return (
             <div key={p.key} className={cx("flex flex-col gap-2 rounded-2xl p-4", hot ? "bg-ink text-white" : you ? "border-2 border-ink bg-surface" : "border border-line bg-surface")}>
               <p className="flex items-center gap-1.5 text-[15px] font-semibold">

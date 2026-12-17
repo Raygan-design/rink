@@ -12,7 +12,6 @@ import {
 import { cx } from "@/lib/utils";
 import { BillingScreen, type BillingProps } from "@/components/settings/BillingScreen";
 import { NotificationsTab } from "@/components/settings/NotificationsTab";
-import { CountryRow } from "@/components/settings/CountryRow";
 import type { Currency } from "@/lib/currency";
 
 /** Settings (Figma D6 on a computer, Phone · Settings on a phone). */
@@ -100,7 +99,6 @@ export function SettingsScreen({ d, tab = "account", phoneList, base = "/dashboa
                 <h2 className="text-base font-semibold leading-[19px]">Account</h2>
                 <FieldRow {...fields.name} />
                 <FieldRow {...fields.link} />
-                <CountryRow country={d.billing.country} demo={demo} />
                 <ChecklistRow />
               </section>
               <Link href={`${base}/settings?tab=notifications`} className="flex min-h-14 items-center justify-between gap-3 rounded-[20px] border border-line bg-surface px-5 py-4 text-sm font-semibold hover:bg-app">

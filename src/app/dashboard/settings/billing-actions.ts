@@ -2,11 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import {
-  addPeriod, canPayNow, canRemove, chargeFor, dayLong, ghanaNumber, idemKey, isCountry, isoKey, maskCard, maskMomo, renewalTerms, switchQuote,
+  addPeriod, canPayNow, chargeCurrencyFor, canRemove, chargeFor, dayLong, ghanaNumber, idemKey, isoKey, maskCard, maskMomo, renewalTerms, switchQuote,
   type Brand, type Method, type Period, type Receipt, type SubRow,
 } from "@/lib/billing";
 import { attemptCharge, chargePeriod, loadBilling, loadReceipts, renewWith, setPlan, testPayments, type ChargeTry, type RpcResult } from "@/lib/billing-server";
-import { billingCurrency, CURRENCIES, currencyForCountry, money, type PaidPlan } from "@/lib/currency";
+import { money, type PaidPlan } from "@/lib/currency";
 import { requirePage } from "@/lib/session";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -31,15 +31,6 @@ function rpcWords(r: RpcResult & { ok: false }): string {
   if (r.reason === "duplicate" || r.reason === "conflict") return "This was already done, maybe in another tab. Nothing extra was charged. Refresh the page.";
   if (r.reason === "missing") return MISSING;
   return "Something went wrong. Nothing was charged. Try again.";
-}
-
-export async function setCountry(code: string): Promise<BillingResult> {
-  const c = await start(); if (!c) return { error: MISSING };
-  if (!isCountry(code)) return { error: "Pick a country from the list." };
-  const { error } = await c.db.from("accounts").update({ country: code }).eq("user_id", c.user.id);
-  if (error) return { error: miss(error) };
-  revalidatePath("/dashboard/settings");
-  return { message: `Country saved. New invoices start in ${CURRENCIES[currencyForCountry(code)].label}. Your plan price does not change.` };
 }
 
 /** Test cards while no payment provider is connected. 0002 always declines, to try a failed payment. */
@@ -148,7 +139,7 @@ export async function startPlan(plan: string, period: Period, methodId: string):
   if (sub) return switchPlan(plan, period, methodId);
   const m = methods.find((x) => x.id === methodId); if (!m) return { error: "Pick a way to pay." };
   const tried = attemptCharge(m); if (!tried.ok) return { error: declined(tried) };
-  const currency = billingCurrency(country);
+  const currency = chargeCurrencyFor(m.kind);
   const amount = chargeFor(plan as PaidPlan, currency, period);
   const now = new Date(), end = addPeriod(now, period).toISOString();
   // one key per minute: a double tap or a second tab lands on the same key (and the insert of the row refuses a second plan anyway)
