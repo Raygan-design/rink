@@ -155,7 +155,54 @@ Five testers played real users against `/demo/*` (a fashion creator signing up, 
 
 **Prices locked (owner, 2026-12-16), in US dollars:** Starter US$4 and Pro US$8 a month when paid monthly; paid yearly it is US$3 and US$6 a month (25% off on both; US$36 and US$72 a year). The page headline shows the yearly figure and says "or US$4 / US$8 monthly". **Ghana pays in cedis at a fixed internal rate of GH₵12 to the dollar, set by hand: GH₵48 and GH₵96 monthly, GH₵36 and GH₵72 a month yearly (GH₵432 and GH₵864 a year).** Mobile money in Ghana is cedis only and cannot renew by itself (Paystack docs), so Ghana customers are charged the cedi amount and renew by hand; people outside Ghana pay dollars by card. Review the rate every 2 to 3 months. A local-currency price is added for a country only when a local way to pay is switched on for it (naira prices stay hidden until then). (`src/lib/currency.ts` still has the older tables from 35/45 and 70/85 in cedis; change it when plans are built.) The owner tried 45/100 and 50/100 and went back. Free has no invoices or forms. The full plan (which feature sits on which plan, and every limit) lives in the "Rink Pricing Planner" claude.ai artifact (slug `609e1a09-cd8b-4d26-9277-0058dd1a3567`, saved doc `pricing/plan`); build gating from that, not from the table below, which is the old 6 Dec version.
 
-Paid plans are **not on sale**: every paid button says "Coming soon" and everyone is on Free. No payment provider is wired up (Paystack is the plan). Prices (`src/lib/currency.ts`) follow the visitor's country — GH₵ Ghana, ₦ Nigeria, US$ elsewhere, whole numbers, **no currency switch** on the page. `?cur=` works only in local dev.
+**OUTDATED, see the section above.** Paid plans can only be bought with pretend payments on staging; no real provider yet. Prices are shown in US$ everywhere (no currency switch, no country picker).
+
+## Plans, upgrading and limits: where it stands (17 Dec 2026). READ THIS FIRST, it replaces older notes below
+
+**Launch is Saturday 19 Dec 2026.** Everything below is on the `staging` branch only. `main` and the live database have none of it. Work only on `staging`; push to `main` only when the owner says go. Staging is behind Vercel login, so use the owner's Chrome (Claude in Chrome) tab; the owner signs in themselves. The test account on staging was left on **Free** on purpose (owner walks the flow by hand).
+
+### The two switches (always together, staging only today)
+1. Vercel env `PLAN_LIMITS_ON=1` (Preview, branch `staging`) and `ENABLE_TEST_PAYMENTS=1` (pretend payments; never works on Production, see `testPayments()` in `src/lib/billing-server.ts`).
+2. Database flag `app_flags.plan_limits = true` (migration `0056_plan_limits.sql`, then `0057_plan_limits_fixes.sql`). Staging DB has both and the flag on. **Live DB (`qwpekudkjisuptjqwzfz`) has neither migration and the flag is off.** To go live: run 0056 then 0057 on live, then turn on the env var and the flag in the same minute. Not before the owner says go. If only one switch is on, the screen and the database disagree.
+Off = everyone keeps what they had (`LAUNCH_LIMITS` in `src/lib/plan-limits.ts`). On = `PAID_LIMITS`. Real payments (Paystack) are NOT built: only pretend cards and mobile money exist, so on live nobody can pay yet. Decide before launch whether to flip the switches live at all.
+
+### What each plan gets (owner decisions, 16-17 Dec; `PLAN-GATES.md` has the table)
+- **Free:** no invoices, forms, saved clients, templates. 7 days of insights, 1 font, no smart rules. Sees "first-time" example screens with locked buttons.
+- **Starter (US$4 monthly, US$3 a month paid yearly):** 10 invoices a month, 4 forms, unlimited answers, 10 saved clients, 1 invoice template, 90 days of insights, 3 fonts, 0 smart rules, Countdown and WhatsApp cards, photo page background, passwords/expiry on short links.
+- **Pro (US$8 monthly, US$6 yearly):** everything unlimited, all-time insights, smart rules, CSV downloads (insights, forms, invoices: **Pro only**), Tip jar card, Form card.
+- Downgrading never deletes anything. Old invoices, forms and cards stay, can be opened and exported; the person just cannot add new ones.
+- Not enforced yet (known gaps): the **fonts** count (is it the page font, card fonts or both? ask the owner), hiding **"Made with Rink"** is only blocked in the screen (it matters only for a person who paid before and dropped to Free).
+
+### Prices and currency (owner, 17 Dec)
+- **Every price is shown in US$, everywhere** (landing page, plan windows, Settings plan cards). There is **no country picker and no currency menu any more** (removed from Settings > Account, the plan windows, the landing page). `accounts.country` is still saved quietly from the visitor's IP (`ensureCountry`) and only decides whether the cedi line shows. If we add naira, rand or shillings later, bring a country or currency choice back then.
+- **How you pay decides what you are charged in:** card = US$; mobile money (Ghana only) = cedis at the fixed internal rate GH₵12 per US$ (Starter GH₵48 monthly / GH₵36 a month yearly; Pro GH₵96 / GH₵72). Ghana accounts see a line under the plans: "Paying with mobile money in Ghana? You pay GH₵72 a month" (`momoLine` in `src/lib/billing.ts`). The pay window shows the cedi amount when mobile money is picked. `startPlan` picks the currency from the method (`chargeCurrencyFor`).
+- **Open decision for real Paystack:** a plan started with mobile money is billed in cedis, one started with a card in dollars. Moving a running plan between the two (switch default method) is not handled: the subscription keeps its original currency. Decide the rule before wiring Paystack.
+- One source for plan copy: `src/lib/plans.ts` (`PLANS`), used by the landing page (`src/components/landing/Closing.tsx`) and the app (`SHORT` in `SettingsParts.tsx`). Change wording there only.
+- Inside the app Starter and Pro cards look identical (no "Most picked", no "Unlocks…" tags); on hover the card gets an orange border and orange button. Only the landing page keeps the dark Pro card.
+
+### The upgrade flow (all in one window, never via Settings)
+- A locked or full button opens `UpgradeDialog` (`src/components/plan/UpgradeDialog.tsx`): plans → Yearly/Monthly switch → pay (`BillingScreen` with the `inPlace` prop) → "You are on Starter/Pro" (`UpgradedWindow`, mounted in `src/app/dashboard/layout.tsx`; it reads a sessionStorage flag because the page refreshes after paying).
+- Locked **cards** in the page editor (`AddPicker`): Tip jar and Form = Pro, Countdown and WhatsApp = Starter. Tapping one opens `FeatureUpgradeDialog` showing **both plans side by side** with the card ticked or crossed on each, so people can compare. Locks come from the server (`cardNeeds`, `CARD_NEEDS` in `plan-limits.ts`, passed as `cardLocks` from `editor/page.tsx`).
+- `src/lib/plan-gate.ts` `loadGate()` works out, per screen, `locked / full / blocked / used / max / resets / billing / former`.
+- Header lock button is a dark pill with an orange lock (`GateButton variant="header"`), label "Upgrade" for never-paid Free, "New invoice"/"New form" for a former paid person.
+- **Clients and Analytics tabs** under Invoices are locked for Free too ("Keep your clients in one place", "Upgrade to add clients", "Upgrade to make invoices").
+- **Former paid person** (plan ended or payment failed): derived from paid receipts (`formerPlan()`; the subscription row is deleted when a plan ends). They keep seeing their invoice/form list with an amber banner ("Your Starter plan ended on 5 December… Renew Starter" / "ran out… Pay again"); the New button opens "Renew to make new invoices". Never-paid Free sees the example first-time screen instead.
+
+### Loopholes closed (17 Dec audit)
+Server checks: invoices, forms, clients (DB triggers, with a lock per owner; invoice count only goes up so delete-and-remake does not reset it); card adds now also check on **Duplicate** and on **Undo delete** (`cardLock` in `src/app/dashboard/editor-actions.ts`); photo page background blocked on Free in `saveDesign`; CSV routes check Pro; insight date ranges are checked on the server; templates are capped on the server; nobody can edit their own plan from the browser (no update policy on `accounts`). Tests: 461 pass (`npx vitest run`), `npm run build` passes.
+
+### Test mode (Settings > Plan and billing, staging only)
+Pretend cards: Visa 4242 (works), Mastercard 5555, Visa ending 0002 (always declined). Buttons: Make a payment fail, Make the card expire, 2 days left, Period ended, Clear test data (resets to Free; reload after a few seconds). **Known problem:** "Period ended" did not drop the account to Free when tried (maybe needs the billing sync cron). Not re-tested in a browser yet: Starter limit banners (8/10, 10/10, 4/4), Pro to Starter switch, cancel, and the "plan ended" states (covered by unit tests only, never clicked through live).
+
+### Figma (file `JFx6xfToTFkVaLvJ6dDMJt`, page "V3 · Fresh look")
+Done and matching code: section **I** (Free first-time screens, upgrade windows, Clients tab I3, hover frame), **H** (locked features; H3 and H3b now show both plans), new section **Q** ("After a plan ends": Q1-Q7), **U2/U3** (pay in place, "You are on Starter"), plan screens **D6b** and **K1-K9** with the country row and "Change country" removed. Not redrawn yet: the landing page pricing frame (L1/L2) still has the old country pill and cedi prices; D6b "Choose a plan" window wording; US$ in every pay-window frame (only the "a month" line was changed). The planner artifact (slug `609e1a09-cd8b-4d26-9277-0058dd1a3567`, doc `pricing/plan`) still needs its clean-ups. During the last Figma pass a row of filter chips in the Insights "Filters on" frame was deleted by mistake and rebuilt from the phone version: worth a quick look.
+
+### Still to do for plans, in order
+1. Click through on staging: Starter limit banners, Pro to Starter, cancel, a plan ending, the Q screens (use the test buttons; fix "Period ended").
+2. Fonts limit and server-side "Made with Rink" lock (ask the owner what "3 fonts" means).
+3. Update the Figma landing pricing frame, then check Settings > Plan and billing frames against code once more.
+4. When the owner says go: run 0056 and 0057 on live, flip both switches, push `staging` then `main` (run `npm run typecheck` and `npm run build` first).
+5. Paystack (owner enters the secret key in Vercel; Claude never types keys). Needs the mobile-money-vs-card currency rule above.
 
 ## Where things live
 
@@ -606,7 +653,7 @@ Added, all from the code and cloned from existing frames: **B13b** (Smart rule w
 - Phone number frames (3 desktop, 3 phone) moved to the "Archive · not in code" page, because the Account tab has no Phone number row (PhoneField exists in code but is not used). The section M caption was fixed. Forgot-password-by-text frames were left.
 - Checked by screenshot only; nothing was run in the app.
 
-## Country, currency and prices (2026-12-14, pushed to staging, tested there)
+## Country, currency and prices (2026-12-14; PARTLY REPLACED on 17 Dec: no country picker, no currency menu, US$ everywhere. See "Plans, upgrading and limits")
 Decisions (owner, 17 Dec 2026): plan prices are shown in US$ everywhere, on the landing page and in the app. How you pay decides what you are charged in: a card is US$, mobile money (Ghana only) is cedis at the fixed GH₵12 per US$ (Starter GH₵36/48, Pro GH₵72/96 a month). The landing page and the app show the cedi amount as a line under the plans (src/lib/billing.ts `momoLine`). The country picker (Settings > Account, plan windows, landing currency menu) was REMOVED for now; `accounts.country` is still saved from the visitor's IP and only decides whether the cedi line shows. If we add other local currencies later (naira, rand, shillings), bring a country or currency choice back then. Plan copy lives in one place, `src/lib/plans.ts`, used by the landing page and the app. Open item for real Paystack: a plan paid by mobile money is billed in cedis, one paid by card in dollars; moving a running plan between the two needs a rule.
 - **Country** is saved once, from Vercel's `x-vercel-ip-country` header (`ensureCountry` in `src/lib/billing-server.ts`, called on onboarding and Settings). Unknown means US dollars. Settings lets them change it; the dropdown has every country (`src/lib/world.ts`).
 - **Currencies:** `Currency` is now any 3-letter code. `src/lib/world.ts` has every country's currency, names and signs (from the browser's own tables). `src/lib/currency.ts` has `RATES` (working rates, re-check before charging), `PRICES` (GHS and NGN written out, the rest from US$ and `RATES`, rounded with `niceRound`).

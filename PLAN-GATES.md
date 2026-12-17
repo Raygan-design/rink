@@ -1,6 +1,6 @@
 # Plan gates: what each plan gets, and what the code does today
 
-Source: the "Rink Pricing Planner" claude.ai artifact (saved doc `pricing/plan`, 16 Dec 2026). Prices are in HANDOFF.md ("Prices locked"). This file is the build list for restricting features. Nothing below is enforced for paid plans yet, because nobody can buy a plan.
+Source: the "Rink Pricing Planner" claude.ai artifact (saved doc `pricing/plan`, 16 Dec 2026). Prices are in HANDOFF.md ("Prices locked"). This file is the build list for restricting features. **Status 17 Dec 2026:** limits and card locks are built and enforced (staging only, behind `PLAN_LIMITS_ON` plus the database flag). The current, fuller state is in HANDOFF.md under "Plans, upgrading and limits: where it stands". Not yet enforced: font count, hiding "Made with Rink" on the server.
 
 ## Numbers per plan
 
