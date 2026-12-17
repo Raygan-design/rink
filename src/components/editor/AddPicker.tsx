@@ -13,7 +13,7 @@ import { useModal } from "@/components/useModal";
 import { useInertBehind } from "@/components/Dialog";
 import { FeatureUpgradeDialog } from "@/components/plan/UpgradeDialog";
 import type { BillingProps } from "@/components/settings/BillingScreen";
-import { CARD_NAME, cardNeeds, type PlanKey } from "@/lib/plan-limits";
+import { CARD_NAME } from "@/lib/plan-limits";
 import type { BlockKind } from "@/lib/types";
 
 const ICON: Partial<Record<BlockKind, React.ComponentType<{ size?: number }>>> = {
@@ -91,7 +91,7 @@ export async function addPasted(api: PickerApi, pasted: string): Promise<string 
   return api.addLink(buildUrl(p, v), titleFor(p, v));
 }
 
-export function AddPicker({ open, onClose, api, linksOnly, forms = [], plan = "pro", billing }: { open: boolean; onClose: () => void; api: PickerApi; linksOnly?: boolean; /** the owner's plan, for the locked cards */ plan?: PlanKey; billing?: BillingProps; forms?: { id: string; title: string; slug: string; status: "draft" | "open" | "closed" }[] }) {
+export function AddPicker({ open, onClose, api, linksOnly, forms = [], locks = {}, billing }: { open: boolean; onClose: () => void; api: PickerApi; linksOnly?: boolean; /** cards this plan cannot add yet, and the plan each needs (worked out on the server) */ locks?: Partial<Record<string, "starter" | "pro">>; billing?: BillingProps; forms?: { id: string; title: string; slug: string; status: "draft" | "open" | "closed" }[] }) {
   const [query, setQuery] = useState("");
   const [step, setStep] = useState<Step | null>(null);
   const [value, setValue] = useState("");
@@ -140,7 +140,7 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [], plan = "p
 
   const submitPasted = () => {
     if (busy) return;
-    if (looksLikePhone(pasted) && !linksOnly) { if (cardNeeds("whatsapp", plan)) { setLocked("whatsapp"); return; } return run(() => api.addBlock("whatsapp", phoneCard(pasted))); }
+    if (looksLikePhone(pasted) && !linksOnly) { if (locks.whatsapp) { setLocked("whatsapp"); return; } return run(() => api.addBlock("whatsapp", phoneCard(pasted))); }
     if (!pastedIsLink) return;
     if (embedKind) return run(() => api.addBlock(embedKind, { url: pasted, title: "" }));
     const hit = LINK_PLATFORMS.find((x) => x.prefix && pasted.toLowerCase().includes(x.prefix.split("/")[0]));
@@ -149,7 +149,7 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [], plan = "p
   };
 
   /** a card this plan cannot add yet: the upgrade window opens instead (Figma H3) */
-  const lockedOf = (o: Option) => (o.kind ? cardNeeds(o.kind, plan) : null);
+  const lockedOf = (o: Option) => (o.kind ? locks[o.kind] ?? null : null);
   const choose = (o: Option) => {
     setError("");
     if (o.kind && lockedOf(o)) { setLocked(o.kind); return; }
@@ -372,7 +372,7 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [], plan = "p
         )}
       </div>
       {locked && (() => {
-        const need = cardNeeds(locked, plan) ?? "pro";
+        const need = locks[locked] ?? "pro";
         const W: Record<string, { body: string }> = {
           tip: { body: "Let people send you a thank-you payment right from your page." },
           form: { body: "Show one of your forms as a card on your page." },

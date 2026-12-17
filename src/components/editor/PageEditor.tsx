@@ -15,7 +15,6 @@ import { BrandGlyph, BrandTile, brandKeyForUrl, RealBrandIcon } from "@/componen
 import { CopyButton } from "@/components/CopyButton";
 import { AddPicker, addPasted } from "@/components/editor/AddPicker";
 import type { BillingProps } from "@/components/settings/BillingScreen";
-import type { PlanKey } from "@/lib/plan-limits";
 import { BottomSheet, type Snap } from "@/components/BottomSheet";
 import { MobileDock, TOOLS, type ToolKey } from "@/components/editor/MobileDock";
 import { useCardDrag } from "@/components/editor/useCardDrag";
@@ -95,12 +94,12 @@ function CardIcon({ b, size = 28 }: { b: BlockRow; size?: number }) {
 }
 
 export function PageEditor({
-  initialPage, initialBlocks, welcome, initialMode = "content", initialRules = [], suggestion = null, ruleCap = null, barEnd, backHref = "/dashboard/page", initialAdd, forms = [], initialAddForm, weekCapped = false, plan = "pro", billing,
+  initialPage, initialBlocks, welcome, initialMode = "content", initialRules = [], suggestion = null, ruleCap = null, barEnd, backHref = "/dashboard/page", initialAdd, forms = [], initialAddForm, weekCapped = false, cardLocks, billing,
 }: {
   /** the weekly tap counts were read up to a ceiling: show them as "N or more" */
   weekCapped?: boolean;
   /** the owner's plan and billing, for the locked cards */
-  plan?: PlanKey; billing?: BillingProps;
+  cardLocks?: Partial<Record<string, "starter" | "pro">>; billing?: BillingProps;
   /** the owner's forms, for the Form card */
   forms?: FormChoice[];
   /** a form to add as a card as soon as the editor opens (from the form's Share tab) */
@@ -826,7 +825,7 @@ export function PageEditor({
   return (
     // phones: the editor fills the screen (no tab bar): the page above, a bar or panel below. Computer: as before.
     <div className="fixed inset-0 z-40 flex flex-col bg-surface md:relative md:inset-auto md:z-auto md:h-dvh">
-      <AddPicker open={picking} onClose={closePicker} api={pickerApi} forms={forms} plan={plan} billing={billing} />
+      <AddPicker open={picking} onClose={closePicker} api={pickerApi} forms={forms} locks={cardLocks} billing={billing} />
 
       {/* top bar */}
       <header className="z-30 flex shrink-0 items-center gap-1 border-b border-line bg-surface py-1.5 pl-1.5 pr-3 md:gap-2 md:px-6 md:py-3 lg:h-16 lg:gap-3 lg:py-0">
