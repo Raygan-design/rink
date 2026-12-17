@@ -2,7 +2,7 @@
 
 Read this first if you are picking up the project. It says what Rink is, how it is set up, what is finished, what is left, and the rules the owner works by. No secrets are in this file or the repo; keys live in Vercel and in a local `.env.local` (see `.env.example`).
 
-_Last updated: 2026-11-22._
+_Last updated: 2026-12-17. For plans, upgrading and prices go straight to the section "Plans, upgrading and limits: where it stands (17 Dec 2026)"; it overrides older notes._
 
 ## What Rink is
 
