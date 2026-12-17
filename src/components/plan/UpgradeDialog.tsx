@@ -4,40 +4,52 @@ import { useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Check, Lock } from "lucide-react";
 import { Dialog } from "@/components/Dialog";
-import { BillingScreen } from "@/components/settings/BillingScreen";
+import { BillingScreen, type BillingProps } from "@/components/settings/BillingScreen";
 import { billingCurrency, type PaidPlan } from "@/lib/currency";
 import { fmtMoney, perMonth, type Period } from "@/lib/billing";
 import { cx } from "@/lib/utils";
 import type { Gate } from "@/lib/plan-gate";
 
-/** The small lock that sits on a button a Free person cannot use yet (Figma I1). */
-export function StarterTag({ className }: { className?: string }) {
-  return <Lock size={14} strokeWidth={2.4} aria-hidden className={className} />;
-}
-
 const COPY = {
-  invoices: { title: "Unlock invoices with Starter", body: "Make an invoice in a minute, send the link on WhatsApp, and tick it off when the money lands.", noun: "invoices", made: "Make your first invoice" },
-  forms: { title: "Unlock forms with Starter", body: "Collect answers, bookings and orders from one link, and read every answer in one place.", noun: "forms", made: "Make your first form" },
+  invoices: { title: "Unlock invoices", body: "Make an invoice in a minute, send the link on WhatsApp, and tick it off when the money lands.", noun: "invoices", made: "Make your first invoice" },
+  forms: { title: "Unlock forms", body: "Collect answers, bookings and orders from one link, and read every answer in one place.", noun: "forms", made: "Make your first form" },
 } as const;
 
-const SHORT_NAME: Record<PaidPlan, string> = { starter: "Starter", pro: "Pro" };
+const NAME: Record<PaidPlan, string> = { starter: "Starter", pro: "Pro" };
+const FEATS: Record<PaidPlan, string[]> = {
+  starter: ["Up to 10 invoices a month", "Up to 4 forms, unlimited answers", "Remove “Made with Rink”"],
+  pro: ["Unlimited invoices and forms", "All-time page insights", "Smart page rules and data export"],
+};
 
-function PlanCard({ name, tag, hot, cur, plan, period, feats, onChoose }: { name: string; tag?: string; hot?: boolean; cur: "GHS" | "USD"; plan: PaidPlan; period: Period; feats: string[]; onChoose: () => void }) {
+/**
+ * A plan card. Starter and Pro look the same on purpose: the person picks. On hover the card gets the orange border
+ * and its button turns orange (Figma "hovering a plan").
+ */
+function PlanCard({ plan, cur, period, cta, onChoose }: { plan: PaidPlan; cur: "GHS" | "USD"; period: Period; cta: string; onChoose: () => void }) {
   const yearly = period === "yearly";
   return (
-    <div className={cx("flex flex-col gap-3.5 rounded-2xl border bg-surface p-5", hot ? "border-2 border-accent" : "border-line")}>
-      <div className="flex items-center gap-2">
-        <p className="text-base font-semibold">{name}</p>
-        {tag && <span className={cx("rounded-full px-2 py-0.5 text-[11px] font-bold text-white", hot ? "bg-accent" : "bg-ink")}>{tag}</span>}
-      </div>
+    <div className="group flex flex-col gap-3.5 rounded-2xl border border-line bg-surface p-5 transition hover:border-accent focus-within:border-accent">
+      <p className="text-base font-semibold">{NAME[plan]}</p>
       <p className="flex items-end gap-1.5"><span className="font-display text-[34px] font-bold leading-none">{fmtMoney(cur, perMonth(plan, cur, period))}</span><span className="pb-0.5 text-sm text-muted">a month</span></p>
       <p className="text-[13px] text-muted">{yearly ? `Paid yearly. Or ${fmtMoney(cur, perMonth(plan, cur, "monthly"))} if you pay monthly.` : "Paid monthly. Pay yearly and save 25%."}</p>
       <ul className="flex flex-col gap-2.5">
-        {feats.map((f) => (
+        {FEATS[plan].map((f) => (
           <li key={f} className="flex items-start gap-2.5 text-[13px] font-medium"><Check size={15} strokeWidth={2.8} className="mt-px shrink-0 text-ok-ink" aria-hidden />{f}</li>
         ))}
       </ul>
-      <button type="button" onClick={onChoose} className={cx("hit mt-auto inline-flex h-11 items-center justify-center rounded-[10px] text-sm font-semibold", hot ? "bg-accent text-white hover:brightness-95" : "border border-line hover:bg-app")}>{`Choose ${name}`}</button>
+      <button type="button" onClick={onChoose} className="hit mt-auto inline-flex h-11 items-center justify-center rounded-[10px] border border-line text-sm font-semibold transition group-hover:border-accent group-hover:bg-accent group-hover:text-white group-focus-within:border-accent group-focus-within:bg-accent group-focus-within:text-white">{cta}</button>
+    </div>
+  );
+}
+
+function PeriodSwitch({ period, setPeriod }: { period: Period; setPeriod: (p: Period) => void }) {
+  return (
+    <div role="group" aria-label="How you pay" className="inline-flex self-start rounded-[10px] bg-app p-1">
+      {([["yearly", "Yearly"], ["monthly", "Monthly"]] as const).map(([v, l]) => (
+        <button key={v} type="button" aria-pressed={period === v} onClick={() => setPeriod(v)} className={cx("hit inline-flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-semibold", period === v ? "bg-ink text-white" : "text-muted hover:text-ink")}>
+          {l}{v === "yearly" && <span className={cx("rounded-full px-1.5 py-0.5 text-[10px] font-bold", period === v ? "bg-white/20" : "bg-ok-soft text-ok-ink")}>Save 25%</span>}
+        </button>
+      ))}
     </div>
   );
 }
@@ -48,7 +60,7 @@ const KEY = "rink:upgraded";
 /** the page refreshes as soon as the payment goes through, so the "You are on …" window is shown by UpgradedWindow after it */
 function rememberUpgrade(plan: PaidPlan) { try { sessionStorage.setItem(KEY, plan); } catch { /* private mode */ } window.dispatchEvent(new Event(KEY)); }
 
-/** The last step (Figma U3): "You are on Starter", over the same screen. */
+/** The last step (Figma U3): "You are on Starter", over the same screen. Mounted once in the dashboard layout. */
 export function UpgradedWindow() {
   const path = usePathname();
   const [plan, setPlan] = useState<PaidPlan | null>(null);
@@ -57,55 +69,56 @@ export function UpgradedWindow() {
     read(); window.addEventListener(KEY, read); return () => window.removeEventListener(KEY, read);
   }, []);
   if (!plan) return null;
-  const forms = path.startsWith("/dashboard/forms");
-  const c = forms ? COPY.forms : COPY.invoices;
+  const made = path.startsWith("/dashboard/forms") ? COPY.forms.made : path.startsWith("/dashboard/invoices") ? COPY.invoices.made : "Done";
   const close = () => { try { sessionStorage.removeItem(KEY); } catch { /* ignore */ } setPlan(null); };
   return (
     <Dialog open onClose={close} width={480}>
       <span className="grid h-14 w-14 place-items-center rounded-full bg-ok-soft text-ok-ink"><Check size={28} strokeWidth={3} aria-hidden /></span>
-      <h2 className="-mt-1 text-xl font-semibold leading-tight">You are on {SHORT_NAME[plan]}</h2>
-      <p className="-mt-2 text-sm leading-[21px] text-muted">Thank you. {plan === "pro" ? "Invoices and forms have no limit now." : "Invoices and forms are open now."} Your receipt is in Plan and billing and in your email.</p>
-      <button type="button" onClick={close} className="hit inline-flex h-12 items-center justify-center rounded-[10px] bg-accent text-sm font-semibold text-white hover:brightness-95">{c.made}</button>
+      <h2 className="-mt-1 text-xl font-semibold leading-tight">You are on {NAME[plan]}</h2>
+      <p className="-mt-2 text-sm leading-[21px] text-muted">Thank you. {plan === "pro" ? "Everything in Pro is open now." : "Everything in Starter is open now."} Your receipt is in Plan and billing and in your email.</p>
+      <button type="button" onClick={close} className="hit inline-flex h-12 items-center justify-center rounded-[10px] bg-accent text-sm font-semibold text-white hover:brightness-95">{made}</button>
       <p className="text-center text-xs text-muted">{plan === "pro" ? "Pro: unlimited invoices and forms." : "Starter: up to 10 invoices a month and 4 forms."}</p>
     </Dialog>
   );
 }
 
+/** The pay windows (add a way to pay, then pay) over whatever screen the person is on. */
+function PayInPlace({ bill, step, setStep, onClose }: { bill: BillingProps; step: { plan: PaidPlan; period: Period }; setStep: (s: Step) => void; onClose: () => void }) {
+  return <BillingScreen b={bill} inPlace={{ start: step, onBack: () => setStep({ t: "plans" }), onClose: () => { setStep({ t: "plans" }); onClose(); }, onPaid: () => { setStep({ t: "plans" }); onClose(); rememberUpgrade(step.plan); } }} />;
+}
+
+const curOf = (bill?: BillingProps): "GHS" | "USD" => (bill ? (billingCurrency(bill.country) as "GHS" | "USD") : "USD");
+
 /**
  * The window a blocked button opens, and the whole way to paying, without leaving the screen (Figma I1 → U2 → U3).
- * Free: both plans, Yearly / Monthly, then pay, then "You are on …". Starter at the limit: Pro only.
+ * Free: both plans with the same look, Yearly / Monthly, then pay, then "You are on …".
+ * Was paid before: the same window, saying the plan ended and that the old work is still here (Figma Q3, Q5).
+ * Starter at the limit: Pro only.
  */
 export function UpgradeDialog({ gate, open, onClose }: { gate: Gate; open: boolean; onClose: () => void }) {
   const [step, setStep] = useState<Step>({ t: "plans" });
   const [period, setPeriod] = useState<Period>("yearly");
   const c = COPY[gate.feature];
   const bill = gate.billing;
-  const cur: "GHS" | "USD" = bill ? (billingCurrency(bill.country) as "GHS" | "USD") : "USD";
-    const choose = (plan: PaidPlan) => setStep({ t: "pay", plan, period });
+  const cur = curOf(bill);
+  const choose = (plan: PaidPlan) => setStep({ t: "pay", plan, period });
 
-  if (step.t === "pay" && bill) {
-    return <BillingScreen b={bill} inPlace={{ start: { plan: step.plan, period: step.period }, onBack: () => setStep({ t: "plans" }), onClose: () => { setStep({ t: "plans" }); onClose(); }, onPaid: () => { setStep({ t: "plans" }); onClose(); rememberUpgrade(step.plan); } }} />;
-  }
-  const seg = (
-    <div role="group" aria-label="How you pay" className="inline-flex self-start rounded-[10px] bg-app p-1">
-      {([["yearly", "Yearly"], ["monthly", "Monthly"]] as const).map(([v, l]) => (
-        <button key={v} type="button" aria-pressed={period === v} onClick={() => setPeriod(v)} className={cx("hit inline-flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-semibold", period === v ? "bg-ink text-white" : "text-muted hover:text-ink")}>
-          {l}{v === "yearly" && <span className={cx("rounded-full px-1.5 py-0.5 text-[10px] font-bold", period === v ? "bg-white/20" : "bg-ok-soft text-ok-ink")}>Save 25%</span>}
-        </button>
-      ))}
-    </div>
-  );
+  if (step.t === "pay" && bill) return <PayInPlace bill={bill} step={step} setStep={setStep} onClose={onClose} />;
 
   if (gate.locked) {
+    const f = gate.former;
+    const title = f ? `Renew to make new ${c.noun}` : c.title;
+    const body = f
+      ? `${f.ranOut ? `We could not take your last payment, so your ${NAME[f.plan]} plan ended on ${f.endedOn}.` : `Your ${NAME[f.plan]} plan ended on ${f.endedOn}.`} Everything you made is still here. Pick a plan to make new ${c.noun}.`
+      : c.body;
     return (
-      <Dialog open={open} onClose={onClose} title={c.title} width={760}>
-        <p className="-mt-2 text-sm leading-[21px] text-muted">{c.body}</p>
-        {seg}
+      <Dialog open={open} onClose={onClose} title={title} width={760}>
+        <p className="-mt-2 text-sm leading-[21px] text-muted">{body}</p>
+        <PeriodSwitch period={period} setPeriod={setPeriod} />
         <div className="grid gap-3.5 sm:grid-cols-2">
-          <PlanCard name="Starter" tag={`Unlocks ${c.noun}`} hot cur={cur} plan="starter" period={period} onChoose={() => choose("starter")}
-            feats={["Up to 10 invoices a month", "Up to 4 forms, unlimited answers", "Remove “Made with Rink”"]} />
-          <PlanCard name="Pro" tag="Most picked" cur={cur} plan="pro" period={period} onChoose={() => choose("pro")}
-            feats={["Unlimited invoices and forms", "All-time page insights", "Smart page rules and data export"]} />
+          {(["starter", "pro"] as const).map((p) => (
+            <PlanCard key={p} plan={p} cur={cur} period={period} onChoose={() => choose(p)} cta={f?.plan === p ? (f.ranOut ? "Pay again" : `Renew ${NAME[p]}`) : `Choose ${NAME[p]}`} />
+          ))}
         </div>
         <p className="text-center text-xs leading-[18px] text-muted">
           {cur === "GHS" ? "In Ghana you pay in cedis (GH₵). " : ""}Cancel any time. Everything you make stays yours.
@@ -113,14 +126,14 @@ export function UpgradeDialog({ gate, open, onClose }: { gate: Gate; open: boole
       </Dialog>
     );
   }
-  const title = gate.feature === "invoices" ? `You have used all ${gate.max} invoices this month` : `You have used all ${gate.max} forms on Starter`;
+  const title = gate.feature === "invoices" ? (gate.full ? `You have used all ${gate.max} invoices this month` : `You have used ${gate.used} of ${gate.max} invoices this month`) : `You have used all ${gate.max} forms on Starter`;
   const body = gate.feature === "invoices"
     ? `Starter includes ${gate.max} invoices a month. Everything you have made stays yours: open it, edit it, share it and download it any time. Your count starts again on ${gate.resets}.`
     : "Your forms keep collecting answers. Delete one you no longer need to make room, or upgrade to Pro for unlimited forms.";
   return (
     <Dialog open={open} onClose={onClose} title={title} width={520}>
       <p className="-mt-2 text-sm leading-[21px] text-muted">{body}</p>
-      {seg}
+      <PeriodSwitch period={period} setPeriod={setPeriod} />
       <div className="rounded-xl border border-line bg-app p-[18px]">
         <p className="text-sm font-semibold">Pro · {fmtMoney(cur, perMonth("pro", cur, period))} a month, paid {period}</p>
         <p className="mt-1.5 text-[13px] leading-[19px] text-muted">Unlimited invoices and forms, all-time page insights, data export. Upgrading takes effect straight away.</p>
@@ -133,15 +146,46 @@ export function UpgradeDialog({ gate, open, onClose }: { gate: Gate; open: boole
   );
 }
 
-/** A button that opens the upgrade window instead of doing the thing (the plan cannot, or the count is used up). */
-export function GateButton({ gate, className, children, lockLabel }: { gate: Gate; className?: string; children: ReactNode; lockLabel?: string }) {
+/**
+ * A button that opens the upgrade window instead of doing the thing (the plan cannot, or the count is used up).
+ * `variant="header"` is the dark pill in the top bar (Figma I1): it stands apart from the orange buttons.
+ */
+export function GateButton({ gate, className, children, lockLabel, variant, plain }: { gate: Gate; className?: string; children: ReactNode; lockLabel?: string; variant?: "header"; plain?: boolean }) {
   const [open, setOpen] = useState(false);
+  const header = variant === "header";
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={cx(className, gate.locked && "gap-1.5")}>
-        {gate.locked ? <><Lock size={15} strokeWidth={2.4} aria-hidden /> {lockLabel ?? children}</> : <>{children}{gate.full && <span className="ml-1 rounded-full bg-ink px-2 py-0.5 text-[10px] font-bold leading-none text-white">Full</span>}</>}
+      <button type="button" onClick={() => setOpen(true)} className={cx(className, gate.locked && "gap-1.5", header && "!rounded-full !bg-ink !px-4 text-white hover:!bg-ink/90")}>
+        {gate.locked ? <>{!plain && <Lock size={15} strokeWidth={2.4} aria-hidden className={header ? "text-accent" : undefined} />} {lockLabel ?? children}</> : <>{children}{gate.full && !plain && <span className="ml-1 rounded-full bg-ink px-2 py-0.5 text-[10px] font-bold leading-none text-white">Full</span>}</>}
       </button>
       <UpgradeDialog gate={gate} open={open} onClose={() => setOpen(false)} />
     </>
+  );
+}
+
+/**
+ * The window for a locked card (Figma H3, H3b): "Tip jar is on Pro", what else the plan gives, the same
+ * Yearly / Monthly switch and pay steps, all on the editor.
+ */
+export function FeatureUpgradeDialog({ open, onClose, title, body, need, includes, billing }: {
+  open: boolean; onClose: () => void; title: string; body: string; need: PaidPlan; includes: string[]; billing?: BillingProps;
+}) {
+  const [step, setStep] = useState<Step>({ t: "plans" });
+  const [period, setPeriod] = useState<Period>("yearly");
+  const cur = curOf(billing);
+  if (step.t === "pay" && billing) return <PayInPlace bill={billing} step={step} setStep={setStep} onClose={onClose} />;
+  return (
+    <Dialog open={open} onClose={onClose} title={title} width={520}>
+      <p className="-mt-2 text-sm leading-[21px] text-muted">{body}</p>
+      <PeriodSwitch period={period} setPeriod={setPeriod} />
+      <div className="rounded-xl border border-line bg-app p-[18px]">
+        <p className="mb-2.5 text-xs font-semibold text-muted">{NAME[need]} also gives you</p>
+        <ul className="flex flex-col gap-2">{includes.map((f) => <li key={f} className="flex items-start gap-2.5 text-[13px] font-medium"><Check size={15} strokeWidth={2.8} className="mt-px shrink-0 text-ok-ink" aria-hidden />{f}</li>)}</ul>
+      </div>
+      <p className="flex items-end gap-1.5"><span className="font-display text-[30px] font-bold leading-none">{fmtMoney(cur, perMonth(need, cur, period))}</span><span className="pb-0.5 text-sm text-muted">a month, paid {period}</span></p>
+      <button type="button" onClick={() => setStep({ t: "pay", plan: need, period })} className="hit inline-flex h-12 items-center justify-center rounded-[10px] bg-accent text-sm font-semibold text-white hover:brightness-95">Upgrade to {NAME[need]}</button>
+      <button type="button" onClick={onClose} className="hit inline-flex h-12 items-center justify-center rounded-[10px] border border-line text-sm font-semibold hover:bg-app">Not now</button>
+      <p className="text-center text-xs text-muted">You pay in this window. Cancel any time. Your page and data stay as they are.</p>
+    </Dialog>
   );
 }

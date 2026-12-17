@@ -102,3 +102,17 @@ export function planLimitMessage(message: string): string | null {
   if (!m) return null;
   return friendlyDbError(message, Number(m[2]) === 0 ? "free" : "starter");
 }
+
+/**
+ * Page cards a plan can add. Tip jar and Form cards are on Pro; Countdown and WhatsApp cards are on Starter and Pro.
+ * Cards already on a page stay when someone moves to a lower plan; they just can't add new ones (PLAN-GATES.md).
+ * Nothing is locked while paid plans are off.
+ */
+export const CARD_NEEDS: Partial<Record<string, "starter" | "pro">> = { countdown: "starter", whatsapp: "starter", tip: "pro", form: "pro" };
+const RANK: Record<PlanKey, number> = { free: 0, starter: 1, pro: 2 };
+export function cardNeeds(kind: string, plan: PlanKey): "starter" | "pro" | null {
+  if (!plansOn()) return null;
+  const need = CARD_NEEDS[kind];
+  return need && RANK[plan] < RANK[need] ? need : null;
+}
+export const CARD_NAME: Record<string, string> = { tip: "Tip jar", form: "Form cards", countdown: "Countdown cards", whatsapp: "WhatsApp cards" };

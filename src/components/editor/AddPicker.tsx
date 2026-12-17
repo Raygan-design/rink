@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlignLeft, ArrowLeft, ClipboardList, Clock, Copy, Globe, Heart, Hourglass, Image as ImageIcon, Link2, Loader2, MapPin, MessageCircle, Music, Play, Plus, Search, Type, X,
+  Lock, AlignLeft, ArrowLeft, ClipboardList, Clock, Copy, Globe, Heart, Hourglass, Image as ImageIcon, Link2, Loader2, MapPin, MessageCircle, Music, Play, Plus, Search, Type, X,
 } from "lucide-react";
 import { BrandTile } from "@/components/BrandIcon";
 import { HandleInput } from "@/components/HandleInput";
@@ -11,6 +11,9 @@ import { embedFor } from "@/lib/embeds";
 import { buildUrl, detectPlatform, LINK_PLATFORMS, platformByKey, titleFor, type LinkPlatform } from "@/lib/platforms";
 import { useModal } from "@/components/useModal";
 import { useInertBehind } from "@/components/Dialog";
+import { FeatureUpgradeDialog } from "@/components/plan/UpgradeDialog";
+import type { BillingProps } from "@/components/settings/BillingScreen";
+import { CARD_NAME, cardNeeds, type PlanKey } from "@/lib/plan-limits";
 import type { BlockKind } from "@/lib/types";
 
 const ICON: Partial<Record<BlockKind, React.ComponentType<{ size?: number }>>> = {
@@ -88,7 +91,7 @@ export async function addPasted(api: PickerApi, pasted: string): Promise<string 
   return api.addLink(buildUrl(p, v), titleFor(p, v));
 }
 
-export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open: boolean; onClose: () => void; api: PickerApi; linksOnly?: boolean; forms?: { id: string; title: string; slug: string; status: "draft" | "open" | "closed" }[] }) {
+export function AddPicker({ open, onClose, api, linksOnly, forms = [], plan = "pro", billing }: { open: boolean; onClose: () => void; api: PickerApi; linksOnly?: boolean; /** the owner's plan, for the locked cards */ plan?: PlanKey; billing?: BillingProps; forms?: { id: string; title: string; slug: string; status: "draft" | "open" | "closed" }[] }) {
   const [query, setQuery] = useState("");
   const [step, setStep] = useState<Step | null>(null);
   const [value, setValue] = useState("");
@@ -96,6 +99,7 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open:
   const [error, setError] = useState("");
   const [asIcon, setAsIcon] = useState(false);
   const [allPlatforms, setAllPlatforms] = useState(false);
+  const [locked, setLocked] = useState<BlockKind | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
   // focus stays in the window, Tab and Escape too, and the page behind can't be reached until it closes
@@ -136,7 +140,7 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open:
 
   const submitPasted = () => {
     if (busy) return;
-    if (looksLikePhone(pasted) && !linksOnly) return run(() => api.addBlock("whatsapp", phoneCard(pasted)));
+    if (looksLikePhone(pasted) && !linksOnly) { if (cardNeeds("whatsapp", plan)) { setLocked("whatsapp"); return; } return run(() => api.addBlock("whatsapp", phoneCard(pasted))); }
     if (!pastedIsLink) return;
     if (embedKind) return run(() => api.addBlock(embedKind, { url: pasted, title: "" }));
     const hit = LINK_PLATFORMS.find((x) => x.prefix && pasted.toLowerCase().includes(x.prefix.split("/")[0]));
@@ -144,8 +148,11 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open:
     return run(() => api.addLink(buildUrl(p, pasted), titleFor(p, pasted)));
   };
 
+  /** a card this plan cannot add yet: the upgrade window opens instead (Figma H3) */
+  const lockedOf = (o: Option) => (o.kind ? cardNeeds(o.kind, plan) : null);
   const choose = (o: Option) => {
     setError("");
+    if (o.kind && lockedOf(o)) { setLocked(o.kind); return; }
     if (o.platform) { setStep({ type: "platform", p: o.platform }); setValue(""); return; }
     if (o.needsForm) { setStep({ type: "form" }); return; }
     if (o.needsLink && (o.kind === "video" || o.kind === "music")) { setStep({ type: "embed", kind: o.kind }); setValue(""); return; }
@@ -334,7 +341,7 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open:
                             className="card-tap flex min-h-[60px] w-full items-center gap-2.5 rounded-[14px] border border-line bg-surface p-2.5 text-left hover:bg-app md:p-3">
                             <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent">{Icon && <Icon size={17} />}</span>
                             <span className="min-w-0 flex-1">
-                              <span className="block text-[13px] font-semibold leading-4 md:truncate">{o.label}</span>
+                              <span className="flex items-center gap-1.5 text-[13px] font-semibold leading-4 md:truncate">{o.label}{lockedOf(o) && <span className="inline-flex items-center gap-1 rounded-full bg-ink px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"><Lock size={9} strokeWidth={2.6} aria-hidden />{lockedOf(o) === "pro" ? "Pro" : "Starter"}</span>}</span>
                               <span className="mt-px hidden truncate text-[11px] leading-[13px] text-muted md:block">{o.desc}</span>
                             </span>
                           </button>
@@ -364,6 +371,17 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [] }: { open:
           </>
         )}
       </div>
+      {locked && (() => {
+        const need = cardNeeds(locked, plan) ?? "pro";
+        const W: Record<string, { body: string }> = {
+          tip: { body: "Let people send you a thank-you payment right from your page." },
+          form: { body: "Show one of your forms as a card on your page." },
+          countdown: { body: "Build hype for a launch with a live countdown." },
+          whatsapp: { body: "Let people message you on WhatsApp in one tap." },
+        };
+        const inc = need === "pro" ? ["All-time insights", "Smart page rules", "Data export for analytics, forms and invoices", "Unlimited invoices and forms"] : ["Remove “Made with Rink”", "Invoices and forms (up to 10 invoices a month)", "90 days of insights", "Countdown and WhatsApp cards"];
+        return <FeatureUpgradeDialog open onClose={() => setLocked(null)} billing={billing} need={need} title={`${CARD_NAME[locked] ?? "This card"} ${locked === "tip" ? "is" : "are"} on ${need === "pro" ? "Pro" : "Starter"}`} body={W[locked]?.body ?? ""} includes={inc} />;
+      })()}
     </div>
   );
 }

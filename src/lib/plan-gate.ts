@@ -21,6 +21,8 @@ export type Gate = {
   resets: string;
   /** only when blocked: what the pay windows need, so upgrading happens on this same screen */
   billing?: BillingProps;
+  /** a Free person who paid for a plan before: their old work stays on screen and the lock asks to renew (Figma section Q) */
+  former?: { plan: "starter" | "pro"; endedOn: string; ranOut: boolean };
 };
 
 const NONE = (feature: Gate["feature"], plan: PlanKey): Gate => ({ feature, plan, locked: false, full: false, blocked: false, used: 0, max: null, resets: "" });
@@ -29,6 +31,19 @@ const NONE = (feature: Gate["feature"], plan: PlanKey): Gate => ({ feature, plan
 export function nextMonthStart(now = new Date()): string {
   const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
   return `1 ${d.toLocaleString("en-GB", { month: "long", timeZone: "UTC" })}`;
+}
+
+/** "5 December" */
+const dayMonthLong = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+
+/** Did this person pay for a plan before? The last paid receipt says which plan and when it ran out. A failed payment after it means the plan ran out because a payment did not go through. */
+export function formerPlan(receipts: { plan: string; status: string; created_at: string; period_end?: string | null }[]): Gate["former"] {
+  const sorted = [...receipts].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const paid = sorted.find((r) => r.status === "paid");
+  if (!paid) return undefined;
+  const plan = paid.plan === "pro" || paid.plan === "studio" ? "pro" : "starter";
+  const ranOut = sorted.some((r) => r.status === "failed" && r.created_at > paid.created_at);
+  return { plan, endedOn: paid.period_end ? dayMonthLong(paid.period_end) : dayMonthLong(paid.created_at), ranOut };
 }
 
 export async function loadGate(supabase: SupabaseClient, owner: string, feature: Gate["feature"]): Promise<Gate> {
@@ -56,5 +71,6 @@ export async function loadGate(supabase: SupabaseClient, owner: string, feature:
   return {
     feature, plan, locked, full, blocked, used, max, resets: feature === "invoices" ? nextMonthStart() : "",
     billing: bill ? { ...bill, testMode: testPayments(), email: "" } : undefined,
+    former: locked && bill ? formerPlan(bill.receipts) : undefined,
   };
 }

@@ -34,7 +34,11 @@ export const INVOICE_TABS = (on: "analytics" | "invoices" | "clients", base = "/
 export function NewInvoiceButton({ demo, clientId, label = "New invoice", className, gate }: { demo?: boolean; clientId?: string; label?: string; className?: string; gate?: Gate }) {
   const cls = cx("hit inline-flex items-center justify-center gap-[7px] rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95", className);
   // Free (or a full month on Starter): the button stays, tagged, and opens the upgrade window
-  if (gate?.blocked) return <GateButton gate={gate} className={cls} lockLabel={label === "New invoice" ? "Upgrade" : "Upgrade to make invoices"}><Plus size={16} /> {label}</GateButton>;
+  if (gate?.blocked) {
+    const header = gate.locked && label === "New invoice";
+    // someone who paid before keeps the words "New invoice" (the window then says the plan ended); a first-time Free person sees "Upgrade"
+    return <GateButton gate={gate} className={cls} variant={header ? "header" : undefined} lockLabel={gate.former ? label : header ? "Upgrade" : "Upgrade to make invoices"}><Plus size={16} /> {label}</GateButton>;
+  }
   // the "Choose a template" window comes first, then the invoice is made
   return <NewInvoiceChooser demo={demo} clientId={clientId} label={label} className={className} buttonClass={cls} />;
 }
@@ -85,7 +89,8 @@ export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], er
     return shell(<p role="status" className="rounded-2xl bg-[#FFF4D6] p-5 text-sm font-medium text-[#7A5A00]">{notice}</p>);
   }
 
-  if ((gate?.locked || (rows.length === 0 && !hasAny)) && view !== "analytics") {
+  const lockedFresh = !!gate?.locked && !gate.former;
+  if ((lockedFresh || (rows.length === 0 && !hasAny)) && (view !== "analytics" || lockedFresh)) {
     // the first-time card sits in the middle of the screen; the Invoices / Clients / Analytics tabs are there from the start
     return (
       <DashPage demo={demo} title="Invoices" centre={<SectionTabs items={INVOICE_TABS("invoices", base)} />} actions={<NewInvoiceButton demo={demo} gate={gate} />}>

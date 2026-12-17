@@ -12,6 +12,7 @@ import { insertShortLink } from "@/lib/links";
 import { assertDestination } from "@/lib/safe-url";
 import { findSitePreview } from "@/lib/site-preview";
 import { wantsSitePreview } from "@/lib/thumbs";
+import { CARD_NAME, cardNeeds, getPlan, PLAN_NAME } from "@/lib/plan-limits";
 import { requirePage } from "@/lib/session";
 import { cleanSocials } from "@/lib/socials";
 import type { BlockKind, BlockRow, BlockSize, Social, Theme } from "@/lib/types";
@@ -172,6 +173,8 @@ async function checkCardUrl(raw: string | undefined): Promise<{ url: string } | 
 export async function addBlock(kind: BlockKind, extra?: Record<string, string>): Promise<Result<{ block: BlockRow }>> {
   const { supabase, page, user } = await requirePage();
   if (kind === "link") return fail("Paste a link to add one.");
+  const need = cardNeeds(kind, await getPlan(supabase, user.id));
+  if (need) return fail(`${CARD_NAME[kind] ?? "This card"} ${kind === "tip" ? "is" : "are"} on the ${PLAN_NAME[need]} plan. Upgrade to add ${kind === "tip" ? "it" : "them"}.`);
   if (await atCap(supabase, page.id)) return fail(CAP_MESSAGE);
   if (extra && typeof extra.url === "string") {
     const c = await checkCardUrl(extra.url);

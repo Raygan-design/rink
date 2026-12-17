@@ -4,6 +4,7 @@ import { isPrivateSlug } from "@/lib/invoice-link";
 import { parseCurrency } from "@/lib/currency";
 import { currenciesUsed, inPeriod, listRows, mainCurrency, parsePeriod, summarize, summarizePeriod } from "@/lib/invoice-summary";
 import { todayIn } from "@/lib/range";
+import { loadGate } from "@/lib/plan-gate";
 import { requirePage } from "@/lib/session";
 import { viewerTimeZone } from "@/lib/stats-load";
 
@@ -14,7 +15,7 @@ export default async function InvoiceAnalytics({ searchParams }: { searchParams:
   const sp = await searchParams;
   const period = parsePeriod(sp.period);
   const { supabase, page } = await requirePage();
-  const data = await loadInvoicing(supabase);
+  const [data, gate] = await Promise.all([loadInvoicing(supabase), loadGate(supabase, page.owner, "invoices")]);
   // the numbers are in one currency at a time; the owner picks which (the one used most is the first choice)
   const used = currenciesUsed(data.invoices);
   const main = used[0] ?? mainCurrency(data.invoices, page.billing);
@@ -36,6 +37,7 @@ export default async function InvoiceAnalytics({ searchParams }: { searchParams:
       error={sp.error ?? data.error}
       notice={data.notice ?? undefined}
       limited={data.limited}
+      gate={gate}
     />
   );
 }

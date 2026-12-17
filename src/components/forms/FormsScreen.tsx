@@ -15,7 +15,10 @@ import type { Gate } from "@/lib/plan-gate";
 
 export function NewFormButton({ demo, label = "New form", className, gate }: { demo?: boolean; label?: string; className?: string; gate?: Gate }) {
   const cls = cx("hit inline-flex items-center justify-center gap-[7px] rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95", className);
-  if (gate?.blocked) return <GateButton gate={gate} className={cls} lockLabel="Upgrade"><Plus size={16} /> {label}</GateButton>;
+  if (gate?.blocked) {
+    const header = gate.locked && label === "New form";
+    return <GateButton gate={gate} className={cls} variant={header ? "header" : undefined} lockLabel={gate.former ? label : header ? "Upgrade" : "Upgrade to make forms"}><Plus size={16} /> {label}</GateButton>;
+  }
   return (
     <Link href={demo ? "/demo/dash/forms/new" : "/dashboard/forms/new"}
       className={cx("hit inline-flex items-center justify-center gap-[7px] rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95", className)}>
@@ -37,7 +40,7 @@ export function FormsScreen({ forms, error, notice, demo, tz = "UTC", gate }: { 
     );
   }
 
-  if (forms.length === 0 || gate?.locked) {
+  if (forms.length === 0 || (gate?.locked && !gate.former)) {
     return (
       <DashPage demo={demo} title="Forms" tight actions={<NewFormButton demo={demo} gate={gate} />} actionsOnPhone={false}>
         {error && <PageAlert message={error} className="mb-5" />}

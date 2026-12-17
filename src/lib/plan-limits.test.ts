@@ -28,3 +28,10 @@ describe("plan limits", () => {
     expect(planLimitMessage("nothing")).toBeNull();
   });
 });
+
+import { cardNeeds } from "@/lib/plan-limits";
+describe("locked cards", () => {
+  it("is never locked while paid plans are off", () => {
+    expect(cardNeeds("tip", "free")).toBeNull();
+  });
+});

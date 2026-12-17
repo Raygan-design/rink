@@ -1,3 +1,4 @@
+import { UpgradedWindow } from "@/components/plan/UpgradeDialog";
 import { SetupNotice } from "@/components/SetupNotice";
 import { DashShell } from "@/components/dashboard/DashShell";
 import { TimeZoneCookie } from "@/components/dashboard/TimeZoneCookie";
@@ -27,7 +28,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   ]);
   const counts = { "/dashboard/invoices": count ?? 0, "/dashboard/forms": forms };
   const navUser = { name: page.display_name || page.username, avatar: page.avatar_url, accent: page.theme.accent, plan: PLAN_NAME[plan] };
-  return <DashShell pageUrl={url} user={navUser} counts={counts}><TimeZoneCookie used={await viewerTimeZone()} /><PostHogDash userId={user.id} />{page.delete_requested_at && (
+  return <DashShell pageUrl={url} user={navUser} counts={counts}><TimeZoneCookie used={await viewerTimeZone()} /><UpgradedWindow /><PostHogDash userId={user.id} />{page.delete_requested_at && (
     <form action={keepAccount} className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-[#F3C9C2] bg-[#FEF3F2] p-4 text-sm">
       <p className="min-w-[220px] flex-1"><b>Your account is set to be deleted on {new Date(new Date(page.delete_requested_at).getTime() + 14 * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.</b> Your page is hidden. Press Keep my account to stop it.</p>
       <button className="h-10 rounded-[10px] bg-ink px-4 text-[13px] font-semibold text-white">Keep my account</button>

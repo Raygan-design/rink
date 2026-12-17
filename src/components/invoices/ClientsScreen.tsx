@@ -8,6 +8,8 @@ import { SectionTabs } from "@/components/dashboard/SectionTabs";
 import { ClientsTable } from "@/components/invoices/ClientsTable";
 import { ConfirmButton } from "@/components/invoices/ConfirmButton";
 import { INVOICE_TABS, NewInvoiceButton } from "@/components/invoices/InvoicesScreen";
+import { GateButton } from "@/components/plan/UpgradeDialog";
+import type { Gate } from "@/lib/plan-gate";
 import { StatusPill } from "@/components/invoices/StatusPill";
 import type { ClientStat, InvoiceListRow } from "@/lib/invoice-summary";
 import { cx } from "@/lib/utils";
@@ -17,12 +19,14 @@ const card = "rounded-[20px] border border-line bg-surface";
 const input = "min-h-11 w-full rounded-[11px] border border-line bg-surface px-3 py-2.5 text-[13px] placeholder:text-muted/70 focus:border-ink";
 
 /** Clients: the people you bill again and again. Pick one to see what they paid and what they still owe. */
-export function ClientsScreen({ clients, selected, adding, error, demo, notice, limited }: {
+export function ClientsScreen({ clients, selected, adding, error, demo, notice, limited, gate }: {
   clients: ClientStat[]; selected: { stat: ClientStat; rows: InvoiceListRow[] } | null; adding: boolean; error?: string; demo?: boolean; notice?: string; limited?: string;
+  /** plan lock: a Free plan cannot save clients (Figma I3) */ gate?: Gate;
 }) {
+  const locked = !!gate?.locked;
   const base = demo ? "/demo/dash/invoices" : "/dashboard/invoices";
   // with no clients yet the screen is the first-time card (Figma Clients · First time); "Add your first client" opens the form
-  const showForm = adding;
+  const showForm = adding && !locked;
   const noneYet = clients.length === 0;
 
   return (
@@ -31,7 +35,7 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice, 
       title="Invoices"
       centre={<SectionTabs items={INVOICE_TABS("clients", base)} />}
       actions={<>
-        <Link href={`${base}/clients?add=1`} className="hit inline-flex items-center gap-[7px] whitespace-nowrap rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95"><Plus size={16} /> <span>Add<span className="max-md:hidden"> a client</span></span></Link>
+        {locked && gate ? <GateButton gate={gate} variant="header" lockLabel={gate.former ? "Add a client" : "Upgrade"} className="hit inline-flex items-center gap-[7px] whitespace-nowrap rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white"><Plus size={16} /> Add a client</GateButton> : <Link href={`${base}/clients?add=1`} className="hit inline-flex items-center gap-[7px] whitespace-nowrap rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95"><Plus size={16} /> <span>Add<span className="max-md:hidden"> a client</span></span></Link>}
       </>}
     >
       {notice && <PageAlert tone="notice" param="notice" message={notice} className="mb-5" />}
@@ -56,13 +60,15 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice, 
               <div className="absolute inset-0 flex items-start justify-center p-4 pt-8 md:pt-12">
                 <div className="flex w-full max-w-[490px] flex-col items-center gap-3 rounded-[20px] border border-line bg-surface px-6 py-6 text-center shadow-[0_8px_28px_rgba(20,19,15,0.1)] md:px-10">
                   <Illustration name="clients" className="w-[150px]" />
-                  <h2 className="font-display text-2xl font-bold leading-8">Add your first client</h2>
-                  <p className="text-sm leading-[21px] text-muted">Put the people you work for here once. Next time, an invoice is two taps.</p>
+                  <h2 className="font-display text-2xl font-bold leading-8">{locked ? "Keep your clients in one place" : "Add your first client"}</h2>
+                  <p className="text-sm leading-[21px] text-muted">Put the people you work for here once. Next time, an invoice is two taps.{locked ? " Included with Starter and Pro." : ""}</p>
                   <div className="flex flex-wrap items-center justify-center gap-2.5">
-                    <Link href={`${base}/clients?add=1`} className="hit inline-flex h-10 items-center gap-2 rounded-[11px] bg-accent px-4 text-[13px] font-semibold text-white hover:brightness-95"><UserPlus size={15} /> Add your first client</Link>
-                    <NewInvoiceButton demo={demo} label="Make an invoice" className="h-10 rounded-[11px] border border-line !bg-surface px-4 text-[13px] !text-ink hover:!bg-app" />
+                    {locked && gate
+                      ? <GateButton gate={gate} lockLabel="Upgrade to add clients" className="hit inline-flex h-10 items-center gap-2 rounded-[11px] bg-accent px-4 text-[13px] font-semibold text-white hover:brightness-95"><UserPlus size={15} /> Add your first client</GateButton>
+                      : <Link href={`${base}/clients?add=1`} className="hit inline-flex h-10 items-center gap-2 rounded-[11px] bg-accent px-4 text-[13px] font-semibold text-white hover:brightness-95"><UserPlus size={15} /> Add your first client</Link>}
+                    <NewInvoiceButton demo={demo} gate={gate} label="Make an invoice" className="h-10 rounded-[11px] border border-line !bg-surface px-4 text-[13px] !text-ink hover:!bg-app" />
                   </div>
-                  <p className="text-xs text-muted">Clients also appear here by themselves when you make an invoice.</p>
+                  <p className="text-xs text-muted">{locked ? "Your clients and what they owe show here once you upgrade." : "Clients also appear here by themselves when you make an invoice."}</p>
                 </div>
               </div>
             </div>
@@ -127,7 +133,7 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice, 
                   </ul>
                 )}
               </div>
-              <NewInvoiceButton demo={demo} clientId={selected.stat.id} label={`New invoice for ${selected.stat.name}`} className="w-full" />
+              <NewInvoiceButton demo={demo} gate={gate} clientId={selected.stat.id} label={`New invoice for ${selected.stat.name}`} className="w-full" />
               <details className="group rounded-xl bg-app px-3.5 py-2.5">
                 <summary className="flex min-h-11 cursor-pointer items-center text-xs font-semibold text-muted group-open:mb-2.5">Change their details</summary>
                 <form action={demo ? undefined : updateClient} className="space-y-2">

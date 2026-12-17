@@ -2,6 +2,7 @@ import { ClientsScreen } from "@/components/invoices/ClientsScreen";
 import { loadInvoicing } from "@/lib/invoice-data";
 import { clientStats, listRows, mainCurrency } from "@/lib/invoice-summary";
 import { todayIn } from "@/lib/range";
+import { loadGate } from "@/lib/plan-gate";
 import { requirePage } from "@/lib/session";
 import { viewerTimeZone } from "@/lib/stats-load";
 
@@ -10,7 +11,7 @@ export const metadata = { title: "Clients" };
 export default async function Clients({ searchParams }: { searchParams: Promise<{ c?: string; add?: string; error?: string }> }) {
   const { c, add, error } = await searchParams;
   const { supabase, page } = await requirePage();
-  const [data, tz] = await Promise.all([loadInvoicing(supabase), viewerTimeZone()]);
+  const [data, tz, gate] = await Promise.all([loadInvoicing(supabase), viewerTimeZone(), loadGate(supabase, page.owner, "invoices")]);
   // "late" and "days to pay" follow the owner's own time zone, not the server's
   const today = todayIn(tz);
   const currency = mainCurrency(data.invoices, page.billing);
@@ -24,6 +25,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
       error={error ?? data.error}
       notice={data.notice ?? undefined}
       limited={data.limited}
+      gate={gate}
     />
   );
 }

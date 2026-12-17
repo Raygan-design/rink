@@ -6,7 +6,9 @@ import { formChoices, withForms } from "@/lib/form-data";
 import { requirePage } from "@/lib/session";
 import { loadEvents } from "@/lib/queries";
 import { pageThrough } from "@/lib/page-through";
-import { getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
+import { getPlan, PLAN_LIMITS, plansOn } from "@/lib/plan-limits";
+import { loadBilling, testPayments } from "@/lib/billing-server";
+import { hasAdmin } from "@/lib/supabase/admin";
 import { isOwnSource } from "@/lib/track";
 import type { BlockRow } from "@/lib/types";
 
@@ -43,8 +45,12 @@ export default async function PageEditorRoute({ searchParams }: { searchParams: 
   const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
   const suggestion = top && views.length >= 10 ? { source: top[0], pct: Math.round((top[1] / views.length) * 100) } : null;
 
+  // the locked cards open the upgrade window, which pays on this screen: it needs what the pay windows need
+  const billing = plansOn() && plan !== "pro" ? { ...(hasAdmin() ? await loadBilling(user.id) : { country: null, sub: null, methods: [], receipts: [] }), testMode: testPayments(), email: "" } : undefined;
   return (
     <PageEditor
+      plan={plan}
+      billing={billing}
       barEnd={<><Suspense fallback={null}><Notifications /></Suspense><Suspense fallback={null}><MeButton /></Suspense></>}
       initialRules={page.smart_rules ?? []}
       suggestion={suggestion}
