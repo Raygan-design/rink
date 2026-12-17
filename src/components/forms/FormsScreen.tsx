@@ -9,8 +9,13 @@ import type { FormListItem } from "@/lib/form-data";
 import { lastAnswerLabel, madeLabel } from "@/lib/form-labels";
 import { pastCloseDay, TEMPLATES, templateByKey } from "@/lib/forms";
 import { plural, cx } from "@/lib/utils";
+import { GateButton } from "@/components/plan/UpgradeDialog";
+import { UsageBanner } from "@/components/plan/UsageBanner";
+import type { Gate } from "@/lib/plan-gate";
 
-export function NewFormButton({ demo, label = "New form", className }: { demo?: boolean; label?: string; className?: string }) {
+export function NewFormButton({ demo, label = "New form", className, gate }: { demo?: boolean; label?: string; className?: string; gate?: Gate }) {
+  const cls = cx("hit inline-flex items-center justify-center gap-[7px] rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95", className);
+  if (gate?.blocked) return <GateButton gate={gate} className={cls}><Plus size={16} /> {label}</GateButton>;
   return (
     <Link href={demo ? "/demo/dash/forms/new" : "/dashboard/forms/new"}
       className={cx("hit inline-flex items-center justify-center gap-[7px] rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95", className)}>
@@ -22,7 +27,7 @@ export function NewFormButton({ demo, label = "New form", className }: { demo?: 
 const Steps = [["Pick a start", "A ready-made form, or a blank one."], ["Add your questions", "Short answers, choices, ratings, files."], ["Share the link", "On WhatsApp, your page, or anywhere."]];
 
 /** Forms (Figma G1 first time, G4 list, G3 form not found). `tz` is the owner's time zone, for the dates. */
-export function FormsScreen({ forms, error, notice, demo, tz = "UTC" }: { forms: FormListItem[]; error?: string; notice?: string; demo?: boolean; tz?: string }) {
+export function FormsScreen({ forms, error, notice, demo, tz = "UTC", gate }: { forms: FormListItem[]; error?: string; notice?: string; demo?: boolean; tz?: string; gate?: Gate }) {
   const newHref = demo ? "/demo/dash/forms/new" : "/dashboard/forms/new";
   if (notice) {
     return (
@@ -34,7 +39,7 @@ export function FormsScreen({ forms, error, notice, demo, tz = "UTC" }: { forms:
 
   if (forms.length === 0) {
     return (
-      <DashPage demo={demo} title="Forms" tight actions={<NewFormButton demo={demo} />} actionsOnPhone={false}>
+      <DashPage demo={demo} title="Forms" tight actions={<NewFormButton demo={demo} gate={gate} />} actionsOnPhone={false}>
         {error && <PageAlert message={error} className="mb-5" />}
         <div className="grid min-h-[calc(100dvh-56px-68px-82px)] place-items-center md:-mb-12 md:-mt-[22px] md:min-h-[calc(100dvh-64px)] md:pb-7">
           <section className="flex w-full max-w-[358px] flex-col items-center gap-3 rounded-[20px] border border-line bg-surface px-5 py-[22px] text-center md:max-w-[680px] md:gap-4 md:px-12 md:py-8">
@@ -54,21 +59,25 @@ export function FormsScreen({ forms, error, notice, demo, tz = "UTC" }: { forms:
               ))}
             </ol>
             <div className="flex w-full flex-wrap items-center justify-center gap-2.5 md:mt-1 md:w-auto">
-              <Link href={newHref} className="hit inline-flex h-[42px] w-full items-center justify-center gap-[7px] rounded-[11px] bg-accent px-[18px] text-sm font-semibold text-white hover:brightness-95 md:w-auto"><Plus size={18} /> Create your first form</Link>
+              {gate?.blocked
+                ? <GateButton gate={gate} className="hit inline-flex h-[42px] w-full items-center justify-center gap-[7px] rounded-[11px] bg-accent px-[18px] text-sm font-semibold text-white hover:brightness-95 md:w-auto"><Plus size={18} /> Create your first form</GateButton>
+                : <Link href={newHref} className="hit inline-flex h-[42px] w-full items-center justify-center gap-[7px] rounded-[11px] bg-accent px-[18px] text-sm font-semibold text-white hover:brightness-95 md:w-auto"><Plus size={18} /> Create your first form</Link>}
               <Link href={demo ? "/demo/f" : "/demo/f"} target="_blank" className="hit hidden h-[44px] items-center justify-center gap-[7px] rounded-[11px] border border-line bg-surface px-[18px] text-sm font-semibold hover:bg-app md:inline-flex"><Eye size={18} /> See an example</Link>
             </div>
             <p className="text-xs leading-[15px] text-[#666C77]">Or start from a ready-made form</p>
             <div className="flex flex-wrap justify-center gap-2 md:-mx-6">
               {TEMPLATES.filter((t) => t.key !== "blank").map((t) => {
                 const Icon = templateIcon(t.key);
+                const chip = "hit inline-flex h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app";
+                if (gate?.blocked) return <GateButton key={t.key} gate={{ ...gate, full: false }} className={chip}><Icon size={14} strokeWidth={1.8} /> {t.key === "feedback" ? "Feedback" : t.name}</GateButton>;
                 return (
-                  <Link key={t.key} href={`${newHref}?template=${t.key}`} className="hit inline-flex h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app">
+                  <Link key={t.key} href={`${newHref}?template=${t.key}`} className={chip}>
                     <Icon size={14} strokeWidth={1.8} /> {t.key === "feedback" ? "Feedback" : t.name}
                   </Link>
                 );
               })}
             </div>
-            <p className="hidden text-xs leading-[15px] text-muted md:block">People fill your form on their phone. They do not need an account.</p>
+            <p className="hidden text-xs leading-[15px] text-muted md:block">{gate?.locked ? "Included with the Starter plan. People fill your form on their phone, no account needed." : "People fill your form on their phone. They do not need an account."}</p>
           </section>
         </div>
       </DashPage>
@@ -83,14 +92,15 @@ export function FormsScreen({ forms, error, notice, demo, tz = "UTC" }: { forms:
   }));
   const unread = forms.reduce((s, f) => s + f.unread, 0);
   return (
-    <DashPage demo={demo} title="Forms" tight actions={<NewFormButton demo={demo} />} actionsOnPhone={false}>
+    <DashPage demo={demo} title="Forms" tight actions={<NewFormButton demo={demo} gate={gate} />} actionsOnPhone={false}>
       {error && <PageAlert message={error} className="mb-5" />}
+      {gate && <UsageBanner gate={gate} className="mb-4" />}
       <div className="mb-4 hidden md:block">
         <h2 className="font-display text-xl font-bold leading-[26px]">Your forms</h2>
         <p className="mt-0.5 text-[13px] leading-4 text-muted">{plural(forms.length, "form")}{unread > 0 ? ` · ${unread} new ${unread === 1 ? "answer" : "answers"} waiting` : ""}</p>
       </div>
       <FormsTable rows={rows} demo={demo}
-        fab={<NewFormButton demo={demo} className="h-[52px] w-full rounded-[14px] text-sm" />} />
+        fab={<NewFormButton demo={demo} gate={gate} className="h-[52px] w-full rounded-[14px] text-sm" />} />
     </DashPage>
   );
 }
