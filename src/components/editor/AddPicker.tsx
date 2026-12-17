@@ -14,6 +14,7 @@ import { useInertBehind } from "@/components/Dialog";
 import { FeatureUpgradeDialog } from "@/components/plan/UpgradeDialog";
 import type { BillingProps } from "@/components/settings/BillingScreen";
 import { CARD_NAME } from "@/lib/plan-limits";
+const CARD_LABEL: Record<string, string> = { tip: "Tip jar card", form: "Form card", countdown: "Countdown card", whatsapp: "WhatsApp card" };
 import type { BlockKind } from "@/lib/types";
 
 const ICON: Partial<Record<BlockKind, React.ComponentType<{ size?: number }>>> = {
@@ -379,8 +380,7 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [], locks = {
           countdown: { body: "Build hype for a launch with a live countdown." },
           whatsapp: { body: "Let people message you on WhatsApp in one tap." },
         };
-        const inc = need === "pro" ? ["All-time insights", "Smart page rules", "Data export for analytics, forms and invoices", "Unlimited invoices and forms"] : ["Remove “Made with Rink”", "Invoices and forms (up to 10 invoices a month)", "90 days of insights", "Countdown and WhatsApp cards"];
-        return <FeatureUpgradeDialog open onClose={() => setLocked(null)} billing={billing} need={need} title={`${CARD_NAME[locked] ?? "This card"} ${locked === "tip" ? "is" : "are"} on ${need === "pro" ? "Pro" : "Starter"}`} body={W[locked]?.body ?? ""} includes={inc} />;
+        return <FeatureUpgradeDialog open onClose={() => setLocked(null)} billing={billing} need={need} feature={CARD_LABEL[locked] ?? "This card"} title={`${CARD_NAME[locked] ?? "This card"} ${locked === "tip" ? "is" : "are"} on ${need === "pro" ? "Pro" : "Starter"}`} body={W[locked]?.body ?? ""} />;
       })()}
     </div>
   );

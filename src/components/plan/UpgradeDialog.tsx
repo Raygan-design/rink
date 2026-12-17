@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { Check, Lock } from "lucide-react";
+import { Check, Lock, X } from "lucide-react";
 import { Dialog } from "@/components/Dialog";
 import { BillingScreen, type BillingProps } from "@/components/settings/BillingScreen";
 import { billingCurrency, type PaidPlan } from "@/lib/currency";
@@ -25,7 +25,7 @@ const FEATS: Record<PaidPlan, string[]> = {
  * A plan card. Starter and Pro look the same on purpose: the person picks. On hover the card gets the orange border
  * and its button turns orange (Figma "hovering a plan").
  */
-function PlanCard({ plan, cur, period, cta, onChoose }: { plan: PaidPlan; cur: "GHS" | "USD"; period: Period; cta: string; onChoose: () => void }) {
+function PlanCard({ plan, cur, period, cta, onChoose, lead }: { plan: PaidPlan; cur: "GHS" | "USD"; period: Period; cta: string; onChoose: () => void; /** the thing the person tried to use: ticked if this plan has it, crossed if not */ lead?: { label: string; ok: boolean } }) {
   const yearly = period === "yearly";
   return (
     <div className="group flex flex-col gap-3.5 rounded-2xl border border-line bg-surface p-5 transition hover:border-accent focus-within:border-accent">
@@ -33,6 +33,9 @@ function PlanCard({ plan, cur, period, cta, onChoose }: { plan: PaidPlan; cur: "
       <p className="flex items-end gap-1.5"><span className="font-display text-[34px] font-bold leading-none">{fmtMoney(cur, perMonth(plan, cur, period))}</span><span className="pb-0.5 text-sm text-muted">a month</span></p>
       <p className="text-[13px] text-muted">{yearly ? `Paid yearly. Or ${fmtMoney(cur, perMonth(plan, cur, "monthly"))} if you pay monthly.` : "Paid monthly. Pay yearly and save 25%."}</p>
       <ul className="flex flex-col gap-2.5">
+        {lead && (lead.ok
+          ? <li className="flex items-start gap-2.5 text-[13px] font-semibold"><Check size={15} strokeWidth={2.8} className="mt-px shrink-0 text-accent" aria-hidden />{lead.label}</li>
+          : <li className="flex items-start gap-2.5 text-[13px] font-medium text-muted"><X size={15} strokeWidth={2.4} className="mt-px shrink-0" aria-hidden /><span>{lead.label} <span className="sr-only">not included</span></span></li>)}
         {FEATS[plan].map((f) => (
           <li key={f} className="flex items-start gap-2.5 text-[13px] font-medium"><Check size={15} strokeWidth={2.8} className="mt-px shrink-0 text-ok-ink" aria-hidden />{f}</li>
         ))}
@@ -164,28 +167,26 @@ export function GateButton({ gate, className, children, lockLabel, variant, plai
 }
 
 /**
- * The window for a locked card (Figma H3, H3b): "Tip jar is on Pro", what else the plan gives, the same
- * Yearly / Monthly switch and pay steps, all on the editor.
+ * The window for a locked card (Figma H3, H3b): says what the card needs, then shows both plans side by side so the
+ * person can compare and pick. The card they tried is ticked on the plan that has it and crossed on the one that doesn't.
  */
-export function FeatureUpgradeDialog({ open, onClose, title, body, need, includes, billing }: {
-  open: boolean; onClose: () => void; title: string; body: string; need: PaidPlan; includes: string[]; billing?: BillingProps;
+export function FeatureUpgradeDialog({ open, onClose, title, body, need, feature, billing }: {
+  open: boolean; onClose: () => void; title: string; body: string; need: PaidPlan; /** "Tip jar card" */ feature: string; billing?: BillingProps;
 }) {
   const [step, setStep] = useState<Step>({ t: "plans" });
   const [period, setPeriod] = useState<Period>("yearly");
   const cur = curOf(billing);
   if (step.t === "pay" && billing) return <PayInPlace bill={billing} step={step} setStep={setStep} onClose={onClose} />;
   return (
-    <Dialog open={open} onClose={onClose} title={title} width={520}>
-      <p className="-mt-2 text-sm leading-[21px] text-muted">{body}</p>
+    <Dialog open={open} onClose={onClose} title={title} width={760}>
+      <p className="-mt-2 text-sm leading-[21px] text-muted">{body} Compare the plans and pick the one you want.</p>
       <PeriodSwitch period={period} setPeriod={setPeriod} />
-      <div className="rounded-xl border border-line bg-app p-[18px]">
-        <p className="mb-2.5 text-xs font-semibold text-muted">{NAME[need]} also gives you</p>
-        <ul className="flex flex-col gap-2">{includes.map((f) => <li key={f} className="flex items-start gap-2.5 text-[13px] font-medium"><Check size={15} strokeWidth={2.8} className="mt-px shrink-0 text-ok-ink" aria-hidden />{f}</li>)}</ul>
+      <div className="grid gap-3.5 sm:grid-cols-2">
+        {(["starter", "pro"] as const).map((p) => (
+          <PlanCard key={p} plan={p} cur={cur} period={period} lead={{ label: feature, ok: p === "pro" || need === "starter" }} cta={`Choose ${NAME[p]}`} onChoose={() => setStep({ t: "pay", plan: p, period })} />
+        ))}
       </div>
-      <p className="flex items-end gap-1.5"><span className="font-display text-[30px] font-bold leading-none">{fmtMoney(cur, perMonth(need, cur, period))}</span><span className="pb-0.5 text-sm text-muted">a month, paid {period}</span></p>
-      <button type="button" onClick={() => setStep({ t: "pay", plan: need, period })} className="hit inline-flex h-12 items-center justify-center rounded-[10px] bg-accent text-sm font-semibold text-white hover:brightness-95">Upgrade to {NAME[need]}</button>
-      <button type="button" onClick={onClose} className="hit inline-flex h-12 items-center justify-center rounded-[10px] border border-line text-sm font-semibold hover:bg-app">Not now</button>
-      <p className="text-center text-xs text-muted">You pay in this window. Cancel any time. Your page and data stay as they are.</p>
+      <p className="text-center text-xs leading-[18px] text-muted">You pay in this window. Cancel any time. Your page and data stay as they are.</p>
     </Dialog>
   );
 }
