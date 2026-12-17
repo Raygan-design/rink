@@ -3,6 +3,7 @@ import { Avatar } from "@/components/dashboard/DashNav";
 import { MeButton } from "@/components/dashboard/MeButton";
 import { NotificationBell } from "@/components/dashboard/NotificationBell";
 import { Notifications } from "@/components/dashboard/Notifications";
+import { UpgradedWindow } from "@/components/plan/UpgradeDialog";
 import { DEMO_USER, demoNotes } from "@/lib/demo-dash";
 import { cx } from "@/lib/utils";
 
@@ -49,6 +50,7 @@ export function DashPage({
     : <Suspense fallback={null}><MeButton /></Suspense>;
   return (
     <>
+      {!demo && <UpgradedWindow />}
       <header className="sticky top-0 z-[35] flex h-14 items-center gap-x-2 border-b border-line bg-surface pl-5 pr-4 md:h-16 md:gap-x-3 md:px-7">
         {centre && <div className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 lg:block">{centre}</div>}
         {typeof title === "string"

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { Check, Lock } from "lucide-react";
 import { Dialog } from "@/components/Dialog";
 import { BillingScreen } from "@/components/settings/BillingScreen";
@@ -42,37 +42,50 @@ function PlanCard({ name, tag, hot, cur, plan, period, feats, onChoose }: { name
   );
 }
 
-type Step = { t: "plans" } | { t: "pay"; plan: PaidPlan; period: Period } | { t: "done"; plan: PaidPlan };
+type Step = { t: "plans" } | { t: "pay"; plan: PaidPlan; period: Period };
+
+const KEY = "rink:upgraded";
+/** the page refreshes as soon as the payment goes through, so the "You are on …" window is shown by UpgradedWindow after it */
+function rememberUpgrade(plan: PaidPlan) { try { sessionStorage.setItem(KEY, plan); } catch { /* private mode */ } window.dispatchEvent(new Event(KEY)); }
+
+/** The last step (Figma U3): "You are on Starter", over the same screen. */
+export function UpgradedWindow() {
+  const path = usePathname();
+  const [plan, setPlan] = useState<PaidPlan | null>(null);
+  useEffect(() => {
+    const read = () => { try { const v = sessionStorage.getItem(KEY); if (v === "starter" || v === "pro") setPlan(v); } catch { /* ignore */ } };
+    read(); window.addEventListener(KEY, read); return () => window.removeEventListener(KEY, read);
+  }, []);
+  if (!plan) return null;
+  const forms = path.startsWith("/dashboard/forms");
+  const c = forms ? COPY.forms : COPY.invoices;
+  const close = () => { try { sessionStorage.removeItem(KEY); } catch { /* ignore */ } setPlan(null); };
+  return (
+    <Dialog open onClose={close} width={480}>
+      <span className="grid h-14 w-14 place-items-center rounded-full bg-ok-soft text-ok-ink"><Check size={28} strokeWidth={3} aria-hidden /></span>
+      <h2 className="-mt-1 text-xl font-semibold leading-tight">You are on {SHORT_NAME[plan]}</h2>
+      <p className="-mt-2 text-sm leading-[21px] text-muted">Thank you. {plan === "pro" ? "Invoices and forms have no limit now." : "Invoices and forms are open now."} Your receipt is in Plan and billing and in your email.</p>
+      <button type="button" onClick={close} className="hit inline-flex h-12 items-center justify-center rounded-[10px] bg-accent text-sm font-semibold text-white hover:brightness-95">{c.made}</button>
+      <p className="text-center text-xs text-muted">{plan === "pro" ? "Pro: unlimited invoices and forms." : "Starter: up to 10 invoices a month and 4 forms."}</p>
+    </Dialog>
+  );
+}
 
 /**
  * The window a blocked button opens, and the whole way to paying, without leaving the screen (Figma I1 → U2 → U3).
  * Free: both plans, Yearly / Monthly, then pay, then "You are on …". Starter at the limit: Pro only.
  */
 export function UpgradeDialog({ gate, open, onClose }: { gate: Gate; open: boolean; onClose: () => void }) {
-  const router = useRouter();
   const [step, setStep] = useState<Step>({ t: "plans" });
   const [period, setPeriod] = useState<Period>("yearly");
   const c = COPY[gate.feature];
   const bill = gate.billing;
   const cur: "GHS" | "USD" = bill ? (billingCurrency(bill.country) as "GHS" | "USD") : "USD";
-  const finish = () => { setStep({ t: "plans" }); onClose(); router.refresh(); };
-  const choose = (plan: PaidPlan) => setStep({ t: "pay", plan, period });
+    const choose = (plan: PaidPlan) => setStep({ t: "pay", plan, period });
 
   if (step.t === "pay" && bill) {
-    return <BillingScreen b={bill} inPlace={{ start: { plan: step.plan, period: step.period }, onBack: () => setStep({ t: "plans" }), onClose: () => { setStep({ t: "plans" }); onClose(); }, onPaid: () => setStep({ t: "done", plan: step.plan }) }} />;
+    return <BillingScreen b={bill} inPlace={{ start: { plan: step.plan, period: step.period }, onBack: () => setStep({ t: "plans" }), onClose: () => { setStep({ t: "plans" }); onClose(); }, onPaid: () => { setStep({ t: "plans" }); onClose(); rememberUpgrade(step.plan); } }} />;
   }
-  if (step.t === "done") {
-    return (
-      <Dialog open={open} onClose={finish} width={480}>
-        <span className="grid h-14 w-14 place-items-center rounded-full bg-ok-soft text-ok-ink"><Check size={28} strokeWidth={3} aria-hidden /></span>
-        <h2 className="-mt-1 text-xl font-semibold leading-tight">You are on {SHORT_NAME[step.plan]}</h2>
-        <p className="-mt-2 text-sm leading-[21px] text-muted">Thank you. {step.plan === "pro" ? "Invoices and forms have no limit now." : "Invoices and forms are open now."} Your receipt is in Plan and billing and in your email.</p>
-        <button type="button" onClick={finish} className="hit inline-flex h-12 items-center justify-center rounded-[10px] bg-accent text-sm font-semibold text-white hover:brightness-95">{c.made}</button>
-        <p className="text-center text-xs text-muted">{step.plan === "pro" ? "Pro: unlimited invoices and forms." : "Starter: up to 10 invoices a month and 4 forms."}</p>
-      </Dialog>
-    );
-  }
-
   const seg = (
     <div role="group" aria-label="How you pay" className="inline-flex self-start rounded-[10px] bg-app p-1">
       {([["yearly", "Yearly"], ["monthly", "Monthly"]] as const).map(([v, l]) => (
