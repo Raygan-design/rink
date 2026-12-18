@@ -98,14 +98,16 @@ export async function GET(request: NextRequest) {
         perOwner.set(inv.owner, (perOwner.get(inv.owner) ?? 0) + 1);
         // 2. send, but never wait longer than SEND_TIMEOUT_MS; whatever goes wrong (a failed send, a timeout, an error thrown),
         //    the claim is given back so tomorrow tries again instead of the reminder being lost
-        let delivered = false;
+        // true = sent, false = the mail service said no (safe to try again tomorrow), null = no answer in time: the email may
+        // already be on its way, so the claim stays (one missed reminder is better than the same one sent twice)
+        let delivered: boolean | null = false;
         try {
           delivered = await withTimeout(sendReminderEmail({
             to: inv.client.email, key: plan.send, owner: nameOf.get(inv.owner) ?? "Your supplier", clientName: inv.client.name,
             number: inv.number, amount: money(inv.currency, left), due: niceDate(inv.due_date), days: Math.abs(daysBetween(inv.due_date, today)), slug: inv.slug,
           }), Math.min(SEND_TIMEOUT_MS, Math.max(1000, timeLeft() - 2000)));
         } finally {
-          if (!delivered) await admin.from("invoices").update({ reminder_log: before }).eq("id", inv.id);
+          if (delivered === false) await admin.from("invoices").update({ reminder_log: before }).eq("id", inv.id);
         }
         if (delivered) { sent++; skipped += plan.skip.length; } else failed++;
       } catch (e) {
@@ -123,11 +125,11 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ ok: true, sent, skipped, failed, capped, lapsed, looked, stopped, more: stopped !== null });
 }
 
-/** Gives up waiting after `ms` and answers false, so a slow email service can't use up the whole run. */
-async function withTimeout(p: Promise<boolean>, ms: number): Promise<boolean> {
+/** Gives up waiting after `ms` and answers null (unknown), so a slow email service can't use up the whole run. */
+async function withTimeout(p: Promise<boolean>, ms: number): Promise<boolean | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await Promise.race([p, new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), ms); })]);
+    return await Promise.race([p, new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), ms); })]);
   } finally { if (timer) clearTimeout(timer); }
 }
 

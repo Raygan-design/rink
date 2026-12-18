@@ -224,7 +224,9 @@ export const round2 = (n: number) => {
 /** GH₵1,250 · ₦220,000 · US$40.50 */
 export function money(currency: Currency, n: number) {
   const sym = CURRENCIES[currency]?.symbol ?? "";
-  return `${n < 0 ? "-" : ""}${sym}${fmt(Math.abs(round2(n)))}`;
+  const r = round2(n);
+  // after rounding: -0.004 is 0, never "-GH₵0"
+  return `${r < 0 ? "-" : ""}${sym}${fmt(Math.abs(r))}`;
 }
 
 /** An amount for a number card: GH₵4,250, then GH₵900K, GH₵1.2M (see compactNumber). */

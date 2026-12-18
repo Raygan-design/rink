@@ -8,6 +8,8 @@ import { guessingBlocked, noteMiss } from "@/lib/miss-limit";
 import { BRAND } from "@/lib/brand";
 import { shareText } from "@/lib/invoice-share";
 import { PublicInvoice } from "@/components/invoices/PublicInvoice";
+import { defaultTimeZone } from "@/lib/currency";
+import { todayIn } from "@/lib/range";
 import { cleanBilling, INVOICE_SELECT, updatedLine, lookOf, paidSoFar, payFor, shapeInvoice, shownStatus, type InvoiceLook, type InvoiceRow } from "@/lib/invoices";
 import { countsAsVisit } from "@/lib/track";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
@@ -38,7 +40,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!found || found.inv.status === "draft") return quiet;
   const { inv, page } = found;
   const who = page.display_name || page.username;
-  const share = shareText(inv, who);
+  const share = shareText(inv, who, todayIn(defaultTimeZone(inv.currency)));
   return {
     title: share.title,
     description: share.description,
@@ -89,11 +91,14 @@ export default async function InvoiceLink({ params, searchParams }: { params: Pr
 function PublicView({ inv, billing, look, owner, preview, autoPrint }: {
   inv: InvoiceRow; billing: ReturnType<typeof cleanBilling>; look: InvoiceLook; owner: { name: string; tagline: string; avatar: string | null }; preview: boolean; autoPrint: boolean;
 }) {
+  // "due today" and "overdue" follow the day where the money is from (cedis: Accra, naira: Lagos, shillings: Nairobi), not the server's UTC day
+  // and not the viewer's own clock, so the status word and the due line always agree, and agree with the reminders
+  const today = todayIn(defaultTimeZone(inv.currency));
   return (
     <PublicInvoice
       slug={inv.slug}
       inv={{ number: inv.number, currency: inv.currency, issue_date: inv.issue_date, due_date: inv.due_date, items: inv.items, discount: inv.discount, discount_percent: inv.discount_percent, tax_percent: inv.tax_percent, deposit_percent: inv.deposit_percent, note: inv.note, status: inv.status }}
-      status={shownStatus(inv)} client={inv.client ? { name: inv.client.name, email: preview ? inv.client.email : maskEmail(inv.client.email ?? ""), phone: preview ? inv.client.phone : maskPhone(inv.client.phone ?? "") } : null} owner={owner}
+      status={shownStatus(inv, today)} today={today} client={inv.client ? { name: inv.client.name, email: preview ? inv.client.email : maskEmail(inv.client.email ?? ""), phone: preview ? inv.client.phone : maskPhone(inv.client.phone ?? "") } : null} owner={owner}
       pay={payFor(inv, billing.pay)} look={look} paid={paidSoFar(inv)} saidPaid={Boolean(inv.client_says_paid_at)}
       preview={preview} autoPrint={autoPrint} paidAt={inv.paid_at} cancelledAt={inv.cancelled_at} updated={updatedLine(inv)}
     />

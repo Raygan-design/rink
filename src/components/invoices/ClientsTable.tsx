@@ -31,7 +31,7 @@ function ClientMenu({ c, base, demo }: { c: ClientStat; base: string; demo?: boo
         </div>
       </FloatingMenu>
       <ConfirmWindow open={removing} onClose={() => setRemoving(false)} action={deleteClient} id={c.id} demo={demo} icon={<Trash2 size={20} />}
-        text={{ title: `Remove ${c.name}?`, body: "Their invoices stay, but will no longer show who they are for.", confirm: "Remove client", keep: "Keep client", danger: true }} />
+        text={{ title: `Remove ${c.name}?`, body: "Their invoices stay. Sent ones keep the name, email and phone they went out with. Drafts go back to “No client yet”.", confirm: "Remove client", keep: "Keep client", danger: true }} />
       {picking && <TemplateWindow clientId={c.id} demo={demo} onClose={() => setPicking(false)} />}
     </div>
   );

@@ -369,9 +369,14 @@ export async function cancelInvoice(formData: FormData) {
 export async function reopenInvoice(formData: FormData) {
   const { supabase } = await requirePage();
   const id = String(formData.get("id"));
-  const { data } = await supabase.from("invoices").select("sent_at").eq("id", id).maybeSingle();
-  await supabase.from("invoices").update({ status: data?.sent_at ? "sent" : "draft", cancelled_at: null }).eq("id", id);
-  await settle(supabase, id);
+  const { data } = await supabase.from("invoices").select("sent_at, status").eq("id", id).maybeSingle();
+  // only a cancelled invoice can be opened again (a sent or paid one pressed twice, or from an old tab, is left as it is)
+  if (data?.status === "cancelled") {
+    // a cancelled draft coming back is an open draft again: with 10 already open the database says no, and the owner is told why
+    const { error } = await supabase.from("invoices").update({ status: data.sent_at ? "sent" : "draft", cancelled_at: null }).eq("id", id).eq("status", "cancelled");
+    if (error) redirect(`/dashboard/invoices/${id}?error=${encodeURIComponent(friendly(error.message))}`);
+    await settle(supabase, id);
+  }
   touch();
   redirect(withDone(`/dashboard/invoices/${id}`, "invoice-reopened"));
 }
@@ -387,8 +392,10 @@ export async function deleteInvoice(formData: FormData) {
   const sure = formData.get("sure") === "yes";
   let q = supabase.from("invoices").delete().eq("id", id);
   if (!sure) q = q.in("status", ["draft", "cancelled"]);
-  const { error } = await q;
+  const { data: gone, error } = await q.select("id");
   if (error) redirect(`/dashboard/invoices/${id}?error=${encodeURIComponent(friendly(error.message))}`);
+  // nothing went: a sent or paid invoice needs the warning first (it is never deleted quietly), or it was already deleted somewhere else
+  if (!gone?.length) redirect(`/dashboard/invoices?error=${encodeURIComponent(sure ? "That invoice was already deleted, maybe in another window." : "A sent invoice can only be deleted from inside it, after the warning. Open it and choose Delete this invoice.")}`);
   touch();
   redirect(withDone("/dashboard/invoices", "invoice-deleted"));
 }
@@ -423,17 +430,27 @@ export async function duplicateInvoice(formData: FormData) {
   const blocked = await createBlockedMessage(supabase, user.id, "invoices");
   if (blocked) redirect(`/dashboard/invoices?error=${encodeURIComponent(blocked)}`);
   const billing = cleanBilling(page.billing);
-  const made = await numberFor(supabase, user.id, (src.client_id as string | null) ?? null);
-  if (made.error) redirect(`/dashboard/invoices?error=${encodeURIComponent(friendly(made.error))}`);
   const today = todayIn(await viewerTimeZone());
-  const { data, error } = await supabase.from("invoices").insert({
-    owner: user.id, client_id: src.client_id, number: made.number, slug: privateSlug(),
-    currency: src.currency, issue_date: today, due_date: addDays(today, billing.dueDays),
-    items: cleanItems(src.items).map((i) => ({ ...i, id: randomSlug(8) })),
-    discount: src.discount, ...(Number(src.discount_percent) > 0 ? { discount_percent: src.discount_percent } : {}), tax_percent: src.tax_percent, deposit_percent: src.deposit_percent,
-    note: src.note, pay_ids: src.pay_ids, ...(src.look ? { look: src.look } : {}),
-  }).select("id").single();
-  if (!data) redirect(`/dashboard/invoices?error=${encodeURIComponent(friendly(error?.message ?? "Couldn’t copy it."))}`);
+  // two clicks at once can pick the same number: the database refuses the second, so try the next one
+  const taken: { number: string; client_id: string | null }[] = [];
+  let data: { id: string } | null = null;
+  let lastError = "Couldn’t copy it.";
+  for (let i = 0; i < 6 && !data; i++) {
+    const made = await numberFor(supabase, user.id, (src.client_id as string | null) ?? null, undefined, taken);
+    if (made.error) redirect(`/dashboard/invoices?error=${encodeURIComponent(friendly(made.error))}`);
+    const res = await supabase.from("invoices").insert({
+      owner: user.id, client_id: src.client_id, number: made.number, slug: privateSlug(),
+      currency: src.currency, issue_date: today, due_date: addDays(today, billing.dueDays),
+      items: cleanItems(src.items).map((i) => ({ ...i, id: randomSlug(8) })),
+      discount: src.discount, ...(Number(src.discount_percent) > 0 ? { discount_percent: src.discount_percent } : {}), tax_percent: src.tax_percent, deposit_percent: src.deposit_percent,
+      note: src.note, pay_ids: src.pay_ids, ...(src.look ? { look: src.look } : {}),
+    }).select("id").single();
+    if (res.data) { data = res.data as { id: string }; break; }
+    lastError = friendly(res.error?.message ?? lastError);
+    if (res.error?.code !== "23505") break;
+    taken.push({ number: made.number, client_id: (src.client_id as string | null) ?? null });
+  }
+  if (!data) redirect(`/dashboard/invoices?error=${encodeURIComponent(lastError)}`);
   touch();
   redirect(withDone(`/dashboard/invoices/${data.id}/edit`, "invoice-copied"));
 }
@@ -522,6 +539,9 @@ export async function recordPayment(input: NewPayment): Promise<Result<{ status:
   // the same key again = the same payment arriving twice: it is already saved, so this is a success, not a second payment
   else if (error && key && error.code === "23505") error = null;
   if (error) return fail(friendly(error.message));
+  // the owner has now looked at the money: the client's "I have paid this" is answered. Left in place, it would come back as a fresh
+  // "someone says they have paid" notice if this payment was undone later.
+  if ((full as { client_says_paid_at?: string | null }).client_says_paid_at) await supabase.from("invoices").update({ client_says_paid_at: null }).eq("id", input.invoice_id);
   await settle(supabase, input.invoice_id);
   const { data: after } = await supabase.from("invoices").select("status").eq("id", input.invoice_id).maybeSingle();
   touch();

@@ -12,10 +12,11 @@ import { cx } from "@/lib/utils";
 
 /** What the client sees at rinkbio.com/i/... */
 export function PublicInvoice({
-  slug, inv, status, client, owner, pay, look, paid, saidPaid, preview, autoPrint, paidAt, cancelledAt, demo, updated,
+  slug, inv, status, client, owner, pay, look, paid, saidPaid, preview, autoPrint, paidAt, cancelledAt, demo, updated, today,
 }: {
   slug: string; inv: PaperInvoice; status: ShownStatus; client: PaperClient | null; owner: PaperOwner; pay: PayMethod[];
   look: InvoiceLook; paid: number; saidPaid: boolean; preview: boolean; autoPrint: boolean; paidAt: string | null; cancelledAt: string | null; demo?: boolean; updated?: string | null;
+  /** today (YYYY-MM-DD) where the money is from, worked out on the server so the page reads the same everywhere */ today?: string;
 }) {
   const [said, setSaid] = useState(saidPaid);
   const [busy, setBusy] = useState(false);
@@ -44,7 +45,7 @@ export function PublicInvoice({
 
   const total = totals(inv).total;
   const left = Math.max(0, total - paid);
-  const due = dueText({ status: inv.status, due_date: inv.due_date, paid_at: paidAt, cancelled_at: cancelledAt });
+  const due = dueText({ status: inv.status, due_date: inv.due_date, paid_at: paidAt, cancelled_at: cancelledAt }, today);
   const canSay = inv.status === "sent" && !preview;
   // "How to pay Ama"; a name like "Kofi’s Kitchen" stays whole
   const first = /['’]s$/.test(owner.name.split(" ")[0] ?? "") ? owner.name : owner.name.split(" ")[0] || owner.name;

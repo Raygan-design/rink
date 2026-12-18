@@ -9,6 +9,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { cx } from "@/lib/utils";
 import { useModal } from "@/components/useModal";
 import { midSentence, whatsappDigits } from "@/lib/invoices";
+import { SEND_TO_DOWNLOAD } from "@/lib/plan-copy";
 
 export interface SendInfo {
   id: string;
@@ -104,7 +105,10 @@ export function SendSheet({ info, onClose, onSent, demo }: { info: SendInfo; onC
         <div className="flex flex-col gap-2.5 sm:flex-row">
           <a href={wa} target="_blank" rel="noopener noreferrer" onClick={sent} className={cx(tile, "bg-[#25D366] text-white hover:brightness-95")}><MessageCircle size={20} /> WhatsApp</a>
           <a href={mail} onClick={sent} className={cx(tile, "border border-line bg-surface hover:bg-subtle")}><Mail size={20} /> Email</a>
-          <a href={`${info.url}?print=1`} target="_blank" rel="noopener noreferrer" className={cx(tile, "border border-line bg-surface hover:bg-subtle")}><Download size={20} /> Download PDF</a>
+          {/* a draft cannot be printed or saved as a PDF (its page shows the Draft stamp and the print box stays shut): send it first */}
+          {draft
+            ? <span aria-disabled="true" title={SEND_TO_DOWNLOAD} className={cx(tile, "cursor-not-allowed border border-line bg-surface opacity-50")}><Download size={20} /> Download PDF<span className="text-[11px] font-normal text-muted">After you send it</span></span>
+            : <a href={`${info.url}?print=1`} target="_blank" rel="noopener noreferrer" className={cx(tile, "border border-line bg-surface hover:bg-subtle")}><Download size={20} /> Download PDF</a>}
         </div>
 
         {draft && (

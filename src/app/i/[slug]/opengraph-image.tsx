@@ -1,6 +1,8 @@
 import { ImageResponse } from "next/og";
 import { BRAND } from "@/lib/brand";
 import { shareText } from "@/lib/invoice-share";
+import { defaultTimeZone } from "@/lib/currency";
+import { todayIn } from "@/lib/range";
 import { cleanBilling, lookOf, shapeInvoice } from "@/lib/invoices";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { readableOn } from "@/lib/utils";
@@ -24,10 +26,11 @@ export default async function Image({ params }: { params: Promise<{ slug: string
       const inv = shapeInvoice(data as Record<string, unknown>);
       // a draft has not been sent to anyone, so its preview stays blank
       if (inv.status !== "draft") {
-        const { data: page } = await admin.from("pages").select("username,display_name,billing").eq("owner", inv.owner).maybeSingle();
+        const { data: page } = await admin.from("pages").select("username,display_name,billing,delete_requested_at").eq("owner", inv.owner).maybeSingle();
         const owner = page?.display_name || page?.username || BRAND.displayName;
-        const share = shareText(inv, owner);
-        card = { title: `Invoice ${inv.number}`, amount: share.amount, what: share.what, when: share.when, owner, colour: lookOf(inv, cleanBilling(page?.billing)).colour };
+        const share = shareText(inv, owner, todayIn(defaultTimeZone(inv.currency)));
+        // an account waiting to be deleted shows nothing, here as on the invoice page itself
+        if (!page?.delete_requested_at) card = { title: `Invoice ${inv.number}`, amount: share.amount, what: share.what, when: share.when, owner, colour: lookOf(inv, cleanBilling(page?.billing)).colour };
       }
     }
   }
