@@ -178,11 +178,11 @@ function LinkRow({ url, shown }: { url: string; shown: string }) {
  */
 export function ShareModal({ url, name, onClose, title = "Share your page", qr: withQr = true, notice }: { url: string; name: string; onClose: () => void; title?: string; /** a warning above the link, with one button to fix it */ notice?: { text: string; action: string; onAction: () => void }; /** false: no QR code and no story picture (a form's QR code is made on its Settings tab, on Starter and above) */ qr?: boolean }) {
   const [qr, setQr] = useState("");
-  // QR codes and the story picture are a Pro feature once paid plans are on; while they are off everyone keeps them.
+  // QR codes and the story picture are a Starter-and-up feature once paid plans are on; while they are off everyone keeps them.
   // Outside the dashboard (no plan known) there is no QR at all.
   const lock = usePlanLock();
-  const canQr = withQr && !!lock && (lock.plan === "pro" || !lock.enforced);
-  const qrLocked = withQr && !!lock && lock.plan !== "pro" && lock.enforced;
+  const canQr = withQr && !!lock && (lock.plan !== "free" || !lock.enforced);
+  const qrLocked = withQr && !!lock && lock.plan === "free" && lock.enforced;
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const box = useRef<HTMLDivElement>(null);
@@ -250,7 +250,7 @@ export function ShareModal({ url, name, onClose, title = "Share your page", qr: 
             <span className="grid h-[132px] w-[132px] shrink-0 place-items-center rounded-2xl border border-line bg-app"><Lock size={30} strokeWidth={1.6} className="text-muted/60" aria-hidden /></span>
             <div className="min-w-0 flex-1">
               <LinkRow url={url} shown={shown} />
-              <p className="mt-2.5 text-[13px] leading-[18px] text-muted">{LOCKS.qr.reason} It comes with Pro.</p>
+              <p className="mt-2.5 text-[13px] leading-[18px] text-muted">{LOCKS.qr.reason} It comes with Starter.</p>
               <button type="button" onClick={() => { onClose(); lock.ask("qr"); }} className="hit mt-2.5 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-subtle px-3.5 text-[13px] font-semibold leading-none text-muted hover:text-ink"><Lock size={14} aria-hidden /> {lockButton("qr", lock.plan)}</button>
             </div>
           </div>

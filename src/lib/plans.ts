@@ -35,7 +35,7 @@ export const PLANS: Plan[] = [
     features: [
       { t: "Up to 10 invoices a month", icon: "invoices" }, { t: "Up to 4 forms", icon: "forms" },
       { t: "Up to 10 saved clients", icon: "clients" }, { t: "More page customisation", icon: "looks" },
-      { t: "90 days of page insights", icon: "insights" },
+      { t: "90 days of page insights", icon: "insights" }, { t: "QR codes and QR scan counts", icon: "qr" },
     ],
   },
   {
@@ -44,7 +44,6 @@ export const PLANS: Plan[] = [
       { t: "Unlimited invoices, forms, saved clients and templates", icon: "unlimited" }, { t: "Full page customisation", icon: "looks" },
       { t: "Smart page rules", icon: "smart" }, { t: "All-time page insights", icon: "insights" },
       { t: "Data export (CSV) for insights, forms and invoices", icon: "export" }, { t: "Form cards on your page", icon: "cards" },
-      { t: "Unlimited QR codes", icon: "qr" },
     ],
   },
 ];

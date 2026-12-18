@@ -6,7 +6,7 @@ import { shortUrl } from "@/lib/brand";
 import { buildLinkData } from "@/lib/insights";
 import { loadLinkStatsFor, loadPlaces, viewerTimeZone } from "@/lib/stats-load";
 import { buildControls, limitTable, hasFilters, parseFilters, parseSelection, planNeeded, todayIn, type Params } from "@/lib/range";
-import { mapLinkStats } from "@/lib/stats";
+import { mapLinkStats, withoutQr } from "@/lib/stats";
 import { filtersAllowedFor } from "@/lib/plan-limits";
 import { planNow } from "@/lib/plan-switch-server";
 import { loadEvents } from "@/lib/queries";
@@ -29,16 +29,20 @@ export default async function LinkAnalytics({ params, searchParams }: { params: 
   const { sel, blocked } = parseSelection(sp, plan, today, table);
   // Free has no filters: any in the address are dropped (the database refuses them too) and the Filter button shows locked
   const filtersLocked = !filtersAllowedFor(plan, on);
-  const askedFilters = parseFilters(sp);
+  // QR scan numbers are a Pro feature once paid plans are on: no QR filter, no QR counts from the server
+  const qrOpen = !on || plan !== "free";
+  const askedFilters = parseFilters(sp, qrOpen);
+  const qrAsked = sp.src === "qr" && !qrOpen;
   const filters = filtersLocked ? {} : askedFilters;
-  const cleanSp = filtersLocked ? { ...sp, src: undefined, country: undefined, device: undefined, city: undefined, browser: undefined, os: undefined } : sp;
+  const cleanSp = filtersLocked ? { ...sp, src: undefined, country: undefined, device: undefined, city: undefined, browser: undefined, os: undefined } : qrAsked ? { ...sp, src: undefined } : sp;
   const controls = { ...buildControls(`/dashboard/analytics/${id}`, cleanSp, sel, plan, today, undefined, table), filtersLocked };
   const exportNote = sp.export === "plan" ? "Pro feature: downloading your insights. Upgrade to Pro to get the spreadsheet." : sp.export === "empty" ? "No rows for these filters, so there is nothing to download." : undefined;
-  const filterNote = filtersLocked && hasFilters(askedFilters) ? "Insight filters come with Starter. Showing everything instead." : undefined;
+  const filterNote = filtersLocked && hasFilters(askedFilters) ? "Insight filters come with Starter. Showing everything instead." : qrAsked ? "QR scan numbers come with Starter. Showing everything instead." : undefined;
   const notice = filterNote ?? (blocked ? `${blocked.label} comes with ${planNeeded(blocked, today, table)}. Showing the last 7 days instead.` : exportNote);
   const range = [7, 30, 90].includes(sel.days ?? 0) ? (sel.days as number) : 7;
   // the exact way (migrations 0012 to 0014); null until they have been run
-  const raw = await loadLinkStatsFor(supabase, id, sel, filters, tz);
+  const rawAll = await loadLinkStatsFor(supabase, id, sel, filters, tz);
+  const raw = rawAll && !qrOpen ? withoutQr(rawAll) : rawAll;
   const [{ data }, { count: onPage }, places, events, prev] = await Promise.all([
     supabase.from("links").select("*").eq("id", id).maybeSingle(),
     supabase.from("blocks").select("id", { count: "exact", head: true }).eq("link_id", id),
@@ -56,7 +60,7 @@ export default async function LinkAnalytics({ params, searchParams }: { params: 
   const made = new Date(link.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: tz });
 
   return (
-    <LinkDataScreen error={sp.error} notice={notice ?? (events.capped ? `Showing the newest ${events.clicks.length.toLocaleString("en-US")} taps. Pick a shorter period to see everything.` : undefined)} controls={raw?.options ? controls : undefined} d={{
+    <LinkDataScreen qrLocked={!qrOpen} error={sp.error} notice={notice ?? (events.capped ? `Showing the newest ${events.clicks.length.toLocaleString("en-US")} taps. Pick a shorter period to see everything.` : undefined)} controls={raw?.options ? controls : undefined} d={{
       id: link.id,
       title: link.title || hostOf(link.destination),
       tile: brandKeyForUrl(link.destination),

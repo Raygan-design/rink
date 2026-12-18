@@ -7,7 +7,7 @@ import { trackServer } from "@/lib/posthog-server";
 import { viewerTimeZone } from "@/lib/stats-load";
 import { todayIn } from "@/lib/range";
 import { PLAN_NAME, planLimitMessage } from "@/lib/plan-limits";
-import { createBlockedMessage, planNow } from "@/lib/plan-switch-server";
+import { createBlockedMessage, planNow, plansEnforced } from "@/lib/plan-switch-server";
 import { SEND_NEEDS_PLAN, SENT_STAYS, TEMPLATE_FULL, UNSEND_GONE } from "@/lib/invoice-copy";
 import { syncOwnerTimeZone } from "@/lib/invoice-usage";
 import { revalidatePath } from "next/cache";
@@ -204,7 +204,8 @@ export async function saveInvoice(id: string, patch: InvoicePatch, opts: { confi
   const { supabase } = await requirePage();
   const update: Record<string, unknown> = {};
   // once an invoice has been sent, its client and its number stay: otherwise one slot could be sent, changed and sent again for ever
-  const sentRow = patch.client_id !== undefined || patch.number !== undefined
+  // (only while paid plans are on; with limits off nothing is locked, like the database trigger)
+  const sentRow = (patch.client_id !== undefined || patch.number !== undefined) && (await plansEnforced())
     ? (await supabase.from("invoices").select("sent_at, client_id, number, bill_to").eq("id", id).maybeSingle()).data as { sent_at: string | null; client_id: string | null; number: string; bill_to?: unknown } | null
     : null;
   if (patch.client_id !== undefined) update.client_id = await ownClient(supabase, patch.client_id);
@@ -327,14 +328,24 @@ export async function markSent(id: string): Promise<Result> {
 }
 
 /**
- * "Back to draft" is gone (owner, 18 Dec): taking a sent invoice back, changing its client and number and sending it again made
- * "10 invoices a month" mean "10 new ones a month". A sent invoice stays sent; if it went out by mistake, cancel it.
- * Kept as an action so an old open page gets a plain answer instead of an error.
+ * "Back to draft". While paid plans are on it is gone (owner, 18 Dec): taking a sent invoice back, changing its client and number
+ * and sending it again made "10 invoices a month" mean "10 new ones a month", so a sent invoice stays sent (cancel it if it went
+ * out by mistake). While limits are off (launch), everyone keeps it exactly as before: only while no money has been recorded on it
+ * (a draft with payments would be half paid and invisible to the client), and the client's link stops working until it is sent again.
  */
 export async function unsendInvoice(formData: FormData) {
-  await requirePage();
+  const { supabase } = await requirePage();
   const id = String(formData.get("id"));
-  redirect(`/dashboard/invoices/${id}?error=${encodeURIComponent(UNSEND_GONE)}`);
+  if (await plansEnforced()) redirect(`/dashboard/invoices/${id}?error=${encodeURIComponent(UNSEND_GONE)}`);
+  const { data: cur } = await supabase.from("invoices").select("status, payments:invoice_payments(id)").eq("id", id).maybeSingle();
+  if (!cur) redirect("/dashboard/invoices");
+  const payments = Array.isArray((cur as { payments?: unknown[] }).payments) ? (cur as { payments: unknown[] }).payments.length : 0;
+  if (cur.status === "draft") redirect(`/dashboard/invoices/${id}`);
+  if (cur.status !== "sent" || payments > 0) redirect(`/dashboard/invoices/${id}?error=${encodeURIComponent("This invoice has payments or is no longer open, so it can't go back to a draft. Remove the payments first.")}`);
+  const { error } = await supabase.from("invoices").update({ status: "draft", sent_at: null }).eq("id", id).eq("status", "sent");
+  if (error) redirect(`/dashboard/invoices/${id}?error=${encodeURIComponent(friendly(error.message))}`);
+  touch();
+  redirect(withDone(`/dashboard/invoices/${id}`, "invoice-unsent"));
 }
 
 export async function cancelInvoice(formData: FormData) {

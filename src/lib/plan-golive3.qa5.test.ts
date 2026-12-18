@@ -6,7 +6,7 @@ import { describe, it, expect } from "vitest";
 
 const MIG = (f: string) => readFileSync(`supabase/migrations/${f}`, "utf8").replace("create extension if not exists pgcrypto;", "");
 const UPTO55 = readdirSync("supabase/migrations").filter((f) => /^\d{4}_.*\.sql$/.test(f) && f < "0056").sort();
-const ALLN = ["0056_plan_limits.sql", "0057_plan_limits_fixes.sql", "0058_plan_loopholes.sql", "0059_tip_jar_free.sql", "0060_whatsapp_free.sql", "0061_billing_clock.sql", "0062_invoice_fixes.sql", "0063_fonts_and_click_history.sql"];
+const ALLN = ["0056_plan_limits.sql", "0057_plan_limits_fixes.sql", "0058_plan_loopholes.sql", "0059_tip_jar_free.sql", "0060_whatsapp_free.sql", "0061_billing_clock.sql", "0062_invoice_fixes.sql", "0063_fonts_and_click_history.sql", "0065_qr_numbers_free.sql"];
 const F64 = "0064_reassert_plan_functions.sql";
 const STUBS = `
  create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create role supabase_admin;

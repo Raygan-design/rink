@@ -7,7 +7,7 @@ import { planNow } from "@/lib/plan-switch-server";
 import { loadEvents } from "@/lib/queries";
 import { loadPageStatsFor, loadPlaces, viewerTimeZone } from "@/lib/stats-load";
 import { buildControls, limitTable, parseFilters, hasFilters, parseSelection, planNeeded, todayIn, type Params } from "@/lib/range";
-import { mapPageStats } from "@/lib/stats";
+import { mapPageStats, withoutQr } from "@/lib/stats";
 import { ruleLabel } from "@/lib/smart";
 import { requirePage } from "@/lib/session";
 import { hostOf } from "@/lib/utils";
@@ -28,19 +28,23 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
   const { sel, blocked } = parseSelection(sp, plan, today, table);
   // Free has no filters: any in the address are dropped (the database refuses them too) and the Filter button shows locked
   const filtersLocked = !filtersAllowedFor(plan, on);
-  const askedFilters = parseFilters(sp);
+  // QR scan numbers are a Pro feature once paid plans are on: no QR filter, no QR counts from the server
+  const qrOpen = !on || plan !== "free";
+  const askedFilters = parseFilters(sp, qrOpen);
+  const qrAsked = sp.src === "qr" && !qrOpen;
   const filters = filtersLocked ? {} : askedFilters;
-  const cleanSp = filtersLocked ? { ...sp, src: undefined, country: undefined, device: undefined, city: undefined, browser: undefined, os: undefined } : sp;
+  const cleanSp = filtersLocked ? { ...sp, src: undefined, country: undefined, device: undefined, city: undefined, browser: undefined, os: undefined } : qrAsked ? { ...sp, src: undefined } : sp;
   const controls = { ...buildControls("/dashboard/analytics", cleanSp, sel, plan, today, undefined, table), filtersLocked };
   const exportNote = sp.export === "plan" ? "Pro feature: downloading your insights. Upgrade to Pro to get the spreadsheet." : sp.export === "empty" ? "No rows for these filters, so there is nothing to download." : undefined;
   // Ideas for you is a Starter feature (PLAN-GATES a_ideas): Free sees it locked
   const ideasOpen = !on || plan !== "free";
-  const filterNote = filtersLocked && hasFilters(askedFilters) ? "Insight filters come with Starter. Showing everything instead." : undefined;
+  const filterNote = filtersLocked && hasFilters(askedFilters) ? "Insight filters come with Starter. Showing everything instead." : qrAsked ? "QR scan numbers come with Starter. Showing everything instead." : undefined;
   const notice = filterNote ?? (blocked ? `${blocked.label} comes with ${planNeeded(blocked, today, table)}. Showing the last 7 days instead.` : exportNote);
   const range = [7, 30, 90].includes(sel.days ?? 0) ? (sel.days as number) : 7;
 
   // the exact way: the database adds everything up for this period and these filters, in your time zone (migrations 0012 to 0014)
-  const raw = await loadPageStatsFor(supabase, page.id, sel, filters, tz);
+  const rawAll = await loadPageStatsFor(supabase, page.id, sel, filters, tz);
+  const raw = rawAll && !qrOpen ? withoutQr(rawAll) : rawAll;
   if (raw) {
     const [{ data: linkRows }, places, { data: cardRows }, failures] = await Promise.all([
       supabase.from("links").select("id,title,destination"), loadPlaces(supabase, page.id),
@@ -57,7 +61,7 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
       warning={failed > 0 ? `Some visits or taps in the last 24 hours may not have been counted (${failed} counting ${failed === 1 ? "problem" : "problems"}). If it keeps happening, write to support.` : undefined}
       d={mapPageStats(raw, { places, cards, maxDays, sel, today, filters, canExport: limits.csvExport, exportHref: `/dashboard/analytics/export?${q}`,
         smartLabels: new Map((page.smart_rules ?? []).map((r) => [r.id, ruleLabel(r)])),
-        ideas: { base: "/dashboard", hasSmartRules: (page.smart_rules ?? []).some((r) => r.enabled), cards: cardList, canSmart: limits.smartRules !== 0, hideIdeas: !ideasOpen } })} ideasLocked={!ideasOpen} qrLocked={on && plan !== "pro"} />;
+        ideas: { base: "/dashboard", hasSmartRules: (page.smart_rules ?? []).some((r) => r.enabled), cards: cardList, canSmart: limits.smartRules !== 0, hideIdeas: !ideasOpen } })} ideasLocked={!ideasOpen} qrLocked={!qrOpen} />;
   }
 
   // the older way, until migration 0012 has been run

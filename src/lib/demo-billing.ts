@@ -7,14 +7,17 @@ import { chargeFor, DAY, subtractPeriod, type Method, type Period, type Receipt,
  *   ?bill=active        the same, renews in 20 days (Pro unless ?plan= says Starter)
  *   ?bill=ending        cancelled, ends in 20 days        ?bill=late   a card payment failed 2 days ago
  *   ?bill=soon          mobile money (cedis), 2 days left ?bill=ended  mobile money ran out 2 days ago (grace days)
+ *   ?bill=pending  an active Pro plan with a switch to Starter waiting for the end of the period ("Keep Pro")
+ *   ?bill=active&momo=1  a running mobile money plan ("Renew by <date>. We email you 3 days before.")
+ *   ?country=NG on the settings screen: a person outside Ghana (the add-payment window shows card only)
  * With neither, the person is on Free (the first-time screens).
  */
-export function demoBilling(bill: string | undefined, now = new Date(), plan?: string, periodIn?: string) {
+export function demoBilling(bill: string | undefined, now = new Date(), plan?: string, periodIn?: string, momoParam?: string) {
   const paid: "starter" | "pro" | null = plan === "starter" ? "starter" : plan === "pro" ? "pro" : null;
   if (!bill && !paid) return { sub: null, methods: [] as Method[], receipts: [] as Receipt[] };
   const kind = paid ?? "pro";
   const period: Period = periodIn === "yearly" ? "yearly" : "monthly";
-  const momoPlan = bill === "soon" || bill === "ended";
+  const momoPlan = bill === "soon" || bill === "ended" || momoParam === "1";
   const currency = momoPlan ? "GHS" : "USD";
   const amount = chargeFor(kind, currency, period);
   const end = bill === "soon" ? new Date(now.getTime() + 2 * DAY) : bill === "ended" ? new Date(now.getTime() - 2 * DAY) : new Date(now.getTime() + 20 * DAY);
@@ -31,7 +34,7 @@ export function demoBilling(bill: string | undefined, now = new Date(), plan?: s
   const receipts: Receipt[] = [mk("r1", 12, "paid", last), mk("r2", 11, "failed", subtractPeriod(last, period))];
   const sub: SubRow = {
     plan: kind, period, currency, amount, status: late || ended ? "past_due" : "active", period_end: (late ? new Date(now.getTime() - 2 * DAY) : end).toISOString(),
-    cancel_at_period_end: bill === "ending", method_id: momoPlan ? "m1" : "m2", last_failed_at: late || ended ? new Date(now.getTime() - 2 * DAY).toISOString() : null,
+    cancel_at_period_end: bill === "ending", ...(bill === "pending" ? { pending_plan: "starter" as const, pending_period: period } : {}), method_id: momoPlan ? "m1" : "m2", last_failed_at: late || ended ? new Date(now.getTime() - 2 * DAY).toISOString() : null,
     past_due_reason: late ? "failed" : ended ? "momo" : null, card_fallback: false, retry_count: late ? 1 : 0, anchor_day: end.getUTCDate(),
   };
   return { sub, methods, receipts };

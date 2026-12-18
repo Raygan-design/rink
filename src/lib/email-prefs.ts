@@ -2,7 +2,7 @@
  * Which emails Rink sends to an owner (Settings → Notifications). Stored as a small JSON object on the owner's
  * page (pages.email_prefs, migration 0054). Missing keys use the default below. The bell inside Rink is not affected.
  */
-export type PrefKey = "account_security" | "billing_receipts" | "billing_problems" | "form_answers" | "invoice_paid" | "invoice_overdue" | "page_milestones" | "news";
+export type PrefKey = "account_security" | "billing_receipts" | "billing_problems" | "form_answers" | "invoice_paid" | "invoice_overdue" | "news";
 
 export interface PrefRow {
   key: PrefKey;
@@ -35,7 +35,6 @@ export const PREF_GROUPS: PrefGroup[] = [
     { key: "invoice_overdue", title: "An invoice is overdue", default: true, soon: true, hint: "When an invoice passes its due date and is still unpaid." },
   ] },
   { id: "page", title: "Your page", rows: [
-    { key: "page_milestones", title: "Milestones, like 100 views", default: false, soon: true, hint: "A note when your page reaches a number worth celebrating." },
   ] },
   { id: "news", title: "From Rink", rows: [
     { key: "news", title: "News and tips from Rink", default: false, soon: true, hint: "New things in Rink and ways to get more from it." },

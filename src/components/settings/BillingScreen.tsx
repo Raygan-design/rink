@@ -121,6 +121,8 @@ export function BillingScreen({ b, demo, inPlace }: { b: BillingProps; demo?: bo
     const paid = (r: BillingResult) => { if (inPlace) { inPlace.onPaid(); return; } setW({ t: "paid", text: demo ? "This is a demo. Nothing was charged or saved." : r.message ?? "Thank you." }); if (!demo) router.refresh(); };
     if (m?.kind === "momo" && owes) { setErr(null); setMenu(null); setW({ t: "wait", method: m, run: demo ? async () => ({ message: "Paid." }) : run }); return; }
     start(async () => {
+      // demo only: ?refuse=renew shows the answer a plan that is past due gets (the "Renew now" link under the error)
+      if (demo && /[?&]refuse=renew\b/.test(window.location.search)) { setErr("Your last payment did not go through. Renew your plan first, then you can switch plans.", true); return; }
       if (demo) { await new Promise((r) => setTimeout(r, 900)); paid({ message: "Paid." }); return; }
       const r = await run();
       if (r.error) { setErr(r.error, r.fix === "renew"); return; }
@@ -378,7 +380,7 @@ export function BillingScreen({ b, demo, inPlace }: { b: BillingProps; demo?: bo
               {[
                 "New invoices, new forms and new saved clients stop. Everything you already made stays, and you can still open and download it.",
                 "Smart rules pause. They come back if you return.",
-                "QR codes and CSV downloads need Pro.",
+                "QR codes come with Starter and Pro. CSV downloads need Pro.",
                 "Insights go back to 7 days.",
               ].map((t) => <p key={t} className="flex gap-2 text-[13px] text-muted"><span>•</span>{t}</p>)}</div>
             <ErrorLine />

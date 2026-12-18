@@ -9,7 +9,7 @@ import { CHAIN, MIG, makeDb } from "@/lib/plan-sql-harness";
  */
 const FUNCS = ["plans_on()", "rank_of(text)", "plan_of(uuid)", "limit_of(text,text)", "font_allowed(text,text)", "owner_tz(uuid)", "item_is_blank(jsonb)", "working_rules(jsonb)", "rules_shape_ok(jsonb)",
   "enforce_invoice_limit()", "enforce_form_limit()", "enforce_client_limit()", "guard_block_plan()", "guard_page_plan()", "enforce_smart_rule_limit()", "reapply_plans_on_flag()", "guard_invoice_created()",
-  "refund_blank_draft()", "guard_invoice_sent()", "keep_bill_to_on_client_delete()", "stats_guard(integer,date,text,jsonb,boolean)", "history_days_of(uuid)", "my_lifetime_totals()", "clicks_this_month(uuid)",
+  "refund_blank_draft()", "guard_invoice_sent()", "keep_bill_to_on_client_delete()", "stats_guard(integer,date,text,jsonb,boolean)", "history_days_of(uuid)", "my_lifetime_totals()", "clicks_this_month(uuid)", "strip_qr_json(jsonb)", "qr_locked(uuid)",
   "link_stats(uuid,integer,text)", "page_stats(uuid,integer,text)", "link_stats_range(uuid,date,date,text,jsonb)", "page_stats_range(uuid,date,date,text,jsonb)"];
 const TRIGGERS = ["invoice_plan_limit", "form_plan_limit", "client_plan_limit", "guard_block_plan", "guard_page_plan", "smart_rule_limit", "reapply_plans_on_flag", "guard_invoice_created", "refund_blank_draft_trg", "guard_invoice_sent_trg", "keep_bill_to_trg"];
 

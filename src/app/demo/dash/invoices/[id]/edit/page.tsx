@@ -5,8 +5,8 @@ import { DEMO_BILLING, DEMO_CLIENTS, DEMO_OWNER, demoInvoices } from "@/lib/demo
 import { clientsLite, switchItemsFor } from "@/lib/invoice-data";
 
 /** Local only: the invoice editor with a sample draft. ?step=1..4 opens a step. Saving does nothing here. */
-export default async function DemoEditInvoice({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ step?: string }> }) {
-  const [{ id }, { step }] = await Promise.all([params, searchParams]);
+export default async function DemoEditInvoice({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ step?: string; locked?: string }> }) {
+  const [{ id }, { step, locked }] = await Promise.all([params, searchParams]);
   const invoices = demoInvoices();
   const inv = invoices.find((i) => i.id === id);
   if (!inv) notFound();
@@ -15,7 +15,7 @@ export default async function DemoEditInvoice({ params, searchParams }: { params
     <>
       <InvoiceEditor demo key={inv.id} initial={inv} clients={clientsLite(DEMO_CLIENTS, invoices)} billing={DEMO_BILLING} owner={DEMO_OWNER}
         switchItems={switchItemsFor(invoices, "/demo/dash/invoices")} publicUrl={`/demo/i?id=${inv.id}`} otherCurrencies={currenciesUsed(invoices.filter((i) => i.id !== inv.id))}
-        startStep={s === 2 || s === 3 || s === 4 ? s : 1} />
+        sendLocked={locked === "1"} startStep={s === 2 || s === 3 || s === 4 ? s : 1} />
     </>
   );
 }

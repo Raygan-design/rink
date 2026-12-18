@@ -49,6 +49,22 @@ export interface RawPageStats extends RawCommon {
   smart?: { rule: string; views: number; people: number; taps: number; tappers: number }[];
 }
 
+/**
+ * QR scan numbers come with Starter. When paid plans are on, the stats of a Free owner go through this before
+ * anything is shown: the QR counts become 0 and visits that came from a QR code are counted as plain link visits, so no
+ * screen, filter list or sentence can give the number away. Pure: returns a copy.
+ */
+export function withoutQr<T extends RawLinkStats | RawPageStats>(raw: T): T {
+  const plain = (list: RawSource[] | undefined) => list?.map((s) => (s.via === "qr" ? { ...s, via: "link" } : s));
+  const copy = { ...raw, sources: plain(raw.sources) as RawSource[] } as T & { qr?: number; qr_views?: number; tap_sources?: RawSource[]; recent?: RawLinkStats["recent"] };
+  if ("qr" in copy) copy.qr = 0;
+  if ("qr_views" in copy) copy.qr_views = 0;
+  if (copy.tap_sources) copy.tap_sources = plain(copy.tap_sources);
+  if (copy.recent) copy.recent = copy.recent.map((r) => (r.via === "qr" ? { ...r, via: "link" } : r));
+  if (copy.options) copy.options = { ...copy.options, sources: plain(copy.options.sources) as RawSource[] };
+  return copy;
+}
+
 /** A tagged link or a place: tag → the place's name and the platform it belongs to. */
 export type Places = Map<string, { label: string; platform: string }>;
 

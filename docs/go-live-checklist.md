@@ -1,4 +1,4 @@
-# Go-live checklist: plan limits (migrations 0056 to 0064)
+# Go-live checklist: plan limits (migrations 0056 to 0065)
 
 In plain words. Nothing here is run by itself: the owner (or the assistant in Chrome, with the owner watching) runs each SQL block in the Supabase SQL editor of the **live** project (`qwpekudkjisuptjqwzfz`). Passwords, codes and keys are only ever typed by the owner.
 
@@ -50,7 +50,7 @@ The migrations do not delete anything, so the export is for safety only. Also ke
 
 ## 2. Run the migrations once, in order, with the switch OFF
 
-Run **0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064**. One at a time, each file complete, in the SQL editor. Do not skip, do not repeat. After each one, run its check.
+Run **0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065**. One at a time, each file complete, in the SQL editor. Do not skip, do not repeat. After each one, run its check.
 
 Before the first one, make sure the flag is off. After 0056 it is created off; confirm:
 
@@ -81,13 +81,22 @@ select position('tip' in pg_get_functiondef('public.guard_block_plan()'::regproc
 ```
 ### After 0061, 0062, 0063
 Each file's own header lists what it adds. Check that it ran without an error message and that the functions it names exist (the assistant adds the exact lines here once the three files are final).
-### After 0064 (final check, run it twice to prove it is safe to repeat)
+### After 0064 (it also holds the 0065 QR lock; final check, run it twice to prove it is safe to repeat)
 ```sql
 select tgname from pg_trigger where tgname in ('invoice_plan_limit','form_plan_limit','client_plan_limit','guard_block_plan','guard_page_plan','smart_rule_limit','reapply_plans_on_flag','guard_invoice_created') and not tgisinternal order by 1;  -- all 8 present
 select count(*) from pg_trigger where tgname = 'answer_plan_limit';  -- 0
 select proname from pg_proc where proname = 'enforce_answer_limit' and pronamespace = 'public'::regnamespace;  -- no rows
 select on_ from app_flags where key = 'plan_limits';  -- still false
 ```
+
+### After 0065 (Free has no QR numbers)
+```sql
+select proname from pg_proc where proname in ('strip_qr_json','qr_locked') and pronamespace = 'public'::regnamespace order by 1;  -- 2 rows
+select position('qr_locked' in pg_get_functiondef('public.page_stats_range(uuid,date,date,text,jsonb)'::regprocedure)) > 0 as range_locked,
+       position('qr_locked' in pg_get_functiondef('public.link_stats(uuid,integer,text)'::regprocedure)) > 0 as link_locked;  -- true, true
+select on_ from app_flags where key = 'plan_limits';  -- still false
+```
+After the flip (step 6), as a Free test account: the stats screens show no QR scans and no "QR code" source. Starter and Pro still see them.
 
 ## 3. Deploy with `PLAN_LIMITS_ON` unset
 Push `staging` then (when the owner says go) `main`. In Vercel, make sure `PLAN_LIMITS_ON` is **not set** (and `ENABLE_TEST_PAYMENTS` is not set on Production). With the flag off, everything behaves as it did before. Run `npm run typecheck` and `npm run build` first.

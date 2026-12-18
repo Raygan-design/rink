@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, Check, Clock, ClipboardList, Eye, Flag, TrendingUp, TriangleAlert, Zap } from "lucide-react";
+import { Bell, Check, Clock, ClipboardList, Eye, Flag, TriangleAlert, Zap } from "lucide-react";
 import { markNotificationsRead } from "@/app/dashboard/notifications-actions";
 import type { Note, NoteTone } from "@/lib/notifications";
 import { cx } from "@/lib/utils";
@@ -15,7 +15,6 @@ const TONES: Record<NoteTone, { bg: string; Icon: typeof Bell }> = {
   overdue: { bg: "bg-[#FEF3C7]", Icon: TriangleAlert },
   due: { bg: "bg-accent-soft", Icon: Clock },
   usage: { bg: "bg-accent-soft", Icon: Zap },
-  milestone: { bg: "bg-subtle", Icon: TrendingUp },
   reported: { bg: "bg-subtle", Icon: Flag },
   seen: { bg: "bg-subtle", Icon: Eye },
   answer: { bg: "bg-accent-soft", Icon: ClipboardList },

@@ -2,12 +2,12 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 
 /**
- * An in-memory Postgres with the tables the plan migrations (0056 to 0064) touch, so they can be run for real.
+ * An in-memory Postgres with the tables the plan migrations (0056 to 0065) touch, so they can be run for real.
  * `as(uid, role)` plays the browser's login: auth.uid() / auth.role() read two settings.
  * Steps: the migration files to run, in order (a file may appear twice: that is how "safe to run again" is proved).
  */
 export const MIG = (f: string) => readFileSync(`supabase/migrations/${f}`, "utf8");
-export const CHAIN = ["0058_plan_loopholes.sql", "0059_tip_jar_free.sql", "0060_whatsapp_free.sql", "0061_billing_clock.sql", "0062_invoice_fixes.sql", "0063_fonts_and_click_history.sql", "0064_reassert_plan_functions.sql"];
+export const CHAIN = ["0058_plan_loopholes.sql", "0059_tip_jar_free.sql", "0060_whatsapp_free.sql", "0061_billing_clock.sql", "0062_invoice_fixes.sql", "0063_fonts_and_click_history.sql", "0064_reassert_plan_functions.sql", "0065_qr_numbers_free.sql"];
 
 export async function makeDb(steps: string[]): Promise<PGlite> {
   const db = new PGlite();

@@ -11,7 +11,7 @@ import { StatCard, type StatChange } from "@/components/StatCard";
 import { CopyBtn } from "@/components/dashboard/CopyBtn";
 import { Columns } from "@/components/Columns";
 import { TabbedPanels } from "@/components/insights/TabbedPanels";
-import { BestDay, BestTime, CountPanel, CsvButton } from "@/components/insights/extra";
+import { BestDay, BestTime, CountPanel, CsvButton, QrPanel } from "@/components/insights/extra";
 import { LinkDataButtons, RenameButton } from "@/components/links/LinkDataActions";
 import type { LinkData, LinkDataRow } from "@/lib/insights";
 import { cx, fmtNumber } from "@/lib/utils";
@@ -23,7 +23,7 @@ const STATUS = {
 } as const;
 
 /** One short link's own page (Figma "One link · data" and "One link · no clicks yet"). */
-export function LinkDataScreen({ d, base = "/dashboard", error, demo, controls, notice }: { d: LinkData; base?: string; error?: string; demo?: boolean; /** the period menu and filters (left out on the sample screen, which keeps the simple tabs) */ controls?: Controls; notice?: string }) {
+export function LinkDataScreen({ d, base = "/dashboard", error, demo, controls, notice, qrLocked }: { /** Free and Starter: the "Link or QR" split is locked (Pro) */ qrLocked?: boolean; d: LinkData; base?: string; error?: string; demo?: boolean; /** the period menu and filters (left out on the sample screen, which keeps the simple tabs) */ controls?: Controls; notice?: string }) {
   const filtered = (d.filtering?.active.length ?? 0) > 0;
   const empty = d.clicks === 0 && !filtered;
   const none = d.clicks === 0;
@@ -153,7 +153,7 @@ export function LinkDataScreen({ d, base = "/dashboard", error, demo, controls, 
               <TabbedPanels label="Browser, system or how they opened it" cols={3} tabs={[
                 { key: "browser", label: "Browser", node: <CountPanel title="Browser" rows={d.extra.browsers} /> },
                 { key: "system", label: "System", node: <CountPanel title="System" rows={d.extra.systems} /> },
-                { key: "via", label: "Link or QR", node: <CountPanel title="Link or QR code" aside="how they opened it" rows={d.extra.via} accent={(i) => (i === 1 ? "#D97F14" : undefined)} /> },
+                { key: "via", label: "Link or QR", node: qrLocked ? <QrPanel scans={0} views={0} locked title="Link or QR code" aside="how they opened it" /> : <CountPanel title="Link or QR code" aside="how they opened it" rows={d.extra.via} accent={(i) => (i === 1 ? "#D97F14" : undefined)} /> },
               ]} />
             </>}
           </>

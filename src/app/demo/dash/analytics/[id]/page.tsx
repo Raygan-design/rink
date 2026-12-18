@@ -3,7 +3,7 @@ import { DEMO_BASE } from "@/lib/demo-dash";
 import type { LinkData } from "@/lib/insights";
 
 /** Local only: one short link's own page with the numbers from Figma "One link · data". ?empty=1 shows "No clicks yet". */
-export default async function DemoLinkData({ searchParams }: { searchParams: Promise<{ empty?: string }> }) {
+export default async function DemoLinkData({ searchParams }: { searchParams: Promise<{ empty?: string; plan?: string }> }) {
   const { empty } = await searchParams;
   const base = {
     id: "dec", title: "Flyer · December show", tile: null, short: "https://rinkbio.com/l/dec-show", slug: "dec-show",
@@ -38,5 +38,5 @@ export default async function DemoLinkData({ searchParams }: { searchParams: Pro
       { id: "5", when: "2 h ago", where: "Nairobi, Kenya", how: "Instagram bio", device: "Tablet" },
     ],
   };
-  return <LinkDataScreen demo base={DEMO_BASE} d={d} />;
+  return <LinkDataScreen demo base={DEMO_BASE} d={d} qrLocked={(await searchParams).plan === "free"} />;
 }

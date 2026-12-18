@@ -84,7 +84,7 @@ describe("A11 fonts: what the app counts vs what the page draws", () => {
   });
 });
 
-describe("A12 QR codes (Pro only) are drawn in the browser, from a public library", () => {
+describe("A12 QR codes (Starter and Pro) are drawn in the browser, from a public library", () => {
   it("BYPASSED: nothing on the server is involved, so no plan can be checked; any Free person can make the same code", async () => {
     const QRCode = (await import("qrcode")).default;
     const png = await QRCode.toDataURL("https://rinkbio.com/zuri?s=qr", { margin: 1, width: 560 });

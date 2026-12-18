@@ -13,10 +13,10 @@ import { requirePage } from "@/lib/session";
 export async function Notifications() {
   if (!hasSupabase()) return null;
   // the same check the screen already did on this request, not a new trip
-  const { supabase, user, page } = await requirePage();
+  const { supabase, user } = await requirePage();
   const [{ data }, facts, unreadForms] = await Promise.all([
     supabase.from("invoices").select(INVOICE_SELECT).order("created_at", { ascending: false }).limit(60),
-    pageFacts(supabase, user.id, page.id),
+    pageFacts(supabase, user.id),
     formsWithUnread(supabase),
   ]);
   const invoices = (data ?? []).map((r) => shapeInvoice(r as Record<string, unknown>));

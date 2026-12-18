@@ -100,18 +100,18 @@ describe("HOME and other screens", () => {
     expect(s).toMatch(/ideas: ideaFacts && !ctx\.ideas\?\.hideIdeas \? ideasFor\(ideaFacts\) : undefined/);
     expect(s).toMatch(/ruleTip: \(ideaFacts && ruleTipFor\(ideaFacts\)\) \|\| undefined/);
   });
-  it("FIXED (owner: lock it): the 'QR code scans' panel is locked (Pro) for Free and Starter when plans are on", () => {
+  it("FIXED (owner: lock it): the 'QR code scans' panel is locked (Starter) for Free when plans are on", () => {
     expect(src("src/components/insights/InsightsScreen.tsx")).toMatch(/<QrPanel [^\n]*locked=\{qrLocked\}/);
-    expect(src("src/app/dashboard/analytics/page.tsx")).toMatch(/qrLocked=\{on && plan !== "pro"\}/);
-    expect(src("src/components/insights/extra.tsx")).toMatch(/QR scan counts come with Pro/);
-    expect(src("src/lib/plan-copy.ts")).toMatch(/qrScans: \{ tag: "Pro"/);
+    expect(src("src/app/dashboard/analytics/page.tsx")).toMatch(/qrLocked=\{!qrOpen\}/);
+    expect(src("src/components/insights/extra.tsx")).toMatch(/QR scan counts come with Starter/);
+    expect(src("src/lib/plan-copy.ts")).toMatch(/qrScans: \{ tag: "Starter"/);
   });
 });
 
-describe("QR codes (Pro): client side only", () => {
+describe("QR codes (Starter and Pro): client side only", () => {
   const modal = src("src/components/editor/extras.tsx");
-  it("BLOCKED in the UI: the QR picture and the Story image exist only when the signed-in plan is Pro; no URL parameter opens the modal in a state that skips that", () => {
-    expect(modal).toMatch(/const canQr = withQr && !!lock && \(lock\.plan === "pro" \|\| !lock\.enforced\)/);
+  it("BLOCKED in the UI: the QR picture and the Story image exist only when the signed-in plan is Starter or Pro; no URL parameter opens the modal in a state that skips that", () => {
+    expect(modal).toMatch(/const canQr = withQr && !!lock && \(lock\.plan !== "free" \|\| !lock\.enforced\)/);
     expect(modal).toMatch(/\.\.\.\(canQr \? \[\["instagram", "Story image", story\]/);
     for (const f of ["src/components/dashboard/DashNav.tsx", "src/components/links/LinkDataActions.tsx", "src/components/ShareButton.tsx"]) expect(src(f)).not.toMatch(/useSearchParams|searchParams/);
   });
@@ -119,7 +119,7 @@ describe("QR codes (Pro): client side only", () => {
     const lay = src("src/app/dashboard/layout.tsx");
     expect(lay).toMatch(/enforced=\{enforced\}/);
     expect(lay).toMatch(/const enforced = await plansEnforced\(\)/);
-    expect(src("src/app/dashboard/forms/[id]/page.tsx")).toMatch(/canQr=\{!enforced \|\| plan === "pro"\}/);
+    expect(src("src/app/dashboard/forms/[id]/page.tsx")).toMatch(/canQr=\{!enforced \|\| plan !== "free"\}/);
     expect(src("src/app/dashboard/forms/[id]/page.tsx")).toMatch(/canHideCredit=\{!enforced \|\| plan !== "free"\}/);
   });
   it("BYPASSED (cannot be fixed in code): the code is a plain address + ?s=qr made in the browser; any QR tool makes the same code and the scans still count as QR (s=qr)", () => {

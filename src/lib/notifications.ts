@@ -1,9 +1,9 @@
 import { invoiceHref, listRows } from "@/lib/invoice-summary";
 import { shownStatus, todayISO, type InvoiceRow } from "@/lib/invoices";
-import { agoWords, fmtNumber, timeAgo } from "@/lib/utils";
+import { agoWords } from "@/lib/utils";
 
 /** What kind of thing happened. Decides the little round icon (Figma D1b). */
-export type NoteTone = "paid" | "overdue" | "due" | "seen" | "milestone" | "usage" | "reported" | "answer";
+export type NoteTone = "paid" | "overdue" | "due" | "seen" | "usage" | "reported" | "answer";
 
 /** One line in the notifications panel. Worked out from what is already in the database. */
 export interface Note {
@@ -93,12 +93,7 @@ export function formNotes(forms: FormUnread[], base = "/dashboard/forms"): Note[
   }));
 }
 
-/** The view counts worth celebrating. */
-export const VIEW_MILESTONES = [100, 500, 1_000, 5_000, 10_000, 50_000, 100_000, 500_000, 1_000_000];
-
 export interface PageFacts {
-  /** the biggest milestone passed, and when the view that passed it came in */
-  milestone?: { views: number; at: string } | null;
   /** short links paused after reports */
   reported?: { slug: string; short: string; at: string }[];
   /** "/dashboard", or "/demo/dash" for the sample-data dashboard */
@@ -109,13 +104,6 @@ export interface PageFacts {
 export function pageNotes(f: PageFacts): Note[] {
   const out: Note[] = [];
   const base = f.base ?? "/dashboard";
-  if (f.milestone) {
-    out.push({
-      id: `views-${f.milestone.views}`, tone: "milestone", at: f.milestone.at,
-      title: `Your page passed ${fmtNumber(f.milestone.views)} views`,
-      meta: dayWord(f.milestone.at), href: `${base}/analytics`,
-    });
-  }
   for (const l of f.reported ?? []) {
     out.push({
       id: `reported-${l.slug}`, tone: "reported", at: l.at,
@@ -125,15 +113,6 @@ export function pageNotes(f: PageFacts): Note[] {
     });
   }
   return out;
-}
-
-/** "Yesterday", "2 hours ago", "3 Nov". */
-function dayWord(iso: string) {
-  const d = new Date(iso);
-  const diff = Date.now() - d.getTime();
-  if (diff < 86_400_000) return timeAgo(iso);
-  if (diff < 2 * 86_400_000) return "Yesterday";
-  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
 /** Everything sorted the way the panel shows it. */

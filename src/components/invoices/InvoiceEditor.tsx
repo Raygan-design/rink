@@ -312,7 +312,8 @@ export function InvoiceEditor({
   // a client removed from the list after the invoice was sent: the invoice still shows who it was sent to (the copy kept on it)
   const client = clients.find((c) => c.id === inv.client_id) ?? (!inv.client_id && initial.client?.name ? { id: "", name: initial.client.name, email: initial.client.email ?? "", phone: initial.client.phone ?? "", invoices: 0 } : null);
   // once sent, the client and the number stay (a sent invoice cannot be turned into a new one); words and amounts can still be fixed
-  const sentLockedClient = invStatus !== "draft" || Boolean(initial.sent_at);
+  // the sent-invoice lock only applies while paid plans are on (like the database trigger); with limits off nothing is locked
+  const sentLockedClient = !!planLock?.enforced && (invStatus !== "draft" || Boolean(initial.sent_at));
   const t = totals(inv);
   const shown = shownStatus({ status: invStatus, due_date: inv.due_date });
   const payOn = payFor(inv, pay);

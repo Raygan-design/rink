@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { PageAlert } from "@/components/PageAlert";
 import Link from "next/link";
 import { Ban, BellRing, Check, Download, ExternalLink, Mail, Pencil, Plus, RotateCcw, Trash2, Wallet, X } from "lucide-react";
-import { cancelInvoice, deleteInvoice, deletePayment, reopenInvoice } from "@/app/dashboard/invoices/actions";
+import { cancelInvoice, deleteInvoice, deletePayment, reopenInvoice, unsendInvoice } from "@/app/dashboard/invoices/actions";
 import { DashPage } from "@/components/dashboard/DashPage";
 import { CopyButton } from "@/components/CopyButton";
 import { ConfirmButton, type ConfirmText } from "@/components/invoices/ConfirmButton";
@@ -31,8 +31,10 @@ interface Event { at: string; title: string; sub: string; tone: Tone }
 
 /** One invoice after it is sent: how much is still owed, what has happened, and the money that came in. */
 export function InvoiceDetail({
-  inv, owner, pay, look, switchItems, publicUrl, clientStat, demo, base = "/dashboard/invoices", record, error, sums, today: todayProp, tz = "Africa/Accra",
+  inv, owner, pay, look, switchItems, publicUrl, clientStat, demo, canUnsend = false, base = "/dashboard/invoices", record, error, sums, today: todayProp, tz = "Africa/Accra",
 }: {
+  /** "Back to draft" is offered: only while paid plans are off (once they are on, a sent invoice stays sent) */
+  canUnsend?: boolean;
   /** the viewer's time zone, so moments read right in Nigeria, Kenya and South Africa too (the server runs in UTC) */
   tz?: string;
   /** today in the owner's time zone (YYYY-MM-DD) */
@@ -255,7 +257,8 @@ export function InvoiceDetail({
           )}
 
           <section className="flex flex-col gap-2 [&>form>button]:w-full">
-            {/* no way back to a draft: a sent invoice stays sent (it keeps its client and number). If it went out by mistake, cancel it. */}
+            {/* with paid plans on there is no way back to a draft: a sent invoice stays sent (it keeps its client and number). If it went out by mistake, cancel it. */}
+            {canUnsend && inv.status === "sent" && !(paid > 0) && act(unsendInvoice, <><RotateCcw size={14} /> Back to draft</>, cx(ghost, "text-xs"), { title: `Take ${inv.number} back to a draft?`, body: "Your client won't be able to open the link until you send it again. You can send it again whenever you like.", confirm: "Back to draft", keep: "Keep it sent" }, <RotateCcw size={20} />)}
             {inv.status === "cancelled"
               ? act(reopenInvoice, <><RotateCcw size={14} /> Open it again</>, cx(ghost, "text-xs"))
               : inv.status !== "paid" && paid > 0

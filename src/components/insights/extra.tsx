@@ -73,10 +73,10 @@ export function CountPanel({ title, aside, rows, empty = "Nothing yet.", accent 
 }
 
 /** How many people scanned the page's QR code in this period, and what share of all page views that is. Says what to do when nobody has. */
-export function QrPanel({ scans, views, label, locked }: { scans: number; views: number; /** the period, small above the number ("This week") */ label?: string; /** Free and Starter: QR scan counts come with Pro */ locked?: boolean }) {
+export function QrPanel({ scans, views, label, locked, title = "QR code scans", aside = "times your page's QR code was scanned" }: { /** panel heading */ title?: string; aside?: string; scans: number; views: number; /** the period, small above the number ("This week") */ label?: string; /** Free and Starter: QR scan counts come with Starter */ locked?: boolean }) {
   if (locked) {
     return (
-      <Panel title="QR code scans" aside="times your page's QR code was scanned" right={<LockTag tag="Pro" />}>
+      <Panel title={title} aside={aside} right={<LockTag tag="Pro" />}>
         <LockTrigger lock="qrScans" className="flex w-full flex-col gap-1 rounded-2xl bg-app px-4 py-3.5 text-left hover:bg-subtle">
           <span className="text-[14px] font-semibold leading-5">QR scan counts come with Pro</span>
           <span className="text-[13px] leading-5 text-muted">{LOCKS.qrScans.reason}</span>
@@ -87,14 +87,14 @@ export function QrPanel({ scans, views, label, locked }: { scans: number; views:
   }
   const share = views > 0 ? Math.round((scans / views) * 100) : 0;
   return (
-    <Panel title="QR code scans" aside="times your page's QR code was scanned">
+    <Panel title={title} aside={aside}>
       <div className="flex flex-col gap-3 md:min-h-[50px] md:flex-row md:justify-between md:gap-6">
         <div className="flex flex-col gap-0.5">
           {label && <p className="text-xs leading-[15px] text-muted">{label}</p>}
           <p className="font-display text-[22px] font-bold leading-7">{fmtNumber(scans)}</p>
         </div>
         <p className="text-[13px] leading-4 text-muted md:max-w-[560px] md:text-right">
-          {scans > 0 ? `${share}% of your page views in this period.` : "No scans in this period. QR codes come with Pro: print one on a flyer, a menu or a poster, and its scans are counted on their own."}
+          {scans > 0 ? `${share}% of your page views in this period.` : "No scans in this period. QR codes come with Starter: print one on a flyer, a menu or a poster, and its scans are counted on their own."}
         </p>
       </div>
     </Panel>

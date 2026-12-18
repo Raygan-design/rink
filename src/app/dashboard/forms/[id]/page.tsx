@@ -31,7 +31,7 @@ export default async function FormBuilder({ params, searchParams }: { params: Pr
         onPage={(onPage.data ?? []).length > 0}
         // the credit and the QR code are only locked once paid plans are on; while they are off everyone keeps them
         canHideCredit={!enforced || plan !== "free"}
-        canQr={!enforced || plan === "pro"}
+        canQr={!enforced || plan !== "free"}
       />
     </FormPage>
   );

@@ -8,7 +8,7 @@ export default async function DemoFormBuilder({ searchParams }: { searchParams: 
   const on = tab === "look" ? "look" : tab === "share" ? "share" : "questions";
   return (
     <FormPage demo form={DEMO_FORM} on={on} unread={demoResponses().filter((r) => !r.read_at).length}>
-      <FormEditor tab={on} theme={DEMO_THEME} owner={{ name: "Zuri Bloom", username: "zuribloom", avatar: null }} siteUrl="https://rinkbio.com" canQr={plan === "pro"} />
+      <FormEditor tab={on} theme={DEMO_THEME} owner={{ name: "Zuri Bloom", username: "zuribloom", avatar: null }} siteUrl="https://rinkbio.com" canQr={plan !== "free"} />
     </FormPage>
   );
 }

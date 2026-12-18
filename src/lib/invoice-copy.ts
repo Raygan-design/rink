@@ -9,7 +9,7 @@ export const UNSEND_GONE = "A sent invoice stays sent. If it went out by mistake
 /** Deleting does not give the month's slot back (except an untouched draft). */
 export const SLOT_NOT_BACK = "Deleting an invoice does not give the slot back.";
 /** Starter at the cap who made more than the cap earlier this month (they were on Pro). */
-export const proMonthLine = (made: number, resets: string) => `You made ${made} invoices this month on Pro. New ones start again on ${resets}.`;
+export const proMonthLine = (made: number, resets: string) => `You made ${made} invoices this month. New ones start again on ${resets}.`;
 /** Saved templates on Starter. */
 export const TEMPLATE_FULL = "Your Starter plan keeps 1 template. Update it, or upgrade to Pro for unlimited.";
 

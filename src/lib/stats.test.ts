@@ -1,9 +1,13 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 // the logos are React; the numbers do not need them
 vi.mock("@/components/BrandIcon", () => ({ BRAND: { youtube: {}, instagram: {}, tiktok: {} } }));
 
 import { dayRate } from "@/lib/insights";
+import { withoutQr } from "@/lib/stats";
+import { parseFilters } from "@/lib/range";
 import { bestHour, bestWeekday, countRows, groupSources, withDefaultPlaces, hourWord, mapLinkStats, mapPageStats, pctChange, pctOf, summaryLine, tzFromCookie, type Places, type RawLinkStats, type RawPageStats } from "@/lib/stats";
 
 const places: Places = new Map([["ig", { label: "Instagram bio", platform: "instagram" }], ["tt", { label: "TikTok bio", platform: "tiktok" }]]);
@@ -312,5 +316,58 @@ describe("csvCell keeps phones and negatives readable", () => {
     expect(csvCell("-5")).toBe("-5");
     expect(csvCell("+1+1")).toBe("'+1+1");
     expect(csvCell("-1+cmd")).toBe("'-1+cmd");
+  });
+});
+
+describe("QR scan numbers are for Starter and Pro (Free is locked when paid plans are on)", () => {
+  const common = {
+    tz: "UTC", hours: Array(24).fill(0), weekdays: [0, 0, 0, 0, 0, 0, 0],
+    countries: [{ country: "GH", n: 10 }], cities: [], devices: [{ label: "mobile", n: 10 }], browsers: [], systems: [],
+    sources: [{ tag: null, referrer: null, via: "qr", n: 7 }, { tag: null, referrer: null, via: "link", n: 3 }],
+    options: { countries: [], devices: [], sources: [{ tag: null, referrer: null, via: "qr", n: 7 }, { tag: "ig", referrer: null, via: "link", n: 3 }] },
+  };
+  const page: RawPageStats = { ...common, range: 7, views: 10, previous_views: 0, taps: 0, previous_taps: 0, today_views: 1, lifetime_views: 50, lifetime_taps: 0, qr_views: 7, people: 5, top_cards: [], tap_sources: [{ tag: null, referrer: null, via: "qr", n: 2 }] };
+  const link: RawLinkStats = { ...common, range: 7, clicks: 10, previous: 0, today: 1, yesterday: 0, lifetime: 50, qr: 7, people: 5, days: [], recent: [{ ts: new Date().toISOString(), country: "GH", city: null, device: "mobile", tag: null, referrer: null, via: "qr" }] };
+  const ctx = { places, ago: () => "1 min", canExport: false, exportHref: "/x" };
+  const pageCtx = { places, cards: new Map(), maxDays: 7, canExport: false, exportHref: "/x" };
+
+  it("withoutQr zeroes the counts and turns QR visits into plain link visits", () => {
+    const p = withoutQr(page), l = withoutQr(link);
+    expect(p.qr_views).toBe(0);
+    expect(l.qr).toBe(0);
+    expect(JSON.stringify(p)).not.toContain('"via":"qr"');
+    expect(JSON.stringify(l)).not.toContain('"via":"qr"');
+    // the original is untouched (Pro still gets its numbers)
+    expect(page.qr_views).toBe(7);
+  });
+  it("nothing built from it says QR code or carries a number", () => {
+    const d = mapPageStats(withoutQr(page), pageCtx);
+    expect(d.extra!.qr).toBe(0);
+    expect(JSON.stringify(d)).not.toMatch(/QR code/);
+    const k = mapLinkStats(withoutQr(link), ctx);
+    expect(k.extra!.qr).toBe(0);
+    expect(k.extra!.lifetime.qr).toBe(0);
+    expect(k.extra!.via.find((r) => r.label === "QR code")?.n).toBe(0);
+    expect(JSON.stringify({ ...k, extra: { ...k.extra, via: [] } })).not.toMatch(/QR code/);
+  });
+  it("Starter and Pro still see the real numbers", () => {
+    expect(mapPageStats(page, pageCtx).extra!.qr).toBe(7);
+    expect(mapLinkStats(link, ctx).extra!.qr).toBe(7);
+  });
+  it("typing ?src=qr by hand is refused for Free, and works for Starter and Pro", () => {
+    expect(parseFilters({ src: "qr" }, false)).toEqual({});
+    expect(parseFilters({ src: "qr" }, true)).toEqual({ via: "qr" });
+    expect(parseFilters({ src: "qr" })).toEqual({ via: "qr" });
+    expect(parseFilters({ src: "direct" }, false)).toEqual({ direct: true });
+  });
+  it("both stats pages use it, keyed on 'paid plans on and Free'", () => {
+    const src = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+    for (const f of ["src/app/dashboard/analytics/page.tsx", "src/app/dashboard/analytics/[id]/page.tsx"]) {
+      const s = src(f);
+      expect(s).toMatch(/const qrOpen = !on \|\| plan !== "free"/);
+      expect(s).toMatch(/parseFilters\(sp, qrOpen\)/);
+      expect(s).toMatch(/!qrOpen \? withoutQr\(rawAll\)/);
+    }
+    expect(src("src/app/dashboard/analytics/[id]/page.tsx")).toMatch(/qrLocked=\{!qrOpen\}/);
   });
 });

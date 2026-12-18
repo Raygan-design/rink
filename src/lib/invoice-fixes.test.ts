@@ -45,7 +45,7 @@ describe("words and limits", () => {
   it("says the plain things the owner asked for", () => {
     expect(SENT_STAYS).toBe("A sent invoice stays with its client. Make a new invoice instead.");
     expect(SEND_NEEDS_PLAN).toBe("Sending needs Starter or Pro. Everything you made is still here.");
-    expect(proMonthLine(15, "1 February")).toBe("You made 15 invoices this month on Pro. New ones start again on 1 February.");
+    expect(proMonthLine(15, "1 February")).toBe("You made 15 invoices this month. New ones start again on 1 February.");
     expect(lockTitle("clients")).toBe("Unlock saved clients");
   });
 });
@@ -79,12 +79,22 @@ describe("the server checks for sent invoices and Free", () => {
   it("saveInvoice refuses a new client or number once sent", () => {
     const save = actions.slice(actions.indexOf("export async function saveInvoice"), actions.indexOf("export async function markSent"));
     expect(save).toMatch(/sentRow\?\.sent_at/); expect(save).toMatch(/SENT_STAYS/);
+    // the lock only applies while paid plans are on, like the database trigger: with limits off nothing is locked
+    expect(save).toMatch(/&& \(await plansEnforced\(\)\)/);
+    expect(read("src/components/invoices/InvoiceEditor.tsx")).toMatch(/sentLockedClient = !!planLock\?\.enforced &&/);
   });
-  it("markSent, recordPayment on a draft and reminders refuse Free; unsend is gone; the screen has no 'Back to draft'", () => {
+  it("markSent, recordPayment on a draft and reminders refuse Free; 'Back to draft' only while limits are off", () => {
     expect(actions.slice(actions.indexOf("export async function markSent"), actions.indexOf("export async function unsendInvoice"))).toMatch(/SEND_NEEDS_PLAN/);
     expect(actions.slice(actions.indexOf("export async function setAutoRemind"), actions.indexOf("export async function clearSaysPaid"))).toMatch(/SEND_NEEDS_PLAN/);
-    expect(actions.slice(actions.indexOf("export async function unsendInvoice"), actions.indexOf("export async function cancelInvoice"))).not.toMatch(/sent_at: null|status: "draft"/);
-    expect(read("src/components/invoices/InvoiceDetail.tsx")).not.toMatch(/Back to draft/);
+    const unsend = actions.slice(actions.indexOf("export async function unsendInvoice"), actions.indexOf("export async function cancelInvoice"));
+    // with plans on it answers in words and changes nothing; the real work sits after that check (so off = as before)
+    expect(unsend.indexOf("plansEnforced()")).toBeGreaterThan(-1);
+    expect(unsend.indexOf("UNSEND_GONE")).toBeLessThan(unsend.indexOf('sent_at: null'));
+    expect(unsend).toMatch(/if \(await plansEnforced\(\)\) redirect\([^\n]*UNSEND_GONE/);
+    // the buttons show only when limits are off
+    expect(read("src/components/invoices/InvoiceDetail.tsx")).toMatch(/canUnsend && inv\.status === "sent"[^\n]*Back to draft/);
+    expect(read("src/components/invoices/InvoicesTable.tsx")).toMatch(/!enforced && \(r\.status === "sent"[^\n]*unsendInvoice/);
+    expect(read("src/app/dashboard/invoices/[id]/page.tsx")).toMatch(/canUnsend=\{!\(await plansEnforced\(\)\)\}/);
   });
   it("New invoice carries a key so a double click makes one invoice", () => {
     expect(actions).toMatch(/create_key/);

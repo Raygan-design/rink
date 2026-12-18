@@ -115,7 +115,8 @@ export function parseSelection(p: Params, plan: PlanKey, today: string, table: L
 
 /** What the filters in the address mean for the database (see clean_filters in migration 0014). */
 export interface Filters { country?: string; device?: string; city?: string; browser?: string; os?: string; via?: "link" | "qr"; tag?: string; referrer?: string; direct?: true }
-export function parseFilters(p: Params): Filters {
+/** `qrOpen` false (Free with paid plans on): the "QR code" source is refused, so no QR numbers can be asked for by hand. */
+export function parseFilters(p: Params, qrOpen = true): Filters {
   const f: Filters = {};
   if (p.country && /^[A-Za-z]{2}$/.test(p.country)) f.country = p.country.toUpperCase();
   if (p.device === "mobile" || p.device === "desktop" || p.device === "tablet") f.device = p.device;
@@ -124,7 +125,7 @@ export function parseFilters(p: Params): Filters {
   if (p.browser && /^[A-Za-z0-9 .-]{1,20}$/.test(p.browser)) f.browser = p.browser;
   if (p.os && /^[A-Za-z0-9 .-]{1,20}$/.test(p.os)) f.os = p.os;
   const src = p.src ?? "";
-  if (src === "qr") f.via = "qr";
+  if (src === "qr") { if (qrOpen) f.via = "qr"; }
   else if (src === "direct") f.direct = true;
   else if (src.startsWith("tag:") && /^[a-z0-9_-]{1,20}$/.test(src.slice(4))) f.tag = src.slice(4);
   else if (src.startsWith("ref:") && src.length <= 84) f.referrer = src.slice(4);

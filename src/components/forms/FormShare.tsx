@@ -115,7 +115,7 @@ export function FormShare({ siteUrl, ownerName, onPage, canQr = true, billing = 
           </span>
           <div className="flex min-w-0 flex-col gap-1.5">
             <p className="text-sm font-semibold leading-[17px]">QR code</p>
-            <p className="text-[12.5px] leading-[15px] text-muted">{canQr ? "Print it or show it on a screen. Phones open the form right away." : `${LOCKS.qr.reason} It comes with Pro.`}</p>
+            <p className="text-[12.5px] leading-[15px] text-muted">{canQr ? "Print it or show it on a screen. Phones open the form right away." : `${LOCKS.qr.reason} It comes with Starter.`}</p>
             {!canQr
               ? <LockTrigger lock="qr" className="hit mt-1.5 inline-flex h-9 w-fit items-center gap-[7px] rounded-[11px] bg-subtle px-3.5 text-[13px] font-semibold text-muted hover:text-ink"><Lock size={14} aria-hidden /> {lockButton("qr", "free")}</LockTrigger>
               : qr

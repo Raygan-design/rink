@@ -4,8 +4,8 @@ import { demoBlocks, demoPage } from "@/lib/demo";
 import { DEMO_BASE, DEMO_PAGE_URL } from "@/lib/demo-dash";
 
 /** Local only: Home with the numbers from Figma D1. */
-export default async function DemoHome({ searchParams }: { searchParams: Promise<{ welcome?: string; first?: string }> }) {
-  const { welcome, first } = await searchParams;
+export default async function DemoHome({ searchParams }: { searchParams: Promise<{ welcome?: string; first?: string; smart?: string }> }) {
+  const { welcome, first, smart } = await searchParams;
   const page = demoPage("list");
   const url = DEMO_PAGE_URL;
   return (
@@ -23,6 +23,8 @@ export default async function DemoHome({ searchParams }: { searchParams: Promise
         { key: "invoice", done: false, title: "Make your first invoice", body: "Send it on WhatsApp in a minute.", action: { kind: "link", label: "Make an invoice", href: `${DEMO_BASE}/invoices` } },
         { key: "card", done: false, title: "Add your first card", body: "A video, song or WhatsApp chat.", action: { kind: "link", label: "Add a card", href: `${DEMO_BASE}/editor` } },
       ] } } : {}),
+      // ?smart=paused (with ?plan=free) shows the note about Smart rules paused by the plan
+      ...(smart === "paused" ? { pausedRules: 3 } : {}),
       title: first ? "Welcome to Rink, Zuri" : "Good afternoon, Zuri", url, name: "Zuri Bloom",
       page, blocks: demoBlocks(), cardsLine: `${demoBlocks().length} cards · Sunrise look`,
       steps: [
