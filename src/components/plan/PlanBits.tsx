@@ -12,7 +12,7 @@ import { cx } from "@/lib/utils";
 /**
  * The pieces every plan card is made of, so the landing page, the plan window in Settings, the upgrade windows and the
  * locked-card window all look and read the same: icon + name, a big price with "a month" beside it, ONE quiet line
- * ("Billed US$36 once a year" / "Billed monthly"), the yearly saving once, then the feature list.
+ * ("US$36 billed yearly"; nothing extra when monthly), the yearly saving once, then the feature list.
  * Plan copy comes from src/lib/plans.ts; amounts from PRICES (through src/lib/billing.ts).
  */
 
@@ -37,7 +37,7 @@ export function PlanHeading({ plan, dark, badge }: { plan: Plan["key"]; dark?: b
 /**
  * The price block. Same sizes and same order everywhere:
  *   US$3  a month          (34px, "a month" beside it; "forever" for Free)
- *   Billed US$36 once a year   /   Billed monthly     (one quiet line)
+ *   US$36 billed yearly   (yearly only; monthly has no second line)
  *   Save US$12 a year      (only while Yearly is picked; the space is kept so cards do not jump)
  * `amount` lets Settings show what someone really pays (their own price) instead of the price table.
  */
@@ -54,7 +54,8 @@ export function PlanPrice({ plan, period, cur = "USD", dark }: { plan: Plan["key
   return (
     <div className="flex flex-col gap-0.5">
       <p className="flex h-10 items-baseline gap-1.5 leading-[40px]"><span className="font-display text-[34px] font-bold tracking-[-0.015em]">{fmtMoney(cur, perMonth(plan, cur, period))}</span><span className={cx("text-sm font-normal", quiet)}>a month</span></p>
-      <p className={cx("text-[13px] leading-[18px]", quiet)}>{billedFor(plan, cur, period)}</p>
+      {/* monthly: the price already says "a month", so no second line; yearly says what is paid once */}
+      <p className={cx("min-h-[18px] text-[13px] leading-[18px]", quiet)}>{period === "yearly" ? billedFor(plan, cur, period) : ""}</p>
     </div>
   );
 }
