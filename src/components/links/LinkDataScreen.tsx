@@ -23,7 +23,7 @@ const STATUS = {
 } as const;
 
 /** One short link's own page (Figma "One link · data" and "One link · no clicks yet"). */
-export function LinkDataScreen({ d, base = "/dashboard", error, demo, controls, notice, qrLocked }: { /** Free and Starter: the "Link or QR" split is locked (Pro) */ qrLocked?: boolean; d: LinkData; base?: string; error?: string; demo?: boolean; /** the period menu and filters (left out on the sample screen, which keeps the simple tabs) */ controls?: Controls; notice?: string }) {
+export function LinkDataScreen({ d, base = "/dashboard", error, demo, controls, notice, qrLocked }: { /** Free: the "Link or QR" split is locked (Starter and Pro have it) */ qrLocked?: boolean; d: LinkData; base?: string; error?: string; demo?: boolean; /** the period menu and filters (left out on the sample screen, which keeps the simple tabs) */ controls?: Controls; notice?: string }) {
   const filtered = (d.filtering?.active.length ?? 0) > 0;
   const empty = d.clicks === 0 && !filtered;
   const none = d.clicks === 0;

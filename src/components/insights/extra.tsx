@@ -73,12 +73,12 @@ export function CountPanel({ title, aside, rows, empty = "Nothing yet.", accent 
 }
 
 /** How many people scanned the page's QR code in this period, and what share of all page views that is. Says what to do when nobody has. */
-export function QrPanel({ scans, views, label, locked, title = "QR code scans", aside = "times your page's QR code was scanned" }: { /** panel heading */ title?: string; aside?: string; scans: number; views: number; /** the period, small above the number ("This week") */ label?: string; /** Free and Starter: QR scan counts come with Starter */ locked?: boolean }) {
+export function QrPanel({ scans, views, label, locked, title = "QR code scans", aside = "times your page's QR code was scanned" }: { /** panel heading */ title?: string; aside?: string; scans: number; views: number; /** the period, small above the number ("This week") */ label?: string; /** Free only: QR scan counts come with Starter and Pro */ locked?: boolean }) {
   if (locked) {
     return (
-      <Panel title={title} aside={aside} right={<LockTag tag="Pro" />}>
+      <Panel title={title} aside={aside} right={<LockTag tag="Starter" />}>
         <LockTrigger lock="qrScans" className="flex w-full flex-col gap-1 rounded-2xl bg-app px-4 py-3.5 text-left hover:bg-subtle">
-          <span className="text-[14px] font-semibold leading-5">QR scan counts come with Pro</span>
+          <span className="text-[14px] font-semibold leading-5">QR scan counts come with Starter</span>
           <span className="text-[13px] leading-5 text-muted">{LOCKS.qrScans.reason}</span>
           <span className="pt-1 text-[13px] font-semibold text-accent">Upgrade to see QR scan counts →</span>
         </LockTrigger>
