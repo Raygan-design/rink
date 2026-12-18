@@ -12,6 +12,7 @@ import { LockTag, LockTrigger } from "@/components/plan/PlanLock";
 import { PlanIcon } from "@/components/plan/PlanIcon";
 import { noticeBtn, PlanNotice } from "@/components/plan/PlanBits";
 import { INCLUDED, limitCopy, lockButton } from "@/lib/plan-copy";
+import { removeBody } from "@/lib/invoice-copy";
 import { GateButton } from "@/components/plan/UpgradeDialog";
 import type { Gate } from "@/lib/plan-gate";
 import { StatusPill } from "@/components/invoices/StatusPill";
@@ -41,12 +42,21 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice, 
       title="Invoices"
       centre={<SectionTabs items={INVOICE_TABS("clients", base, locked && !gate?.former)} />}
       actions={<>
-        {locked && gate ? <GateButton gate={gate} variant="header" lockLabel={gate.former ? "Add a client" : "Upgrade"} className="hit inline-flex items-center gap-[7px] whitespace-nowrap rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white"><Plus size={16} /> Add a client</GateButton> : full ? <LockTrigger lock="moreClients" className="hit inline-flex items-center gap-[7px] whitespace-nowrap rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95"><Lock size={15} strokeWidth={2.4} aria-hidden /> <span>Upgrade<span className="max-md:hidden"> to Pro</span></span></LockTrigger> : <Link href={`${base}/clients?add=1`} className="hit inline-flex items-center gap-[7px] whitespace-nowrap rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95"><Plus size={16} /> <span>Add<span className="max-md:hidden"> a client</span></span></Link>}
+        {locked && gate ? (gate.former
+          ? <GateButton gate={gate} variant="header" lockLabel="Add a client" className="hit inline-flex items-center gap-[7px] whitespace-nowrap rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white"><Plus size={16} /> Add a client</GateButton>
+          // never paid: the window is about saved clients ("Unlock saved clients"), not invoices
+          : <LockTrigger lock="clients" className="hit inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-ink px-4 py-[9px] text-[13px] font-semibold text-white hover:bg-ink/90"><Lock size={15} strokeWidth={2.4} aria-hidden className="text-accent" /> Upgrade</LockTrigger>) : full ? <LockTrigger lock="moreClients" className="hit inline-flex items-center gap-[7px] whitespace-nowrap rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95"><Lock size={15} strokeWidth={2.4} aria-hidden /> <span>Upgrade<span className="max-md:hidden"> to Pro</span></span></LockTrigger> : <Link href={`${base}/clients?add=1`} className="hit inline-flex items-center gap-[7px] whitespace-nowrap rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95"><Plus size={16} /> <span>Add<span className="max-md:hidden"> a client</span></span></Link>}
       </>}
     >
       {notice && <PageAlert tone="notice" param="notice" message={notice} className="mb-5" />}
       {error && <PageAlert message={error} className="mb-5" />}
       {limited && <PageAlert tone="notice" param="notice" message={limited} className="mb-5" />}
+      {locked && clients.length > 0 && (
+        <PlanNotice tone="info" className="mb-5" icon={<PlanIcon name="clients" size={20} />} title="Your clients are all still here"
+          action={gate?.former ? <GateButton gate={gate} plain className={noticeBtn}>Renew</GateButton> : <LockTrigger lock="clients" className={noticeBtn}>Upgrade</LockTrigger>}>
+          Upgrade to add new ones.
+        </PlanNotice>
+      )}
       {full && clientLimit && (
         <PlanNotice tone="warn" className="mb-5" icon={<PlanIcon name="clients" size={20} />} title={limitCopy.clientsFull(clientLimit.max)}
           action={<LockTrigger lock="moreClients" className={noticeBtn}>Upgrade to Pro</LockTrigger>}>
@@ -77,7 +87,9 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice, 
                   <p className="text-sm leading-[21px] text-muted">Put the people you work for here once. Next time, an invoice is two taps.{locked ? ` ${INCLUDED}` : ""}</p>
                   <div className="flex flex-wrap items-center justify-center gap-2.5">
                     {locked && gate
-                      ? <GateButton gate={gate} lockLabel={lockButton("clients", gate.plan)} className="hit inline-flex h-10 items-center gap-2 rounded-[11px] bg-accent px-4 text-[13px] font-semibold text-white hover:brightness-95"><UserPlus size={15} /> Add your first client</GateButton>
+                      ? (gate.former
+                        ? <GateButton gate={gate} lockLabel={lockButton("clients", gate.plan)} className="hit inline-flex h-10 items-center gap-2 rounded-[11px] bg-accent px-4 text-[13px] font-semibold text-white hover:brightness-95"><UserPlus size={15} /> Add your first client</GateButton>
+                        : <LockTrigger lock="clients" className="hit inline-flex h-10 items-center gap-2 rounded-[11px] bg-accent px-4 text-[13px] font-semibold text-white hover:brightness-95"><UserPlus size={15} /> Add your first client</LockTrigger>)
                       : <Link href={`${base}/clients?add=1`} className="hit inline-flex h-10 items-center gap-2 rounded-[11px] bg-accent px-4 text-[13px] font-semibold text-white hover:brightness-95"><UserPlus size={15} /> Add your first client</Link>}
                     <NewInvoiceButton demo={demo} gate={gate} label="Make an invoice" className="h-10 rounded-[11px] border border-line !bg-surface px-4 text-[13px] !text-ink hover:!bg-app" />
                   </div>
@@ -159,7 +171,7 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice, 
               </details>
               {!demo && (
                 <ConfirmButton action={deleteClient} id={selected.stat.id} icon={<Trash2 size={20} />}
-                  text={{ title: `Remove ${selected.stat.name}?`, body: "Their invoices stay, but will no longer show who they are for.", confirm: "Remove client", keep: "Keep client", danger: true }}
+                  text={{ title: `Remove ${selected.stat.name}?`, body: removeBody(selected.rows.length, selected.rows.filter((r) => r.status === "draft").length), confirm: "Remove client", keep: "Keep client", danger: true }}
                   className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-danger hover:bg-[#FEE4E2]">
                   <Trash2 size={13} /> Remove client
                 </ConfirmButton>

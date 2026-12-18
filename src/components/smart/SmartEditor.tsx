@@ -7,7 +7,7 @@ import { LockTag, LockTrigger, usePlanLock } from "@/components/plan/PlanLock";
 import { PlanIcon } from "@/components/plan/PlanIcon";
 import { LOCKS, lockButton, lockTitle } from "@/lib/plan-copy";
 import {
-  applyRules, blockLabel, COUNTRIES, countryLabel, fmtWhen, MAX_ACTIONS, MAX_CONDS, MAX_RULES, neverMatchReason, newRuleId, ruleNotes, SOURCES,
+  applyRules, blockLabel, COUNTRIES, countryLabel, fmtWhen, MAX_ACTIONS, MAX_CONDS, MAX_RULES, neverMatchReason, newRuleId, pausedCount, ruleNotes, SOURCES,
   type Action, type Cond, type MsgStyle, type SmartRule,
 } from "@/lib/smart";
 import { SmartMessage } from "@/components/public/SmartMessage";
@@ -15,6 +15,7 @@ import { FONTS } from "@/lib/font-stacks";
 import type { BlockRow, PageRow } from "@/lib/types";
 import { cx } from "@/lib/utils";
 import { useModal } from "@/components/useModal";
+import { SmartPausedNotice } from "@/components/smart/SmartPausedNotice";
 
 export function condText(c: Cond) {
   switch (c.t) {
@@ -99,6 +100,8 @@ export function SmartPanel({
     <div className="space-y-4">
       <p className="text-[13px] leading-relaxed text-muted">Show different things to different visitors. Rules only change what they see, never your page itself. If two rules disagree, the one higher up is used first.</p>
 
+      <SmartPausedNotice count={pausedCount(rules)} />
+
       {message && (
         <div role={message.kind === "error" ? "alert" : "status"} className={cx("flex items-start gap-2 rounded-xl p-3 text-xs font-medium", message.kind === "error" ? "bg-danger/10 text-danger" : "bg-app text-ink")}>
           <span className="min-w-0 flex-1">{message.text}</span>
@@ -158,7 +161,7 @@ export function SmartPanel({
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-surface text-ink"><PlanIcon name="smart" size={18} /></span>
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">{lockTitle("smartRules")} <LockTag tag="Pro" /></p>
-              <p className="mt-1 text-xs leading-[18px] text-muted">{over ? "Your rules keep working. Upgrade to Pro to add and change rules." : LOCKS.smartRules.reason}</p>
+              <p className="mt-1 text-xs leading-[18px] text-muted">{over && pausedCount(rules) === 0 ? "Your rules are paused and kept safe. Upgrade to Pro to switch them back on and add more." : LOCKS.smartRules.reason}</p>
             </div>
           </div>
           <LockTrigger lock="smartRules" className="hit inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-accent px-4 text-[13px] font-semibold text-white hover:brightness-95"><Lock size={15} strokeWidth={2.4} aria-hidden /> {lockButton("smartRules", plan?.plan ?? "free")}</LockTrigger>
@@ -166,7 +169,7 @@ export function SmartPanel({
       ) : full ? (
         <div className="rounded-2xl bg-app p-4">
           {over ? (
-            <p className="text-sm font-semibold">You have {rules.length} rules but your plan includes {cap}. Extra rules still work. Remove some to add new ones.</p>
+            <p className="text-sm font-semibold">You have {rules.length} rules but your plan includes {cap}. The extra ones are paused and kept safe. Remove some to add new ones.</p>
           ) : cap === null || cap >= MAX_RULES ? (
             <p className="text-sm font-semibold">You’re using the most rules we allow ({MAX_RULES}).</p>
           ) : (

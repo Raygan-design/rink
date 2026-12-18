@@ -8,14 +8,16 @@ const FROM_ADDRESS = (process.env.ALERT_FROM_EMAIL ?? "Rink <dev@rinkbio.com>").
  *  - ends_soon: mobile money plan, 3 days before the end ("Your Pro plan ends on 12 Dec 2026. Renew in Rink.")
  *  - ended:     mobile money plan on the day it ran out (kept for the grace days)
  *  - failed:    a card payment did not go through (we try again on day 1, 3 and 6)
+ *  - dropped:   the plan is over and the page is on Free (sent once, when it happens; nothing was deleted)
  * Returns true when Resend took it. Without RESEND_API_KEY nothing is sent (logged once).
  */
-export type BillingEmailKind = "ends_soon" | "ended" | "failed";
+export type BillingEmailKind = "ends_soon" | "ended" | "failed" | "dropped";
 export interface BillingEmailArgs { kind: BillingEmailKind; plan: string; date: string; keepUntil?: string; amount?: string }
 
 export function billingEmailWords(a: BillingEmailArgs): { subject: string; lead: string } {
   if (a.kind === "ends_soon") return { subject: `Your ${a.plan} plan ends on ${a.date}`, lead: `Your ${a.plan} plan ends on ${a.date}. Renew in Rink.` };
   if (a.kind === "ended") return { subject: `Your ${a.plan} plan ended on ${a.date}`, lead: `Your ${a.plan} plan ended on ${a.date}. Renew in Rink${a.keepUntil ? ` by ${a.keepUntil}` : ""} to keep it.` };
+  if (a.kind === "dropped") return { subject: `Your ${a.plan} plan has ended`, lead: `Your ${a.plan} plan has ended. Your page is on Free now. Nothing was deleted: everything you made is still here, and you can renew ${a.plan} any time.` };
   return {
     subject: `Your payment for ${a.plan} didn't go through`,
     lead: `Your payment${a.amount ? ` of ${a.amount}` : ""} for ${a.plan} didn't go through. We'll try again over the next few days.${a.keepUntil ? ` You keep ${a.plan} until ${a.keepUntil}.` : ""} You can also pay another way in Rink.`,

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getPlan, PAID_LIMITS, type PlanKey } from "@/lib/plan-limits";
 import type { BillingProps } from "@/components/settings/BillingScreen";
+import { nextMonthLabel } from "@/lib/invoice-tz";
 
 /**
  * What a screen needs to know to show the plan locks and limit banners (Figma section I).
@@ -27,10 +28,9 @@ export type Gate = {
 
 const NONE = (feature: Gate["feature"], plan: PlanKey): Gate => ({ feature, plan, locked: false, full: false, blocked: false, used: 0, max: null, resets: "" });
 
-/** "1 January": the first of next month (UTC, the same clock the database counts with). */
-export function nextMonthStart(now = new Date()): string {
-  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
-  return `1 ${d.toLocaleString("en-GB", { month: "long", timeZone: "UTC" })}`;
+/** "1 January": the first of next month in the OWNER'S time zone (the same clock the database counts with; UTC when none is saved). */
+export function nextMonthStart(now = new Date(), tz = "UTC"): string {
+  return nextMonthLabel(tz, now.getTime());
 }
 
 /** "5 December" */
@@ -54,14 +54,16 @@ export async function loadGate(supabase: SupabaseClient, owner: string, feature:
   const max = feature === "invoices" ? PAID_LIMITS[plan].invoicesMonth : PAID_LIMITS[plan].forms;
   if (max === null) return NONE(feature, plan);
   let used = 0;
+  let tz = "UTC";
   if (feature === "forms") {
     const { count } = await supabase.from("forms").select("id", { count: "exact", head: true }).eq("owner", owner);
     used = count ?? 0;
   } else {
-    const now = new Date();
-    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
-    const { count } = await supabase.from("invoices").select("id", { count: "exact", head: true }).eq("owner", owner).gte("created_at", start);
-    used = count ?? 0;
+    // the same sum the "can I make one?" check uses: the bigger of this month's invoices and the counter that deleting never lowers,
+    // counted in the owner's own month (so the screen never says "7 of 10" while the button is refused)
+    const { invoicesThisMonth, ownerTz } = await import("@/lib/invoice-usage");
+    tz = await ownerTz(supabase, owner);
+    used = await invoicesThisMonth(supabase, owner, tz);
   }
   const locked = max === 0;
   const full = !locked && used >= max;
@@ -71,7 +73,7 @@ export async function loadGate(supabase: SupabaseClient, owner: string, feature:
   const { hasAdmin } = await import("@/lib/supabase/admin");
   const bill = blocked && hasAdmin() ? await loadBilling(owner) : blocked ? { country: null, sub: null, methods: [], receipts: [] } : null;
   return {
-    feature, plan, locked, full, blocked, used, max, resets: feature === "invoices" ? nextMonthStart() : "",
+    feature, plan, locked, full, blocked, used, max, resets: feature === "invoices" ? nextMonthStart(new Date(), tz) : "",
     billing: bill ? { ...bill, testMode: testPayments(), email: "" } : undefined,
     former: locked && bill ? formerPlan(bill.receipts) : undefined,
   };

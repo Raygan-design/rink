@@ -4,7 +4,7 @@ import { demoBlocks, demoPage } from "@/lib/demo";
 import { demoNotes } from "@/lib/demo-dash";
 import { demoForms } from "@/lib/demo-forms";
 import { demoPlan } from "@/lib/demo-gate";
-import { FONT_CAPS } from "@/lib/plan-limits";
+import { accessFor } from "@/lib/font-access";
 import type { BlockRow } from "@/lib/types";
 
 /** Local only: the editor with sample cards, for checking the editor without signing in. Saving does nothing here. */
@@ -29,11 +29,11 @@ export default async function DemoEditor({ searchParams }: { searchParams: Promi
         ruleCap={plan === "free" || plan === "starter" ? 0 : 1}
         cardLocks={cardLocks}
         photoBgLocked={plan === "free"}
-        fontCap={plan ? FONT_CAPS[plan] : null}
+        fontAccess={plan ? accessFor(plan, true) : null}
         billing={plan ? { country: null, sub: null, methods: [], receipts: [], testMode: false, email: "" } : undefined}
         barEnd={<NotificationBell notes={demoNotes()} newCount={3} />}
         suggestion={{ source: "TikTok", pct: 62 }}
-        initialRules={[{ id: "demo1", enabled: true, when: [{ t: "source", v: "Instagram" }], then: [{ t: "greeting", v: "Hey Instagram fam 👋" }, { t: "pin", v: blocks[blocks.length - 1].id }] }]}
+        initialRules={[{ id: "demo1", enabled: true, when: [{ t: "source", v: "Instagram" }], then: [{ t: "greeting", v: "Hey Instagram fam 👋" }, { t: "pin", v: blocks[blocks.length - 1].id }], ...(plan === "free" || plan === "starter" ? { paused_by_plan: true } : {}) }]}
         initialPage={{ username: p.username, display_name: p.display_name, bio: p.bio, avatar_url: p.avatar_url, layout: p.layout, theme: p.theme, socials: p.socials ?? [] }}
       />
     </>

@@ -1,3 +1,8 @@
+-- ═══ RUN ONCE, IN ORDER (0056 to 0064), NEVER ALONE ═══
+-- Do not re-run this file on its own. It re-creates functions (limit_of, guard_block_plan, enforce_invoice_limit,
+-- the answers trigger, ...) as they were at this step, so running it alone after a newer file silently puts OLD versions
+-- back. The only file that is safe to run again at any time is 0064_reassert_plan_functions.sql (it restores the final
+-- versions). Order and checks: docs/go-live-checklist.md and supabase/migrations/README.md.
 -- Plan limits for invoices, forms, answers and saved clients, plus the new Smart rules numbers.
 -- Numbers come from the pricing planner (PLAN-GATES.md): Free none, Starter 10 invoices a month, 4 forms,
 -- 500 answers a month, 10 saved clients; Pro unlimited.
@@ -103,3 +108,22 @@ end $$;
 drop trigger if exists client_plan_limit on public.invoice_clients;
 create trigger client_plan_limit before insert on public.invoice_clients
   for each row execute function public.enforce_client_limit();
+
+-- UNDO (not run). To go back to before 0056 (do this with the flag off; nothing the person made is lost):
+--   drop trigger if exists invoice_plan_limit on public.invoices;
+--   drop trigger if exists form_plan_limit on public.forms;
+--   drop trigger if exists answer_plan_limit on public.form_responses;
+--   drop trigger if exists client_plan_limit on public.invoice_clients;
+--   drop function if exists public.enforce_invoice_limit();  drop function if exists public.enforce_form_limit();
+--   drop function if exists public.enforce_answer_limit();   drop function if exists public.enforce_client_limit();
+--   -- put limit_of back to the version from 0020 (NOT 0004), with its locks:
+--   create or replace function public.limit_of(p text, what text) returns int
+--   language sql immutable set search_path = public as $$
+--     select case what when 'smart_rules' then case p when 'free' then 1 when 'starter' then 3 else null end else null end
+--   $$;
+--   revoke execute on function public.limit_of(text,text) from public, anon, authenticated;
+--   grant execute on function public.limit_of(text,text) to service_role;
+--   drop function if exists public.plans_on();
+--   drop table if exists public.invoice_usage;   -- created in 0057; drop it here too if 0057 was run
+--   drop table if exists public.app_flags;
+--   -- if 0058 or later was run, undo those first (newest first); they depend on app_flags and plans_on().

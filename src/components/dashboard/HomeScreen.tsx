@@ -11,6 +11,7 @@ import { HomeChartEmpty } from "@/components/dashboard/HomeChartEmpty";
 import { FirstTip, SetupChecklist, type SetupStep } from "@/components/dashboard/SetupChecklist";
 import { Illustration } from "@/components/Illustration";
 import { StatCard } from "@/components/StatCard";
+import { SmartPausedNotice } from "@/components/smart/SmartPausedNotice";
 import { ClientDot } from "@/components/invoices/ClientDot";
 import { PublicPage } from "@/components/public/PublicPage";
 import type { BlockRow, PageRow } from "@/lib/types";
@@ -75,6 +76,8 @@ export interface HomeData {
   money: HomeMoney;
   /** new answers to your forms, nobody has opened yet */
   forms?: { unread: number };
+  /** Smart rules the plan has paused (kept safe); Home shows a note you can close */
+  pausedRules?: number;
   /** the latest taps could not be loaded */
   clicksFailed?: boolean;
   /** the newest tap is under 10 minutes old */
@@ -148,6 +151,9 @@ export function HomeScreen({ d, demo, base = "/dashboard" }: { d: HomeData; demo
                 foot={t.foot} tall={d.tiles.some((x) => x.foot)} />
             ))}
         </div>
+
+        {/* Smart rules paused by the plan: kept safe, a note you can close */}
+        {!first && !!d.pausedRules && <SmartPausedNotice count={d.pausedRules} dismissable />}
 
         {/* new answers to your forms */}
         {!first && !!d.forms?.unread && (

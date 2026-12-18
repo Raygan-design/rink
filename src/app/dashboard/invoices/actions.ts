@@ -8,6 +8,8 @@ import { viewerTimeZone } from "@/lib/stats-load";
 import { todayIn } from "@/lib/range";
 import { PLAN_NAME, planLimitMessage } from "@/lib/plan-limits";
 import { createBlockedMessage, planNow } from "@/lib/plan-switch-server";
+import { SEND_NEEDS_PLAN, SENT_STAYS, TEMPLATE_FULL, UNSEND_GONE } from "@/lib/invoice-copy";
+import { syncOwnerTimeZone } from "@/lib/invoice-usage";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -15,7 +17,7 @@ import { CURRENCY_LIST, type Currency } from "@/lib/currency";
 import { homeCurrency } from "@/lib/home-currency";
 import {
   addDays, cleanBilling, cleanItems, cleanLook, cleanPay, INVOICE_LIMITS, isStandardNumber, missingTables, negativeItemProblem, nextNumber, numberForClient, overTotalLimit, paidSoFar, PAID_BY,
-  money, round2, shapeInvoice, startingLook, TEMPLATE_LIMIT, TEMPLATE_NAME_MAX, totals, type Billing, type InvoiceLook, type ClientRow, type InvoiceItem, type InvoiceStatus, type PaidBy,
+  money, round2, shapeInvoice, startingLook, TEMPLATE_NAME_MAX, totals, type Billing, type InvoiceLook, type ClientRow, type InvoiceItem, type InvoiceStatus, type PaidBy,
 } from "@/lib/invoices";
 import { withDone } from "@/lib/done";
 import { isPrivateSlug, privateSlug } from "@/lib/invoice-link";
@@ -51,6 +53,8 @@ function friendly(message: string) {
   if (message.includes("invoices_owner_number_key")) return "You already have an invoice with that number.";
   if (message.includes("overpay:invoice")) return "That is more than is still owed on this invoice. Refresh the page and check the amount.";
   if (message.includes("cancel_with_payments")) return CANCEL_WITH_PAYMENTS;
+  if (message.includes("sent_invoice:locked")) return SENT_STAYS;
+  if (message.includes("plan_feature:send")) return SEND_NEEDS_PLAN;
   if (message.includes("payment_on_cancelled")) return "This invoice was cancelled. Open it again first.";
   return plainError(message);
 }
@@ -114,6 +118,18 @@ function templateSummary(look: InvoiceLook): string {
 /** Makes a draft with your usual settings and opens it. Form fields: client_id (optional), layout ("band" or "side", optional: the template chosen in the window). */
 export async function createInvoice(formData: FormData) {
   const { supabase, user, page } = await requirePage();
+  // the owner's own month decides how many they have made: remember their time zone before counting
+  await syncOwnerTimeZone(supabase, user.id, await viewerTimeZone());
+  // one key per click of "New invoice": a double click, or a retry, opens the invoice already made instead of making (and counting) a second
+  const rawKey = String(formData.get("idem") ?? "");
+  let key: string | undefined = /^[A-Za-z0-9_-]{8,64}$/.test(rawKey) ? rawKey : undefined;
+  const madeAlready = async () => {
+    if (!key) return null;
+    const { data } = await supabase.from("invoices").select("id,created_at").eq("owner", user.id).eq("create_key", key).maybeSingle();
+    return data && Date.now() - new Date(String(data.created_at)).getTime() < 60_000 ? String(data.id) : null;
+  };
+  const dup = await madeAlready();
+  if (dup) redirect(`/dashboard/invoices/${dup}/edit${formData.get("step") === "3" ? "?step=3" : ""}`);
   const blocked = await createBlockedMessage(supabase, user.id, "invoices");
   if (blocked) redirect(`/dashboard/invoices?error=${encodeURIComponent(blocked)}`);
   const billing = cleanBilling(page.billing);
@@ -137,9 +153,13 @@ export async function createInvoice(formData: FormData) {
       items: [{ id: randomSlug(8), title: "", qty: 1, price: 0 }],
       pay_ids: billing.pay.map((m) => m.id),
     };
-    let { data, error } = await supabase.from("invoices").insert({ ...row, look }).select("id").single();
+    let { data, error } = await supabase.from("invoices").insert({ ...row, look, ...(key ? { create_key: key } : {}) }).select("id").single();
+    // an older database has no creation key yet (migration 0062): make the invoice without it
+    if (error && key && /create_key/.test(error.message) && error.code !== "23505") { key = undefined; ({ data, error } = await supabase.from("invoices").insert({ ...row, look }).select("id").single()); }
     // an older database has no look column yet (migration 0025): make the invoice without it
     if (error && /look/.test(error.message)) ({ data, error } = await supabase.from("invoices").insert(row).select("id").single());
+    // the same click arrived twice at once: the first one won, open that one
+    if (error?.code === "23505" && /create_key/.test(error.message)) { const again = await madeAlready(); if (again) { id = again; break; } }
     if (data) { id = data.id as string; break; }
     lastError = friendly(error?.message ?? lastError);
     if (error?.code !== "23505") break;
@@ -183,11 +203,20 @@ const AMOUNT_KEYS = ["items", "currency", "discount", "discount_percent", "tax_p
 export async function saveInvoice(id: string, patch: InvoicePatch, opts: { confirmEdit?: boolean } = {}): Promise<SaveResult> {
   const { supabase } = await requirePage();
   const update: Record<string, unknown> = {};
+  // once an invoice has been sent, its client and its number stay: otherwise one slot could be sent, changed and sent again for ever
+  const sentRow = patch.client_id !== undefined || patch.number !== undefined
+    ? (await supabase.from("invoices").select("sent_at, client_id, number, bill_to").eq("id", id).maybeSingle()).data as { sent_at: string | null; client_id: string | null; number: string; bill_to?: unknown } | null
+    : null;
   if (patch.client_id !== undefined) update.client_id = await ownClient(supabase, patch.client_id);
   if (patch.number !== undefined) {
     const n = patch.number.trim().slice(0, INVOICE_LIMITS.number);
     if (!n) return fail("Give the invoice a number.");
     update.number = n;
+  }
+  if (sentRow?.sent_at) {
+    if ("number" in update && update.number !== sentRow.number) return fail(SENT_STAYS);
+    // one exception: a sent invoice that never had a client (and no copy of one) may be given one, once
+    if ("client_id" in update && (update.client_id ?? null) !== (sentRow.client_id ?? null) && !(sentRow.client_id === null && !sentRow.bill_to && update.client_id)) return fail(SENT_STAYS);
   }
   if (patch.currency !== undefined) {
     if (!(CURRENCY_LIST as string[]).includes(patch.currency)) return fail("Pick a currency.");
@@ -275,33 +304,37 @@ export async function saveInvoice(id: string, patch: InvoicePatch, opts: { confi
 
 /** Marks a draft as sent. Sending it again changes nothing. */
 export async function markSent(id: string): Promise<Result> {
-  const { supabase } = await requirePage();
+  const { supabase, user } = await requirePage();
+  // Free keeps everything it made, but cannot send (owner, 18 Dec)
+  const { plan, on } = await planNow(supabase, user.id);
+  if (on && plan === "free") return fail(SEND_NEEDS_PLAN);
   const { data: full } = await supabase.from("invoices").select("*, payments:invoice_payments(amount,paid_on)").eq("id", id).maybeSingle();
   // an invoice for nothing could never be marked paid, and would sit there as overdue for ever
   if (full && !(totals(shapeInvoice(full)).total > 0)) return fail("This invoice comes to 0, so there is nothing to ask for. Add a price first.");
-  const { error } = await supabase.from("invoices").update({ status: "sent", sent_at: new Date().toISOString() }).eq("id", id).eq("status", "draft");
+  // the client's name, email and phone are copied onto the invoice as it goes out, so deleting the client later never wipes "Bill to" (the database does the same)
+  let billTo: { name: string; email: string; phone: string } | null = null;
+  if (full?.client_id) {
+    const { data: c } = await supabase.from("invoice_clients").select("name,email,phone").eq("id", String(full.client_id)).maybeSingle();
+    if (c) billTo = { name: String(c.name ?? ""), email: String(c.email ?? ""), phone: String(c.phone ?? "") };
+  }
+  const sentNow = { status: "sent", sent_at: new Date().toISOString() };
+  let { error } = await supabase.from("invoices").update(billTo ? { ...sentNow, bill_to: billTo } : sentNow).eq("id", id).eq("status", "draft");
+  // an older database has no bill_to column yet (migration 0062): send it without the copy
+  if (error && /bill_to/.test(error.message)) ({ error } = await supabase.from("invoices").update(sentNow).eq("id", id).eq("status", "draft"));
   if (error) return fail(friendly(error.message));
   touch();
   return { ok: true };
 }
 
 /**
- * Takes a sent invoice back to a draft, for when it went out by mistake or needs changes first.
- * Only while no money has been recorded on it: a draft with payments would be an invoice that
- * is half paid and invisible to the client. The client's link stops working until it is sent again.
+ * "Back to draft" is gone (owner, 18 Dec): taking a sent invoice back, changing its client and number and sending it again made
+ * "10 invoices a month" mean "10 new ones a month". A sent invoice stays sent; if it went out by mistake, cancel it.
+ * Kept as an action so an old open page gets a plain answer instead of an error.
  */
 export async function unsendInvoice(formData: FormData) {
-  const { supabase } = await requirePage();
+  await requirePage();
   const id = String(formData.get("id"));
-  const { data: cur } = await supabase.from("invoices").select("status, payments:invoice_payments(id)").eq("id", id).maybeSingle();
-  if (!cur) redirect("/dashboard/invoices");
-  const payments = Array.isArray((cur as { payments?: unknown[] }).payments) ? (cur as { payments: unknown[] }).payments.length : 0;
-  if (cur.status === "draft") redirect(`/dashboard/invoices/${id}`);
-  if (cur.status !== "sent" || payments > 0) redirect(`/dashboard/invoices/${id}?error=${encodeURIComponent("This invoice has payments or is no longer open, so it can't go back to a draft. Remove the payments first.")}`);
-  const { error } = await supabase.from("invoices").update({ status: "draft", sent_at: null }).eq("id", id).eq("status", "sent");
-  if (error) redirect(`/dashboard/invoices/${id}?error=${encodeURIComponent(friendly(error.message))}`);
-  touch();
-  redirect(withDone(`/dashboard/invoices/${id}`, "invoice-unsent"));
+  redirect(`/dashboard/invoices/${id}?error=${encodeURIComponent(UNSEND_GONE)}`);
 }
 
 export async function cancelInvoice(formData: FormData) {
@@ -438,7 +471,7 @@ export interface NewPayment {
 }
 
 export async function recordPayment(input: NewPayment): Promise<Result<{ status: InvoiceStatus }>> {
-  const { supabase } = await requirePage();
+  const { supabase, user } = await requirePage();
   const amount = round2(input.amount);
   if (!(amount > 0)) return fail("Enter how much came in.");
   if (!DATE.test(input.paid_on)) return fail("That date isn’t valid.");
@@ -448,6 +481,11 @@ export async function recordPayment(input: NewPayment): Promise<Result<{ status:
   const { data: full } = await supabase.from("invoices").select("*, payments:invoice_payments(amount,paid_on)").eq("id", input.invoice_id).maybeSingle();
   if (!full) return fail("That invoice was already deleted, maybe in another window. Refresh the page.");
   const inv = { id: String(full.id), status: String(full.status) };
+  // a payment on a draft would send it (it shows to the client from then on): Free cannot send
+  if (inv.status === "draft") {
+    const { plan, on } = await planNow(supabase, user.id);
+    if (on && plan === "free") return fail(SEND_NEEDS_PLAN);
+  }
   if (inv.status === "cancelled") return fail("This invoice was cancelled. Open it again first.");
   // a typo like 18,000 on a 1,800 invoice would inflate the earnings: refuse more than what is still owed
   // (friendly messages here; the database repeats the check under a lock, so two tabs at once can't both get past it)
@@ -479,10 +517,12 @@ export async function recordPayment(input: NewPayment): Promise<Result<{ status:
  */
 export async function setAutoRemind(id: string, on: boolean): Promise<Result> {
   if (!CLIENT_REMINDER_EMAILS) return fail("Automatic reminders aren’t available yet. Use the WhatsApp or Email reminder buttons on the invoice.");
-  const { supabase } = await requirePage();
+  const { supabase, user } = await requirePage();
   const { data } = await supabase.from("invoices").select("status, client:invoice_clients(email)").eq("id", id).maybeSingle();
   if (!data) return fail("That invoice was already deleted, maybe in another window. Refresh the page.");
   if (on) {
+    const { plan, on: enforced } = await planNow(supabase, user.id);
+    if (enforced && plan === "free") return fail(SEND_NEEDS_PLAN);
     const client = (Array.isArray(data.client) ? data.client[0] : data.client) as { email?: string } | null;
     if (!client?.email?.trim()) return fail("Add your client’s email first, so we know where to send it.");
     if (data.status !== "sent") return fail("Reminders start once the invoice is sent.");
@@ -514,17 +554,22 @@ export async function deletePayment(formData: FormData) {
 }
 
 // ───────────────────────── clients
-export async function addClient(input: { name: string; email?: string; phone?: string }): Promise<Result<{ client: ClientRow }>> {
+/** What a refused "add a client" says besides the words: which upgrade window the screen can open (Free: saved clients, Starter: more clients). */
+export type AddClientResult = { ok: true; client: ClientRow } | { ok: false; error: string; upgrade?: "clients" | "moreClients" };
+
+export async function addClient(input: { name: string; email?: string; phone?: string }): Promise<AddClientResult> {
   const { supabase, user } = await requirePage();
   const name = input.name.trim().slice(0, 80);
   if (!name) return fail("Add their name.");
   const problem = contactProblem((input.email ?? "").trim(), (input.phone ?? "").trim());
   if (problem) return fail(problem);
+  const upgradeFor = async () => ((await planNow(supabase, user.id)).plan === "free" ? "clients" : "moreClients") as "clients" | "moreClients";
   const blocked = await createBlockedMessage(supabase, user.id, "clients");
-  if (blocked) return fail(blocked);
+  if (blocked) return { ok: false, error: blocked, upgrade: await upgradeFor() };
   const { data, error } = await supabase.from("invoice_clients").insert({
     owner: user.id, name, email: (input.email ?? "").trim().slice(0, 120), phone: (input.phone ?? "").trim().slice(0, 40),
   }).select("*").single();
+  if (error && /plan_limit:clients/.test(error.message)) return { ok: false, error: friendly(error.message), upgrade: await upgradeFor() };
   if (error || !data) return fail(friendly(error?.message ?? "Couldn’t save them."));
   touch();
   return { ok: true, client: data as ClientRow };
@@ -552,10 +597,19 @@ export async function updateClient(formData: FormData) {
   redirect(withDone(`/dashboard/invoices/clients?c=${id}`, "client-saved"));
 }
 
-/** Removes a client from the list. Their invoices stay. */
+/**
+ * Removes a client from the list. Their invoices stay, and every one that was sent keeps who it was billed to: the name, email and phone
+ * are copied onto it first (the database does the same in a trigger, migration 0062; this covers a database that has not run it yet).
+ */
 export async function deleteClient(formData: FormData) {
   const { supabase } = await requirePage();
-  const { error } = await supabase.from("invoice_clients").delete().eq("id", String(formData.get("id")));
+  const id = String(formData.get("id"));
+  const { data: c } = await supabase.from("invoice_clients").select("name,email,phone").eq("id", id).maybeSingle();
+  if (c) {
+    // best effort: an older database has no bill_to column, and the delete still goes ahead
+    await supabase.from("invoices").update({ bill_to: { name: String(c.name ?? ""), email: String(c.email ?? ""), phone: String(c.phone ?? "") } }).eq("client_id", id).not("sent_at", "is", null).is("bill_to", null);
+  }
+  const { error } = await supabase.from("invoice_clients").delete().eq("id", id);
   if (error) redirect(`/dashboard/invoices/clients?error=${encodeURIComponent(friendly(error.message))}`);
   touch();
   redirect(withDone("/dashboard/invoices/clients", "client-deleted"));
@@ -599,17 +653,34 @@ async function writeTemplates(templates: ReturnType<typeof cleanBilling>["templa
   return { ok: true };
 }
 
-/** "Save as template": keeps this invoice's whole look (words, columns, line under the name, layout and look, colour, font, logo). */
-export async function saveTemplate(name: string, look: InvoiceLook, makeDefault: boolean): Promise<Result<{ id: string; name: string }>> {
+/** A refused save says which templates it could update instead (the same name, or the one the plan keeps). */
+export type SaveTemplateResult = { ok: true; id: string; name: string; updated?: boolean } | { ok: false; error: string; replace?: { id: string; name: string }[] };
+
+/**
+ * "Save as template": keeps this invoice's whole look (words, columns, line under the name, layout and look, colour, font, logo).
+ * `replaceId` updates a template you already have with this look (it keeps its name): that is not a new template, so it never counts against the plan.
+ */
+export async function saveTemplate(name: string, look: InvoiceLook, makeDefault: boolean, replaceId?: string): Promise<SaveTemplateResult> {
   const { supabase, user, page } = await requirePage();
+  const current = cleanBilling(page.billing);
+  if (replaceId) {
+    const old = current.templates.find((t) => t.id === replaceId);
+    if (!old) return fail("That template is not there any more. Save it as a new one instead.");
+    const list = current.templates.map((t) => (t.id === replaceId ? { ...t, look: cleanLook(look), ...(makeDefault ? { isDefault: true } : {}) } : makeDefault ? { ...t, isDefault: false } : t));
+    const r = await writeTemplates(list);
+    return r.ok ? { ok: true, id: old.id, name: old.name, updated: true } : r;
+  }
   const clean = name.replace(/\s+/g, " ").trim().slice(0, TEMPLATE_NAME_MAX);
   if (!clean) return fail("Give the template a name.");
-  const current = cleanBilling(page.billing);
-  if (current.templates.some((t) => t.name.toLowerCase() === clean.toLowerCase())) return fail("You already have a template with that name.");
+  const same = current.templates.find((t) => t.name.toLowerCase() === clean.toLowerCase());
+  if (same) return { ok: false, error: "You already have a template with that name. Update it, or pick another name.", replace: [{ id: same.id, name: same.name }] };
   const { plan, limits } = await planNow(supabase, user.id);
-  const cap = Math.min(limits.templates ?? TEMPLATE_LIMIT, TEMPLATE_LIMIT);
-  if (current.templates.length >= cap) {
-    return fail(cap === 0 ? "Saved templates are on the Starter plan." : `Your ${PLAN_NAME[plan]} plan keeps ${cap} template${cap === 1 ? "" : "s"}. Delete one${plan === "pro" ? "" : " or upgrade to Pro for unlimited"}.`);
+  // null = no limit (Pro): there is no cap of our own either
+  const cap = limits.templates;
+  if (cap !== null && current.templates.length >= cap) {
+    return cap === 0
+      ? fail("Saved templates are on the Starter plan.")
+      : { ok: false, error: plan === "starter" && cap === 1 ? TEMPLATE_FULL : `Your ${PLAN_NAME[plan]} plan keeps ${cap} templates. Update one, or upgrade to Pro for unlimited.`, replace: current.templates.map((t) => ({ id: t.id, name: t.name })) };
   }
   const id = randomSlug(8);
   const list = [...current.templates.map((t) => (makeDefault ? { ...t, isDefault: false } : t)), { id, name: clean, look: cleanLook(look), ...(makeDefault ? { isDefault: true } : {}) }];

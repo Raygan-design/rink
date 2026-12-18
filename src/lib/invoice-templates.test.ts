@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanBilling, cleanTemplates, DEFAULT_LOOK, lookOf, startingLook, TEMPLATE_LIMIT } from "./invoices";
+import { cleanBilling, cleanTemplates, DEFAULT_LOOK, lookOf, startingLook } from "./invoices";
 
 const billing = (o: object = {}) => cleanBilling({ tagline: "Photographer · Accra", look: { ...DEFAULT_LOOK, colour: "#2563EB", font: "playfair", labels: { item: "Quote" } }, ...o });
 
@@ -29,10 +29,10 @@ describe("invoice templates", () => {
     expect(startingLook(b, "t:missing").labels).toBeUndefined();
   });
 
-  it("templates are cleaned: named, at most the limit, one default", () => {
-    const raw = Array.from({ length: TEMPLATE_LIMIT + 4 }, (_, i) => ({ id: `t${i}`, name: ` Name ${i} `, isDefault: true, look: {} }));
+  it("templates are cleaned: named, no cap of our own, one default", () => {
+    const raw = Array.from({ length: 80 }, (_, i) => ({ id: `t${i}`, name: ` Name ${i} `, isDefault: true, look: {} }));
     const out = cleanTemplates([...raw, { id: "x", name: "", look: {} }]);
-    expect(out).toHaveLength(TEMPLATE_LIMIT);
+    expect(out).toHaveLength(80);
     expect(out.filter((t) => t.isDefault)).toHaveLength(1);
     expect(out[0].name).toBe("Name 0");
     expect(cleanTemplates("nope")).toEqual([]);

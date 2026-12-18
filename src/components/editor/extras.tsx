@@ -178,10 +178,11 @@ function LinkRow({ url, shown }: { url: string; shown: string }) {
  */
 export function ShareModal({ url, name, onClose, title = "Share your page", qr: withQr = true, notice }: { url: string; name: string; onClose: () => void; title?: string; /** a warning above the link, with one button to fix it */ notice?: { text: string; action: string; onAction: () => void }; /** false: no QR code and no story picture (a form's QR code is made on its Settings tab, on Starter and above) */ qr?: boolean }) {
   const [qr, setQr] = useState("");
-  // QR codes are a Pro feature. Outside the dashboard (no plan known) there is no QR at all.
+  // QR codes and the story picture are a Pro feature once paid plans are on; while they are off everyone keeps them.
+  // Outside the dashboard (no plan known) there is no QR at all.
   const lock = usePlanLock();
-  const canQr = withQr && lock?.plan === "pro";
-  const qrLocked = withQr && !!lock && lock.plan !== "pro";
+  const canQr = withQr && !!lock && (lock.plan === "pro" || !lock.enforced);
+  const qrLocked = withQr && !!lock && lock.plan !== "pro" && lock.enforced;
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const box = useRef<HTMLDivElement>(null);

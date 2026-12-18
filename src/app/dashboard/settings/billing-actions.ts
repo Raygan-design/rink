@@ -2,25 +2,36 @@
 
 import { revalidatePath } from "next/cache";
 import {
-  addPeriod, canPayNow, chargeCurrencyFor, canRemove, chargeFor, dayLong, ghanaNumber, idemKey, isoKey, maskCard, maskMomo, renewalTerms, switchQuote,
+  addPeriod, canPayNow, canSettle, chargeCurrencyFor, canRemove, chargeFor, CURRENCY_REFUSAL, dayLong, ghanaNumber, idemKey, isoKey, maskCard, maskMomo, momoNumberError, renewalTerms, switchQuote,
   type Brand, type Method, type Period, type Receipt, type SubRow,
 } from "@/lib/billing";
-import { attemptCharge, chargePeriod, loadBilling, loadReceipts, renewWith, setPlan, testPayments, type ChargeTry, type RpcResult } from "@/lib/billing-server";
+import { attemptCharge, chargePeriod, loadBilling, loadReceipts, renewWith, setPlan, syncBilling, testPayments, type ChargeTry, type RpcResult } from "@/lib/billing-server";
 import { money, type PaidPlan } from "@/lib/currency";
 import { requirePage } from "@/lib/session";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-export interface BillingResult { error?: string; message?: string; /** the server wants a yes first: show this and call again with confirm */ confirm?: string }
+export interface BillingResult {
+  error?: string; message?: string;
+  /** the server wants a yes first: show this and call again with confirm */ confirm?: string;
+  /** the screen should offer a button that opens the Renew window (the plan ended, or its payment did not go through) */ fix?: "renew";
+}
 const OFF = "Payments aren't switched on yet. Nothing was charged.";
 const MISSING = "Billing isn't switched on here yet. Try again soon.";
 const PLANS = ["starter", "pro"] as const;
+const ENDED = "Your plan has ended. Renew it first.";
+const UNPAID = "Sort out the payment that didn't go through first.";
 const NAME: Record<string, string> = { starter: "Starter", pro: "Pro", studio: "Pro" };
 
 async function start() {
   const { user } = await requirePage();
   if (!hasAdmin()) return null;
   return { user, db: createAdmin() };
+}
+/** Bring the plan up to date first (renew, move to past due, end), then read it: so nothing is decided on an out-of-date row. */
+async function loadFresh(userId: string) {
+  await syncBilling(userId).catch((e) => console.error("[billing] sync before change failed", e));
+  return loadBilling(userId);
 }
 const done = (message: string): BillingResult => { revalidatePath("/dashboard/settings"); return { message }; };
 const miss = (e: { message: string } | null) => (e && /relation .* does not exist|column .* does not exist|schema cache/i.test(e.message) ? MISSING : e ? "Something went wrong. Nothing was charged. Try again." : undefined);
@@ -30,6 +41,7 @@ const declined = (t: ChargeTry & { ok: false }) =>
 function rpcWords(r: RpcResult & { ok: false }): string {
   if (r.reason === "duplicate" || r.reason === "conflict") return "This was already done, maybe in another tab. Nothing extra was charged. Refresh the page.";
   if (r.reason === "missing") return MISSING;
+  if (r.reason === "currency") return "This way of paying doesn't match your plan. Pick another one.";
   return "Something went wrong. Nothing was charged. Try again.";
 }
 
@@ -48,9 +60,10 @@ export async function addMethod(input: { kind: "momo"; network: string; number: 
   if (methods.length >= 8) return { error: "You can save up to 8 payment methods. Remove one first." };
   let row: Omit<Method, "id" | "is_default" | "is_backup" | "nickname">;
   if (input.kind === "momo") {
-    const n = ghanaNumber(input.number);
     if (!["mtn", "telecel", "airteltigo"].includes(input.network)) return { error: "Pick a network." };
-    if (!n) return { error: "Type a Ghana mobile money number, like 024 123 4567." };
+    const bad = momoNumberError(input.number, input.network); // the same check the screen runs
+    const n = ghanaNumber(input.number);
+    if (bad || !n) return { error: bad ?? "Type a Ghana mobile money number with its 0, like 024 123 4567." };
     const brand = input.network as Brand;
     row = { kind: "momo", brand, last4: n.slice(-4), masked: maskMomo(brand as "mtn", n), exp_month: null, exp_year: null };
   } else {
@@ -146,7 +159,7 @@ export async function startPlan(plan: string, period: Period, methodId: string):
   const key = idemKey("start", c.user.id, plan, period, Math.floor(now.getTime() / 60_000));
   const r = await chargePeriod({
     userId: c.user.id, key, kind: "start", expect: null,
-    sub: { plan: plan as PaidPlan, period, currency, amount, period_end: end, method_id: m.id },
+    sub: { plan: plan as PaidPlan, period, currency, amount, period_end: end, method_id: m.id, anchor_day: now.getUTCDate() },
     pay: { amount, plan: plan as PaidPlan, period, currency, method: m, period_start: now.toISOString(), period_end: end },
   });
   if (!r.ok) return { error: rpcWords(r) };
@@ -162,11 +175,22 @@ export async function switchPlan(plan: string, period: Period, methodId?: string
   if (!testPayments()) return { error: OFF };
   const c = await start(); if (!c) return { error: MISSING };
   if (!(PLANS as readonly string[]).includes(plan)) return { error: "Pick a plan." };
-  const { sub, methods } = await loadBilling(c.user.id); if (!sub) return { error: "You are not on a paid plan." };
-  if (sub.status !== "active") return { error: "Sort out the payment that didn't go through first." };
+  const { sub, methods } = await loadFresh(c.user.id); if (!sub) return { error: "You are not on a paid plan." };
+  if (sub.status !== "active") return { error: UNPAID, fix: "renew" };
+  if (new Date(sub.period_end).getTime() <= Date.now()) return { error: ENDED, fix: "renew" };
   const q = switchQuote(sub, plan as PaidPlan);
+  if (q.kind === "ended") return { error: ENDED, fix: "renew" };
   const pendingPeriod = period !== sub.period ? period : null;
   if (q.kind === "same") {
+    // choosing the plan you are on: undoes a downgrade (or a period switch) that was waiting for the end of the period
+    const row = sub as SubRow;
+    if (row.pending_plan || row.pending_period) {
+      const { data, error } = await c.db.from("subscriptions").update({ pending_plan: null, pending_period: pendingPeriod, updated_at: new Date().toISOString() })
+        .eq("user_id", c.user.id).eq("period_end", sub.period_end).eq("plan", sub.plan).select("user_id");
+      if (error) return { error: miss(error) ?? MISSING };
+      if (!data?.length) return { error: rpcWords({ ok: false, reason: "conflict" }) };
+      return done(`You keep ${NAME[sub.plan]}.`);
+    }
     if (!pendingPeriod) return { error: `You are already on ${NAME[plan]}.` };
     return switchPeriod(period);
   }
@@ -181,9 +205,14 @@ export async function switchPlan(plan: string, period: Period, methodId?: string
   }
   const m = methods.find((x) => x.id === methodId) ?? methods.find((x) => x.id === sub.method_id) ?? methods.find((x) => x.is_default);
   if (!m) return { error: "Pick a way to pay." };
-  const text = q.charge > 0
-    ? `You pay ${money(sub.currency, q.charge)} now for the rest of this period (what you already paid for ${NAME[sub.plan]} is taken off). From ${dayLong(sub.period_end)}, ${NAME[plan]} is ${money(sub.currency, chargeFor(plan as PaidPlan, sub.currency, pendingPeriod ?? sub.period))} ${(pendingPeriod ?? sub.period) === "yearly" ? "a year" : "a month"}.`
-    : `${NAME[plan]} starts now at no extra cost for this period. From ${dayLong(sub.period_end)}, it is ${money(sub.currency, chargeFor(plan as PaidPlan, sub.currency, pendingPeriod ?? sub.period))} ${(pendingPeriod ?? sub.period) === "yearly" ? "a year" : "a month"}.`;
+  if (!canSettle(sub, m)) return { error: CURRENCY_REFUSAL(sub) };
+  const nextPeriod = pendingPeriod ?? sub.period;
+  const nextLine = `From ${dayLong(sub.period_end)}, ${NAME[plan]} is ${money(sub.currency, chargeFor(plan as PaidPlan, sub.currency, nextPeriod))} ${nextPeriod === "yearly" ? "a year" : "a month"}.`;
+  // a cancelled plan that is upgraded is kept going on purpose: say so before it happens
+  const keeps = sub.cancel_at_period_end ? " This also keeps your plan going: it will no longer end on " + dayLong(sub.period_end) + "." : "";
+  const text = (q.charge > 0
+    ? `You pay ${money(sub.currency, q.charge)} now for the rest of this period (what you already paid for ${NAME[sub.plan]} is taken off). ${nextLine}`
+    : `${NAME[plan]} starts now at no extra cost for this period. ${nextLine}`) + keeps;
   if (!confirmed) return { confirm: text };
   if (q.charge > 0) { const tried = attemptCharge(m); if (!tried.ok) return { error: declined(tried) }; }
   const r = await chargePeriod({
@@ -197,24 +226,32 @@ export async function switchPlan(plan: string, period: Period, methodId?: string
 
 export async function cancelPlan(): Promise<BillingResult> {
   const c = await start(); if (!c) return { error: MISSING };
-  const { error } = await c.db.from("subscriptions").update({ cancel_at_period_end: true, pending_plan: null, pending_period: null, updated_at: new Date().toISOString() }).eq("user_id", c.user.id);
+  const { sub } = await loadFresh(c.user.id);
+  if (!sub) return { error: "Your plan already ended. Nothing more to cancel." };
+  // an active plan whose end date has passed and was not renewed: it has ended, renew it (a failed payment CAN be cancelled)
+  if (sub.status === "active" && new Date(sub.period_end).getTime() <= Date.now()) return { error: ENDED, fix: "renew" };
+  const { data, error } = await c.db.from("subscriptions").update({ cancel_at_period_end: true, pending_plan: null, pending_period: null, updated_at: new Date().toISOString() })
+    .eq("user_id", c.user.id).eq("period_end", sub.period_end).select("user_id");
   if (error) return { error: miss(error) ?? MISSING };
-  return done("Your plan is cancelled. You keep it until the end of the period you paid for.");
+  if (!data?.length) return { error: rpcWords({ ok: false, reason: "conflict" }) };
+  return done(sub.status === "past_due" ? "Your plan is cancelled. It will not be charged again, and your page moves to Free." : "Your plan is cancelled. You keep it until the end of the period you paid for.");
 }
 
 /** Keep a cancelled plan. If its period already ended, keeping it means paying once: we ask first. */
 export async function resumePlan(confirmed = false): Promise<BillingResult> {
   const c = await start(); if (!c) return { error: MISSING };
-  const { sub, methods } = await loadBilling(c.user.id);
+  const { sub, methods } = await loadFresh(c.user.id);
   if (!sub) return { error: "Your plan already ended. Choose a plan to start again." };
   if (new Date(sub.period_end).getTime() > Date.now()) {
-    const { error } = await c.db.from("subscriptions").update({ cancel_at_period_end: false, updated_at: new Date().toISOString() }).eq("user_id", c.user.id);
+    const { data, error } = await c.db.from("subscriptions").update({ cancel_at_period_end: false, updated_at: new Date().toISOString() }).eq("user_id", c.user.id).eq("period_end", sub.period_end).select("user_id");
     if (error) return { error: miss(error) ?? MISSING };
+    if (!data?.length) return { error: rpcWords({ ok: false, reason: "conflict" }) };
     return done("Welcome back. Your plan keeps going.");
   }
   if (!testPayments()) return { error: OFF };
   const payer = methods.find((x) => x.id === sub.method_id) ?? methods.find((x) => x.is_default);
   if (!payer) return { error: "Add a way to pay first." };
+  if (!canSettle(sub, payer)) return { error: CURRENCY_REFUSAL(sub) };
   const terms = renewalTerms(sub);
   if (!confirmed) return { confirm: `Your ${NAME[sub.plan]} period ended on ${dayLong(sub.period_end)}. Keeping it means paying ${money(sub.currency, terms.amount)} now with ${payer.nickname || payer.masked}.` };
   const tried = attemptCharge(payer); if (!tried.ok) return { error: declined(tried) };
@@ -227,9 +264,11 @@ export async function resumePlan(confirmed = false): Promise<BillingResult> {
 export async function switchPeriod(period: Period): Promise<BillingResult> {
   const c = await start(); if (!c) return { error: MISSING };
   if (period !== "monthly" && period !== "yearly") return { error: "Pick monthly or yearly." };
-  const { sub } = await loadBilling(c.user.id); if (!sub) return { error: "You are not on a paid plan." };
-  const { error } = await c.db.from("subscriptions").update({ pending_period: period === sub.period ? null : period, updated_at: new Date().toISOString() }).eq("user_id", c.user.id);
+  const { sub } = await loadFresh(c.user.id); if (!sub) return { error: "You are not on a paid plan." };
+  if (sub.status === "active" && new Date(sub.period_end).getTime() <= Date.now()) return { error: ENDED, fix: "renew" };
+  const { data, error } = await c.db.from("subscriptions").update({ pending_period: period === sub.period ? null : period, updated_at: new Date().toISOString() }).eq("user_id", c.user.id).eq("period_end", sub.period_end).select("user_id");
   if (error) return { error: miss(error) ?? MISSING };
+  if (!data?.length) return { error: rpcWords({ ok: false, reason: "conflict" }) };
   return done(period === sub.period ? `You stay on ${period}.` : `Switched to ${period}. It starts with your next payment on ${dayLong(sub.period_end)}.`);
 }
 
@@ -240,6 +279,7 @@ export async function payAgain(methodId: string): Promise<BillingResult> {
   const { sub, methods } = await loadBilling(c.user.id); if (!sub) return { error: "You are not on a paid plan." };
   if (!canPayNow(sub as SubRow, methods)) return { error: `Nothing to pay now. Your plan is paid until ${dayLong(sub.period_end)}.` };
   const m = methods.find((x) => x.id === methodId); if (!m) return { error: "Pick a way to pay." };
+  if (!canSettle(sub, m)) return { error: CURRENCY_REFUSAL(sub) };
   const tried = attemptCharge(m); if (!tried.ok) return { error: declined(tried) };
   const r = await renewWith(c.user.id, sub, m);
   if (!r.ok) return { error: rpcWords(r) };
@@ -267,10 +307,11 @@ export async function testState(kind: "fail" | "expire" | "near_end" | "ended" |
   }
   if (!sub) return { error: "Start a plan first." };
   const now = Date.now();
-  if (kind === "fail") await c.db.from("subscriptions").update({ status: "past_due", past_due_reason: "failed", retry_count: 0, last_failed_at: new Date(now).toISOString() }).eq("user_id", c.user.id);
+  // the grace days are counted from period_end, so a failed or lapsed plan has an end date in the past
+  if (kind === "fail") await c.db.from("subscriptions").update({ status: "past_due", past_due_reason: "failed", retry_count: 0, period_end: new Date(now - 60_000).toISOString(), last_failed_at: new Date(now).toISOString() }).eq("user_id", c.user.id);
   if (kind === "near_end") await c.db.from("subscriptions").update({ period_end: new Date(now + 2 * 86400_000).toISOString(), reminder_sent_for: null }).eq("user_id", c.user.id);
   if (kind === "ended") await c.db.from("subscriptions").update({ period_end: new Date(now - 60_000).toISOString() }).eq("user_id", c.user.id);
-  if (kind === "grace_over") await c.db.from("subscriptions").update({ status: "past_due", past_due_reason: "failed", retry_count: 3, last_failed_at: new Date(now - 8 * 86400_000).toISOString() }).eq("user_id", c.user.id);
+  if (kind === "grace_over") await c.db.from("subscriptions").update({ status: "past_due", past_due_reason: "failed", retry_count: 3, period_end: new Date(now - 8 * 86400_000).toISOString(), last_failed_at: new Date(now - 8 * 86400_000).toISOString() }).eq("user_id", c.user.id);
   if (kind === "expire") { const card = methods.find((m) => m.kind === "card"); if (!card) return { error: "Add a card first." }; await c.db.from("payment_methods").update({ exp_month: 8, exp_year: 2026 }).eq("id", card.id); }
   return done("Done.");
 }

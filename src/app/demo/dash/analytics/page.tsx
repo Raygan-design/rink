@@ -19,7 +19,7 @@ export default async function DemoInsights({ searchParams }: { searchParams: Pro
   const on = Object.keys(filters).length > 0;
   const visits = [60, 80, 70, 105, 90, 115, 122];
   return (
-    <InsightsScreen demo base={DEMO_BASE} controls={controls} ideasLocked={plan === "free"} warning={sp.warning ? "Some visits or taps in the last 24 hours may not have been counted (3 counting problems). If it keeps happening, write to support." : undefined} show={show === "taps" || show === "people" || show === "rate" ? show : "views"} d={{
+    <InsightsScreen demo base={DEMO_BASE} controls={controls} ideasLocked={plan === "free"} qrLocked={plan !== "pro"} warning={sp.warning ? "Some visits or taps in the last 24 hours may not have been counted (3 counting problems). If it keeps happening, write to support." : undefined} show={show === "taps" || show === "people" || show === "rate" ? show : "views"} d={{
       range: 7, maxDays: 7,
       headline: "This week 1,284 people opened your page and 312 tapped a card.",
       summary: "Up 18% on last week. Most came from Instagram, most are in Ghana, and your new video is the most tapped.",

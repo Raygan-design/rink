@@ -1,4 +1,5 @@
 import { getPlan } from "@/lib/plan-limits";
+import { plansEnforced } from "@/lib/plan-switch-server";
 import { viewerTimeZone } from "@/lib/stats-load";
 import { todayIn } from "@/lib/range";
 import { notFound, redirect } from "next/navigation";
@@ -19,6 +20,7 @@ export default async function EditInvoice({ params, searchParams }: { params: Pr
   const inv = data.invoices.find((i) => i.id === id);
   if (!inv) notFound();
   const s = Number(step);
+  const plan = await getPlan(supabase, page.owner);
   return (
     <InvoiceEditor
       key={inv.id}
@@ -30,7 +32,9 @@ export default async function EditInvoice({ params, searchParams }: { params: Pr
       home={await homeCurrency(page.owner)}
       otherCurrencies={currenciesUsed(data.invoices.filter((i) => i.id !== inv.id))}
       publicUrl={invoiceUrl(inv.slug)}
-      canHideCredit={(await getPlan(supabase, page.owner)) !== "free"}
+      canHideCredit={plan !== "free"}
+      // Free (paid plans on) keeps what it made but cannot send: the Send button asks to upgrade
+      sendLocked={plan === "free" && (await plansEnforced())}
       startStep={s === 2 || s === 3 || s === 4 ? s : inv.client_id ? 2 : 1}
     />
   );

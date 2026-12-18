@@ -26,13 +26,15 @@ export interface LockCopy {
   noun: string;
   /** one line: why it is locked and what it gives */
   reason: string;
+  /** a window title of its own, when "Upgrade to <doThing>" does not read right ("Unlock saved clients") */
+  title?: string;
 }
 
 export const LOCKS = {
   invoices: { tag: "Starter", icon: "invoices", doThing: "make invoices", noun: "Invoices", reason: "Make an invoice in a minute, send the link on WhatsApp, and tick it off when the money lands." },
   forms: { tag: "Starter", icon: "forms", doThing: "make forms", noun: "Forms", reason: "Collect answers, bookings and orders from one link, and read every answer in one place." },
   invoiceAnalytics: { tag: "Starter", icon: "invoices", doThing: "see invoice analytics", noun: "Invoice analytics", reason: "See what has come in, what is still owed and who owes it." },
-  clients: { tag: "Starter", icon: "clients", doThing: "add clients", noun: "Saved clients", reason: "Save the people you bill once, so the next invoice takes two taps." },
+  clients: { tag: "Starter", icon: "clients", doThing: "add clients", noun: "Saved clients", title: "Unlock saved clients", reason: "Save the people you bill once, so the next invoice takes two taps." },
   insightRange: { tag: "Starter", icon: "range", doThing: "see more insights", noun: "More page insights", reason: "Look back further than 7 days: 14, 30 and 90 days of visits and clicks." },
   insightRangeLong: { tag: "Pro", icon: "range", doThing: "see all-time insights", noun: "All-time page insights", reason: "See every visit and click since day one, and pick any dates you like." },
   insightFilters: { tag: "Starter", icon: "insights", doThing: "filter your insights", noun: "Insight filters", reason: "Filter your visits by country, city, device, browser or where they came from." },
@@ -41,7 +43,8 @@ export const LOCKS = {
   formCsv: { tag: "Pro", icon: "download", doThing: "download your answers", noun: "Answers download (CSV)", reason: "Download every answer as a spreadsheet." },
   smartRules: { tag: "Pro", icon: "smart", doThing: "use Smart rules", noun: "Smart rules", reason: "Show a different card to visitors from TikTok, Instagram, Ghana or anywhere else." },
   qr: { tag: "Pro", icon: "qr", doThing: "make QR codes", noun: "QR codes", reason: "Print a QR code for your page, short links and forms, so phones open them right away." },
-  footer: { tag: "Starter", icon: "footer", doThing: "hide “Made with Rink”", noun: "Hide “Made with Rink”", reason: "Take the small Rink note off your page, invoices and forms." },
+  qrScans: { tag: "Pro", icon: "qr", doThing: "see QR scan counts", noun: "QR scan counts", reason: "See how many people scanned your QR code, apart from the ones who tapped the link." },
+  footer: { tag: "Starter", icon: "footer", doThing: "hide “Made with Rink”", noun: "Hide “Made with Rink”", reason: "Take the small Rink note off your invoices and forms." },
   linkProtection: { tag: "Starter", icon: "password", doThing: "protect links", noun: "Link password and expiry", reason: "Put a password on a short link, or make it stop working on a date you choose." },
   photoBg: { tag: "Starter", icon: "photo", doThing: "use a photo background", noun: "Photo page background", reason: "Use your own photo behind your page." },
   moreClients: { tag: "Pro", icon: "clients", doThing: "save more clients", noun: "Unlimited saved clients", reason: "Starter keeps 10 saved clients. Pro keeps as many as you like." },
@@ -67,7 +70,7 @@ export function lockButton(key: LockKey, plan: PlanKey): string {
 /** Window title: "Upgrade to make invoices" or "Pro feature: Smart rules" */
 export function lockTitle(key: LockKey): string {
   const c: LockCopy = LOCKS[key];
-  return c.tag === "Pro" ? `Pro feature: ${c.noun}` : `Upgrade to ${c.doThing}`;
+  return c.title ?? (c.tag === "Pro" ? `Pro feature: ${c.noun}` : `Upgrade to ${c.doThing}`);
 }
 
 /** The sentence under the title in the upgrade window. */

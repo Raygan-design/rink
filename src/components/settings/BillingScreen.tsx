@@ -7,7 +7,8 @@ import { addMethod, cancelPlan, makeBackup, makeDefault, moreReceipts, payAgain,
 import { Check, CreditCard, Plus, Smartphone, X } from "lucide-react";
 import { Dialog } from "@/components/Dialog";
 import {
-  billedFor, billedLine, canRemove, chargeFor, momoAmount, chargeCurrencyFor, dayLong, expiryState, fmtMoney, graceEndsOn, methodTitle, NETWORKS, perMonth, receiptNumber, saveTag, subView, switchQuote,
+  awaitMomoApproval, billedFor, billedLine, canRemove, canSettle, chargeFor, momoAmount, chargeCurrencyFor, CURRENCY_REFUSAL, dayLong, expiryState, fmtMoney, keepUntil, maskCard, maskMomo, methodTitle,
+  MOMO_RESEND_AFTER, MOMO_WAIT_SECONDS, momoNumberError, NETWORKS, perMonth, receiptNumber, renewalTerms, saveTag, subView, switchQuote,
   type Method, type Period, type Receipt, type Sub, type SubRow,
 } from "@/lib/billing";
 import { BRAND } from "@/lib/brand";
@@ -31,7 +32,8 @@ const hit = "relative before:absolute before:left-1/2 before:top-1/2 before:h-[m
 
 type Win =
   | { t: "plans" } | { t: "pay"; plan: PaidPlan; period: Period; method?: string } | { t: "add"; then?: { plan: PaidPlan; period: Period } | "manage" }
-  | { t: "manage" } | { t: "cancel" } | { t: "another" } | { t: "remove"; id: string } | { t: "blockDefault"; id: string }
+  | { t: "wait"; method: Method; run: () => Promise<BillingResult> } | { t: "paid"; text: string }
+  | { t: "manage" } | { t: "cancel" } | { t: "another"; method?: string } | { t: "remove"; id: string } | { t: "blockDefault"; id: string }
   | { t: "blockOnly"; id: string } | { t: "rename"; id: string } | { t: "confirm"; text: string; run: () => Promise<BillingResult> };
 
 const PLAN_NAME: Record<string, string> = { starter: "Starter", pro: "Pro", studio: "Pro" };
@@ -75,13 +77,18 @@ export interface InPlace { start: { plan: PaidPlan; period: Period }; onBack: ()
 
 export function BillingScreen({ b, demo, inPlace }: { b: BillingProps; demo?: boolean; inPlace?: InPlace }) {
   const router = useRouter();
-  const { sub, methods, receipts, country, testMode } = b;
+  const { sub, receipts, country, testMode } = b;
+  // the demo can add a way to pay with fake data (nothing is saved): they only live in this window
+  const [demoAdded, setDemoAdded] = useState<Method[]>([]);
+  const methods = demo ? [...b.methods, ...demoAdded] : b.methods;
   const cur: BillingCurrency = "USD"; // prices are shown in US$; mobile money is charged in cedis (see momoLine)
   const now = useMemo(() => new Date(), []);
   const view = subView(sub, methods, now);
   const planName = sub ? PLAN_NAME[sub.plan] : "Free";
   const [w, setW] = useState<Win | null>(() => (inPlace ? (b.methods.length ? { t: "pay", plan: inPlace.start.plan, period: inPlace.start.period } : { t: "add", then: inPlace.start }) : null));
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErrRaw] = useState<string | null>(null);
+  const [errFix, setErrFix] = useState(false);
+  const setErr = (e: string | null, fix?: boolean) => { setErrRaw(e); setErrFix(!!fix); };
   const [toast, setToast] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [menu, setMenu] = useState<string | null>(null);
@@ -99,17 +106,33 @@ export function BillingScreen({ b, demo, inPlace }: { b: BillingProps; demo?: bo
   const act = (fn: () => Promise<BillingResult>, after?: (r: BillingResult) => void, again?: () => Promise<BillingResult>) => start(async () => {
     if (demo) { say("This is a demo. Nothing is saved."); return; }
     const r = await fn();
-    if (r.error) { setErr(r.error); return; }
+    if (r.error) { setErr(r.error, r.fix === "renew"); return; }
     // the server wants a clear yes first (it says what will be charged): ask, then run `again`
     if (r.confirm && again) { setErr(null); setMenu(null); setW({ t: "confirm", text: r.confirm, run: again }); return; }
     setErr(null); if (r.message) say(r.message);
     after?.(r); if (!inPlace) router.refresh();
   });
 
+  /**
+   * Take a payment. Mobile money first shows "Check your phone" (the same window the add-number step uses); a card goes straight through.
+   * A demo walks the same screens with fake data and saves nothing.
+   */
+  const payFlow = (m: Method | undefined, run: () => Promise<BillingResult>, owes = true) => {
+    const paid = (r: BillingResult) => { if (inPlace) { inPlace.onPaid(); return; } setW({ t: "paid", text: demo ? "This is a demo. Nothing was charged or saved." : r.message ?? "Thank you." }); if (!demo) router.refresh(); };
+    if (m?.kind === "momo" && owes) { setErr(null); setMenu(null); setW({ t: "wait", method: m, run: demo ? async () => ({ message: "Paid." }) : run }); return; }
+    start(async () => {
+      if (demo) { await new Promise((r) => setTimeout(r, 900)); paid({ message: "Paid." }); return; }
+      const r = await run();
+      if (r.error) { setErr(r.error, r.fix === "renew"); return; }
+      if (r.confirm) { setErr(null); setW({ t: "confirm", text: r.confirm, run: async () => run() }); return; }
+      setErr(null); paid(r);
+    });
+  };
   const usable = methods.filter((m) => expiryState(m) !== "expired");
   const defaultId = methods.find((m) => m.is_default)?.id;
   const methodOf = (id: string | null | undefined) => methods.find((m) => m.id === id);
-  const graceEnd = sub?.last_failed_at ? dayLong(graceEndsOn(sub.last_failed_at)) : "";
+  // the plan is kept 7 days from its end date (never from the day a payment failed)
+  const graceEnd = sub ? dayLong(keepUntil(sub.period_end)) : "";
   const row = sub as SubRow | null;
   const [extra, setExtra] = useState<Receipt[]>([]);
   const [more, setMore] = useState(!!b.moreReceipts);
@@ -130,7 +153,8 @@ export function BillingScreen({ b, demo, inPlace }: { b: BillingProps; demo?: bo
       </div>
       {view === "free" && <Note tone="info" title="Upgrade to unlock more">Invoices, forms, saved clients, longer page insights and more.</Note>}
       {view === "active" && sub && row?.pending_plan && <Note tone="info" title={`${PLAN_NAME[row.pending_plan]} starts on ${dayLong(sub.period_end)}`}>You keep {planName} until then. Nothing more is charged today.</Note>}
-      {view === "active" && sub && <Note tone="info" title={`Your next bill of ${fmtMoney(sub.currency, row?.pending_plan || row?.pending_period ? chargeFor(row.pending_plan ?? (sub.plan as PaidPlan), sub.currency, row.pending_period ?? sub.period) : sub.amount)} will be charged on ${dayLong(sub.period_end)}`} action={<button type="button" onClick={() => open({ t: "manage" })} className={noticeBtn}>See billing details</button>}>To {methodOf(sub.method_id) ? methodTitle(methodOf(sub.method_id)!) : "your payment method"}.</Note>}
+      {view === "active" && sub && methodOf(sub.method_id)?.kind === "momo" && <Note tone="info" title={`Renew by ${dayLong(sub.period_end)}. We email you 3 days before.`} action={<button type="button" onClick={() => open({ t: "manage" })} className={noticeBtn}>See billing details</button>}>Mobile money is paid by you each time, on your phone. {methodTitle(methodOf(sub.method_id)!)}.</Note>}
+      {view === "active" && sub && methodOf(sub.method_id)?.kind !== "momo" && <Note tone="info" title={`Your next bill of ${fmtMoney(sub.currency, row?.pending_plan || row?.pending_period ? chargeFor(row.pending_plan ?? (sub.plan as PaidPlan), sub.currency, row.pending_period ?? sub.period) : sub.amount)} will be charged on ${dayLong(sub.period_end)}`} action={<button type="button" onClick={() => open({ t: "manage" })} className={noticeBtn}>See billing details</button>}>To {methodOf(sub.method_id) ? methodTitle(methodOf(sub.method_id)!) : "your payment method"}.</Note>}
       {view === "ending" && sub && <Note tone="info" title="Your plan is cancelled" action={<button type="button" disabled={pending} onClick={() => act(() => resumePlan(), undefined, () => resumePlan(true))} className={noticeBtn}>Keep {planName}</button>}>You keep {planName} until {dayLong(sub.period_end)}. After that your page moves to Free. Nothing is deleted.</Note>}
       {view === "ends_soon" && sub && (ended
         ? <Note tone="warn" title={`${planName} ended on ${dayLong(sub.period_end)}`} action={<button type="button" onClick={() => open({ t: "another" })} className={noticeBtn}>Renew now</button>}>Mobile money does not renew by itself. {graceEnd ? `Pay by ${graceEnd} to keep ${planName}.` : `Pay again to keep ${planName}.`} Nothing on your page was deleted.</Note>
@@ -240,57 +264,91 @@ export function BillingScreen({ b, demo, inPlace }: { b: BillingProps; demo?: bo
 
   /* ───────────── windows ───────────── */
   const close = () => open(null);
-  const ErrorLine = () => (err ? <p role="alert" className="rounded-lg bg-[#FEF3F2] px-3 py-2 text-[13px] text-danger">{err}</p> : null);
+  const ErrorLine = () => (err ? (
+    <div role="alert" className="flex flex-col items-start gap-2 rounded-lg bg-[#FEF3F2] px-3 py-2 text-[13px] text-danger">
+      <p>{err}</p>
+      {errFix && sub && <button type="button" onClick={() => open({ t: "another" })} className={cx(hit, "font-semibold underline")}>Renew now</button>}
+    </div>
+  ) : null);
   return (
     <>
       {!inPlace && <>{planCard}{methodsCard}{receiptsCard}{tools}</>}
       {toast && <div role="status" className="fixed left-1/2 top-5 z-[70] flex -translate-x-1/2 items-center gap-3 rounded-xl bg-ink px-4 py-3 text-[13px] font-medium text-white shadow-lg"><span className="font-bold text-[#17B26A]">✓</span>{toast}</div>}
 
-      {w?.t === "plans" && <PlansWindow {...{ cur, country, sub, testMode, pending }} onClose={close} onPick={(plan, period) => (methods.length ? open({ t: "pay", plan, period }) : open({ t: "add", then: { plan, period } }))} onSave={(plan, period) => act(() => savePlanInterest(plan, period), () => open(null))} onFree={() => open({ t: "cancel" })} />}
+      {w?.t === "plans" && <PlansWindow {...{ cur, country, sub, testMode, pending }} onClose={close} onPick={(plan, period) => (methods.length ? open({ t: "pay", plan, period }) : open({ t: "add", then: { plan, period } }))} onSave={(plan, period) => act(() => savePlanInterest(plan, period), () => open(null))} onFree={() => open({ t: "cancel" })} onKeep={() => sub && act(() => switchPlan(sub.plan, sub.period), close)} />}
 
       {w?.t === "pay" && (() => {
-        const p = w; const sel = p.method ?? (usable.find((m) => m.id === defaultId) ?? usable[0])?.id;
+        const p = w;
         // switching from a running plan: upgrade pays the difference for the days left; downgrade waits for the end of the period
         const q = sub && sub.status === "active" ? switchQuote(sub, p.plan, now) : null;
+        // a running plan is paid in its own money: cedis by mobile money, dollars by card
+        const payable = sub ? usable.filter((m) => canSettle(sub, m)) : usable;
+        const sel = (p.method && payable.some((m) => m.id === p.method) ? p.method : undefined) ?? (payable.find((m) => m.id === defaultId) ?? payable[0])?.id;
         const selMethod = methods.find((m) => m.id === sel);
-        const pc = q && q.kind !== "same" ? sub!.currency : chargeCurrencyFor(selMethod?.kind);
+        const pc = sub ? sub.currency : chargeCurrencyFor(selMethod?.kind);
         const amt = q?.kind === "upgrade" ? q.charge : q?.kind === "downgrade" ? 0 : chargeFor(p.plan, pc, p.period);
         const later = fmtMoney(pc, chargeFor(p.plan, pc, p.period));
+        const gone = q?.kind === "ended";
         return (
           <Dialog open onClose={close} title={`${sub?.plan === p.plan ? "Pay for" : q?.kind === "downgrade" ? "Switch to" : "Upgrade to"} ${PLAN_NAME[p.plan]}`} sub={PLANS.find((x) => x.key === p.plan)!.blurb} back={{ label: "Back to plans", onClick: () => open({ t: "plans" }) }}>
             <PeriodToggle period={p.period} setPeriod={(v) => setW({ ...p, period: v })} tag={saveTag([p.plan], cur)} />
             <div className="flex flex-col gap-2"><p className="text-[13px] font-semibold leading-4">Pay with</p>
-              {usable.map((m) => <Radio key={m.id} icon={m.kind === "momo" ? Smartphone : CreditCard} on={sel === m.id} onClick={() => setW({ ...p, method: m.id })} title={methodTitle(m)} sub={m.kind === "momo" ? "You approve on your phone and renew by hand" : "Renews by itself"} />)}
+              {payable.map((m) => <Radio key={m.id} icon={m.kind === "momo" ? Smartphone : CreditCard} on={sel === m.id} onClick={() => setW({ ...p, method: m.id })} title={methodTitle(m)} sub={m.kind === "momo" ? "You approve on your phone and renew by hand" : "Renews by itself"} />)}
+              {sub && payable.length === 0 && <p className="rounded-lg bg-app px-3 py-2 text-xs text-muted">{CURRENCY_REFUSAL(sub)} Add one below.</p>}
               <button type="button" onClick={() => open({ t: "add", then: { plan: p.plan, period: p.period } })} className="flex items-center gap-2 rounded-xl border border-[#d5d7da] px-3.5 py-3 text-left text-[13px] font-semibold leading-4 hover:bg-app"><Plus size={15} aria-hidden /> Add a payment method</button>
             </div>
             <hr className="border-line" />
             <div className="flex items-start text-[13px] leading-4"><span className="text-muted">{PLAN_NAME[p.plan]} · {p.period === "yearly" ? "Yearly" : "Monthly"}</span><span className="ml-auto text-right text-muted">{fmtMoney(cur, perMonth(p.plan, cur, p.period))} a month<br /><span className="text-xs leading-[15px]">{billedFor(p.plan, cur, p.period)}</span></span></div>
-            {pc === "GHS" && !(q && q.kind !== "same") && <p className="text-xs text-muted">Mobile money is charged in cedis: {momoAmount(p.plan, p.period)}.</p>}
+            {pc === "GHS" && !sub && <p className="text-xs text-muted">Mobile money is charged in cedis: {momoAmount(p.plan, p.period)}.</p>}
             <div className="flex items-baseline"><span className="text-[13px] leading-4 text-muted">Pay today</span><span className="ml-auto text-sm font-semibold leading-[17px]">{fmtMoney(pc, amt)}</span></div>
-            {q?.kind === "upgrade" && <p className="text-xs text-muted">You pay {fmtMoney(pc, q.charge)} now for the rest of this period ({fmtMoney(pc, q.credit)} you already paid for {planName} is taken off). From {dayLong(sub!.period_end)}, {PLAN_NAME[p.plan]} is {later} {p.period === "yearly" ? "a year" : "a month"}.</p>}
+            {q?.kind === "upgrade" && <p className="text-xs text-muted">You pay {fmtMoney(pc, q.charge)} now for the rest of this period ({fmtMoney(pc, q.credit)} you already paid for {planName} is taken off). From {dayLong(sub!.period_end)}, {PLAN_NAME[p.plan]} is {later} {p.period === "yearly" ? "a year" : "a month"}.{(sub as SubRow).cancel_at_period_end ? " This also keeps your plan going: it will no longer end on " + dayLong(sub!.period_end) + "." : ""}</p>}
             {q?.kind === "downgrade" && <p className="text-xs text-muted">You keep {planName} until {dayLong(sub!.period_end)}. Then you move to {PLAN_NAME[p.plan]} at {later} {p.period === "yearly" ? "a year" : "a month"}. Nothing is charged today.</p>}
+            {gone && <Note tone="warn" title="Your plan has ended" action={<button type="button" onClick={() => open({ t: "another" })} className={noticeBtn}>Renew now</button>}>Renew it first, then you can switch plans.</Note>}
             {!testMode && <Note tone="info" title="Payments aren't switched on yet">Nothing is charged. Choosing a plan in the list saves your pick, and we tell you when you can pay.</Note>}
             <ErrorLine />
-            <button type="button" disabled={pending || !sel || !testMode} onClick={() => act(() => (q && q.kind !== "same" ? switchPlan(p.plan, p.period, sel!, true) : startPlan(p.plan, p.period, sel!)), inPlace ? inPlace.onPaid : close)} className={cx(orange, wide)}>{pending ? "Working…" : q?.kind === "downgrade" ? `Switch on ${dayLong(sub!.period_end)}` : `Pay ${fmtMoney(pc, amt)}`}</button>
+            <button type="button" disabled={pending || !sel || (!testMode && !demo) || gone} onClick={() => payFlow(selMethod, () => (q && q.kind !== "same" ? switchPlan(p.plan, p.period, sel!, true) : startPlan(p.plan, p.period, sel!)), amt > 0)} className={cx(orange, wide)}>{pending ? "Working…" : q?.kind === "downgrade" ? `Switch on ${dayLong(sub!.period_end)}` : `Pay ${fmtMoney(pc, amt)}`}</button>
             <FootNote>{testMode ? "Test mode: this is pretend. No real money moves." : "Rink never sees your card number or mobile money PIN."} Cancel any time. {REFUND}</FootNote>
           </Dialog>
         );
       })()}
 
-      {w?.t === "add" && <AddWindow testMode={testMode} demo={demo} first={methods.length === 0} onClose={close} then={w.then}
-        onAdded={(id, label, wasDefault) => { router.refresh(); const t = w.then; if (t && t !== "manage") { say(`${label} added.`); setW({ t: "pay", plan: t.plan, period: t.period, method: id }); } else return { id, wasDefault }; }} />}
+      {w?.t === "add" && <AddWindow testMode={testMode} demo={demo} country={country} first={methods.length === 0} onClose={close} then={w.then} onBack={() => open({ t: "plans" })}
+        onAdded={(id, label, wasDefault, m) => { if (demo && m) setDemoAdded((x) => [...x.map((y) => (wasDefault ? { ...y, is_default: false } : y)), m]); router.refresh(); const t = w.then; if (t && t !== "manage") { say(`${label} added.`); setW({ t: "pay", plan: t.plan, period: t.period, method: id }); } else return { id, wasDefault }; }} />}
+
+      {w?.t === "wait" && <MomoWait key={w.method.id} label={w.method.masked} last4={w.method.last4} testMode={testMode} run={w.run}
+        onApproved={(r) => { if (inPlace) { inPlace.onPaid(); return; } setW({ t: "paid", text: demo ? "This is a demo. Nothing was charged or saved." : r.message ?? "Thank you." }); if (!demo) router.refresh(); }} onClose={close} />}
+
+      {w?.t === "paid" && (
+        <Dialog open onClose={close} width={440}>
+          <div className="flex flex-col items-center gap-3 text-center">
+            <span className="grid h-14 w-14 place-items-center rounded-full bg-ok-ink text-white" aria-hidden><Check size={28} strokeWidth={2.6} /></span>
+            <h2 role="status" className="text-xl font-semibold">Payment received</h2>
+            <p className="text-[13px] text-muted">{w.text} Your receipt is in Plan and billing.</p>
+          </div>
+          <button type="button" onClick={close} className={cx(dark, wide)}>Done</button>
+        </Dialog>
+      )}
 
       {w?.t === "another" && sub && (() => {
-        const sel = (w as { method?: string }).method ?? (usable.find((m) => m.id !== sub.method_id) ?? usable[0])?.id;
+        // the amount is what the renewal really charges (a waiting downgrade or period switch comes in now): the same number payAgain uses
+        const terms = renewalTerms(sub as SubRow);
+        const payable = usable.filter((m) => canSettle(sub, m));
+        const own = payable.find((m) => m.id === sub.method_id);
+        // a mobile money plan that is ending: its own number first. A declined card: pick a different way.
+        const sel = (w.method && payable.some((m) => m.id === w.method) ? w.method : undefined) ?? (view === "ends_soon" ? (own ?? payable[0]) : (payable.find((m) => m.id !== sub.method_id) ?? payable[0]))?.id;
+        const selMethod = methods.find((m) => m.id === sel);
+        const forWhat = `${PLAN_NAME[terms.plan]}, ${terms.period}`;
         return (
-          <Dialog open onClose={close} title={view === "ends_soon" ? `Renew ${planName}` : "Pay with another method"} sub={view === "failed" ? `Your ${methodOf(sub.method_id) ? methodTitle(methodOf(sub.method_id)!) : "payment"} was declined. Pick one to pay ${fmtMoney(sub.currency, sub.amount)} now.` : `Pick one to pay ${fmtMoney(sub.currency, sub.amount)} now.`}>
+          <Dialog open onClose={close} title={view === "ends_soon" ? `Renew ${planName}` : "Pay with another method"} sub={`${view === "failed" ? `Your ${methodOf(sub.method_id) ? methodTitle(methodOf(sub.method_id)!) : "payment"} was declined. ` : ""}Pick one to pay ${fmtMoney(sub.currency, terms.amount)} now for ${forWhat}.`}>
             <div className="flex flex-col gap-2">
-              {usable.map((m) => <Radio key={m.id} icon={m.kind === "momo" ? Smartphone : CreditCard} on={sel === m.id} onClick={() => setW({ t: "another", method: m.id } as Win)} title={methodTitle(m)} sub={m.kind === "momo" ? "You approve on your phone" : `Expires ${String(m.exp_month).padStart(2, "0")}/${String(m.exp_year).slice(-2)}`} />)}
+              {payable.map((m) => <Radio key={m.id} icon={m.kind === "momo" ? Smartphone : CreditCard} on={sel === m.id} onClick={() => setW({ t: "another", method: m.id })} title={methodTitle(m)} sub={m.kind === "momo" ? "You approve on your phone" : `Expires ${String(m.exp_month).padStart(2, "0")}/${String(m.exp_year).slice(-2)}`} />)}
+              {payable.length === 0 && <p className="rounded-lg bg-app px-3 py-2 text-xs text-muted">{CURRENCY_REFUSAL(sub)} Add one below.</p>}
               <button type="button" onClick={() => open({ t: "add", then: "manage" })} className="rounded-xl border border-[#d5d7da] px-3.5 py-3 text-left text-[13px] font-semibold leading-4 hover:bg-app">+ Add a new payment method</button>
             </div>
-            <div className="flex items-baseline"><span className="text-[13px] leading-4 text-muted">Pay today</span><span className="ml-auto text-sm font-semibold leading-[17px]">{fmtMoney(sub.currency, sub.amount)}</span></div>
+            <div className="flex items-baseline"><span className="text-[13px] leading-4 text-muted">{forWhat}</span></div>
+            <div className="flex items-baseline"><span className="text-[13px] leading-4 text-muted">Pay today</span><span className="ml-auto text-sm font-semibold leading-[17px]">{fmtMoney(sub.currency, terms.amount)}</span></div>
             <ErrorLine />
-            <button type="button" disabled={pending || !sel} onClick={() => act(() => payAgain(sel!), close)} className={cx(orange, wide)}>{pending ? "Working…" : `Pay ${fmtMoney(sub.currency, sub.amount)}`}</button>
+            <button type="button" disabled={pending || !sel} onClick={() => payFlow(selMethod, () => payAgain(sel!))} className={cx(orange, wide)}>{pending ? "Working…" : `Pay ${fmtMoney(sub.currency, terms.amount)}`}</button>
           </Dialog>
         );
       })()}
@@ -309,14 +367,25 @@ export function BillingScreen({ b, demo, inPlace }: { b: BillingProps; demo?: bo
         </Dialog>
       )}
 
-      {w?.t === "cancel" && sub && (
-        <Dialog open onClose={close} width={460} title={`Cancel ${planName}?`} sub={`You keep ${planName} until ${dayLong(sub.period_end)}. After that your page moves to Free. Nothing is deleted.`}>
-          <div className="flex flex-col gap-2 rounded-xl bg-app px-3.5 py-3"><p className="text-[13px] font-semibold">What changes on {dayLong(sub.period_end)}</p>
-            {["Smart rules: extra rules switch off (you keep them)", "Insights: the last 7 days"].map((t) => <p key={t} className="flex gap-2 text-[13px] text-muted"><span>•</span>{t}</p>)}</div>
-          <ErrorLine />
-          <div className="flex gap-2.5"><button type="button" onClick={close} className={cx(dark, "min-h-11 flex-1 text-sm!")}>Keep {planName}</button><button type="button" disabled={pending} onClick={() => act(cancelPlan, close)} className={cx(light, "min-h-11 flex-1 text-sm! text-danger!")}>{pending ? "Working…" : "Cancel plan"}</button></div>
-        </Dialog>
-      )}
+      {w?.t === "cancel" && sub && (() => {
+        const failing = sub.status === "past_due";
+        const day = failing ? graceEnd : dayLong(sub.period_end);
+        return (
+          <Dialog open onClose={close} width={460} title={`Cancel ${planName}?`} sub={failing
+            ? `Your last payment did not go through. You keep ${planName} until ${graceEnd} if you pay before then. If you cancel now, we stop trying to charge you and your page moves to Free. Nothing is deleted.`
+            : `You keep ${planName} until ${dayLong(sub.period_end)}. After that your page moves to Free. Nothing is deleted.`}>
+            <div className="flex flex-col gap-2 rounded-xl bg-app px-3.5 py-3"><p className="text-[13px] font-semibold">{failing ? "What changes when your page moves to Free" : `What changes on ${day}`}</p>
+              {[
+                "New invoices, new forms and new saved clients stop. Everything you already made stays, and you can still open and download it.",
+                "Smart rules pause. They come back if you return.",
+                "QR codes and CSV downloads need Pro.",
+                "Insights go back to 7 days.",
+              ].map((t) => <p key={t} className="flex gap-2 text-[13px] text-muted"><span>•</span>{t}</p>)}</div>
+            <ErrorLine />
+            <div className="flex gap-2.5"><button type="button" onClick={close} className={cx(dark, "min-h-11 flex-1 text-sm!")}>Keep {planName}</button><button type="button" disabled={pending} onClick={() => act(cancelPlan, close)} className={cx(light, "min-h-11 flex-1 text-sm! text-danger!")}>{pending ? "Working…" : "Cancel plan"}</button></div>
+          </Dialog>
+        );
+      })()}
 
       {w?.t === "remove" && (() => { const m = methodOf(w.id); if (!m) return null; return (
         <Dialog open onClose={close} width={440} title={`Remove ${methodTitle(m)}?`} sub="It will no longer be used for payments. Your plan is not affected.">
@@ -347,11 +416,13 @@ export function BillingScreen({ b, demo, inPlace }: { b: BillingProps; demo?: bo
 
 /* ───────────── pieces of windows ───────────── */
 
-function PlansWindow({ country, sub, testMode, pending, onClose, onPick, onSave, onFree }: {
-  cur: BillingCurrency; country: string | null; sub: Sub | null; testMode: boolean; pending: boolean; onClose: () => void; onPick: (p: PaidPlan, period: Period) => void; onSave: (p: PaidPlan, period: Period) => void; onFree: () => void;
+function PlansWindow({ sub, testMode, pending, onClose, onPick, onSave, onFree, onKeep }: {
+  cur: BillingCurrency; country: string | null; sub: Sub | null; testMode: boolean; pending: boolean; onClose: () => void; onPick: (p: PaidPlan, period: Period) => void; onSave: (p: PaidPlan, period: Period) => void; onFree: () => void; onKeep: () => void;
 }) {
   const view: BillingCurrency = "USD";
-  const [period, setPeriod] = useState<Period>("yearly");
+  // opens on the person's own period, so the price they see is the price they pay
+  const [period, setPeriod] = useState<Period>(sub?.period ?? "yearly");
+  const waiting = !!(sub as SubRow | null)?.pending_plan;
   const rank = (k: string) => (k === "pro" ? 2 : k === "starter" ? 1 : 0);
   const mine = rank(sub?.plan ?? "free");
   return (
@@ -369,6 +440,8 @@ function PlansWindow({ country, sub, testMode, pending, onClose, onPick, onSave,
               <div className="flex-1"><PlanFeatures plan={p.key} /></div>
               {p.key === "free"
                 ? <button type="button" disabled={!sub} onClick={onFree} className={cx(light, "min-h-11 text-sm!")}>{sub ? "Switch to Free" : "Current plan"}</button>
+                : current && waiting
+                ? <button type="button" disabled={pending} onClick={onKeep} className={cx(light, "min-h-11 text-sm!")}>Keep {p.name}</button>
                 : <button type="button" disabled={current || pending} onClick={() => (testMode ? onPick(p.key as PaidPlan, period) : onSave(p.key as PaidPlan, period))}
                     className={cx(light, "min-h-11 text-sm!", !current && "hover:border-accent! hover:bg-accent! hover:text-white! group-hover:border-accent group-hover:bg-accent group-hover:text-white group-focus-within:border-accent group-focus-within:bg-accent group-focus-within:text-white")}>{current ? "Current plan" : `${verb} ${p.name}`}</button>}
             </div>
@@ -380,11 +453,81 @@ function PlansWindow({ country, sub, testMode, pending, onClose, onPick, onSave,
   );
 }
 
-function AddWindow({ testMode, demo, first, then, onClose, onAdded }: {
-  testMode: boolean; demo?: boolean; first: boolean; then?: unknown; onClose: () => void;
-  onAdded: (id: string, label: string, wasDefault: boolean) => { id: string; wasDefault: boolean } | void;
+/**
+ * "Check your phone": the one window that waits for a mobile money approval. Used when a number is added AND when a saved
+ * number pays. It calls awaitMomoApproval (billing.ts) and then `run` (the server action). 45 seconds, then it times out.
+ * Resend prompt starts a new wait after 20 seconds (the server action is idempotent: the same payment can never be taken twice).
+ * In test mode and in the demo the approval is pretend; real Paystack only has to replace awaitMomoApproval.
+ */
+function MomoWait({ label, last4, testMode, run, onApproved, onClose }: {
+  label: string; last4: string; testMode: boolean; onClose: () => void;
+  run: () => Promise<BillingResult & { id?: string }>; onApproved: (r: BillingResult & { id?: string }) => void;
 }) {
-  const [tab, setTab] = useState<"momo" | "card">("momo");
+  const [stage, setStage] = useState<"wait" | "working" | "timeout" | "declined" | "error">("wait");
+  const [left, setLeft] = useState(MOMO_WAIT_SECONDS);
+  const [round, setRound] = useState(0);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [resent, setResent] = useState(false);
+  const runRef = useRef(run); runRef.current = run;
+  const okRef = useRef(onApproved); okRef.current = onApproved;
+  useEffect(() => {
+    if (stage !== "wait") return;
+    let alive = true;
+    const ac = new AbortController();
+    setLeft(MOMO_WAIT_SECONDS);
+    const tick = window.setInterval(() => setLeft((x) => Math.max(0, x - 1)), 1000);
+    awaitMomoApproval({ last4, signal: ac.signal }).then(async (out) => {
+      if (!alive) return;
+      if (out === "declined") { setStage("declined"); return; }
+      if (out !== "approved") return;
+      window.clearInterval(tick); setStage("working");
+      const r = await runRef.current();
+      if (r.error) { setMsg(r.error); setStage("error"); } else okRef.current(r);
+    });
+    return () => { alive = false; ac.abort(); window.clearInterval(tick); };
+  }, [stage, round, last4]);
+  useEffect(() => { if (stage === "wait" && left <= 0) setStage("timeout"); }, [left, stage]);
+  const again = () => { setMsg(null); setResent(false); setStage("wait"); setRound((x) => x + 1); };
+  const canResend = stage === "wait" && left <= MOMO_WAIT_SECONDS - MOMO_RESEND_AFTER;
+  if (stage === "timeout" || stage === "declined" || stage === "error") return (
+    <Dialog open onClose={onClose} width={440}>
+      <div className="flex flex-col items-center gap-3 text-center">
+        <span className="grid h-14 w-14 place-items-center rounded-full bg-danger text-white" aria-hidden><X size={28} strokeWidth={2.6} /></span>
+        <h2 className="text-xl font-semibold">We could not take this</h2>
+        <p role="alert" className="text-[13px] text-muted">{stage === "error" ? `${msg} ` : stage === "declined" ? "The PIN was wrong. " : "The prompt timed out or the PIN was wrong. "}Nothing was charged.</p>
+      </div>
+      <button type="button" onClick={again} className={cx(orange, wide)}>Try again</button>
+      <button type="button" onClick={onClose} className="min-h-11 text-[13px] font-semibold text-muted">Cancel</button>
+    </Dialog>
+  );
+  return (
+    <Dialog open onClose={onClose} width={440} title={stage === "working" ? "Taking your payment" : "Check your phone"}>
+      <div className="flex flex-col items-center gap-4 py-2 text-center">
+        <span className="h-14 w-14 animate-spin rounded-full border-[5px] border-line border-t-accent" aria-hidden />
+        {stage === "working"
+          ? <p className="text-[13px] text-muted">Approved. One moment…</p>
+          : <>
+              <p className="text-[13px] text-muted">We sent a prompt to {label}. Approve it with your PIN.</p>
+              <p role="timer" className="text-[13px] font-semibold">Waiting… 0:{String(left).padStart(2, "0")}</p>
+              {resent && <p className="text-xs text-muted">We sent it again.</p>}
+              {testMode && <p className="text-xs text-muted">Test mode: it approves itself in a moment. A number ending 1111 gets the wrong PIN, one ending 0000 never answers.</p>}
+            </>}
+      </div>
+      <div className="flex gap-2.5">
+        <button type="button" disabled={!canResend} onClick={() => { setResent(true); setRound((x) => x + 1); }} className={cx(light, "min-h-11 flex-1 text-sm!")}>Resend prompt</button>
+        <button type="button" onClick={onClose} disabled={stage === "working"} className={cx(light, "min-h-11 flex-1 text-sm!")}>Cancel</button>
+      </div>
+    </Dialog>
+  );
+}
+
+function AddWindow({ testMode, demo, country, first, then, onClose, onBack, onAdded }: {
+  testMode: boolean; demo?: boolean; country: string | null; first: boolean; then?: { plan: PaidPlan; period: Period } | "manage"; onClose: () => void; onBack: () => void;
+  onAdded: (id: string, label: string, wasDefault: boolean, m?: Method) => { id: string; wasDefault: boolean } | void;
+}) {
+  // mobile money exists only for Ghana accounts; it comes first for them. Everyone else adds a card.
+  const gh = (country ?? "").toUpperCase() === "GH";
+  const [tab, setTab] = useState<"momo" | "card">(gh ? "momo" : "card");
   const [network, setNetwork] = useState("mtn");
   const [number, setNumber] = useState("");
   const [card, setCard] = useState("visa4242");
@@ -392,36 +535,38 @@ function AddWindow({ testMode, demo, first, then, onClose, onAdded }: {
   const [step, setStep] = useState<"form" | "wait" | "ok" | "fail">("form");
   const [err, setErr] = useState<string | null>(null);
   const [fieldErr, setFieldErr] = useState<string | null>(null);
-  const [left, setLeft] = useState(45);
   const [added, setAdded] = useState<{ id: string; label: string; isDefault: boolean } | null>(null);
   const [working, setWorking] = useState(false);
   const router = useRouter();
-  useEffect(() => { if (step !== "wait") return; const t = window.setInterval(() => setLeft((x) => Math.max(0, x - 1)), 1000); return () => window.clearInterval(t); }, [step]);
-  const send = async () => {
-    setErr(null); setFieldErr(null);
-    if (!testMode) { setStep("fail"); setErr("Adding a payment method opens when paid plans start."); return; }
-    if (tab === "momo" && number.replace(/\D/g, "").length < 9) { setFieldErr("Type a Ghana mobile money number, like 024 123 4567."); return; }
-    setLeft(45); setStep(tab === "momo" ? "wait" : "form"); setWorking(true);
-    const pause = new Promise((r) => setTimeout(r, tab === "momo" ? 1800 : 400));
-    const res = demo ? { message: tab === "momo" ? `Mobile money ending ${number.replace(/\D/g, "").slice(-4)}` : "Card", id: "demo" } : await addMethod(tab === "momo" ? { kind: "momo", network, number, makeDefault: mk } : { kind: "card", card, makeDefault: mk });
-    await pause; setWorking(false);
-    if (res.error) { if (/already saved/.test(res.error) || /Type a Ghana/.test(res.error)) { setFieldErr(res.error); setStep("form"); } else { setErr(res.error); setStep("fail"); } return; }
+  const asMethod = (id: string): Method => tab === "momo"
+    ? { id, kind: "momo", brand: network as Method["brand"], last4: number.replace(/\D/g, "").slice(-4), masked: maskMomo(network as "mtn", number), exp_month: null, exp_year: null, nickname: null, is_default: mk || first, is_backup: false }
+    : { id, kind: "card", brand: "visa", last4: "4242", masked: maskCard("visa", "4242"), exp_month: 8, exp_year: new Date().getUTCFullYear() + 2, nickname: null, is_default: mk || first, is_backup: false };
+  /** saves the way to pay (a demo makes up one and saves nothing) */
+  const save = async (): Promise<BillingResult & { id?: string }> => demo
+    ? { message: `${asMethod("demo").masked} added.`, id: `demo-${Date.now()}` }
+    : addMethod(tab === "momo" ? { kind: "momo", network, number, makeDefault: mk } : { kind: "card", card, makeDefault: mk });
+  const finish = (res: BillingResult & { id?: string }) => {
+    if (res.error) { if (/already saved/.test(res.error) || /Ghana/.test(res.error) || /looks like/.test(res.error)) { setFieldErr(res.error); setStep("form"); } else { setErr(res.error); setStep("fail"); } return; }
     const label = (res.message ?? "").replace(/ added\.$/, "") || "Payment method";
-    const out = onAdded(res.id ?? "", label, mk || first);
+    const id = res.id ?? "";
+    const out = onAdded(id, label, mk || first, demo ? asMethod(id) : undefined);
     if (out) { setAdded({ id: out.id, label, isDefault: out.wasDefault }); setStep("ok"); }
   };
+  const send = async () => {
+    setErr(null); setFieldErr(null);
+    if (!testMode && !demo) { setStep("fail"); setErr("Adding a payment method opens when paid plans start."); return; }
+    if (tab === "momo") {
+      const bad = momoNumberError(number, network); // the same check the server runs
+      if (bad) { setFieldErr(bad); return; }
+      setStep("wait"); return;
+    }
+    setWorking(true);
+    const [res] = await Promise.all([save(), new Promise((r) => setTimeout(r, 400))]);
+    setWorking(false); finish(res);
+  };
   const err1 = fieldErr;
-  if (step === "wait") return (
-    <Dialog open onClose={onClose} width={440} title="Check your phone">
-      <div className="flex flex-col items-center gap-4 py-2 text-center">
-        <span className="h-14 w-14 animate-spin rounded-full border-[5px] border-line border-t-accent" aria-hidden />
-        <p className="text-[13px] text-muted">We sent a prompt to {NETWORKS.find((n) => n.brand === network)?.name} 0{number.replace(/\D/g, "").replace(/^(233)?0?/, "").slice(0, 2)} *** {number.replace(/\D/g, "").slice(-4)}. Approve it with your PIN.</p>
-        <p className="text-[13px] font-semibold">Waiting… 0:{String(left).padStart(2, "0")}</p>
-        {testMode && <p className="text-xs text-muted">Test mode: it approves itself in a moment.</p>}
-      </div>
-      <div className="flex gap-2.5"><button type="button" disabled className={cx(light, "min-h-11 flex-1 text-sm!")}>Resend prompt</button><button type="button" onClick={onClose} className={cx(light, "min-h-11 flex-1 text-sm!")}>Cancel</button></div>
-    </Dialog>
-  );
+  const recap = then && then !== "manage" ? `${PLAN_NAME[then.plan]} · ${then.period === "yearly" ? "Yearly" : "Monthly"} · ${fmtMoney("USD", chargeFor(then.plan, "USD", then.period))} ${then.period === "yearly" ? "a year" : "a month"}` : null;
+  if (step === "wait") return <MomoWait label={maskMomo(network as "mtn", number)} last4={number.replace(/\D/g, "").slice(-4)} testMode={testMode || !!demo} run={save} onApproved={finish} onClose={() => setStep("form")} />;
   if (step === "ok" && added) return (
     <Dialog open onClose={onClose} width={440}>
       <div className="flex flex-col items-center gap-3 text-center">
@@ -443,22 +588,22 @@ function AddWindow({ testMode, demo, first, then, onClose, onAdded }: {
         <p className="text-[13px] text-muted">{err ?? "The prompt timed out or the PIN was wrong."} Nothing was charged.</p>
       </div>
       <button type="button" onClick={() => setStep("form")} className={cx(orange, wide)}>Try again</button>
-      <button type="button" onClick={() => { setTab(tab === "momo" ? "card" : "momo"); setStep("form"); }} className={cx(light, wide)}>{tab === "momo" ? "Use a card instead" : "Use mobile money instead"}</button>
+      {gh && <button type="button" onClick={() => { setTab(tab === "momo" ? "card" : "momo"); setStep("form"); }} className={cx(light, wide)}>{tab === "momo" ? "Use a card instead" : "Use mobile money instead"}</button>}
       <button type="button" onClick={onClose} className="min-h-11 text-[13px] font-semibold text-muted">Cancel</button>
     </Dialog>
   );
   return (
-    <Dialog open onClose={onClose} width={480} title="Add a payment method" sub={then && then !== "manage" ? "Saved for your plan. Then you pay." : "Saved for your plan. You can have as many as you like."}>
-      <Seg value={tab} onChange={(v) => { setTab(v as "momo" | "card"); setFieldErr(null); }} options={[{ v: "momo", label: "Mobile money" }, { v: "card", label: "Card" }]} />
-      {tab === "momo" ? (
+    <Dialog open onClose={onClose} width={480} title="Add a payment method" sub={then && then !== "manage" ? "Saved for your plan. Then you pay." : "Saved for your plan. You can have as many as you like."} back={then && then !== "manage" ? { label: "Back to plans", onClick: onBack } : undefined}>
+      {recap && <p className="rounded-xl bg-app px-3.5 py-2.5 text-[13px] font-semibold leading-4">{recap}</p>}
+      {gh && <Seg value={tab} onChange={(v) => { setTab(v as "momo" | "card"); setFieldErr(null); }} options={[{ v: "momo", label: "Mobile money" }, { v: "card", label: "Card" }]} />}
+      {tab === "momo" && gh ? (
         <>
           <label className="flex flex-col gap-1.5 text-[13px] font-semibold leading-4">Network
-            <select value={network} onChange={(e) => setNetwork(e.target.value)} className="min-h-11 rounded-[10px] border border-[#d5d7da] bg-surface px-3 text-sm font-normal outline-none focus:border-ink">{NETWORKS.map((n) => <option key={n.brand} value={n.brand}>{n.name}</option>)}</select>
+            <select value={network} onChange={(e) => { setNetwork(e.target.value); setFieldErr(null); }} className="min-h-11 rounded-[10px] border border-[#d5d7da] bg-surface px-3 text-sm font-normal outline-none focus:border-ink">{NETWORKS.map((n) => <option key={n.brand} value={n.brand}>{n.name}</option>)}</select>
           </label>
           <label className="flex flex-col gap-1.5 text-[13px] font-semibold leading-4">Mobile money number
-            <span className="flex gap-2"><span className="grid min-h-11 place-items-center rounded-[10px] border border-[#d5d7da] px-3 text-sm font-normal">GH +233</span>
-              <input value={number} onChange={(e) => { setNumber(e.target.value); setFieldErr(null); }} inputMode="tel" autoComplete="tel-national" placeholder="24 123 4567" maxLength={16} aria-invalid={!!err1} className={cx("min-h-11 min-w-0 flex-1 rounded-[10px] border px-3 text-base font-normal outline-none focus:border-ink sm:text-sm", err1 ? "border-2 border-danger" : "border-[#d5d7da]")} /></span>
-            {err1 && <span className="text-xs font-normal text-danger">{err1}</span>}
+            <input value={number} onChange={(e) => { setNumber(e.target.value); setFieldErr(null); }} inputMode="tel" autoComplete="tel-national" placeholder="024 123 4567" maxLength={18} aria-invalid={!!err1} className={cx("min-h-11 min-w-0 rounded-[10px] border px-3 text-base font-normal outline-none focus:border-ink sm:text-sm", err1 ? "border-2 border-danger" : "border-[#d5d7da]")} />
+            {err1 && <span role="alert" className="text-xs font-normal text-danger">{err1}</span>}
           </label>
           <p className="flex gap-2.5 rounded-xl bg-subtle px-3.5 py-3 text-xs leading-[18px] text-muted"><b className="font-semibold text-ink">i</b>We send a prompt to check this number. We may take GH₵1 and give it back right away. Nothing else is charged.</p>
         </>
@@ -472,12 +617,12 @@ function AddWindow({ testMode, demo, first, then, onClose, onAdded }: {
               <Radio on={card === "mc5555"} onClick={() => setCard("mc5555")} title="Mastercard ending 5555" sub="Test card" />
               <Radio on={card === "visa0002"} onClick={() => setCard("visa0002")} title="Visa ending 0002" sub="Test card that is always declined" /></div>}
           </div>
-          <p className="flex gap-2.5 rounded-xl bg-subtle px-3.5 py-3 text-xs leading-[18px] text-muted"><b className="font-semibold text-ink">i</b>We may take GH₵1 to check the card and give it back right away.</p>
+          <p className="flex gap-2.5 rounded-xl bg-subtle px-3.5 py-3 text-xs leading-[18px] text-muted"><b className="font-semibold text-ink">i</b>We may take a small amount to check the card and give it back right away.</p>
         </>
       )}
       {!first && <label className="flex items-center gap-2.5 text-[13px]"><input type="checkbox" checked={mk} onChange={(e) => setMk(e.target.checked)} className="h-[18px] w-[18px] accent-ink" />Make this my default</label>}
-      <button type="button" onClick={send} disabled={working} className={cx(orange, wide)}>{tab === "momo" ? "Send prompt" : testMode ? "Add this card" : "Continue to secure page"}</button>
-      {tab === "momo" && <p className="text-center text-xs leading-[15px] text-muted">Rink never sees your PIN.</p>}
+      <button type="button" onClick={send} disabled={working} className={cx(orange, wide)}>{working ? "Working…" : tab === "momo" && gh ? "Send prompt" : testMode || demo ? "Add this card" : "Continue to secure page"}</button>
+      {tab === "momo" && gh && <p className="text-center text-xs leading-[15px] text-muted">Rink never sees your PIN.</p>}
     </Dialog>
   );
 }

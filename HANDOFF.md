@@ -2,7 +2,7 @@
 
 Read this first if you are picking up the project. It says what Rink is, how it is set up, what is finished, what is left, and the rules the owner works by. No secrets are in this file or the repo; keys live in Vercel and in a local `.env.local` (see `.env.example`).
 
-_Last updated: 2026-12-17. For plans, upgrading and prices go straight to the section "Plans, upgrading and limits: where it stands (17 Dec 2026)"; it overrides older notes._
+_Last updated: 2026-12-18. For plans, upgrading and prices go straight to the section "Plans, upgrading and limits: where it stands (17 Dec 2026)"; it overrides older notes._
 
 ## What Rink is
 
@@ -157,21 +157,25 @@ Five testers played real users against `/demo/*` (a fashion creator signing up, 
 
 **OUTDATED, see the section above.** Paid plans can only be bought with pretend payments on staging; no real provider yet. Prices are shown in US$ everywhere (no currency switch, no country picker).
 
-## Plans, upgrading and limits: where it stands (17 Dec 2026). READ THIS FIRST, it replaces older notes below
+## Plans, upgrading and limits: where it stands (18 Dec 2026). READ THIS FIRST, it replaces older notes below
 
 **Launch is Saturday 19 Dec 2026.** Everything below is on the `staging` branch only. `main` and the live database have none of it. Work only on `staging`; push to `main` only when the owner says go. Staging is behind Vercel login, so use the owner's Chrome (Claude in Chrome) tab; the owner signs in themselves. The test account on staging was left on **Free** on purpose (owner walks the flow by hand).
 
-### The two switches (always together, staging only today)
-1. Vercel env `PLAN_LIMITS_ON=1` (Preview, branch `staging`) and `ENABLE_TEST_PAYMENTS=1` (pretend payments; never works on Production, see `testPayments()` in `src/lib/billing-server.ts`).
-2. Database flag `app_flags.plan_limits = true` (migration `0056_plan_limits.sql`, then `0057_plan_limits_fixes.sql`). Staging DB has both and the flag on. **Live DB (`qwpekudkjisuptjqwzfz`) has neither migration and the flag is off.** To go live: run 0056 then 0057 on live, then turn on the env var and the flag in the same minute. Not before the owner says go. If only one switch is on, the screen and the database disagree.
-Off = everyone keeps what they had (`LAUNCH_LIMITS` in `src/lib/plan-limits.ts`). On = `PAID_LIMITS`. Real payments (Paystack) are NOT built: only pretend cards and mobile money exist, so on live nobody can pay yet. Decide before launch whether to flip the switches live at all.
+### The plan switch: the DATABASE flag is the switch (updated 18 Dec 2026)
+- **One real switch:** `app_flags.plan_limits` in the database (migration 0056). On the server, `plansEnforced()` in `src/lib/plan-switch-server.ts` reads it (cached 20 s). Screens and actions get the answer from there: `const on = await plansEnforced(); limitsFor(plan, on)`, or `planNow()` / `effectiveLimits(plan)`. The old rule "two switches, either one on means on" is **gone**.
+- Vercel `PLAN_LIMITS_ON=1` is only the **fallback** when the flag cannot be read (no service key, table missing). If both can be read and differ, the app logs `[plans] The plan switches disagree...` once a minute and sends it to Sentry; the database wins. Do not read `plansOn()` / `PLAN_LIMITS` in new server code (env only). Some screens still do: they are being moved over (see "being finished" below).
+- Staging has the flag on. **Live (`qwpekudkjisuptjqwzfz`) has none of the plan migrations yet: 0056 to 0064 are "not on live yet".** Flip order and rollback: `docs/go-live-checklist.md` (database flag first, then the Vercel setting; rollback the other way round).
+- Off = everyone keeps what they had (`LAUNCH_LIMITS`). On = `PAID_LIMITS`. `ENABLE_TEST_PAYMENTS=1` (pretend payments) never works on Production. Real payments (Paystack) are NOT built.
+- **Migrations 0056 to 0064: run once, in order, never alone** (see `supabase/migrations/README.md`). 0056 flag, limits, triggers; 0057 answers unlimited, invoice counter, locks; 0058 loopholes (cards, fonts, smart rules, templates, insights history, guards); 0059 Tip jar free; 0060 WhatsApp free; 0061 billing, 0062 invoices, 0063 page / fonts / click history (**being finished** by other work, described in their own file headers); 0064 re-asserts the final version of every plan function and is the only file safe to re-run.
 
-### What each plan gets (owner decisions, 16-17 Dec; `PLAN-GATES.md` has the table)
-- **Free:** no invoices, forms, saved clients, templates. 7 days of insights, 1 font, no smart rules. Sees "first-time" example screens with locked buttons.
-- **Starter (US$4 monthly, US$3 a month paid yearly):** 10 invoices a month, 4 forms, unlimited answers, 10 saved clients, 1 invoice template, 90 days of insights, 3 fonts, 0 smart rules, Countdown and WhatsApp cards, photo page background, passwords/expiry on short links.
-- **Pro (US$8 monthly, US$6 yearly):** everything unlimited, all-time insights, smart rules, CSV downloads (insights, forms, invoices: **Pro only**), Tip jar card, Form card.
-- Downgrading never deletes anything. Old invoices, forms and cards stay, can be opened and exported; the person just cannot add new ones.
-- Not enforced yet (known gaps): the **fonts** count (is it the page font, card fonts or both? ask the owner), hiding **"Made with Rink"** is only blocked in the screen (it matters only for a person who paid before and dropped to Free).
+### What each plan gets (owner decisions, 16-18 Dec; `PLAN-GATES.md` has the table)
+- **Free:** no invoices, forms, saved clients, templates. 7 days of insights, **first font only** (fonts go by access order: Free first font, Starter first 3, Pro all 6), no smart rules. Sees "first-time" example screens with locked buttons. Tip jar and WhatsApp cards are free.
+- **Starter (US$4 monthly, US$3 a month paid yearly):** 10 invoices a month (counted in the owner's time zone), 4 forms, unlimited answers, 10 saved clients, 1 invoice template, 90 days of insights, first 3 fonts, 0 smart rules, **Countdown card**, photo page background, passwords/expiry on short links.
+- **Pro (US$8 monthly, US$6 yearly):** everything unlimited (templates too), all-time insights, smart rules, CSV downloads (insights, forms, invoices: Pro only), **Form card**, **QR codes and QR scan counts**.
+- Billing timing: mobile money gets a reminder email 3 days before renewal; grace after a failed payment is 7 days from the period end.
+- Downgrading never deletes anything. Old invoices, forms and cards stay, can be opened and exported; the person just cannot add new ones. Old forms keep taking answers and files (owner decision).
+- **"Made with Rink" on the public bio page cannot be hidden on any plan yet** (the Starter promise is not built; owner has not decided: build the switch or drop the promise).
+- **Not offered:** recurring invoices (after launch), automatic invoice reminder emails as a paid feature, own domain (shows "Coming soon"), team seats, scheduling cards, extra pages, own fonts.
 
 ### Prices and currency (owner, 17 Dec)
 - **Every price is shown in US$, everywhere** (landing page, plan windows, Settings plan cards). There is **no country picker and no currency menu any more** (removed from Settings > Account, the plan windows, the landing page). `accounts.country` is still saved quietly from the visitor's IP (`ensureCountry`) and only decides whether the cedi line shows. If we add naira, rand or shillings later, bring a country or currency choice back then.
@@ -182,7 +186,7 @@ Off = everyone keeps what they had (`LAUNCH_LIMITS` in `src/lib/plan-limits.ts`)
 
 ### The upgrade flow (all in one window, never via Settings)
 - A locked or full button opens `UpgradeDialog` (`src/components/plan/UpgradeDialog.tsx`): plans → Yearly/Monthly switch → pay (`BillingScreen` with the `inPlace` prop) → "You are on Starter/Pro" (`UpgradedWindow`, mounted in `src/app/dashboard/layout.tsx`; it reads a sessionStorage flag because the page refreshes after paying).
-- Locked **cards** in the page editor (`AddPicker`): Tip jar and Form = Pro, Countdown and WhatsApp = Starter. Tapping one opens `FeatureUpgradeDialog` showing **both plans side by side** with the card ticked or crossed on each, so people can compare. Locks come from the server (`cardNeeds`, `CARD_NEEDS` in `plan-limits.ts`, passed as `cardLocks` from `editor/page.tsx`).
+- Locked **cards** in the page editor (`AddPicker`): Form = Pro, Countdown = Starter (Tip jar and WhatsApp are free). Tapping one opens `FeatureUpgradeDialog` showing **both plans side by side** with the card ticked or crossed on each, so people can compare. Locks come from the server (`cardNeeds`, `CARD_NEEDS` in `plan-limits.ts`, passed as `cardLocks` from `editor/page.tsx`).
 - `src/lib/plan-gate.ts` `loadGate()` works out, per screen, `locked / full / blocked / used / max / resets / billing / former`.
 - Header lock button is a dark pill with an orange lock (`GateButton variant="header"`), label "Upgrade" for never-paid Free, "New invoice"/"New form" for a former paid person.
 - **Clients and Analytics tabs** under Invoices are locked for Free too ("Keep your clients in one place", "Upgrade to add clients", "Upgrade to make invoices").
@@ -199,9 +203,9 @@ Done and matching code: section **I** (Free first-time screens, upgrade windows,
 
 ### Still to do for plans, in order
 1. Click through on staging: Starter limit banners, Pro to Starter, cancel, a plan ending, the Q screens (use the test buttons; fix "Period ended").
-2. Fonts limit and server-side "Made with Rink" lock (ask the owner what "3 fonts" means).
+2. "Made with Rink" hide switch for Starter: not built, owner to decide (build it or drop the promise). Fonts are built (access order: Free 1, Starter 3, Pro 6; migrations 0058/0063).
 3. Update the Figma landing pricing frame, then check Settings > Plan and billing frames against code once more.
-4. When the owner says go: run 0056 and 0057 on live, flip both switches, push `staging` then `main` (run `npm run typecheck` and `npm run build` first).
+4. When the owner says go: follow `docs/go-live-checklist.md` (checks, backup, run 0056 to 0064 once in order, flip the database flag, then the Vercel setting), push `staging` then `main` (run `npm run typecheck` and `npm run build` first).
 5. Paystack (owner enters the secret key in Vercel; Claude never types keys). Needs the mobile-money-vs-card currency rule above.
 
 ## Where things live

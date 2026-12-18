@@ -24,7 +24,7 @@ import { cx, fmtNumber } from "@/lib/utils";
  * chart) → which cards get tapped and where people come from → where they are
  * and what they use.
  */
-export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, controls, notice, warning, ideasLocked }: { /** Free: "Ideas for you" is shown locked (Starter) */ ideasLocked?: boolean; /** counting problems lately: some visits may be missing */ warning?: string; d: InsightsData; /** the period menu and filters (left out on the sample screens, which keep the simple 7/30/90 tabs) */ controls?: Controls; /** "90 days is on the Pro plan and above. Showing the last 7 days." */ notice?: string; show?: "views" | "taps" | "rate" | "people"; base?: string; demo?: boolean; /** your page link, for the Copy button when nobody has visited yet */ shareUrl?: string }) {
+export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, controls, notice, warning, ideasLocked, qrLocked }: { /** Free: "Ideas for you" is shown locked (Starter) */ ideasLocked?: boolean; /** Free and Starter: the QR scans panel is locked (Pro) */ qrLocked?: boolean; /** counting problems lately: some visits may be missing */ warning?: string; d: InsightsData; /** the period menu and filters (left out on the sample screens, which keep the simple 7/30/90 tabs) */ controls?: Controls; /** "90 days is on the Pro plan and above. Showing the last 7 days." */ notice?: string; show?: "views" | "taps" | "rate" | "people"; base?: string; demo?: boolean; /** your page link, for the Copy button when nobody has visited yet */ shareUrl?: string }) {
   const q = d.range === 7 ? "" : `?range=${d.range}`;
   const words = d.period ? { now: d.period.now, before: d.period.before ?? "" } : periodWords(d.range);
   const filtered = (d.filtering?.active.length ?? 0) > 0;
@@ -122,7 +122,7 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, c
             <CountPanel title="Where card taps come from" aside="app, site or link name" rows={d.extra.tapSources} />
           )}
           {d.smart && <SmartPanel results={d.smart} />}
-          <QrPanel scans={d.extra.qr} views={d.views} label={d.period?.label} />
+          <QrPanel scans={d.extra.qr} views={d.views} label={d.period?.label} locked={qrLocked} />
         </>}
       </div>
     </DashPage>

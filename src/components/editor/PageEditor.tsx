@@ -14,8 +14,8 @@ import {
 import { BrandGlyph, BrandTile, brandKeyForUrl, RealBrandIcon } from "@/components/BrandIcon";
 import { CopyButton } from "@/components/CopyButton";
 import { LockTag, usePlanLock } from "@/components/plan/PlanLock";
-import { lockForRefusal } from "@/lib/plan-copy";
-import { fontChangeBlocked, fontsUsed } from "@/lib/plan-limits";
+import { CARD_LOCK, LOCKS, lockForRefusal } from "@/lib/plan-copy";
+import { fontNeeds, fontOpen, presetFont } from "@/lib/font-access";
 import { AddPicker, addPasted } from "@/components/editor/AddPicker";
 import type { BillingProps } from "@/components/settings/BillingScreen";
 import { BottomSheet, type Snap } from "@/components/BottomSheet";
@@ -36,7 +36,7 @@ import { videoThumb, wantsSitePreview } from "@/lib/thumbs";
 import { shortUrl } from "@/lib/brand";
 import { LINK_PLATFORMS, platformByKey, titleFor } from "@/lib/platforms";
 import { MAX_SOCIALS } from "@/lib/socials";
-import { FONTS } from "@/lib/font-stacks";
+import { FONTS, FONT_ORDER } from "@/lib/font-stacks";
 import { PAGE_COLOURS, VIBES } from "@/lib/presets";
 import { BLOCK_KIND_LABEL, isHalfWidth, type BlockKind, type BlockRow, type BlockSize, type FontKey, type Layout, type Social, type Theme } from "@/lib/types";
 import { contrast, cx, fmtNumber, hostOf, readableOn } from "@/lib/utils";
@@ -97,12 +97,12 @@ function CardIcon({ b, size = 28 }: { b: BlockRow; size?: number }) {
 }
 
 export function PageEditor({
-  initialPage, initialBlocks, welcome, initialMode = "content", initialRules = [], suggestion = null, ruleCap = null, barEnd, backHref = "/dashboard/page", initialAdd, forms = [], initialAddForm, weekCapped = false, cardLocks, billing, photoBgLocked, fontCap = null,
+  initialPage, initialBlocks, welcome, initialMode = "content", initialRules = [], suggestion = null, ruleCap = null, barEnd, backHref = "/dashboard/page", initialAdd, forms = [], initialAddForm, weekCapped = false, cardLocks, billing, photoBgLocked, fontAccess = null,
 }: {
   /** the weekly tap counts were read up to a ceiling: show them as "N or more" */
   weekCapped?: boolean;
   /** the owner's plan and billing, for the locked cards */
-  cardLocks?: Partial<Record<string, "starter" | "pro">>; billing?: BillingProps; /** Free: a photo page background is on Starter */ photoBgLocked?: boolean; /** different fonts one page may use (Free 1, Starter 3); null = any */ fontCap?: number | null;
+  cardLocks?: Partial<Record<string, "starter" | "pro">>; billing?: BillingProps; /** Free: a photo page background is on Starter */ photoBgLocked?: boolean; /** how many fonts, counting from the first in the list, this plan can choose (Free 1, Starter 3, Pro 6); null = every font */ fontAccess?: number | null;
   /** the owner's forms, for the Form card */
   forms?: FormChoice[];
   /** a form to add as a card as soon as the editor opens (from the form's Share tab) */
@@ -426,6 +426,15 @@ export function PageEditor({
       const inFlight = deleting.current.get(card.id) ?? Promise.resolve();
       inFlight.catch(() => {}).then(() => track(restoreBlock(card))).then((r) => {
         if (r.ok && "block" in r) setBlocks((bs) => bs.map((b) => (b.id === card.id ? r.block : b)));
+        else if (!r.ok) {
+          // the card could not be saved again: take it back off the screen and say why, never lose it silently
+          const left = blocksRef.current.filter((b) => b.id !== card.id);
+          blocksRef.current = left;
+          setBlocks(left);
+          const lock = CARD_LOCK[String(card.kind)];
+          if (lock && /on the (Starter|Pro) plan/.test(r.error)) say(`${LOCKS[lock].noun}s come with ${LOCKS[lock].tag}`, { label: "Upgrade", run: () => planLock?.ask(lock) });
+          else say(r.error);
+        }
         persistOrder(blocksRef.current);
       });
     }
@@ -841,13 +850,13 @@ export function PageEditor({
   // Form cards show the form they open (it can change in the card's settings, so it is looked up here each time)
   const attach = (list: BlockRow[]) => list.map((b) => (b.kind === "form" ? { ...b, form: forms.find((f) => f.id === b.data.form_id) ?? null } : b));
 
-  // fonts: how many different fonts the plan allows on one page (Free 1, Starter 3, Pro any). A choice that would go over is shown locked.
-  const cardFontList = blocks.map((b) => String(b.data.font ?? ""));
+  // fonts by order: Free the first font, Starter the first 3, Pro all 6. A font the plan cannot use shows a lock tag and opens the upgrade window.
+  // The font a page or card already has is never locked (nobody loses what they had).
   const fontGate: FontGate = {
-    cap: fontCap, tag: (planLock?.plan ?? "free") === "free" ? "Starter" : "Pro",
-    pageBlocked: (f) => f !== page.theme.font && fontChangeBlocked(fontCap, fontsUsed(page.theme.font, cardFontList), fontsUsed(f, cardFontList)),
-    cardBlocked: (id, f) => !!f && fontChangeBlocked(fontCap, fontsUsed(page.theme.font, cardFontList), fontsUsed(page.theme.font, [...blocks.filter((b) => b.id !== id).map((b) => String(b.data.font ?? "")), f])),
-    ask: () => planLock?.ask((planLock.plan ?? "free") === "free" ? "fonts" : "fontsMore"),
+    lockFor: (f, current) => (!f || fontOpen(f, fontAccess) || current.includes(f) ? null : fontNeeds(f) === "pro" ? "Pro" : "Starter"),
+    ask: (f) => planLock?.ask(fontNeeds(f) === "pro" ? "fontsMore" : "fonts"),
+    access: fontAccess,
+    pageFont: page.theme.font,
   };
   const designPanel = <DesignPanel page={page} onTheme={patchTheme} track={track} photoLocked={photoBgLocked} />;
 
@@ -1006,9 +1015,9 @@ export function PageEditor({
   );
 }
 
-/** What the font pickers need to know about the plan: how many fonts it allows, and whether a choice would go over. */
-interface FontGate { cap: number | null; /** the plan that unlocks more fonts */ tag: "Starter" | "Pro"; pageBlocked: (font: string) => boolean; cardBlocked: (cardId: string, font: string) => boolean; ask: () => void }
-const FontGateCtx = createContext<FontGate>({ cap: null, tag: "Starter", pageBlocked: () => false, cardBlocked: () => false, ask: () => {} });
+/** What the font pickers need to know about the plan: which fonts it can choose (by order) and which plan unlocks the rest. */
+interface FontGate { /** the plan that unlocks this font, or null when it can be used (or is what is already there: `current`) */ lockFor: (font: string, current: (string | undefined)[]) => "Starter" | "Pro" | null; ask: (font: string) => void; /** fonts open to this plan, from the first; null = all */ access: number | null; /** the page font (a card that picks the same font just follows the page) */ pageFont: string }
+const FontGateCtx = createContext<FontGate>({ lockFor: () => null, ask: () => {}, access: null, pageFont: "" });
 
 /**
  * "Viewing as: Everyone" above the phone (Figma B1). Picking someone else
@@ -1526,11 +1535,14 @@ function CardFont({ b, onPatch }: { b: BlockRow; onPatch: (p: BlockPatch) => voi
     <div>
       <p className="mb-2 text-xs font-semibold">Font <span className="font-normal text-muted">for this card only</span></p>
       <div className="flex flex-wrap gap-1.5">
-        {([["", "Theme font"], ...Object.entries(FONTS).map(([k, f]) => [k, f.label.replace(" Display", "")])] as [string, string][]).map(([k, label]) => (
-          <button key={k || "theme"} type="button" onClick={() => (gate.cardBlocked(b.id, k) ? gate.ask() : onPatch({ data: { font: k } }))} aria-pressed={now === k}
+        {([["", "Theme font"], ...FONT_ORDER.map((k) => [k, FONTS[k].label.replace(" Display", "")])] as [string, string][]).map(([k, label]) => {
+          const lock = gate.lockFor(k, [now, gate.pageFont]);
+          return (
+          <button key={k || "theme"} type="button" onClick={() => (lock ? gate.ask(k) : onPatch({ data: { font: k } }))} aria-pressed={now === k}
             className={cx("inline-flex items-center gap-1.5 rounded-[10px] border px-3 py-2 text-[13px]", now === k ? "border-ink bg-ink font-semibold text-white" : "border-line bg-surface font-medium hover:bg-app")}
-            style={k ? { fontFamily: FONTS[k as FontKey].stack } : undefined}>{label}{gate.cardBlocked(b.id, k) && <LockTag tag={gate.tag} />}</button>
-        ))}
+            style={k ? { fontFamily: FONTS[k as FontKey].stack } : undefined}>{label}{lock && <LockTag tag={lock} />}</button>
+          );
+        })}
       </div>
     </div>
   );
@@ -1938,12 +1950,16 @@ function DesignPanel({
 
       <DesignSection title="Font" sub="for your whole page">
         <div className="grid grid-cols-3 gap-2.5">
-          {(Object.entries(FONTS) as [FontKey, (typeof FONTS)[FontKey]][]).map(([k, f]) => (
-            <Choice key={k} on={t.font === k} onClick={() => (gate.pageBlocked(k) ? gate.ask() : onTheme({ font: k }))}
-              label={gate.pageBlocked(k) ? <span className="flex flex-col items-center gap-1">{f.label}<LockTag tag={gate.tag} /></span> : f.label}>
-              <span className="text-2xl leading-none" style={{ fontFamily: f.stack }}>Aa</span>
-            </Choice>
-          ))}
+          {FONT_ORDER.map((k) => {
+            const f = FONTS[k];
+            const lock = gate.lockFor(k, [t.font]);
+            return (
+              <Choice key={k} on={t.font === k} onClick={() => (lock ? gate.ask(k) : onTheme({ font: k }))}
+                label={lock ? <span className="flex flex-col items-center gap-1">{f.label}<LockTag tag={lock} /></span> : f.label}>
+                <span className="text-2xl leading-none" style={{ fontFamily: f.stack }}>Aa</span>
+              </Choice>
+            );
+          })}
         </div>
         </DesignSection>
 
@@ -1990,9 +2006,10 @@ function DesignPanel({
       <DesignSection title="Themes" sub="a full look in one tap">
         <div className="grid grid-cols-3 gap-2 lg:grid-cols-4">
           {VIBES.map((v) => {
-            const on = t.bg === v.theme.bg && t.button === v.theme.button && t.font === v.theme.font;
+            const eff = presetFont(v.theme, t.font, gate.access);
+            const on = t.bg === eff.bg && t.button === eff.button && t.font === eff.font;
             return (
-              <Choice key={v.key} on={on} onClick={() => (gate.pageBlocked(v.theme.font) ? gate.ask() : onTheme(v.theme))} label={<span className="inline-flex items-center gap-1" style={{ fontFamily: FONTS[v.theme.font]?.stack }}>{gate.pageBlocked(v.theme.font) && <Lock size={10} strokeWidth={2.4} aria-label={`Locked: ${gate.tag}`} />}{v.name}</span>}>
+              <Choice key={v.key} on={on} onClick={() => onTheme(presetFont(v.theme, t.font, gate.access))} label={<span className="inline-flex items-center gap-1" style={{ fontFamily: FONTS[v.theme.font]?.stack }}>{v.name}</span>}>
                 <span className="flex h-10 w-full flex-col items-center justify-center gap-1 rounded-lg px-1.5" style={{ background: v.theme.bg }}>
                   <i className="block h-2.5 w-2.5 rounded-full" style={{ background: v.theme.accent }} />
                   {[0, 1].map((i) => <i key={i} className="block h-1.5 w-full" style={{ background: v.theme.button, borderRadius: Math.min(v.theme.radius, 6) }} />)}

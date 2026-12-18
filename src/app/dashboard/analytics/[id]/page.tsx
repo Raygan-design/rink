@@ -5,9 +5,9 @@ import { sinceIso } from "@/lib/analytics";
 import { shortUrl } from "@/lib/brand";
 import { buildLinkData } from "@/lib/insights";
 import { loadLinkStatsFor, loadPlaces, viewerTimeZone } from "@/lib/stats-load";
-import { buildControls, hasFilters, parseFilters, parseSelection, planNeeded, todayIn, type Params } from "@/lib/range";
+import { buildControls, limitTable, hasFilters, parseFilters, parseSelection, planNeeded, todayIn, type Params } from "@/lib/range";
 import { mapLinkStats } from "@/lib/stats";
-import { filtersAllowedFor, PLAN_LIMITS } from "@/lib/plan-limits";
+import { filtersAllowedFor } from "@/lib/plan-limits";
 import { planNow } from "@/lib/plan-switch-server";
 import { loadEvents } from "@/lib/queries";
 import { requirePage } from "@/lib/session";
@@ -20,21 +20,22 @@ export default async function LinkAnalytics({ params, searchParams }: { params: 
   const { id } = await params;
   const sp = await searchParams;
   const { supabase, user, page } = await requirePage();
-  const { plan, on } = await planNow(supabase, user.id);
-  const maxDays = PLAN_LIMITS[plan].historyDays;
+  const { plan, on, limits } = await planNow(supabase, user.id);
+  const table = limitTable(on); // the same limits the database uses (never the app switch alone)
+  const maxDays = limits.historyDays;
   const tz = await viewerTimeZone();
   const today = todayIn(tz);
   // the period asked for in the address; one the plan cannot open becomes the last 7 days, with a note saying why
-  const { sel, blocked } = parseSelection(sp, plan, today);
+  const { sel, blocked } = parseSelection(sp, plan, today, table);
   // Free has no filters: any in the address are dropped (the database refuses them too) and the Filter button shows locked
   const filtersLocked = !filtersAllowedFor(plan, on);
   const askedFilters = parseFilters(sp);
   const filters = filtersLocked ? {} : askedFilters;
   const cleanSp = filtersLocked ? { ...sp, src: undefined, country: undefined, device: undefined, city: undefined, browser: undefined, os: undefined } : sp;
-  const controls = { ...buildControls(`/dashboard/analytics/${id}`, cleanSp, sel, plan, today), filtersLocked };
+  const controls = { ...buildControls(`/dashboard/analytics/${id}`, cleanSp, sel, plan, today, undefined, table), filtersLocked };
   const exportNote = sp.export === "plan" ? "Pro feature: downloading your insights. Upgrade to Pro to get the spreadsheet." : sp.export === "empty" ? "No rows for these filters, so there is nothing to download." : undefined;
   const filterNote = filtersLocked && hasFilters(askedFilters) ? "Insight filters come with Starter. Showing everything instead." : undefined;
-  const notice = filterNote ?? (blocked ? `${blocked.label} comes with ${planNeeded(blocked, today)}. Showing the last 7 days instead.` : exportNote);
+  const notice = filterNote ?? (blocked ? `${blocked.label} comes with ${planNeeded(blocked, today, table)}. Showing the last 7 days instead.` : exportNote);
   const range = [7, 30, 90].includes(sel.days ?? 0) ? (sel.days as number) : 7;
   // the exact way (migrations 0012 to 0014); null until they have been run
   const raw = await loadLinkStatsFor(supabase, id, sel, filters, tz);
@@ -49,7 +50,7 @@ export default async function LinkAnalytics({ params, searchParams }: { params: 
   if (!data) notFound();
   const link = data as LinkRow;
   const stats = raw
-    ? mapLinkStats(raw, { places, ago: shortAgo, canExport: PLAN_LIMITS[plan].csvExport, exportHref: `/dashboard/analytics/export?${new URLSearchParams({ kind: "link", id, ...Object.fromEntries(((filtersLocked ? ["range", "from", "to"] : ["range", "from", "to", "src", "country", "device", "city", "browser", "os"]) as ("range" | "from" | "to" | "src" | "country" | "device" | "city" | "browser" | "os")[]).filter((k) => sp[k]).map((k) => [k, sp[k]!])) })}`, sel, today, filters })
+    ? mapLinkStats(raw, { places, ago: shortAgo, canExport: limits.csvExport, exportHref: `/dashboard/analytics/export?${new URLSearchParams({ kind: "link", id, ...Object.fromEntries(((filtersLocked ? ["range", "from", "to"] : ["range", "from", "to", "src", "country", "device", "city", "browser", "os"]) as ("range" | "from" | "to" | "src" | "country" | "device" | "city" | "browser" | "os")[]).filter((k) => sp[k]).map((k) => [k, sp[k]!])) })}`, sel, today, filters })
     : buildLinkData({ clicks: events.clicks, range, prevClicks: range * 2 <= maxDays ? prev.count ?? 0 : null, places: new Map([...places].map(([k, v]) => [k, { label: v.label }])), ago: shortAgo });
   const expired = !!(link.expires_at && new Date(link.expires_at).getTime() < Date.now());
   const made = new Date(link.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: tz });

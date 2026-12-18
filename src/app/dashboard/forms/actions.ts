@@ -147,7 +147,9 @@ export async function duplicateForm(id: string) {
   const copy = await insertWithLink(supabase, {
     owner: user.id, title: `${f.title} copy`.slice(0, 80), description: f.description,
     questions: f.questions, look: f.look, button_label: f.button_label, thank_you: f.thank_you, closed_message: f.closed_message, template: f.template,
-    max_answers: f.max_answers, close_on: f.close_on, one_per_person: f.one_per_person, notify_email: f.notify_email, status: "open",
+    max_answers: f.max_answers, close_on: f.close_on, one_per_person: f.one_per_person, notify_email: f.notify_email,
+    // a copy starts as a draft, never straight to open: nobody can fill it in until the owner switches it on
+    status: "draft",
   });
   if (!copy.id) redirect(`/dashboard/forms?error=${encodeURIComponent(friendly(copy.error?.message ?? "Couldn’t copy that form."))}`);
   touch();

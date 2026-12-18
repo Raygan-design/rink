@@ -1,3 +1,8 @@
+-- ═══ RUN ONCE, IN ORDER (0056 to 0064), NEVER ALONE ═══
+-- Do not re-run this file on its own. It re-creates functions (limit_of, guard_block_plan, enforce_invoice_limit,
+-- the answers trigger, ...) as they were at this step, so running it alone after a newer file silently puts OLD versions
+-- back. The only file that is safe to run again at any time is 0064_reassert_plan_functions.sql (it restores the final
+-- versions). Order and checks: docs/go-live-checklist.md and supabase/migrations/README.md.
 -- 0060: the WhatsApp card is free for everyone.
 -- It only opens a wa.me link (anyone can add that as a normal link), so it is not behind a plan any more.
 -- Countdown cards still need Starter; Form cards still need Pro. Safe to run twice.

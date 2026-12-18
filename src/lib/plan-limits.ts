@@ -30,10 +30,13 @@ export interface Limits {
 }
 
 /**
- * THE SWITCH. Until paid plans can be bought, nobody can upgrade, so the new limits stay off and everyone
- * keeps what they had (LAUNCH_LIMITS). Set PLAN_LIMITS_ON=1 in Vercel (staging first) AND turn on the database
- * flag (supabase/migrations/0056: update public.app_flags set on_ = true where key = 'plan_limits') to switch both on.
- * The two must always be switched together: the database enforces invoices, forms and clients.
+ * THE SWITCH. The one real switch is the DATABASE flag (supabase/migrations/0056: app_flags.plan_limits). On the server,
+ * `plansEnforced()` in plan-switch-server.ts reads it (cached 20 s) and screens must get their answer from there:
+ *     const on = await plansEnforced();  const limits = limitsFor(plan, on);   // or planNow() / effectiveLimits(plan)
+ * This env value (PLAN_LIMITS_ON=1) is ONLY the fallback when the flag cannot be read (no service key, table missing),
+ * and a mismatch between the two is logged and sent to Sentry. Do NOT read plansOn() / PLAN_LIMITS in new server code:
+ * they look at the env value only, so they show the wrong plan numbers when the env and the database disagree.
+ * (PLAN_LIMITS is still used by code that cannot await, e.g. client components; being moved over.)
  */
 export const plansOn = () => process.env.PLAN_LIMITS_ON === "1";
 
@@ -77,16 +80,19 @@ const upgradeLine = (plan: PlanKey) => {
 
 /** Turns a database limit error into words a person can act on. Returns null for other errors. */
 export function friendlyDbError(message: string, plan: PlanKey = "free"): string | null {
-  if (message.includes("plan_limit:smart_rules")) return `Your ${PLAN_NAME[plan]} plan includes ${fmtLimit(PLAN_LIMITS[plan].smartRules)} Smart page ${PLAN_LIMITS[plan].smartRules === 1 ? "rule" : "rules"}.${upgradeLine(plan)}`;
-  if (message.includes("plan_limit:invoices")) return plan === "free" ? "Invoices are on the Starter plan. Upgrade to send them." : `You've made all ${fmtLimit(PLAN_LIMITS[plan].invoicesMonth)} invoices your ${PLAN_NAME[plan]} plan includes this month.${upgradeLine(plan)}`;
-  if (message.includes("plan_limit:forms")) return plan === "free" ? "Forms are on the Starter plan. Upgrade to build them." : `You've used all ${fmtLimit(PLAN_LIMITS[plan].forms)} forms your ${PLAN_NAME[plan]} plan includes.${upgradeLine(plan)}`;
-  if (message.includes("plan_limit:clients")) return plan === "free" ? "Saved clients are on the Starter plan." : `You've saved ${fmtLimit(PLAN_LIMITS[plan].clients)} clients, the most your ${PLAN_NAME[plan]} plan keeps.${upgradeLine(plan)}`;
+  // A "plan_limit:..." error comes from the database, so it already means the database's limits are in force: the wording
+  // uses the paid numbers (PAID_LIMITS), not whatever the app's own env switch says. Smart rules carry their own number.
+  const sr = /plan_limit:smart_rules:(\d+)/.exec(message);
+  if (message.includes("plan_limit:smart_rules")) { const n = sr ? Number(sr[1]) : PAID_LIMITS[plan].smartRules; return `Your ${PLAN_NAME[plan]} plan includes ${fmtLimit(n)} Smart page ${n === 1 ? "rule" : "rules"}.${upgradeLine(plan)}`; }
+  if (message.includes("plan_limit:invoices")) return plan === "free" ? "Invoices are on the Starter plan. Upgrade to send them." : `You've made all ${fmtLimit(PAID_LIMITS[plan].invoicesMonth)} invoices your ${PLAN_NAME[plan]} plan includes this month.${upgradeLine(plan)}`;
+  if (message.includes("plan_limit:forms")) return plan === "free" ? "Forms are on the Starter plan. Upgrade to build them." : `You've used all ${fmtLimit(PAID_LIMITS[plan].forms)} forms your ${PLAN_NAME[plan]} plan includes.${upgradeLine(plan)}`;
+  if (message.includes("plan_limit:clients")) return plan === "free" ? "Saved clients are on the Starter plan." : `You've saved ${fmtLimit(PAID_LIMITS[plan].clients)} clients, the most your ${PLAN_NAME[plan]} plan keeps.${upgradeLine(plan)}`;
   if (message.includes("plan_feature:card:")) return "That card is on a higher plan. Upgrade to add it.";
   if (message.includes("plan_feature:background_photo")) return "A photo page background is on the Starter plan. Upgrade to use one.";
   if (message.includes("plan_feature:fonts")) return fontsMessage(plan);
   if (message.includes("plan_feature:filters")) return "Insights filters are on the Starter plan. Upgrade to use them.";
   if (message.includes("plan_limit:history")) return "That much history is on a higher plan. Upgrade to look further back.";
-  if (message.includes("plan_limit:templates")) return plan === "free" ? "Saved templates are on the Starter plan." : `Your ${PLAN_NAME[plan]} plan keeps ${fmtLimit(PLAN_LIMITS[plan].templates)} template${PLAN_LIMITS[plan].templates === 1 ? "" : "s"}.${upgradeLine(plan)}`;
+  if (message.includes("plan_limit:templates")) return plan === "free" ? "Saved templates are on the Starter plan." : `Your ${PLAN_NAME[plan]} plan keeps ${fmtLimit(PAID_LIMITS[plan].templates)} template${PAID_LIMITS[plan].templates === 1 ? "" : "s"}.${upgradeLine(plan)}`;
   if (message.includes("plan_feature:link_protection")) return "Passwords and expiry dates on short links are not available.";
   if (message.includes("rate_limit:links_day")) return "You've made 300 links today, which is the most for one day. Try again tomorrow.";
   if (message.includes("rate_limit:links")) return "You're creating links very quickly. Please wait a little and try again.";
@@ -95,8 +101,9 @@ export function friendlyDbError(message: string, plan: PlanKey = "free"): string
 }
 
 /** How many days of analytics this user's plan can see. */
-export async function historyDaysFor(supabase: SupabaseClient, userId: string): Promise<number> {
-  return PLAN_LIMITS[await getPlan(supabase, userId)].historyDays;
+export async function historyDaysFor(supabase: SupabaseClient, userId: string, on: boolean): Promise<number> {
+  // `on` comes from await plansEnforced() in the caller: importing plan-switch-server here broke the browser bundle (it is server-only)
+  return limitsFor(await getPlan(supabase, userId), on).historyDays;
 }
 
 /**
@@ -122,18 +129,19 @@ export function cardNeedsFor(kind: string, plan: PlanKey, on: boolean): "starter
   const need = CARD_NEEDS[kind];
   return need && RANK[plan] < RANK[need] ? need : null;
 }
+/** @deprecated reads the env switch only. Use cardNeedsFor(kind, plan, await plansEnforced()). */
 export function cardNeeds(kind: string, plan: PlanKey): "starter" | "pro" | null {
   return cardNeedsFor(kind, plan, plansOn());
 }
 
 // ───────────────────────── the two switches, and what happens when they disagree
 /**
- * Paid limits are switched by two things: the app switch (PLAN_LIMITS_ON) and the database flag (app_flags.plan_limits).
- * They must always agree. When they do not, the server treats the limits as ON (the locked side), never off:
- * `db` is null when the flag could not be read (older database, no service key), and then only the app switch counts.
+ * The database flag (app_flags.plan_limits) is THE switch: when it can be read, it decides. The env value (PLAN_LIMITS_ON)
+ * only counts when `db` is null (flag could not be read: older database, no service key). If the two differ, `mismatch`
+ * is true and the caller logs it (once a minute) and reports it to Sentry; the database still wins.
  */
 export function switchState(env: boolean, db: boolean | null): { on: boolean; mismatch: boolean } {
-  return { on: env || db === true, mismatch: db !== null && env !== db };
+  return { on: db ?? env, mismatch: db !== null && env !== db };
 }
 /** The limits in force for a plan when the switch is `on`. */
 export const limitsFor = (plan: PlanKey, on: boolean): Limits => (on ? PAID_LIMITS : LAUNCH_LIMITS)[plan];

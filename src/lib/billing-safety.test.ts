@@ -47,7 +47,8 @@ describe("grace and retries", () => {
   it("drops to Free after 7 days", () => {
     expect(graceOver(failed, new Date("2026-12-08T00:00:00Z"))).toBe(false);
     expect(graceOver(failed, new Date("2026-12-08T00:00:01Z"))).toBe(true);
-    expect(planStep(sub({ status: "past_due", last_failed_at: failed, retry_count: 3 }), [m({ is_default: true })], new Date("2026-12-09T00:00:00Z"))).toEqual({ t: "end" });
+    // the 7 days are counted from the day the period ended (period_end), which is where `failed` starts in this test
+    expect(planStep(sub({ status: "past_due", last_failed_at: failed, period_end: failed, retry_count: 3 }), [m({ is_default: true })], new Date("2026-12-09T00:00:00Z"))).toEqual({ t: "end" });
   });
 });
 
@@ -97,7 +98,9 @@ describe("switching plans", () => {
   });
   it("upgrade on the last moment costs nothing, downgrade waits for the end", () => {
     const s = { plan: "starter" as const, period: "monthly" as const, amount: 48, currency: "GHS" as const, period_end: "2027-01-01T00:00:00Z" };
-    expect(switchQuote(s, "pro", new Date("2027-01-01T00:00:00Z"))).toMatchObject({ kind: "upgrade", charge: 0 });
+    expect(switchQuote(s, "pro", new Date("2026-12-31T23:59:00Z"))).toMatchObject({ kind: "upgrade", charge: 0 });
+    // at or after the end there is nothing left to switch: renew first (never a free upgrade)
+    expect(switchQuote(s, "pro", new Date("2027-01-01T00:00:00Z"))).toEqual({ kind: "ended" });
     expect(switchQuote({ ...s, plan: "pro", amount: 96 }, "starter")).toEqual({ kind: "downgrade", on: s.period_end });
     expect(switchQuote(s, "starter")).toEqual({ kind: "same" });
   });
@@ -130,7 +133,8 @@ describe("prices", () => {
   it("demo Pro monthly matches the code price and dates follow today", () => {
     const now = new Date("2026-12-10T00:00:00Z");
     const active = demoBilling("active", now);
-    expect(active.sub?.amount).toBe(chargeFor("pro", "GHS", "monthly"));
+    expect(active.sub?.amount).toBe(chargeFor("pro", "USD", "monthly")); // a card plan is in US$
+    expect(demoBilling("soon", now).sub?.amount).toBe(chargeFor("pro", "GHS", "monthly")); // mobile money is in cedis
     expect(new Date(active.sub!.period_end).getTime()).toBeGreaterThan(now.getTime());
     expect(new Date(demoBilling("ended", now).sub!.period_end).getTime()).toBeLessThan(now.getTime());
     expect(demoBilling(undefined).sub).toBeNull();

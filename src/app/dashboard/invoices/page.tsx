@@ -4,7 +4,9 @@ import { isPrivateSlug } from "@/lib/invoice-link";
 import { inPeriod, lateFromOtherPeriods, listRows, mainCurrency, parsePeriod, saysPaidRows, summarize, summarizePeriod } from "@/lib/invoice-summary";
 import { viewerTimeZone } from "@/lib/stats-load";
 import { todayIn } from "@/lib/range";
-import { getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
+import { getPlan, limitsFor } from "@/lib/plan-limits";
+import { plansEnforced } from "@/lib/plan-switch-server";
+import { syncOwnerTimeZone } from "@/lib/invoice-usage";
 import { loadGate } from "@/lib/plan-gate";
 import { requirePage } from "@/lib/session";
 
@@ -15,6 +17,8 @@ export default async function Invoices({ searchParams }: { searchParams: Promise
   const error = sp.error;
   const period = parsePeriod(sp.period);
   const { supabase, page } = await requirePage();
+  // remember the owner's time zone first: "this month" for the invoice count starts at THEIR midnight on the 1st
+  await syncOwnerTimeZone(supabase, page.owner, await viewerTimeZone());
   const [data, plan, gate] = await Promise.all([loadInvoicing(supabase), getPlan(supabase, page.owner), loadGate(supabase, page.owner, "invoices")]);
   const currency = mainCurrency(data.invoices, page.billing);
   // "today" and "overdue" follow the owner's own time zone, not the server's
@@ -31,7 +35,7 @@ export default async function Invoices({ searchParams }: { searchParams: Promise
       error={error ?? data.error}
       notice={data.notice ?? undefined}
       limited={data.limited}
-      csv={PLAN_LIMITS[plan].csvExport}
+      csv={limitsFor(plan, await plansEnforced()).csvExport}
       gate={gate}
     />
   );

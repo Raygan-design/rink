@@ -12,7 +12,8 @@ import { insertShortLink } from "@/lib/links";
 import { assertDestination } from "@/lib/safe-url";
 import { findSitePreview } from "@/lib/site-preview";
 import { wantsSitePreview } from "@/lib/thumbs";
-import { CARD_NAME, cardNeedsFor, fontCapFor, fontChangeBlocked, fontsMessage, fontsUsed, PLAN_NAME } from "@/lib/plan-limits";
+import { CARD_NAME, cardNeedsFor, PLAN_NAME } from "@/lib/plan-limits";
+import { fontRefusal } from "@/lib/font-access";
 import { planNow } from "@/lib/plan-switch-server";
 import { requirePage } from "@/lib/session";
 import { cleanSocials } from "@/lib/socials";
@@ -23,35 +24,42 @@ type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const BLOCK_SELECT = "*, link:links(slug,destination,title,clicks(count))";
+// no click count here: it would only count the rows the owner may read (their history window). Lifetime totals come from linkTotals().
+const BLOCK_SELECT = "*, link:links(slug,destination,title)";
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
 const touch = () => revalidatePath("/dashboard", "layout");
 
-/** The font each card picks for itself (cards that follow the page font have none). */
-async function cardFonts(supabase: Awaited<ReturnType<typeof requirePage>>["supabase"], pageId: string): Promise<{ id: string; font: string }[]> {
-  const { data } = await supabase.from("blocks").select("id,data").eq("page_id", pageId);
-  return (data ?? []).map((b) => ({ id: b.id as string, font: String((b.data as Record<string, unknown> | null)?.font ?? "") }));
-}
-/** A card changing to `font` (or being added): refused when it would use more different fonts than the plan allows. */
+/**
+ * A card choosing `font` (or being added with it): refused when it is a NEW font the plan cannot use (Free 1st font, Starter the
+ * first 3, Pro all; see src/lib/font-access.ts). Keeping the card's old font, or taking the page's own font, is always fine.
+ */
 async function cardFontLock(supabase: Awaited<ReturnType<typeof requirePage>>["supabase"], page: { id: string; theme: unknown }, userId: string, cardId: string | null, font: string | undefined): Promise<string | null> {
   if (!font) return null;
   const { plan, on } = await planNow(supabase, userId);
-  const cap = fontCapFor(plan, on);
-  if (cap === null) return null;
-  const cards = await cardFonts(supabase, page.id);
-  const pageFont = (page.theme as Theme).font;
-  const before = fontsUsed(pageFont, cards.map((c) => c.font));
-  const after = fontsUsed(pageFont, [...cards.filter((c) => c.id !== cardId).map((c) => c.font), font]);
-  return fontChangeBlocked(cap, before, after) ? fontsMessage(plan) : null;
+  if (!on) return null;
+  let current: string | undefined;
+  if (cardId) {
+    const { data } = await supabase.from("blocks").select("data").eq("id", cardId).maybeSingle();
+    current = String((data?.data as Record<string, unknown> | null)?.font ?? "") || undefined;
+  }
+  const pageFont = (page.theme as Theme | null)?.font || "space-grotesk";
+  return fontRefusal(plan, on, font, current, [pageFont]);
+}
+
+/** Lifetime clicks per link (the running totals, never the click rows: Free and Starter can only read the rows of their history window). null when the database function is missing. */
+async function linkTotals(supabase: Awaited<ReturnType<typeof requirePage>>["supabase"]): Promise<Map<string, number> | null> {
+  const { data, error } = await supabase.rpc("links_overview", { p_tz: "UTC" });
+  if (error || !Array.isArray(data)) return null;
+  return new Map((data as { link_id: string; total: number | string }[]).map((r) => [r.link_id, Number(r.total)]));
 }
 
 /** Normalises a row from the database into what the editor and the preview use. */
-function shape(row: Record<string, unknown>): BlockRow {
-  const link = row.link as { slug: string; destination: string; title: string; clicks?: { count: number }[] } | null;
+function shape(row: Record<string, unknown>, clicks = 0): BlockRow {
+  const link = row.link as { slug: string; destination: string; title: string } | null;
   return {
     ...(row as unknown as BlockRow),
     link: link ? { slug: link.slug, destination: link.destination, title: link.title } : null,
-    clicks: link?.clicks?.[0]?.count ?? 0,
+    clicks,
   };
 }
 
@@ -78,12 +86,10 @@ export async function saveDesign(input: { theme: Theme }): Promise<Result> {
   if (on && theme.bgMode === "image" && (page.theme as Theme).bgMode !== "image" && plan === "free") {
     return fail("A photo page background is on the Starter plan. Upgrade to use one.");
   }
-  // fonts: Free 1 font on the page, Starter 3, Pro any (see fontsUsed in plan-limits.ts)
-  const cap = fontCapFor(plan, on);
-  if (cap !== null && theme.font !== (page.theme as Theme).font) {
-    const cards = await cardFonts(supabase, page.id);
-    if (fontChangeBlocked(cap, fontsUsed((page.theme as Theme).font, cards.map((c) => c.font)), fontsUsed(theme.font, cards.map((c) => c.font)))) return fail(fontsMessage(plan));
-  }
+  // fonts by order: Free the first font, Starter the first 3, Pro all 6. Only a NEW choice is checked: the font the page has stays.
+  const was = (page.theme as Theme).font || "space-grotesk";
+  const refused = fontRefusal(plan, on, theme.font, was);
+  if (refused) return fail(refused);
   const { error } = await supabase.from("pages").update({ layout: "list", theme }).eq("id", page.id);
   if (error) return fail(error.message);
   touch();
@@ -215,7 +221,7 @@ export async function addBlock(kind: BlockKind, extra?: Record<string, string>):
   if (locked) return fail(locked);
   if (await atCap(supabase, page.id)) return fail(CAP_MESSAGE);
   if (extra && typeof extra.font === "string" && extra.font) {
-    if (!(extra.font in FONTS)) { const { font: _bad, ...rest } = extra; void _bad; extra = rest; }
+    if (!Object.hasOwn(FONTS, extra.font)) { const { font: _bad, ...rest } = extra; void _bad; extra = rest; }
     else { const fl = await cardFontLock(supabase, page, user.id, null, extra.font); if (fl) return fail(fl); }
   }
   if (extra && typeof extra.url === "string") {
@@ -240,7 +246,7 @@ async function cleanCardData(supabase: Awaited<ReturnType<typeof requirePage>>["
   const pick = (k: string, ok: (v: string) => boolean) => { if (k in data && data[k] !== "" && !ok(data[k])) data[k] = ""; };
   pick("bg", (v) => /^#[0-9a-f]{3,8}$/i.test(v));
   pick("fg", (v) => /^#[0-9a-f]{3,8}$/i.test(v));
-  pick("font", (v) => v in FONTS);
+  pick("font", (v) => Object.hasOwn(FONTS, v));
   pick("shadow", (v) => ["none", "soft", "hard"].includes(v));
   pick("shadowColor", (v) => /^#[0-9a-f]{3,8}$/i.test(v));
   pick("hsize", (v) => ["s", "m", "l"].includes(v));
@@ -376,8 +382,12 @@ export async function deleteBlock(id: string): Promise<Result> {
   if (error) return fail(error.message);
   // A link nobody ever clicked is just clutter. One with history is kept so its stats stay.
   if (block?.link_id) {
-    const { count } = await supabase.from("clicks").select("id", { count: "exact", head: true }).eq("link_id", block.link_id);
-    if (!count) await supabase.from("links").delete().eq("id", block.link_id);
+    // the lifetime total, not the click rows (a Free or Starter owner can only read their history window, and old clicks must keep the link)
+    const totals = await linkTotals(supabase);
+    let clicked: boolean;
+    if (totals) clicked = (totals.get(block.link_id as string) ?? 0) > 0;
+    else clicked = Boolean((await supabase.from("clicks").select("id", { count: "exact", head: true }).eq("link_id", block.link_id)).count);
+    if (!clicked) await supabase.from("links").delete().eq("id", block.link_id);
   }
   touch();
   return { ok: true };
@@ -394,7 +404,9 @@ export async function restoreBlock(b: BlockRow): Promise<Result<{ block: BlockRo
   // the card must not exist on someone else's page; the owner and page ids the browser sent are ignored
   const { data: there } = await supabase.from("blocks").select("id,page_id").eq("id", b.id).maybeSingle();
   if (there && there.page_id !== page.id) return fail("That card isn’t on your page. Refresh the page and try again.");
-  if (!there) { const locked = await cardLock(supabase, user.id, String(b.kind)); if (locked) return fail(locked); }
+  // a card that is new, or whose kind differs from the stored one, goes through the same lock as adding one (never change a kind without it)
+  const { data: stored } = there ? await supabase.from("blocks").select("kind").eq("id", b.id).maybeSingle() : { data: null };
+  if (!there || stored?.kind !== b.kind) { const locked = await cardLock(supabase, user.id, String(b.kind)); if (locked) return fail(locked); }
   if (!there && (await atCap(supabase, page.id))) return fail(CAP_MESSAGE);
   const kinds: BlockKind[] = Object.keys(DEFAULT_SIZE) as BlockKind[];
   if (b.kind !== "link" && !kinds.includes(b.kind)) return fail("Couldn't bring that card back. Refresh the page and try again.");
@@ -439,7 +451,8 @@ export async function restoreBlock(b: BlockRow): Promise<Result<{ block: BlockRo
   const { data: saved, error } = await q;
   if (error || !saved) return fail(error?.message ?? "Couldn't bring that card back. Refresh the page and try again.");
   touch();
-  return { ok: true, block: shape(saved) };
+  const totals = linkId ? await linkTotals(supabase) : null;
+  return { ok: true, block: shape(saved, linkId ? totals?.get(linkId) ?? 0 : 0) };
 }
 
 function validDate(v: unknown): string | null {

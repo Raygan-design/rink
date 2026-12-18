@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { FormPage } from "@/components/forms/FormTabs";
 import { ResponsesView } from "@/components/forms/ResponsesView";
 import { loadForm, loadResponses, unreadAnswers } from "@/lib/form-data";
-import { getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
+import { planNow } from "@/lib/plan-switch-server";
 import { requirePage } from "@/lib/session";
 import { viewerTimeZone } from "@/lib/stats-load";
 
@@ -13,13 +13,13 @@ export default async function FormResponses({ params, searchParams }: { params: 
   const { supabase, user } = await requirePage();
   const form = await loadForm(supabase, id);
   if (!form) notFound();
-  const [rows, plan, tz, unread] = await Promise.all([loadResponses(supabase, form.id), getPlan(supabase, user.id), viewerTimeZone(), unreadAnswers(supabase, form.id)]);
+  const [rows, { limits }, tz, unread] = await Promise.all([loadResponses(supabase, form.id), planNow(supabase, user.id), viewerTimeZone(), unreadAnswers(supabase, form.id)]);
   return (
     <FormPage form={form} on="responses" unread={unread}>
       <ResponsesView
         key={form.id + (view ?? "")}
         form={form} rows={rows} view={view === "summary" ? "summary" : "inbox"} base="/dashboard/forms" tz={tz}
-        csv={PLAN_LIMITS[plan].csvExport}
+        csv={limits.csvExport}
       />
     </FormPage>
   );

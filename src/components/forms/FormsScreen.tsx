@@ -42,7 +42,8 @@ export function FormsScreen({ forms, error, notice, demo, tz = "UTC", gate }: { 
     );
   }
 
-  if (forms.length === 0 || (gate?.locked && !gate.former)) {
+  // the first-time screen only when there is nothing to list: a Free person who still has forms sees them, with a calm banner (owner, 18 Dec)
+  if (forms.length === 0) {
     return (
       <DashPage demo={demo} title="Forms" tight actions={<NewFormButton demo={demo} gate={gate} />} actionsOnPhone={false}>
         {error && <PageAlert message={error} className="mb-5" />}
@@ -68,7 +69,7 @@ export function FormsScreen({ forms, error, notice, demo, tz = "UTC", gate }: { 
               {gate?.blocked
                 ? <GateButton gate={gate} lockLabel={lockButton("forms", gate.plan)} className="hit inline-flex h-[42px] w-full items-center justify-center gap-[7px] rounded-[11px] bg-accent px-[18px] text-sm font-semibold text-white hover:brightness-95 md:w-auto"><Plus size={18} /> Create your first form</GateButton>
                 : <Link href={newHref} className="hit inline-flex h-[42px] w-full items-center justify-center gap-[7px] rounded-[11px] bg-accent px-[18px] text-sm font-semibold text-white hover:brightness-95 md:w-auto"><Plus size={18} /> Create your first form</Link>}
-              <Link href={demo ? "/demo/f" : "/demo/f"} target="_blank" className="hit hidden h-[44px] items-center justify-center gap-[7px] rounded-[11px] border border-line bg-surface px-[18px] text-sm font-semibold hover:bg-app md:inline-flex"><Eye size={18} /> See an example</Link>
+              <Link href="/demo/f" target="_blank" className="hit inline-flex h-[42px] w-full items-center justify-center gap-[7px] rounded-[11px] border border-line bg-surface px-[18px] text-sm font-semibold hover:bg-app md:h-[44px] md:w-auto"><Eye size={18} /> See an example</Link>
             </div>
             <p className="text-xs leading-[15px] text-[#666C77]">Or start from a ready-made form</p>
             <div className="flex flex-wrap justify-center gap-2 md:-mx-6">
@@ -100,7 +101,7 @@ export function FormsScreen({ forms, error, notice, demo, tz = "UTC", gate }: { 
   return (
     <DashPage demo={demo} title="Forms" tight actions={<NewFormButton demo={demo} gate={gate} />} actionsOnPhone={false}>
       {error && <PageAlert message={error} className="mb-5" />}
-      {gate && <UsageBanner gate={gate} className="mb-4" />}
+      {gate && <UsageBanner gate={gate} hasData className="mb-4" />}
       <div className="mb-4 hidden md:block">
         <h2 className="font-display text-xl font-bold leading-[26px]">Your forms</h2>
         <p className="mt-0.5 text-[13px] leading-4 text-muted">{plural(forms.length, "form")}{unread > 0 ? ` · ${unread} new ${unread === 1 ? "answer" : "answers"} waiting` : ""}</p>

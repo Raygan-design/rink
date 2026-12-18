@@ -60,6 +60,8 @@ function Preview({ layout }: { layout: InvoiceLayout }) {
 function Chooser({ clientId, demo, onClose }: { clientId?: string; demo?: boolean; onClose: () => void }) {
   // "band", "side", or "t:<id>" for one of the owner's saved templates
   const [layout, setLayout] = useState<string>("band");
+  // one key per opening of this window: a double click on "Use this template" makes one invoice, not two
+  const [idem] = useState(() => (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, "") : Math.random().toString(36).slice(2) + Date.now().toString(36)));
   const [saved, setSaved] = useState<TemplateChoice[]>(demo ? [{ id: "d1", name: "Photo shoot", isDefault: true, summary: "Quote, Hours · Band, Bold" }, { id: "d2", name: "Wedding quotes", isDefault: false, summary: "Quote, Deposit · Side panel, Clean" }] : []);
   const [menu, setMenu] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; v: string } | null>(null);
@@ -91,6 +93,7 @@ function Chooser({ clientId, demo, onClose }: { clientId?: string; demo?: boolea
       <form action={demo ? undefined : createInvoice} onSubmit={(e) => { if (demo) e.preventDefault(); }}
         className="relative flex max-h-[calc(100dvh-24px)] w-full flex-col gap-3.5 overflow-y-auto overscroll-contain [&>*]:shrink-0 rounded-t-3xl bg-surface px-4 pb-6 pt-2 shadow-[0_14px_40px_rgba(0,0,0,0.16)] md:max-w-[820px] md:gap-5 md:rounded-[22px] md:p-7 md:px-8">
         <input type="hidden" name="layout" value={layout} />
+        <input type="hidden" name="idem" value={idem} />
         {clientId && <input type="hidden" name="client_id" value={clientId} />}
         <div className="flex justify-center md:hidden"><span className="h-1 w-10 rounded-full bg-[#D5D7DA]" /></div>
         <div className="flex items-start gap-3">

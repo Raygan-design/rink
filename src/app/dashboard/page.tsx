@@ -4,7 +4,8 @@ import { pageUrl } from "@/lib/brand";
 import { homeData, homeMoney } from "@/lib/home-data";
 import { loadHomeInvoicing } from "@/lib/invoice-data";
 import { mainCurrency, summarize } from "@/lib/invoice-summary";
-import { getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
+import { planNow } from "@/lib/plan-switch-server";
+import { pausedCount } from "@/lib/smart";
 import { themeName } from "@/lib/presets";
 import { loadEvents, loadLatestClicks } from "@/lib/queries";
 import { requirePage } from "@/lib/session";
@@ -20,12 +21,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
   const { supabase, page, user } = await requirePage();
   const tz = await viewerTimeZone();
   const weekSel = resolve("7", todayIn(tz))!;
-  const [{ data: blockData }, { data: bioData, error: bioError }, plan, ever, viewsEver, linkCount, formCount, invoicing, unreadForms, week, latest] = await Promise.all([
+  const [{ data: blockData }, { data: bioData, error: bioError }, { limits }, life, linkCount, formCount, invoicing, unreadForms, week, latest] = await Promise.all([
     supabase.from("blocks").select("*, link:links(slug,destination,title)").eq("page_id", page.id).order("position"),
     supabase.from("bio_links").select("platform,label,tag").eq("page_id", page.id),
-    getPlan(supabase, user.id),
-    supabase.from("clicks").select("id", { count: "exact", head: true }).limit(1),
-    supabase.from("page_views").select("id", { count: "exact", head: true }).limit(1),
+    planNow(supabase, user.id),
+    // all-time totals from the running counters (migration 0063): the click rows only go back as far as the plan's history
+    supabase.rpc("my_lifetime_totals"),
     supabase.from("links").select("id", { count: "exact", head: true }).limit(1),
     supabase.from("forms").select("id", { count: "exact", head: true }).limit(1),
     loadHomeInvoicing(supabase),
@@ -34,10 +35,18 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
     loadPageStatsFor(supabase, page.id, weekSel, {}, tz),
     loadLatestClicks(supabase, 5, 7),
   ]);
+  // until migration 0063 is run, count the rows the old way
+  const lifetime = life.error || !life.data ? null : (life.data as { clicks?: number | string; views?: number | string });
+  const [ever, viewsEver] = lifetime
+    ? [{ count: Number(lifetime.clicks ?? 0), error: null }, { count: Number(lifetime.views ?? 0), error: null }]
+    : await Promise.all([
+      supabase.from("clicks").select("id", { count: "exact", head: true }).limit(1),
+      supabase.from("page_views").select("id", { count: "exact", head: true }).limit(1),
+    ]);
   const everClicked = ever.count;
   // the chart shows 7 days, or 30 if the plan keeps that much history (the 14 and 30 day tabs are locked otherwise)
   const today = todayIn(tz);
-  const chartSel = resolve(PLAN_LIMITS[plan].historyDays >= 30 ? "30" : "7", today)!;
+  const chartSel = resolve(limits.historyDays >= 30 ? "30" : "7", today)!;
   const bios = (bioData ?? []) as { platform: string; label: string; tag: string }[];
   // on the Free plan the week and the chart are the same period: ask the database once
   const monthRaw = chartSel.key === weekSel.key ? null : await loadPageStatsFor(supabase, page.id, chartSel, {}, tz);
@@ -69,7 +78,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
     everClicked: (everClicked ?? 0) > 0, avatar: Boolean(page.avatar_url),
     themed: page.theme.bg !== DEFAULT_THEME.bg || page.theme.font !== DEFAULT_THEME.font,
     smartRules: (page.smart_rules ?? []).length, themeLabel: themeName(page.theme),
-    historyDays: PLAN_LIMITS[plan].historyDays,
+    historyDays: limits.historyDays,
     eventsFailed,
     stats: week && month ? { week, month, places, cards: new Map((blockData ?? []).filter((b) => b.link_id).map((b) => [b.link_id as string, { title: ((b.link as { title?: string; destination?: string } | null)?.title) || hostOf(((b.link as { destination?: string } | null)?.destination) ?? "") || "A card" }])) } : undefined,
   });
@@ -92,7 +101,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
     <>
     {welcome && <WelcomeModal url={url} steps={steps} skipped={Math.min(20, Number(skipped) || 0)} savedPlan={typeof (user.user_metadata as { plan_interest?: unknown })?.plan_interest === "string" ? ((user.user_metadata as { plan_interest: string }).plan_interest) : undefined} />}
     <HomeScreen d={{
-      ...d, tiles: [...d.tiles, ...m.tiles], money: m.money, forms: unreadForms > 0 ? { unread: unreadForms } : undefined, url, name, first: firstTime, title: welcome ? `Welcome, ${first}` : noActivity ? `Welcome to Rink, ${first}` : `${hello}, ${first}`,
+      ...d, pausedRules: pausedCount(page.smart_rules), tiles: [...d.tiles, ...m.tiles], money: m.money, forms: unreadForms > 0 ? { unread: unreadForms } : undefined, url, name, first: firstTime, title: welcome ? `Welcome, ${first}` : noActivity ? `Welcome to Rink, ${first}` : `${hello}, ${first}`,
       page: { id: page.id, username: page.username, display_name: page.display_name, bio: page.bio, avatar_url: page.avatar_url, layout: page.layout, theme: page.theme, socials: page.socials ?? [] },
       blocks,
     }} />

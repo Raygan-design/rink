@@ -2,7 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { hasAdmin } from "@/lib/supabase/admin";
 import {
-  isCountry, chargeFor, dayLong, expiryState, graceEndsOn, idemKey, isoKey, methodTitle, planStep, renewalTerms, renewalWindow,
+  canSettle, isCountry, chargeFor, dayLong, expiryState, idemKey, keepUntil, testDatabaseAllowed, isoKey, methodTitle, planStep, renewalTerms, renewalWindow,
   type Method, type Period, type Receipt, type Sub, type SubRow,
 } from "@/lib/billing";
 import { sendBillingEmail } from "@/lib/billing-email";
@@ -22,7 +22,11 @@ import { createAdmin } from "@/lib/supabase/admin";
  * idempotency key", and the webhook (see src/lib/webhook-verify.ts) calls charge_period / fail_period with the
  * same key after checking the signature, amount, currency and that the reference belongs to that user.
  */
-export const testPayments = () => testPaymentsAllowed({ flag: process.env.ENABLE_TEST_PAYMENTS, vercelEnv: process.env.VERCEL_ENV, nodeEnv: process.env.NODE_ENV, supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL });
+// Pretend payments need BOTH the usual switches AND the database to be the staging project (an allow-list of one: see TEST_DB_REF).
+// Not set, a custom domain or the live project all mean off, so a forgotten setting can never hand out free paid plans.
+export const testPayments = () =>
+  testPaymentsAllowed({ flag: process.env.ENABLE_TEST_PAYMENTS, vercelEnv: process.env.VERCEL_ENV, nodeEnv: process.env.NODE_ENV, supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL })
+  && testDatabaseAllowed(process.env.NEXT_PUBLIC_SUPABASE_URL);
 
 
 export const RECEIPTS_PAGE = 24;
@@ -95,9 +99,14 @@ export function attemptCharge(method: Method & { provider?: string | null }): Ch
 }
 
 const payFacts = (m: Method) => ({ method_label: methodTitle(m), method_kind: m.kind, method_last4: m.last4 });
-const expectOf = (s: Pick<Sub, "period_end" | "status" | "plan">) => ({ period_end: s.period_end, status: s.status, plan: s.plan });
+/** What the row must still look like for a change to go through. Includes cancel and a waiting plan switch, so a renewal that started before the person pressed Cancel or switched can never undo it. */
+const expectOf = (s: Pick<Sub, "period_end" | "status" | "plan"> & Partial<Pick<SubRow, "pending_plan" | "pending_period">> & { cancel_at_period_end?: boolean }) => ({
+  period_end: s.period_end, status: s.status, plan: s.plan,
+  ...(s.cancel_at_period_end !== undefined ? { cancel_at_period_end: !!s.cancel_at_period_end } : {}),
+  ...("pending_plan" in s ? { pending_plan: s.pending_plan ?? null, pending_period: s.pending_period ?? null } : {}),
+});
 
-export type RpcResult = { ok: true; receipt_no?: number | null } | { ok: false; reason: "duplicate" | "conflict" | "missing" | "error"; message?: string };
+export type RpcResult = { ok: true; receipt_no?: number | null } | { ok: false; reason: "duplicate" | "conflict" | "missing" | "currency" | "error"; message?: string };
 async function rpc(name: string, args: Record<string, unknown>): Promise<RpcResult> {
   const { data, error } = await createAdmin().rpc(name, args);
   if (error) {
@@ -114,19 +123,19 @@ async function rpc(name: string, args: Record<string, unknown>): Promise<RpcResu
 
 /** Charge + subscription + plan in one transaction (SQL charge_period). `expect` null = a new subscription. */
 export function chargePeriod(a: {
-  userId: string; key: string; kind: "start" | "renew" | "upgrade"; expect: Pick<Sub, "period_end" | "status" | "plan"> | null;
-  sub: { plan: PaidPlan; period: Period; currency: string; amount: number; period_end: string; method_id: string | null; pending_plan?: PaidPlan | null; pending_period?: Period | null };
+  userId: string; key: string; kind: "start" | "renew" | "upgrade"; expect: (Pick<Sub, "period_end" | "status" | "plan"> & Partial<Pick<SubRow, "pending_plan" | "pending_period">> & { cancel_at_period_end?: boolean }) | null;
+  sub: { plan: PaidPlan; period: Period; currency: string; amount: number; period_end: string; method_id: string | null; pending_plan?: PaidPlan | null; pending_period?: Period | null; anchor_day?: number | null };
   pay: { amount: number; plan: PaidPlan; period: Period; currency: string; method: Method; period_start: string; period_end: string } | null;
 }) {
   return rpc("charge_period", {
     p_user: a.userId, p_key: a.key, p_kind: a.kind, p_expect: a.expect ? expectOf(a.expect) : null,
-    p_sub: { ...a.sub, pending_plan: a.sub.pending_plan ?? null, pending_period: a.sub.pending_period ?? null },
+    p_sub: { ...a.sub, pending_plan: a.sub.pending_plan ?? null, pending_period: a.sub.pending_period ?? null, anchor_day: a.sub.anchor_day ?? null },
     p_pay: a.pay ? { plan: a.pay.plan, period: a.pay.period, currency: a.pay.currency, amount: a.pay.amount, period_start: a.pay.period_start, period_end: a.pay.period_end, ...payFacts(a.pay.method) } : null,
   });
 }
 
 /** A failed charge (recorded as a Failed receipt) or mobile money that ran out: the plan goes past due. */
-export function failPeriod(a: { userId: string; key: string; sub: Sub; reason: "failed" | "momo"; method: Method | null }) {
+export function failPeriod(a: { userId: string; key: string; sub: SubRow; reason: "failed" | "momo"; method: Method | null }) {
   const { plan, period, amount } = renewalTerms(a.sub as SubRow);
   return rpc("fail_period", {
     p_user: a.userId, p_key: a.key, p_expect: expectOf(a.sub), p_reason: a.reason,
@@ -144,25 +153,43 @@ const PLAN_WORD: Record<string, string> = { starter: "Starter", pro: "Pro", stud
 
 /** Renew one subscription now (used by the daily run, opening Settings, and "Pay now"). */
 export async function renewWith(userId: string, sub: SubRow, payer: Method, now = new Date()): Promise<RpcResult> {
+  // a cedi plan is paid by mobile money, a dollar plan by card (see canSettle): never the other way round by accident
+  if (!canSettle(sub, payer)) return { ok: false, reason: "currency" };
   const terms = renewalTerms(sub);
-  const win = renewalWindow(new Date(sub.period_end), terms.period, now);
+  const win = renewalWindow(new Date(sub.period_end), terms.period, now, sub.anchor_day);
   return chargePeriod({
     userId, key: idemKey("renew", userId, isoKey(sub.period_end)), kind: "renew", expect: sub,
-    sub: { ...terms, currency: sub.currency, period_end: win.end.toISOString(), method_id: payer.id },
+    sub: { ...terms, currency: sub.currency, period_end: win.end.toISOString(), method_id: payer.id, anchor_day: win.anchor },
     pay: { ...terms, currency: sub.currency, method: payer, period_start: win.start.toISOString(), period_end: win.end.toISOString() },
   });
 }
 
+const optedIn = async (userId: string) => (await ownerWantsEmail(userId, "billing_receipts")) ? await ownerEmail(userId) : null;
+
 /**
- * Brings one subscription up to date. Runs from the daily cron (src/app/api/cron/billing-sync) and when Settings
- * opens. Safe to run twice at the same moment: every change is compare-and-set on period_end/status, and a
- * payment has a unique key. One step per run:
- *   - a cancelled plan, or one unpaid after the grace days, ends (page moves to Free; extra Smart rules pause)
+ * Brings one subscription up to date. Runs from the daily cron (src/app/api/cron/billing-sync), when Settings
+ * opens and (at most once an hour) when the dashboard loads. Safe to run twice at the same moment: every change is
+ * compare-and-set on the row, and a payment has a unique key. One step per run:
+ *   - a cancelled plan, or one unpaid after the grace days (7 days from period_end), ends (page moves to Free; extra Smart rules pause; we email once)
  *   - a card renews (default card, then a backup card; a backup card for a mobile money plan only with card_fallback)
  *   - mobile money: an email 3 days before; at the end the plan goes past due for the grace days and we email
  *   - a declined card is recorded as Failed, emailed once, and tried again on day 1, 3 and 6
  */
 export async function syncBilling(userId: string, now = new Date()): Promise<string> {
+  try { return await syncOne(userId, now); }
+  finally { await createAdmin().from("subscriptions").update({ last_checked_at: now.toISOString() }).eq("user_id", userId).then(() => {}, () => {}); }
+}
+
+/** For page loads: do nothing unless this person's plan was not checked in the last hour. One small query. */
+export async function syncBillingIfStale(userId: string, now = new Date()): Promise<string> {
+  const { data } = await createAdmin().from("subscriptions").select("last_checked_at").eq("user_id", userId).maybeSingle();
+  if (!data) return "none";
+  const last = (data as { last_checked_at?: string | null }).last_checked_at;
+  if (last && now.getTime() - new Date(last).getTime() < 3600_000) return "fresh";
+  return syncBilling(userId, now);
+}
+
+async function syncOne(userId: string, now: Date): Promise<string> {
   const db = createAdmin();
   const { data: row } = await db.from("subscriptions").select("*").eq("user_id", userId).maybeSingle();
   if (!row) return "none";
@@ -173,24 +200,37 @@ export async function syncBilling(userId: string, now = new Date()): Promise<str
   const planName = PLAN_WORD[sub.plan] ?? "paid";
 
   if (step.t === "none" || step.t === "wait") return step.t;
-  if (step.t === "end") { const r = await endSubscription(userId, sub); return r.ok ? "ended" : `end:${r.reason}`; }
+  if (step.t === "end") {
+    const r = await endSubscription(userId, sub);
+    if (!r.ok) return `end:${r.reason}`;
+    // once: the row is gone now, so the next run finds nothing to end
+    const to = await optedIn(userId);
+    if (to) await sendBillingEmail(to, { kind: "dropped", plan: planName, date: dayLong(sub.period_end) });
+    return "ended";
+  }
   if (step.t === "remind") {
     const { data: claimed } = await db.from("subscriptions").update({ reminder_sent_for: sub.period_end })
       .eq("user_id", userId).eq("period_end", sub.period_end).is("reminder_sent_for", null).select("user_id");
     if (!claimed?.length) return "reminded";
-    const to = (await ownerWantsEmail(userId, "billing_receipts")) ? await ownerEmail(userId) : null;
-    if (to) await sendBillingEmail(to, { kind: "ends_soon", plan: planName, date: dayLong(sub.period_end) });
-    return "reminded";
+    // the claim stands only if the email really went out; otherwise take it back so tomorrow's run tries again
+    let sent = true;
+    try {
+      const to = await optedIn(userId);
+      if (to) sent = await sendBillingEmail(to, { kind: "ends_soon", plan: planName, date: dayLong(sub.period_end) });
+    } catch (e) { console.error("[billing] reminder email threw", e); sent = false; }
+    if (!sent) await db.from("subscriptions").update({ reminder_sent_for: null }).eq("user_id", userId).eq("period_end", sub.period_end);
+    return sent ? "reminded" : "remind:unsent";
   }
   if (step.t === "lapse") {
     const r = await failPeriod({ userId, key: idemKey("fail", userId, isoKey(sub.period_end), "momo"), sub, reason: "momo", method: null });
     if (!r.ok) return `lapse:${r.reason}`;
-    const to = (await ownerWantsEmail(userId, "billing_receipts")) ? await ownerEmail(userId) : null;
-    if (to) await sendBillingEmail(to, { kind: "ended", plan: planName, date: dayLong(sub.period_end), keepUntil: dayLong(graceEndsOn(now.toISOString())) });
+    const to = await optedIn(userId);
+    if (to) await sendBillingEmail(to, { kind: "ended", plan: planName, date: dayLong(sub.period_end), keepUntil: dayLong(keepUntil(sub.period_end)) });
     return "lapsed";
   }
   const tryNo = step.retry ? (sub.retry_count ?? 0) + 1 : 0;
-  if (step.t === "charge") {
+  const mayCharge = step.t === "charge" && canSettle(sub, step.payer);
+  if (step.t === "charge" && mayCharge) {
     const tried = attemptCharge(step.payer);
     if (!tried.ok && tried.reason === "off") return "skipped"; // no payment provider here: leave the plan as it is
     if (tried.ok) { const r = await renewWith(userId, sub, step.payer, now); return r.ok ? "renewed" : `renew:${r.reason}`; }
@@ -202,7 +242,7 @@ export async function syncBilling(userId: string, now = new Date()): Promise<str
   if (sub.status !== "past_due") {
     const to = await ownerEmail(userId);
     const terms = renewalTerms(sub);
-    if (to) await sendBillingEmail(to, { kind: "failed", plan: planName, date: dayLong(now), keepUntil: dayLong(graceEndsOn(now.toISOString())), amount: money(sub.currency, terms.amount) });
+    if (to) await sendBillingEmail(to, { kind: "failed", plan: planName, date: dayLong(now), keepUntil: dayLong(keepUntil(sub.period_end)), amount: money(sub.currency, terms.amount) });
   }
   return "failed";
 }

@@ -2,7 +2,8 @@ import { ClientsScreen } from "@/components/invoices/ClientsScreen";
 import { loadInvoicing } from "@/lib/invoice-data";
 import { clientStats, listRows, mainCurrency } from "@/lib/invoice-summary";
 import { todayIn } from "@/lib/range";
-import { PLAN_LIMITS, plansOn } from "@/lib/plan-limits";
+import { limitsFor } from "@/lib/plan-limits";
+import { plansEnforced } from "@/lib/plan-switch-server";
 import { loadGate } from "@/lib/plan-gate";
 import { requirePage } from "@/lib/session";
 import { viewerTimeZone } from "@/lib/stats-load";
@@ -16,6 +17,8 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
   // "late" and "days to pay" follow the owner's own time zone, not the server's
   const today = todayIn(tz);
   const currency = mainCurrency(data.invoices, page.billing);
+  // the limits in force (both switches, like the invoice gate): a Starter at 10 clients sees the Upgrade button, not "Add a client"
+  const maxClients = limitsFor(gate.plan, await plansEnforced()).clients;
   const stats = clientStats(data.clients, data.invoices, currency, today);
   const pick = stats.find((s) => s.id === c) ?? stats[0] ?? null;
   return (
@@ -27,7 +30,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
       notice={data.notice ?? undefined}
       limited={data.limited}
       gate={gate}
-      clientLimit={plansOn() && PLAN_LIMITS[gate.plan].clients ? { used: stats.length, max: PLAN_LIMITS[gate.plan].clients! } : undefined}
+      clientLimit={maxClients ? { used: stats.length, max: maxClients } : undefined}
     />
   );
 }

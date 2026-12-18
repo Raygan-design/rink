@@ -1,3 +1,8 @@
+-- ═══ RUN ONCE, IN ORDER (0056 to 0064), NEVER ALONE ═══
+-- Do not re-run this file on its own. It re-creates functions (limit_of, guard_block_plan, enforce_invoice_limit,
+-- the answers trigger, ...) as they were at this step, so running it alone after a newer file silently puts OLD versions
+-- back. The only file that is safe to run again at any time is 0064_reassert_plan_functions.sql (it restores the final
+-- versions). Order and checks: docs/go-live-checklist.md and supabase/migrations/README.md.
 -- Plan limits, round two (run after 0056; safe to run again).
 --   1. No limit on form answers any more (Google Forms is free and unlimited; a cap would stop a form that is working).
 --   2. Invoices a month are counted in a counter that deleting an invoice does NOT lower, so "make 10, delete them, make
@@ -72,3 +77,7 @@ begin
   end if;
   return new;
 end $$;
+
+-- UNDO (not run). To go back to the state after 0056: re-run the function bodies from 0056 (enforce_invoice_limit,
+-- enforce_form_limit, enforce_client_limit, limit_of), re-create enforce_answer_limit() and the trigger answer_plan_limit
+-- from 0056, then  drop table if exists public.invoice_usage;  To go back further, use the UNDO note at the end of 0056.

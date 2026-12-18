@@ -1,3 +1,8 @@
+-- ═══ RUN ONCE, IN ORDER (0056 to 0064), NEVER ALONE ═══
+-- Do not re-run this file on its own. It re-creates functions (limit_of, guard_block_plan, enforce_invoice_limit,
+-- the answers trigger, ...) as they were at this step, so running it alone after a newer file silently puts OLD versions
+-- back. The only file that is safe to run again at any time is 0064_reassert_plan_functions.sql (it restores the final
+-- versions). Order and checks: docs/go-live-checklist.md and supabase/migrations/README.md.
 -- 0058 · Plan loopholes: close every way a signed-in person could skip a plan limit by calling the database directly.
 -- Run after 0057. Safe to run more than once. Staging first, then live.
 --
@@ -282,7 +287,8 @@ grant execute on function public.page_stats_range(uuid, date, date, text, jsonb)
 -- NOT done here (needs the owner's decision, see the report): the raw click and page view rows are still readable by their owner
 -- for all time through their own login, because Links and Cards show all-time click totals from them.
 
--- UNDO (not run). To go back to the state after 0057:
+-- UNDO (not run). To go back to the state after 0057 (undo 0059 and 0060 first, they replace guard_block_plan):
+--   drop trigger if exists smart_rule_limit on public.pages;   -- first: it uses the functions below
 --   drop trigger if exists guard_block_plan on public.blocks;  drop function if exists public.guard_block_plan();
 --   drop trigger if exists guard_page_plan on public.pages;    drop function if exists public.guard_page_plan();
 --   drop trigger if exists guard_invoice_created on public.invoices; drop function if exists public.guard_invoice_created();

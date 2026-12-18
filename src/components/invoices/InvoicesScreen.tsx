@@ -92,11 +92,12 @@ export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], er
     return shell(<p role="status" className="rounded-2xl bg-[#FFF4D6] p-5 text-sm font-medium text-[#7A5A00]">{notice}</p>);
   }
 
-  const lockedFresh = !!gate?.locked && !gate.former;
-  if ((lockedFresh || (rows.length === 0 && !hasAny)) && (view !== "analytics" || lockedFresh)) {
+  // Free (never paid): the Analytics tab stays locked. The LIST is hidden only when there is nothing to list: a Free person who still has invoices sees them (owner, 18 Dec)
+  const lockedAnalytics = !!gate?.locked && !gate.former;
+  if (view === "analytics" ? lockedAnalytics || (rows.length === 0 && !hasAny) : !hasAny && rows.length === 0) {
     // the first-time card sits in the middle of the screen; the Invoices / Clients / Analytics tabs are there from the start
     return (
-      <DashPage demo={demo} title="Invoices" centre={<SectionTabs items={INVOICE_TABS("invoices", base, lockedFresh)} />} actions={<NewInvoiceButton demo={demo} gate={gate} />}>
+      <DashPage demo={demo} title="Invoices" centre={<SectionTabs items={INVOICE_TABS("invoices", base, lockedAnalytics)} />} actions={<NewInvoiceButton demo={demo} gate={gate} />}>
         {error && <PageAlert message={error} className="mb-5" />}
         <div className="grid min-h-[calc(100dvh-56px-68px)] place-items-center md:-mb-12 md:-mt-7 md:min-h-[calc(100dvh-64px)]">
           <section className={cx(card, "flex w-full max-w-[680px] flex-col items-center gap-[18px] px-6 py-10 text-center md:gap-4 md:px-12 md:py-8")}>
@@ -200,7 +201,7 @@ export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], er
     <div className="flex flex-col gap-3 md:gap-4">
       {error && <PageAlert message={error} />}
       {limited && <PageAlert tone="notice" param="notice" message={limited} />}
-      {gate && <UsageBanner gate={gate} />}
+      {gate && <UsageBanner gate={gate} hasData={hasAny} />}
       {periodBar}
       {lateElsewhere > 0 && <p role="status" className="rounded-xl bg-[#FEF3F2] px-4 py-2.5 text-[13px] font-medium text-danger">{lateElsewhere === 1 ? "1 late invoice from another month is shown here too." : `${lateElsewhere} late invoices from other months are shown here too.`} Money you are still owed always shows.</p>}
       {hasAny && <div className="flex justify-end md:hidden"><CsvButton lock="invoiceCsv" csv={csv} href={`${base}/export`} demo={demo} billing={billing} /></div>}

@@ -2,11 +2,11 @@ import { brandKeyForUrl } from "@/components/BrandIcon";
 import { InsightsScreen } from "@/components/insights/InsightsScreen";
 import { sinceIso } from "@/lib/analytics";
 import { buildInsights } from "@/lib/insights";
-import { filtersAllowedFor, PLAN_LIMITS } from "@/lib/plan-limits";
+import { filtersAllowedFor } from "@/lib/plan-limits";
 import { planNow } from "@/lib/plan-switch-server";
 import { loadEvents } from "@/lib/queries";
 import { loadPageStatsFor, loadPlaces, viewerTimeZone } from "@/lib/stats-load";
-import { buildControls, parseFilters, hasFilters, parseSelection, planNeeded, todayIn, type Params } from "@/lib/range";
+import { buildControls, limitTable, parseFilters, hasFilters, parseSelection, planNeeded, todayIn, type Params } from "@/lib/range";
 import { mapPageStats } from "@/lib/stats";
 import { ruleLabel } from "@/lib/smart";
 import { requirePage } from "@/lib/session";
@@ -18,24 +18,25 @@ export const metadata = { title: "Link insights" };
 export default async function Analytics({ searchParams }: { searchParams: Promise<Params & { show?: string; export?: string }> }) {
   const { supabase, user, page } = await requirePage();
   const { plan, on, limits } = await planNow(supabase, user.id);
-  const maxDays = PLAN_LIMITS[plan].historyDays;
+  const table = limitTable(on); // the same limits the database uses (never the app switch alone)
+  const maxDays = limits.historyDays;
   const sp = await searchParams;
   const show = sp.show === "taps" || sp.show === "people" || sp.show === "rate" ? sp.show : "views";
   const tz = await viewerTimeZone();
   const today = todayIn(tz);
   // the period asked for in the address; one the plan cannot open becomes the last 7 days, with a note saying why
-  const { sel, blocked } = parseSelection(sp, plan, today);
+  const { sel, blocked } = parseSelection(sp, plan, today, table);
   // Free has no filters: any in the address are dropped (the database refuses them too) and the Filter button shows locked
   const filtersLocked = !filtersAllowedFor(plan, on);
   const askedFilters = parseFilters(sp);
   const filters = filtersLocked ? {} : askedFilters;
   const cleanSp = filtersLocked ? { ...sp, src: undefined, country: undefined, device: undefined, city: undefined, browser: undefined, os: undefined } : sp;
-  const controls = { ...buildControls("/dashboard/analytics", cleanSp, sel, plan, today), filtersLocked };
+  const controls = { ...buildControls("/dashboard/analytics", cleanSp, sel, plan, today, undefined, table), filtersLocked };
   const exportNote = sp.export === "plan" ? "Pro feature: downloading your insights. Upgrade to Pro to get the spreadsheet." : sp.export === "empty" ? "No rows for these filters, so there is nothing to download." : undefined;
   // Ideas for you is a Starter feature (PLAN-GATES a_ideas): Free sees it locked
   const ideasOpen = !on || plan !== "free";
   const filterNote = filtersLocked && hasFilters(askedFilters) ? "Insight filters come with Starter. Showing everything instead." : undefined;
-  const notice = filterNote ?? (blocked ? `${blocked.label} comes with ${planNeeded(blocked, today)}. Showing the last 7 days instead.` : exportNote);
+  const notice = filterNote ?? (blocked ? `${blocked.label} comes with ${planNeeded(blocked, today, table)}. Showing the last 7 days instead.` : exportNote);
   const range = [7, 30, 90].includes(sel.days ?? 0) ? (sel.days as number) : 7;
 
   // the exact way: the database adds everything up for this period and these filters, in your time zone (migrations 0012 to 0014)
@@ -54,9 +55,9 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
     const failed = failures.count ?? 0;
     return <InsightsScreen shareUrl={pageUrl(page.username)} show={show} controls={raw.options ? controls : undefined} notice={notice}
       warning={failed > 0 ? `Some visits or taps in the last 24 hours may not have been counted (${failed} counting ${failed === 1 ? "problem" : "problems"}). If it keeps happening, write to support.` : undefined}
-      d={mapPageStats(raw, { places, cards, maxDays, sel, today, filters, canExport: PLAN_LIMITS[plan].csvExport, exportHref: `/dashboard/analytics/export?${q}`,
+      d={mapPageStats(raw, { places, cards, maxDays, sel, today, filters, canExport: limits.csvExport, exportHref: `/dashboard/analytics/export?${q}`,
         smartLabels: new Map((page.smart_rules ?? []).map((r) => [r.id, ruleLabel(r)])),
-        ideas: { base: "/dashboard", hasSmartRules: (page.smart_rules ?? []).some((r) => r.enabled), cards: cardList, canSmart: limits.smartRules !== 0, hideIdeas: !ideasOpen } })} ideasLocked={!ideasOpen} />;
+        ideas: { base: "/dashboard", hasSmartRules: (page.smart_rules ?? []).some((r) => r.enabled), cards: cardList, canSmart: limits.smartRules !== 0, hideIdeas: !ideasOpen } })} ideasLocked={!ideasOpen} qrLocked={on && plan !== "pro"} />;
   }
 
   // the older way, until migration 0012 has been run

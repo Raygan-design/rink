@@ -1,13 +1,15 @@
 "use client";
 
-import { LockTrigger } from "@/components/plan/PlanLock";
+import { LockTrigger, usePlanLock } from "@/components/plan/PlanLock";
+import { PlanNotice, noticeBtn } from "@/components/plan/PlanBits";
+import { SEND_NEEDS_PLAN, SENT_STAYS } from "@/lib/invoice-copy";
 import { whyFailed } from "@/lib/failed";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   ArrowDown, ArrowRight, ArrowUp, Banknote, Bookmark, Check, Copy, Eye, ImageIcon, Landmark, Link2, Loader2, Lock, MoreHorizontal, Pencil, Plus, Redo2, Search, Send, Smartphone, Trash2, Undo2, Wallet, X,
 } from "lucide-react";
-import { addClient, saveBilling, saveBrand, saveInvoice, saveTemplate, suggestInvoiceNumber, uploadInvoiceLogo, type InvoicePatch } from "@/app/dashboard/invoices/actions";
+import { addClient, invoiceStartOptions, saveBilling, saveBrand, saveInvoice, saveTemplate, suggestInvoiceNumber, uploadInvoiceLogo, type InvoicePatch } from "@/app/dashboard/invoices/actions";
 import { InvoicePaper, type PaperOwner, type PaperPart } from "@/components/invoices/InvoicePaper";
 import { useCrop } from "@/components/PhotoCrop";
 import { InvoiceSwitcher, type SwitchItem } from "@/components/invoices/InvoiceSwitcher";
@@ -111,8 +113,9 @@ const input = `w-full ${field}`;
 const label = "mb-1.5 block text-[13px] font-semibold";
 
 export function InvoiceEditor({
-  initial, clients: initialClients, billing, owner, switchItems, publicUrl, demo, startStep = 1, otherCurrencies = [], home = "GHS", canHideCredit = true,
+  initial, clients: initialClients, billing, owner, switchItems, publicUrl, demo, startStep = 1, otherCurrencies = [], home = "GHS", canHideCredit = true, sendLocked = false,
 }: {
+  /** Free (paid plans on): the invoice can be edited and opened, but not sent */ sendLocked?: boolean;
   initial: InvoiceRow; clients: ClientLite[]; billing: Required<Billing>; owner: PaperOwner; /** paid plans can switch the "Made with Rink" mark off */ canHideCredit?: boolean;
   switchItems: SwitchItem[]; publicUrl: string; demo?: boolean; startStep?: Step;
   /** the currencies of the owner's other invoices: a new one for them gets the "new currency" window, once */
@@ -155,6 +158,9 @@ export function InvoiceEditor({
   const [status, setStatus] = useState<Status>("saved"); // a draft is saved from the start
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
+  const planLock = usePlanLock();
+  // Free cannot send a draft: the Send button opens the upgrade window instead
+  const startSend = () => { if (sendLocked && invStatus === "draft") { planLock?.ask("invoices"); return; } setSending(true); };
   // on a phone the form fills the screen; Preview swaps it for the invoice itself
   const [showPaper, setShowPaper] = useState(false);
   // a click on a part of the invoice (a line, the client, a way to pay, the note) says which box to open and flash
@@ -303,7 +309,10 @@ export function InvoiceEditor({
     if (!demo && invStatus === "draft") { const r = await suggestInvoiceNumber(initial.id, id); if (r.ok && r.number) number = r.number; }
     patch({ client_id: id, ...(number ? { number } : {}) }, 0);
   };
-  const client = clients.find((c) => c.id === inv.client_id) ?? null;
+  // a client removed from the list after the invoice was sent: the invoice still shows who it was sent to (the copy kept on it)
+  const client = clients.find((c) => c.id === inv.client_id) ?? (!inv.client_id && initial.client?.name ? { id: "", name: initial.client.name, email: initial.client.email ?? "", phone: initial.client.phone ?? "", invoices: 0 } : null);
+  // once sent, the client and the number stay (a sent invoice cannot be turned into a new one); words and amounts can still be fixed
+  const sentLockedClient = invStatus !== "draft" || Boolean(initial.sent_at);
   const t = totals(inv);
   const shown = shownStatus({ status: invStatus, due_date: inv.due_date });
   const payOn = payFor(inv, pay);
@@ -320,7 +329,7 @@ export function InvoiceEditor({
   ].filter(Boolean) as string[];
 
   const goNext = () => {
-    if (step === 4) { setSending(true); return; }
+    if (step === 4) { startSend(); return; }
     setStep((s) => (s + 1) as Step);
   };
 
@@ -350,7 +359,7 @@ export function InvoiceEditor({
             className="min-h-11 rounded-xl bg-accent px-4 py-2.5 text-[13px] font-semibold text-white hover:brightness-95 disabled:opacity-50">Save the new amounts</button>
         </div>
       </Dialog>
-      {saveOpen && <SaveTemplateWindow look={look} twin={lookTwin(look, billing, justSaved)} demo={demo} onClose={() => setSaveOpen(false)} onSaved={(name) => { setJustSaved((l) => [...l, { name, look }]); setSaveOpen(false); say(`Saved “${name}”. Pick it when you start a new invoice.`); }} />}
+      {saveOpen && <SaveTemplateWindow look={look} twin={lookTwin(look, billing, justSaved)} demo={demo} onClose={() => setSaveOpen(false)} onSaved={(name, updated) => { setJustSaved((l) => [...l.filter((x) => x.name !== name), { name, look }]); setSaveOpen(false); say(updated ? `Updated “${name}”. Pick it when you start a new invoice.` : `Saved “${name}”. Pick it when you start a new invoice.`); }} />}
       {toast && <div role="status" className="fixed left-1/2 top-[76px] z-[70] flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2.5 rounded-xl bg-ink px-4 py-3 text-[13.5px] font-medium text-white shadow-lg"><span className="font-bold text-[#17B26A]">✓</span>{toast}</div>}
     </>
   );
@@ -369,7 +378,10 @@ export function InvoiceEditor({
 
   const stepBody = (
     <>
-            {step === 1 && <WhoStep inv={inv} patch={patch} clients={clients} client={client} demo={demo} focus={focus} home={home} added={addedCurrencies}
+      {sendLocked && invStatus === "draft" && (
+        <PlanNotice tone="info" title={SEND_NEEDS_PLAN} action={<LockTrigger lock="invoices" className={noticeBtn}>Upgrade</LockTrigger>} />
+      )}
+            {step === 1 && <WhoStep locked={sentLockedClient && (Boolean(client) || Boolean(initial.bill_to))} inv={inv} patch={patch} clients={clients} client={client} demo={demo} focus={focus} home={home} added={addedCurrencies}
               onAddCurrency={(c) => { if (addedCurrencies.includes(c)) return; const next = [...addedCurrencies, c].slice(-12); setAddedCurrencies(next); if (!demo) void saveBilling({ currencies: next }); }}
               onClientAdded={(c) => { setClients((cs) => [...cs, c]); void pickClient(c.id); }} onPick={pickClient} />}
             {step === 2 && <WhatStep inv={inv} look={look} patch={patch} total={t.total} deposit={t.deposit} />}
@@ -418,7 +430,7 @@ export function InvoiceEditor({
             className={cx("inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-sm font-semibold max-[379px]:w-11 max-[379px]:px-0", showPaper ? "border-ink bg-ink text-white" : "border-line bg-surface")}>
             {showPaper ? <><Pencil size={15} /> <span className="max-[379px]:sr-only">Edit</span></> : <><Eye size={16} /> <span className="max-[379px]:sr-only">Preview</span></>}
           </button>
-          <button type="button" onClick={() => setSending(true)} aria-label="Send" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent text-white"><Send size={17} /></button>
+          <button type="button" onClick={startSend} aria-label="Send" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent text-white"><Send size={17} /></button>
         </header>
 
         {showPaper ? (
@@ -490,8 +502,8 @@ export function InvoiceEditor({
           className={cx("inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-semibold lg:hidden", showPaper ? "border-ink bg-ink text-white" : "border-line bg-surface")}>
           {showPaper ? <><Pencil size={15} /> <span className="hidden min-[400px]:inline">Edit</span></> : <><Eye size={16} /> <span className="hidden min-[400px]:inline">Preview</span></>}
         </button>
-        <button type="button" onClick={() => setSending(true)} className="inline-flex items-center gap-2 rounded-xl bg-accent px-3 py-2 text-sm font-semibold text-white hover:brightness-95 md:px-4">
-          <Send size={16} /> Send
+        <button type="button" onClick={startSend} className="inline-flex items-center gap-2 rounded-xl bg-accent px-3 py-2 text-sm font-semibold text-white hover:brightness-95 md:px-4">
+          {sendLocked && invStatus === "draft" ? <Lock size={16} /> : <Send size={16} />} Send
         </button>
       </header>
 
@@ -557,20 +569,22 @@ function StepTabs({ step, onStep }: { step: Step; onStep: (s: Step) => void }) {
 }
 
 // ───────────────────────── 1 · who and when
-function WhoStep({ inv, patch, clients, client, onClientAdded, onPick, demo, focus, home, added, onAddCurrency }: {
+function WhoStep({ inv, patch, clients, client, onClientAdded, onPick, demo, focus, home, added, onAddCurrency, locked = false }: {
+  /** the invoice was sent: its client and number can no longer change */ locked?: boolean;
   inv: Edit; patch: (p: Partial<Edit>, ms?: number) => void; clients: ClientLite[]; client: ClientLite | null;
   onClientAdded: (c: ClientLite) => void; onPick: (id: string) => void | Promise<void>; demo?: boolean; focus?: { key: string; n: number } | null;
   home: Currency; added: Currency[]; onAddCurrency: (c: Currency) => void;
 }) {
   const [picking, setPicking] = useState(!client);
   // tapping the client on the invoice opens the box to change them
-  useEffect(() => { if (focus?.key === "client") setPicking(true); }, [focus]);
+  useEffect(() => { if (focus?.key === "client" && !locked) setPicking(true); }, [focus, locked]);
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [upgrade, setUpgrade] = useState<"clients" | "moreClients" | null>(null);
   const found = useMemo(() => {
     const s = q.trim().toLowerCase();
     return (s ? clients.filter((c) => `${c.name} ${c.email}`.toLowerCase().includes(s)) : clients).slice(0, 6);
@@ -585,7 +599,7 @@ function WhoStep({ inv, patch, clients, client, onClientAdded, onPick, demo, foc
     if (demo) { onClientAdded({ id: newId(), name, email, phone, invoices: 0 }); setBusy(false); setPicking(false); setAdding(false); return; }
     const r = await addClient({ name, email, phone });
     setBusy(false);
-    if (!r.ok) { setErr(r.error); return; }
+    if (!r.ok) { setErr(r.error); setUpgrade(r.upgrade ?? null); return; }
     onClientAdded({ id: r.client.id, name: r.client.name, email: r.client.email, phone: r.client.phone, invoices: 0 });
     setPicking(false); setAdding(false); setQ(""); setEmail(""); setPhone("");
   };
@@ -601,7 +615,7 @@ function WhoStep({ inv, patch, clients, client, onClientAdded, onPick, demo, foc
               <span className="block truncate text-sm font-semibold">{client.name}</span>
               <span className="block truncate text-xs text-muted">{client.email || client.phone || "No email or phone yet"}</span>
             </span>
-            <button type="button" onClick={() => { setPicking(true); setQ(""); }} className="hit rounded-[9px] border border-line bg-surface px-3 py-2.5 text-xs font-semibold hover:bg-subtle sm:px-2.5 sm:py-1.5">Change</button>
+            {!locked && <button type="button" onClick={() => { setPicking(true); setQ(""); }} className="hit rounded-[9px] border border-line bg-surface px-3 py-2.5 text-xs font-semibold hover:bg-subtle sm:px-2.5 sm:py-1.5">Change</button>}
           </div>
         ) : (
           <div>
@@ -636,6 +650,7 @@ function WhoStep({ inv, patch, clients, client, onClientAdded, onPick, demo, foc
                   <input value={email} maxLength={120} onChange={(e) => setEmail(e.target.value)} placeholder="Email (optional)" type="email" className={input} />
                   <input value={phone} maxLength={40} onChange={(e) => setPhone(e.target.value)} placeholder="WhatsApp number with country code (optional)" inputMode="tel" className={input} />
                   {err && <p className="text-xs font-medium text-danger">{err}</p>}
+                  {err && upgrade && <LockTrigger lock={upgrade} className="inline-flex items-center gap-1.5 rounded-[10px] bg-ink px-3 py-2 text-xs font-semibold text-white"><Lock size={13} aria-hidden /> Upgrade</LockTrigger>}
                   <button type="button" disabled={busy} onClick={save} className="inline-flex items-center gap-1.5 rounded-[10px] bg-ink px-3 py-2 text-xs font-semibold text-white disabled:opacity-60">
                     {busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Save client
                   </button>
@@ -647,9 +662,10 @@ function WhoStep({ inv, patch, clients, client, onClientAdded, onPick, demo, foc
         )}
       </div>
 
+      {locked && <p role="note" className="-mt-2 rounded-[10px] bg-app px-3 py-2 text-xs leading-[17px] text-muted">{SENT_STAYS} You can still fix the lines and the prices.</p>}
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] gap-2.5 md:grid-cols-2">
         <label className="block"><span className={label}>Invoice number</span>
-          <input value={inv.number} maxLength={INVOICE_LIMITS.number} onChange={(e) => patch({ number: e.target.value })} className={cx(input, "font-semibold")} /></label>
+          <input value={inv.number} maxLength={INVOICE_LIMITS.number} readOnly={locked} aria-readonly={locked} onChange={(e) => patch({ number: e.target.value })} className={cx(input, "font-semibold", locked && "cursor-not-allowed bg-app text-muted")} /></label>
         <label className="block"><span className={label}>Currency</span>
           <CurrencyPicker value={inv.currency} home={home} added={added} className={input}
             onChange={(c) => patch({ currency: c }, 0)}
@@ -949,17 +965,19 @@ function PayStep({ inv, patch, pay, setPay, focus, home }: { home: Currency; inv
 
 // ───────────────────────── 4 · how it looks
 /** "Save as template" (Figma F26): keeps this invoice's whole look so the next invoice starts filled in. */
-function SaveTemplateWindow({ look, twin, demo, onClose, onSaved }: { look: InvoiceLook; /** a template this look already matches */ twin: string | null; demo?: boolean; onClose: () => void; onSaved: (name: string) => void }) {
+function SaveTemplateWindow({ look, twin, demo, onClose, onSaved }: { look: InvoiceLook; /** a template this look already matches */ twin: string | null; demo?: boolean; onClose: () => void; onSaved: (name: string, updated?: boolean) => void }) {
   const [name, setName] = useState("");
   const [makeDefault, setMakeDefault] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const save = async () => {
-    if (!name.trim()) { setErr("Give the template a name."); return; }
-    setBusy(true); setErr("");
-    if (demo) { onSaved(name.trim()); return; }
-    const r = await saveTemplate(name, look, makeDefault);
-    if (r.ok) onSaved(r.name); else { setErr(r.error); setBusy(false); }
+  // when the name is taken, or the plan keeps only so many, the templates this one could update instead
+  const [replace, setReplace] = useState<{ id: string; name: string }[]>([]);
+  const save = async (replaceId?: string) => {
+    if (!replaceId && !name.trim()) { setErr("Give the template a name."); return; }
+    setBusy(true); setErr(""); setReplace([]);
+    if (demo) { if (!replaceId && /^(photo shoot|wedding quotes)$/i.test(name.trim())) { setErr("You already have a template with that name. Update it, or pick another name."); setReplace([{ id: "d1", name: name.trim() }]); setBusy(false); return; } onSaved(name.trim()); return; }
+    const r = await saveTemplate(name, look, makeDefault, replaceId);
+    if (r.ok) onSaved(r.name, r.updated); else { setErr(r.error); setReplace(r.replace ?? []); setBusy(false); }
   };
   const kept: [string, string][] = [
     ["Your words", "“Quote” for “Invoice”, “Hours” for “Qty”"],
@@ -993,9 +1011,16 @@ function SaveTemplateWindow({ look, twin, demo, onClose, onSaved }: { look: Invo
       </div>
       <label className="flex items-center gap-2.5 text-[13.5px]"><input type="checkbox" checked={makeDefault} onChange={(e) => setMakeDefault(e.target.checked)} className="h-[18px] w-[18px] accent-ink" />Start new invoices with this template</label>
       {err && <p role="alert" className="rounded-lg bg-[#FEF3F2] px-3 py-2 text-[13px] text-danger">{err}</p>}
+      {replace.length > 0 && (
+        <div className="flex flex-col gap-2">
+          {replace.map((t) => (
+            <button key={t.id} type="button" onClick={() => save(t.id)} disabled={busy} className="min-h-11 rounded-[11px] border border-ink px-[18px] text-left text-sm font-semibold hover:bg-app disabled:opacity-70">Update “{t.name}” with this look<span className="block text-xs font-normal text-muted">It keeps its name and does not count as a new template.</span></button>
+          ))}
+        </div>
+      )}
       <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
         <button type="button" onClick={onClose} className="min-h-11 rounded-[11px] border border-line px-[18px] text-sm font-semibold hover:bg-app">Cancel</button>
-        <button type="button" onClick={save} disabled={busy} className="min-h-11 rounded-[11px] bg-accent px-[18px] text-sm font-semibold text-white hover:brightness-95 disabled:opacity-70">{busy ? "Saving…" : "Save template"}</button>
+        <button type="button" onClick={() => save()} disabled={busy} className="min-h-11 rounded-[11px] bg-accent px-[18px] text-sm font-semibold text-white hover:brightness-95 disabled:opacity-70">{busy ? "Saving…" : "Save template"}</button>
       </div>
     </Dialog>
   );

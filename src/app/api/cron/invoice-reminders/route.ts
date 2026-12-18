@@ -7,6 +7,8 @@ import { todayIn } from "@/lib/range";
 import { sendReminderEmail } from "@/lib/reminder-email";
 import { CLIENT_REMINDER_EMAILS, planReminder } from "@/lib/reminders";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
+import { asPlan } from "@/lib/plan-limits";
+import { plansEnforced } from "@/lib/plan-switch-server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -33,6 +35,9 @@ export async function GET(request: NextRequest) {
   if (!CLIENT_REMINDER_EMAILS) return NextResponse.json({ ok: true, off: "automatic client reminders are switched off for version 1" });
 
   const admin = createAdmin();
+  // "Free = no invoicing" (owner, 18 Dec): when the paid plans are on, a Free owner's invoices never get an automatic reminder, even an old one switched on while they paid
+  const enforced = await plansEnforced();
+  let lapsed = 0;
   const startedAt = Date.now();
   const timeLeft = () => BUDGET_MS - (Date.now() - startedAt);
   let sent = 0, skipped = 0, failed = 0, tried = 0, capped = 0, looked = 0;
@@ -59,6 +64,13 @@ export async function GET(request: NextRequest) {
     // "today" is the owner's today: the time zone saved on their page, else the one for their money (cedis: Accra, naira: Lagos), else UTC
     const zoneOf = new Map((pages ?? []).map((p) => [String(p.owner), String((p.billing as { tz?: unknown } | null)?.tz ?? "")]));
     // accounts waiting to be deleted, and brand-new accounts (a throwaway account could otherwise email strangers on day one), send nothing
+    const freeOwners = new Set<string>();
+    if (enforced) {
+      const { data: accts } = await admin.from("accounts").select("user_id,plan").in("user_id", owners);
+      // an owner with no account row counts as Free too
+      const known = new Map((accts ?? []).map((a) => [String(a.user_id), asPlan(a.plan)]));
+      for (const o of owners) if ((known.get(o) ?? "free") === "free") freeOwners.add(o);
+    }
     const blocked = new Set((pages ?? []).filter((p) => p.delete_requested_at || (p.created_at && Date.now() - new Date(String(p.created_at)).getTime() < NEW_ACCOUNT_DAYS * 86_400_000)).map((p) => String(p.owner)));
 
     for (const inv of rows) {
@@ -71,6 +83,7 @@ export async function GET(request: NextRequest) {
         const plan = planReminder(inv, today);
         if (!plan || !inv.due_date || !inv.client?.email) continue;
         if (blocked.has(inv.owner)) continue;
+        if (freeOwners.has(inv.owner)) { lapsed++; continue; }
         if ((perOwner.get(inv.owner) ?? 0) >= OWNER_DAILY_CAP) { capped++; continue; }
         tried++;
         const left = Math.max(0, round2(totals(inv).total - paidSoFar(inv)));
@@ -104,9 +117,10 @@ export async function GET(request: NextRequest) {
     if (data.length < PAGE) break;
   }
   if (failed) console.error(`[cron] invoice reminders: ${failed} failed, ${sent} sent`);
+  if (lapsed) console.error(`[cron] invoice reminders: ${lapsed} skipped because the owner is on the Free plan`);
   if (capped) console.error(`[cron] invoice reminders: ${capped} held back by the daily per-account cap of ${OWNER_DAILY_CAP}`);
   if (stopped) console.error(`[cron] invoice reminders: stopped early (${stopped}); the rest is picked up tomorrow`);
-  return NextResponse.json({ ok: true, sent, skipped, failed, capped, looked, stopped, more: stopped !== null });
+  return NextResponse.json({ ok: true, sent, skipped, failed, capped, lapsed, looked, stopped, more: stopped !== null });
 }
 
 /** Gives up waiting after `ms` and answers false, so a slow email service can't use up the whole run. */

@@ -6,9 +6,9 @@ import {
 
 const src = (f: string) => readFileSync(f, "utf8");
 
-describe("the two plan switches never disagree toward 'open'", () => {
-  it("either one on means on (the locked side)", () => {
-    expect(switchState(true, false)).toEqual({ on: true, mismatch: true });
+describe("the database flag is THE plan switch (the env value is only the fallback)", () => {
+  it("when both can be read, the database flag decides; a difference is reported as a mismatch", () => {
+    expect(switchState(true, false)).toEqual({ on: false, mismatch: true });
     expect(switchState(false, true)).toEqual({ on: true, mismatch: true });
     expect(switchState(true, true)).toEqual({ on: true, mismatch: false });
     expect(switchState(false, false)).toEqual({ on: false, mismatch: false });
@@ -123,7 +123,7 @@ describe("server code: every way in checks the plan (read from the source)", () 
     const ed = src("src/app/dashboard/editor-actions.ts");
     expect((ed.match(/await cardLock\(/g) ?? []).length).toBeGreaterThanOrEqual(3);
     expect(ed).toMatch(/cardFontLock\(/);
-    expect(ed).toMatch(/fontChangeBlocked\(cap/);
+    expect(ed).toMatch(/fontRefusal\(|fontChangeBlocked\(cap/);
   });
   it("creating an invoice, a copy of one, a form, a copy of one or a client checks the plan in the app as well as in the database", () => {
     const inv = src("src/app/dashboard/invoices/actions.ts"), forms = src("src/app/dashboard/forms/actions.ts");

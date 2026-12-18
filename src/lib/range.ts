@@ -1,4 +1,8 @@
-import { PLAN_LIMITS, PLAN_NAME, type PlanKey } from "@/lib/plan-limits";
+import { LAUNCH_LIMITS, PAID_LIMITS, PLAN_LIMITS, PLAN_NAME, type Limits, type PlanKey } from "@/lib/plan-limits";
+
+/** The limits table for a screen: pass `on` from await plansEnforced() so the period menu matches what the database will allow. Default: the app switch alone (tests). */
+export type LimitTable = Record<PlanKey, Limits>;
+export const limitTable = (on: boolean): LimitTable => (on ? PAID_LIMITS : LAUNCH_LIMITS);
 
 /**
  * Which period an analytics screen shows, and which plan may look at it. Pure functions, so every rule is tested.
@@ -75,26 +79,26 @@ export function resolve(key: RangeKey, today: string, custom?: { from: string; t
 const ORDER: PlanKey[] = ["free", "starter", "pro"];
 
 /** The lowest plan that may look at this period. */
-export function planFor(sel: Selection, today: string): PlanKey {
+export function planFor(sel: Selection, today: string, table: LimitTable = PLAN_LIMITS): PlanKey {
   if (sel.key === "custom") {
     // two dates of your own: from Starter up, and as far back as the plan allows
     const back = sel.from ? daysBetween(sel.from, today) + 1 : Infinity;
-    return ORDER.find((p) => p !== "free" && PLAN_LIMITS[p].historyDays >= back) ?? "pro";
+    return ORDER.find((p) => p !== "free" && table[p].historyDays >= back) ?? "pro";
   }
   if (sel.from === null) return "pro"; // all time
   const back = daysBetween(sel.from, today) + 1;
-  return ORDER.find((p) => PLAN_LIMITS[p].historyDays >= back) ?? "pro";
+  return ORDER.find((p) => table[p].historyDays >= back) ?? "pro";
 }
 
-export function allowed(sel: Selection, plan: PlanKey, today: string) {
-  if (sel.from === null) return PLAN_LIMITS[plan].allTime;
+export function allowed(sel: Selection, plan: PlanKey, today: string, table: LimitTable = PLAN_LIMITS) {
+  if (sel.from === null) return table[plan].allTime;
   if (sel.key === "custom" && plan === "free") return false;
   const back = daysBetween(sel.from, today) + 1;
-  return back <= PLAN_LIMITS[plan].historyDays;
+  return back <= table[plan].historyDays;
 }
 
 /** "Starter", for the lock label on a period the plan cannot open. */
-export const planNeeded = (sel: Selection, today: string) => PLAN_NAME[planFor(sel, today)];
+export const planNeeded = (sel: Selection, today: string, table: LimitTable = PLAN_LIMITS) => PLAN_NAME[planFor(sel, today, table)];
 
 export interface Params { range?: string; from?: string; to?: string; src?: string; country?: string; device?: string; city?: string; browser?: string; os?: string; via?: string; tag?: string; ref?: string; direct?: string }
 
@@ -102,10 +106,10 @@ export interface Params { range?: string; from?: string; to?: string; src?: stri
  * The period asked for in the address. Anything missing or odd means the last 7 days; a period the plan may not
  * open falls back to the last 7 days too (`blocked` says which one, so the screen can explain).
  */
-export function parseSelection(p: Params, plan: PlanKey, today: string): { sel: Selection; blocked: Selection | null } {
+export function parseSelection(p: Params, plan: PlanKey, today: string, table: LimitTable = PLAN_LIMITS): { sel: Selection; blocked: Selection | null } {
   const key = (KEYS.has(p.range ?? "") ? p.range : "7") as RangeKey;
   const want = resolve(key, today, p.from && p.to ? { from: p.from, to: p.to } : undefined) ?? resolve("7", today)!;
-  if (allowed(want, plan, today)) return { sel: want, blocked: null };
+  if (allowed(want, plan, today, table)) return { sel: want, blocked: null };
   return { sel: resolve("7", today)!, blocked: want };
 }
 
@@ -165,16 +169,16 @@ export interface Controls {
  * Everything the date menu shows: the quick chips (7, 14, 30 days), the More list, and the Custom picker, each with
  * the plan that unlocks it when the current plan cannot open it. `p` is the current address, so the filters stay.
  */
-export function buildControls(base: string, p: Params, sel: Selection, plan: PlanKey, today: string, upgrade = "/dashboard/settings?tab=billing"): Controls {
+export function buildControls(base: string, p: Params, sel: Selection, plan: PlanKey, today: string, upgrade = "/dashboard/settings?tab=billing", table: LimitTable = PLAN_LIMITS): Controls {
   const item = (key: RangeKey): MenuItem => {
     const r = resolve(key, today)!;
     return {
       key, label: r.label, current: sel.key === key,
       href: hrefWith(base, p, { range: key === "7" ? undefined : key, from: undefined, to: undefined }),
-      lock: allowed(r, plan, today) ? null : planNeeded(r, today),
+      lock: allowed(r, plan, today, table) ? null : planNeeded(r, today, table),
     };
   };
-  const hist = PLAN_LIMITS[plan].historyDays;
+  const hist = table[plan].historyDays;
   const min = plan === "free" ? addDays(today, -6) : addDays(today, -(Math.min(hist, 3650) - 1));
   return {
     quick: QUICK.map(item),

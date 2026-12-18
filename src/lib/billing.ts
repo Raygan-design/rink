@@ -89,9 +89,10 @@ export function chargeFor(plan: PaidPlan, currency: BillingCurrency, period: Per
 export const perMonth = (plan: PaidPlan, currency: BillingCurrency, period: Period) => PRICES[currency][plan][period === "yearly" ? 0 : 1];
 export const fmtMoney = (currency: BillingCurrency, n: number) => money(currency, n);
 
-export function addPeriod(from: Date, period: Period): Date {
+export function addPeriod(from: Date, period: Period, anchorDay?: number | null): Date {
   const d = new Date(from);
-  const day = d.getUTCDate();
+  // the billing day is remembered (anchorDay), so one short month never moves it for good: 31 Jan, 28 Feb, 31 Mar
+  const day = anchorDay && anchorDay >= 1 && anchorDay <= 31 ? anchorDay : d.getUTCDate();
   // 31 Jan + 1 month is 28 Feb (not 3 Mar): go to the 1st, move, then put the day back, but never past the month's end
   d.setUTCDate(1);
   if (period === "yearly") d.setUTCFullYear(d.getUTCFullYear() + 1);
@@ -110,13 +111,74 @@ export function maskMomo(brand: "mtn" | "telecel" | "airteltigo", national: stri
   const d = ghanaNumber(national) ?? national.replace(/\D/g, "").replace(/^0/, "");
   return `${networkName(brand)} 0${d.slice(0, 2)} *** ${d.slice(-4)}`;
 }
-/** Ghana numbers: 9 digits after the 0 or +233, starting 2 or 5. Returns the 9 digits, or null. */
+/** The first three digits (with the 0) each network uses. One list for the screen AND the server. */
+export const NETWORK_PREFIXES: Record<"mtn" | "telecel" | "airteltigo", string[]> = {
+  mtn: ["024", "025", "053", "054", "055", "059"],
+  telecel: ["020", "050"],
+  airteltigo: ["026", "027", "056", "057"],
+};
+export const networkOfPrefix = (prefix: string): "mtn" | "telecel" | "airteltigo" | null =>
+  (Object.keys(NETWORK_PREFIXES) as (keyof typeof NETWORK_PREFIXES)[]).find((k) => NETWORK_PREFIXES[k].includes(prefix)) ?? null;
+const SHORT_NETWORK: Record<string, string> = { mtn: "MTN", telecel: "Telecel", airteltigo: "AirtelTigo" };
+
+/**
+ * Ghana mobile money numbers: 10 digits with the leading 0 (024 123 4567). +233 24 123 4567, 233241234567 and
+ * +233 024 ... are accepted too. Returns the 9 digits after the 0, or null. A number that is not one of the
+ * networks' prefixes is refused. The screen and the server both use this one function.
+ */
 export function ghanaNumber(input: string): string | null {
-  let d = input.replace(/[^\d]/g, "");
-  if (d.startsWith("233")) d = d.slice(3);
-  if (d.startsWith("0")) d = d.slice(1);
-  return /^[25]\d{8}$/.test(d) ? d : null;
+  const raw = String(input ?? "").trim();
+  let d = raw.replace(/[^\d]/g, "");
+  if (/^\+?\s*233/.test(raw) || d.startsWith("233")) { d = d.slice(3); if (d.startsWith("0")) d = d.slice(1); d = "0" + d; }
+  if (!/^0\d{9}$/.test(d)) return null;
+  return networkOfPrefix(d.slice(0, 3)) ? d.slice(1) : null;
 }
+/** What to tell the person about a number and the network they picked, or null when it is fine. */
+export function momoNumberError(input: string, network: string): string | null {
+  const n = ghanaNumber(input);
+  if (!n) return "Type a Ghana mobile money number with its 0, like 024 123 4567.";
+  const real = networkOfPrefix("0" + n.slice(0, 2));
+  if (real && real !== network) return `That number looks like ${SHORT_NETWORK[real]}, not ${SHORT_NETWORK[network] ?? "this network"}. Pick ${SHORT_NETWORK[real]}, or check the number.`;
+  return null;
+}
+
+/** The test shop for the pretend payments is ONLY the staging database. Anything else (not set, a custom domain, the live project) = off. */
+export const TEST_DB_REF = "qqgucjnytxzuwszrgupm";
+export function testDatabaseAllowed(supabaseUrl: string | undefined | null): boolean {
+  try { return new URL(String(supabaseUrl ?? "")).hostname === `${TEST_DB_REF}.supabase.co`; } catch { return false; }
+}
+
+/**
+ * Waiting for the person to approve a mobile money prompt on their phone: THE one place that does it.
+ * PRETEND version (no payment provider yet): approves itself after 2 seconds; a number ending 1111 is "wrong PIN";
+ * a number ending 0000 never answers (the screen's 45 second timer ends it).
+ * WHEN PAYSTACK IS BUILT: replace the body of this function only. It should start the charge on the server
+ * (reference = the idempotency key), then resolve "approved" | "declined" | "timeout" from the webhook's result
+ * (poll the payment by reference). Resend prompt calls the same pay action again; the key makes that safe.
+ */
+export type MomoOutcome = "approved" | "declined" | "timeout";
+export const MOMO_WAIT_SECONDS = 45;
+export const MOMO_RESEND_AFTER = 20;
+export function awaitMomoApproval(o: { last4: string; signal?: AbortSignal }): Promise<MomoOutcome> {
+  return new Promise((resolve) => {
+    // eslint-disable-next-line prefer-const
+    let t: ReturnType<typeof setTimeout> | undefined;
+    o.signal?.addEventListener("abort", () => { if (t) clearTimeout(t); resolve("timeout"); });
+    if (o.last4 === "0000") return;
+    t = setTimeout(() => resolve(o.last4 === "1111" ? "declined" : "approved"), 2000);
+  });
+}
+
+/**
+ * May this way of paying settle this plan? A cedi plan is paid by mobile money (or a card only when the person
+ * switched on "Use my card if mobile money isn't available"); a dollar plan is paid by card.
+ */
+export function canSettle(sub: Pick<Sub, "currency"> & { card_fallback?: boolean | null }, method: Pick<Method, "kind">): boolean {
+  if (chargeCurrencyFor(method.kind) === sub.currency) return true;
+  return sub.currency === "GHS" && method.kind === "card" && !!sub.card_fallback;
+}
+export const CURRENCY_REFUSAL = (sub: Pick<Sub, "currency">) =>
+  sub.currency === "GHS" ? "This plan is paid in cedis. Pay with mobile money." : "This plan is paid in US dollars. Pay with a card.";
 
 export type Expiry = "ok" | "soon" | "expired";
 /** Cards: expired once the month after the expiry month starts; "soon" in the month before it ends. */
@@ -168,6 +230,21 @@ export const RETRY_DAYS = [1, 3, 6] as const;
 /** Mobile money is reminded this many days before the period ends. */
 export const REMIND_DAYS = 3;
 
+/**
+ * The plan the DATABASE gates with (plan_of in migration 0061), worked out here the same way for the screen:
+ * a subscription more than GRACE_DAYS past its end counts as Free, and a cancelled one counts as Free the moment
+ * its period is over. accounts.plan stays whatever billing last set.
+ */
+export function effectivePlan(accountPlan: string, sub: { period_end: string; cancel_at_period_end?: boolean } | null | undefined, now = new Date()): "free" | "starter" | "pro" {
+  const norm = accountPlan === "studio" ? "pro" : accountPlan;
+  const plan = norm === "pro" || norm === "starter" ? norm : "free";
+  if (!sub) return plan;
+  const end = new Date(sub.period_end).getTime();
+  if (now.getTime() > end + GRACE_DAYS * DAY) return "free";
+  if (sub.cancel_at_period_end && now.getTime() >= end) return "free";
+  return plan;
+}
+
 export type PlanRank = 0 | 1 | 2;
 export const planRank = (p: string): PlanRank => (p === "pro" || p === "studio" ? 2 : p === "starter" ? 1 : 0);
 
@@ -179,6 +256,8 @@ export interface SubRow extends Sub {
   retry_count?: number | null;
   past_due_reason?: "failed" | "momo" | null;
   reminder_sent_for?: string | null;
+  /** the day of the month billing started on (1-31), so 31 Jan -> 28 Feb -> 31 Mar. After migration 0061; older rows use the end date's day. */
+  anchor_day?: number | null;
 }
 
 export function subtractPeriod(from: Date, period: Period): Date {
@@ -189,22 +268,26 @@ export function subtractPeriod(from: Date, period: Period): Date {
 }
 
 /**
- * The dates of the period a renewal pays for. Normally it starts where the old one ended, so the billing day
- * stays the same. After a long gap (more than the grace days, e.g. nobody ran the renewal for months) we charge
- * ONCE and the new period starts now: never one charge per missed month.
+ * The dates of the period a renewal pays for. ONE rule, the same in the app and the database (plan_of in 0061):
+ * a plan is kept for GRACE_DAYS (7) after its period_end. Paying inside those days starts the new period where the
+ * old one ended (the billing day stays, nobody loses or gains days). Paying after them starts it today (the plan
+ * had already dropped to Free), and the billing day becomes today. Grace is counted from period_end, never from
+ * the day a payment failed, so there is no cliff and no free days.
  */
-export function renewalWindow(oldEnd: Date, period: Period, now = new Date()): { start: Date; end: Date } {
-  if (now.getTime() - oldEnd.getTime() <= GRACE_DAYS * DAY) {
-    const end = addPeriod(oldEnd, period);
-    if (end.getTime() > now.getTime()) return { start: oldEnd, end };
+export function renewalWindow(oldEnd: Date, period: Period, now = new Date(), anchorDay?: number | null): { start: Date; end: Date; anchor: number } {
+  if (now.getTime() <= oldEnd.getTime() + GRACE_DAYS * DAY) {
+    const anchor = anchorDay ?? oldEnd.getUTCDate();
+    return { start: oldEnd, end: addPeriod(oldEnd, period, anchor), anchor };
   }
-  return { start: now, end: addPeriod(now, period) };
+  return { start: now, end: addPeriod(now, period), anchor: now.getUTCDate() };
 }
 
-/** True once the grace days after the first failed payment are over. */
-export const graceOver = (lastFailedAt: string | null | undefined, now = new Date()) =>
-  !!lastFailedAt && now.getTime() - new Date(lastFailedAt).getTime() > GRACE_DAYS * DAY;
-export const graceEndsOn = (lastFailedAt: string) => new Date(new Date(lastFailedAt).getTime() + GRACE_DAYS * DAY);
+/** The last moment a plan is kept: GRACE_DAYS after its period ends. */
+export const keepUntil = (periodEnd: string | Date) => new Date(new Date(periodEnd).getTime() + GRACE_DAYS * DAY);
+/** True once the grace days are over. Give it the plan's period_end (the old callers passed the failed-at time: both work, the grace is just counted from the date you pass). */
+export const graceOver = (from: string | null | undefined, now = new Date()) =>
+  !!from && now.getTime() - new Date(from).getTime() > GRACE_DAYS * DAY;
+export const graceEndsOn = (from: string) => keepUntil(from);
 
 /** A failed card is tried again on day 1, 3 and 6 after the first failure. retryCount = tries already made. */
 export function retryDue(lastFailedAt: string | null | undefined, retryCount: number, now = new Date()): boolean {
@@ -240,7 +323,9 @@ export function planStep(sub: SubRow, methods: Method[], now = new Date()): Step
   const end = new Date(sub.period_end).getTime();
   const { payer, momo } = autoPayer(methods, !!sub.card_fallback, now);
   if (sub.status === "past_due") {
-    if (graceOver(sub.last_failed_at, now)) return { t: "end" };
+    // the person cancelled while the payment was failing: it ends, it is never charged again
+    if (sub.cancel_at_period_end) return { t: "end" };
+    if (graceOver(sub.period_end, now)) return { t: "end" };
     if (sub.past_due_reason === "momo") return { t: "wait" };
     if (!retryDue(sub.last_failed_at, sub.retry_count ?? 0, now)) return { t: "wait" };
     return payer ? { t: "charge", payer, retry: true } : { t: "fail", retry: true };
@@ -265,6 +350,7 @@ export function renewalTerms(sub: SubRow): { plan: PaidPlan; period: Period; amo
 
 export type Quote =
   | { kind: "same" }
+  | { kind: "ended" }
   | { kind: "upgrade"; charge: number; credit: number; full: number; share: number }
   | { kind: "downgrade"; on: string };
 
@@ -272,16 +358,19 @@ export type Quote =
  * Switching plans. Upgrade: pay the difference now for the days left (the unused part of what you paid is taken
  * off), and the end date stays. Downgrade: nothing is charged; you keep the plan you paid for until the end of
  * the period, then the cheaper plan starts. Amounts are whole numbers in the currency the plan is paid in.
+ * After the end date there is nothing left to switch: "ended" (renew first), never a free upgrade.
+ * The charge is rounded ONCE ((new price - paid) x days left share), so it only ever goes down day by day. `credit` is for showing only.
  */
 export function switchQuote(sub: Pick<Sub, "plan" | "period" | "amount" | "period_end" | "currency">, to: PaidPlan, now = new Date()): Quote {
   const from = planRank(sub.plan), want = planRank(to);
   if (from === want) return { kind: "same" };
   if (want < from) return { kind: "downgrade", on: sub.period_end };
   const end = new Date(sub.period_end), start = subtractPeriod(end, sub.period);
+  if (now.getTime() >= end.getTime()) return { kind: "ended" };
   const share = Math.min(1, Math.max(0, (end.getTime() - now.getTime()) / Math.max(1, end.getTime() - start.getTime())));
   const full = chargeFor(to, sub.currency, sub.period);
   const credit = Math.round(Number(sub.amount) * share);
-  return { kind: "upgrade", charge: Math.max(0, Math.round(full * share) - credit), credit, full, share };
+  return { kind: "upgrade", charge: Math.max(0, Math.round((full - Number(sub.amount)) * share)), credit, full, share };
 }
 
 /** May "Pay now" run? Only for a failed payment, or mobile money in its last days (or just run out). */

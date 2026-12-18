@@ -55,7 +55,6 @@ export interface InvoiceLook {
 }
 /** A saved template: everything about how an invoice looks and reads, so a new invoice starts filled in. */
 export interface LookTemplate { id: string; name: string; look: InvoiceLook; isDefault?: boolean }
-export const TEMPLATE_LIMIT = 50;
 export const TEMPLATE_NAME_MAX = 40;
 export const COLUMN_LIMITS = { extras: 2, name: 24, value: 60 } as const;
 /** Is the Qty / Price column shown? Band shows both by default; the Side panel shows Qty and keeps Price under the description. */
@@ -154,6 +153,8 @@ export interface InvoiceRow {
   /** this invoice's own look (migration 0025); missing on an older database = use the page's look */
   look?: unknown;
   client?: Pick<ClientRow, "id" | "name" | "email" | "phone"> | null;
+  /** a copy of the client's name, email and phone, made when the invoice was sent (migration 0062): "Bill to" still reads right after the client is deleted */
+  bill_to?: { name?: string; email?: string; phone?: string } | null;
   payments?: PaymentRow[];
 }
 
@@ -509,7 +510,8 @@ export function cleanTemplates(raw: unknown): LookTemplate[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
   const out: LookTemplate[] = [];
-  for (const r of raw.slice(0, TEMPLATE_LIMIT)) {
+  // no cap here: Pro keeps as many templates as it likes (the plan limits are checked where one is saved)
+  for (const r of raw) {
     const o = (r ?? {}) as Record<string, unknown>;
     const name = str(o.name, TEMPLATE_NAME_MAX).replace(/\s+/g, " ").trim();
     const id = str(o.id, 20) || newId();
@@ -624,6 +626,15 @@ export function cleanBilling(raw: unknown): Required<Billing> {
   };
 }
 
+/** Who the invoice is billed to: the live client while there is one, else the copy made when it was sent (the client was deleted). */
+export function billTo(row: Record<string, unknown>): InvoiceRow["client"] {
+  const live = row.client as InvoiceRow["client"] | undefined;
+  if (live) return live;
+  const b = row.bill_to as { name?: unknown; email?: unknown; phone?: unknown } | null | undefined;
+  if (!b || typeof b !== "object" || typeof b.name !== "string" || !b.name.trim()) return null;
+  return { id: "", name: b.name, email: typeof b.email === "string" ? b.email : "", phone: typeof b.phone === "string" ? b.phone : "" };
+}
+
 /** Numbers come back from Postgres numeric columns as strings. This makes a row safe to use. */
 export function shapeInvoice(row: Record<string, unknown>): InvoiceRow {
   const r = row as unknown as InvoiceRow;
@@ -640,7 +651,7 @@ export function shapeInvoice(row: Record<string, unknown>): InvoiceRow {
     deposit_percent: Number(row.deposit_percent) || 0,
     pay_ids: Array.isArray(row.pay_ids) ? (row.pay_ids as unknown[]).map(String) : [],
     views: Number(row.views) || 0,
-    client: (row.client as InvoiceRow["client"]) ?? null,
+    client: billTo(row),
     payments,
   };
 }

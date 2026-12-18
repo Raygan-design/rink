@@ -1,7 +1,8 @@
 import { LinksScreen } from "@/components/links/LinksScreen";
 import { BRAND } from "@/lib/brand";
 import { linkItem } from "@/lib/link-items";
-import { getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
+import { getPlan, limitsFor } from "@/lib/plan-limits";
+import { plansEnforced } from "@/lib/plan-switch-server";
 import { viewerTimeZone } from "@/lib/stats-load";
 import { pageThrough } from "@/lib/page-through";
 import { requirePage } from "@/lib/session";
@@ -23,7 +24,7 @@ export default async function Links({ searchParams }: { searchParams: Promise<{ 
     supabase.from("blocks").select("link_id").not("link_id", "is", null),
     supabase.rpc("links_overview", { p_tz: tz }),
   ]);
-  const limits = PLAN_LIMITS[plan];
+  const limits = limitsFor(plan, await plansEnforced());
   const all = listed.rows as Row[];
   const onPage = new Set((onPageRows ?? []).map((r) => r.link_id as string));
   // links made for cards on the page come first, then the ones made by hand

@@ -3,7 +3,7 @@ import { FormEditor } from "@/components/forms/FormEditor";
 import { FormPage } from "@/components/forms/FormTabs";
 import { BRAND } from "@/lib/brand";
 import { loadForm, unreadAnswers } from "@/lib/form-data";
-import { getPlan } from "@/lib/plan-limits";
+import { planNow } from "@/lib/plan-switch-server";
 import { requirePage } from "@/lib/session";
 import type { Theme } from "@/lib/types";
 
@@ -15,8 +15,8 @@ export default async function FormBuilder({ params, searchParams }: { params: Pr
   const form = await loadForm(supabase, id);
   if (!form) notFound();
   const on = tab === "look" ? "look" : tab === "share" ? "share" : "questions";
-  const [plan, unread, onPage] = await Promise.all([
-    getPlan(supabase, user.id),
+  const [{ plan, on: enforced }, unread, onPage] = await Promise.all([
+    planNow(supabase, user.id),
     unreadAnswers(supabase, form.id),
     supabase.from("blocks").select("id").eq("kind", "form").eq("data->>form_id", form.id).limit(1),
   ]);
@@ -29,8 +29,9 @@ export default async function FormBuilder({ params, searchParams }: { params: Pr
         owner={{ name: page.display_name || page.username, username: page.username, avatar: page.avatar_url }}
         siteUrl={BRAND.siteUrl}
         onPage={(onPage.data ?? []).length > 0}
-        canHideCredit={plan !== "free"}
-        canQr={plan === "pro"}
+        // the credit and the QR code are only locked once paid plans are on; while they are off everyone keeps them
+        canHideCredit={!enforced || plan !== "free"}
+        canQr={!enforced || plan === "pro"}
       />
     </FormPage>
   );

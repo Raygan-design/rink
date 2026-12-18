@@ -1,5 +1,6 @@
 import { Download, Lock } from "lucide-react";
 import { LockTag, LockTrigger } from "@/components/plan/PlanLock";
+import { LOCKS } from "@/lib/plan-copy";
 import { Columns } from "@/components/Columns";
 import { Panel } from "@/components/insights/parts";
 import type { CountRow, SmartResult, StatsExtra } from "@/lib/insights";
@@ -72,7 +73,18 @@ export function CountPanel({ title, aside, rows, empty = "Nothing yet.", accent 
 }
 
 /** How many people scanned the page's QR code in this period, and what share of all page views that is. Says what to do when nobody has. */
-export function QrPanel({ scans, views, label }: { scans: number; views: number; /** the period, small above the number ("This week") */ label?: string }) {
+export function QrPanel({ scans, views, label, locked }: { scans: number; views: number; /** the period, small above the number ("This week") */ label?: string; /** Free and Starter: QR scan counts come with Pro */ locked?: boolean }) {
+  if (locked) {
+    return (
+      <Panel title="QR code scans" aside="times your page's QR code was scanned" right={<LockTag tag="Pro" />}>
+        <LockTrigger lock="qrScans" className="flex w-full flex-col gap-1 rounded-2xl bg-app px-4 py-3.5 text-left hover:bg-subtle">
+          <span className="text-[14px] font-semibold leading-5">QR scan counts come with Pro</span>
+          <span className="text-[13px] leading-5 text-muted">{LOCKS.qrScans.reason}</span>
+          <span className="pt-1 text-[13px] font-semibold text-accent">Upgrade to see QR scan counts →</span>
+        </LockTrigger>
+      </Panel>
+    );
+  }
   const share = views > 0 ? Math.round((scans / views) * 100) : 0;
   return (
     <Panel title="QR code scans" aside="times your page's QR code was scanned">

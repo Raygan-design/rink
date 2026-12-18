@@ -93,6 +93,12 @@ const matches = (c: Cond, v: Visitor) => {
   }
 };
 
+/** How many rules the plan has switched off (kept safe, not deleted). */
+export const pausedCount = (rules: SmartRule[] | null | undefined): number => (rules ?? []).filter((r) => r.paused_by_plan).length;
+/** The calm line for an owner whose rules are paused by their plan. One place so Smart, Home and the email in docs/smart-rules-pause-notice.md agree. */
+export const pausedNotice = (n: number): string =>
+  n === 1 ? "Your Smart rule is paused. It is safe, and comes back when you move to Pro." : `Your ${n} Smart rules are paused. They are safe, and come back when you move to Pro.`;
+
 export const ruleMatches = (r: SmartRule, v: Visitor) => r.enabled && !r.paused_by_plan && r.when.every((c) => matches(c, v));
 
 /** Applies every matching rule: pins go to the top, hidden blocks disappear, the first greeting wins. */

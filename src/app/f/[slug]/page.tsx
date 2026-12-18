@@ -7,6 +7,7 @@ import { BRAND } from "@/lib/brand";
 import { FORM_SELECT, pastCloseDay, shapeForm, SLUG_OK } from "@/lib/forms";
 import { plainText } from "@/lib/rich-link";
 import { getPlan } from "@/lib/plan-limits";
+import { plansEnforced } from "@/lib/plan-switch-server";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { createClient, hasSupabase } from "@/lib/supabase/server";
 import type { Theme } from "@/lib/types";
@@ -63,7 +64,8 @@ export default async function PublicForm({ params, searchParams }: { params: Pro
   }
   // one answer for each person: this browser already sent it, so show the thank-you again instead of an empty form
   const alreadySent = form.one_per_person && !owner && Boolean((await cookies()).get(`rink_sent_${String(form.id).slice(0, 8)}`));
-  const look = plan === "free" ? { ...form.look, credit: true } : form.look;
+  // only Free has the "Made with Rink" note forced on, and only once paid plans are on (while they are off nobody is forced)
+  const look = plan === "free" && (await plansEnforced()) ? { ...form.look, credit: true } : form.look;
   return (
     <FormFill
       slug={form.slug}

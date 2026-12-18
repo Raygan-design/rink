@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { PageAlert } from "@/components/PageAlert";
 import Link from "next/link";
 import { Ban, BellRing, Check, Download, ExternalLink, Mail, Pencil, Plus, RotateCcw, Trash2, Wallet, X } from "lucide-react";
-import { cancelInvoice, deleteInvoice, deletePayment, reopenInvoice, unsendInvoice } from "@/app/dashboard/invoices/actions";
+import { cancelInvoice, deleteInvoice, deletePayment, reopenInvoice } from "@/app/dashboard/invoices/actions";
 import { DashPage } from "@/components/dashboard/DashPage";
 import { CopyButton } from "@/components/CopyButton";
 import { ConfirmButton, type ConfirmText } from "@/components/invoices/ConfirmButton";
@@ -242,8 +242,20 @@ export function InvoiceDetail({
             </section>
           )}
 
+          {/* the client was removed from the list: the invoice still says who it was sent to (the copy made when it went out) */}
+          {!clientStat && inv.client && inv.client.name && (
+            <section className={cx(card, "flex items-center gap-2.5 p-5")}>
+              <ClientDot name={inv.client.name} size={36} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{inv.client.name}</span>
+                <span className="block truncate text-xs text-muted">{[inv.client.email, inv.client.phone].filter(Boolean).join(" · ") || "No email or phone"}</span>
+                <span className="mt-0.5 block text-xs text-muted">Removed from your clients. This invoice keeps the details it was sent with.</span>
+              </span>
+            </section>
+          )}
+
           <section className="flex flex-col gap-2 [&>form>button]:w-full">
-            {inv.status === "sent" && !(paid > 0) && act(unsendInvoice, <><RotateCcw size={14} /> Back to draft</>, cx(ghost, "text-xs"), { title: `Take ${inv.number} back to a draft?`, body: "Your client won't be able to open the link until you send it again. You can send it again whenever you like.", confirm: "Back to draft", keep: "Keep it sent" }, <RotateCcw size={20} />)}
+            {/* no way back to a draft: a sent invoice stays sent (it keeps its client and number). If it went out by mistake, cancel it. */}
             {inv.status === "cancelled"
               ? act(reopenInvoice, <><RotateCcw size={14} /> Open it again</>, cx(ghost, "text-xs"))
               : inv.status !== "paid" && paid > 0

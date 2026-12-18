@@ -4,7 +4,8 @@ import { backupCodesLeft } from "@/lib/backup-codes-store";
 import { cleanPrefs } from "@/lib/email-prefs";
 import { ensureCountry, loadBilling, syncBilling, testPayments } from "@/lib/billing-server";
 import { hasAdmin } from "@/lib/supabase/admin";
-import { getPlan, PLAN_LIMITS, PLAN_NAME } from "@/lib/plan-limits";
+import { getPlan, limitsFor, PLAN_NAME } from "@/lib/plan-limits";
+import { plansEnforced } from "@/lib/plan-switch-server";
 import { requirePage } from "@/lib/session";
 import { dayMonth, nextLinkChange } from "@/lib/link-rule";
 import { sinceWords } from "@/lib/utils";
@@ -23,7 +24,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const plan = await getPlan(supabase, user.id);
   if (hasAdmin()) await ensureCountry(user.id).catch(() => null);
   const bill = hasAdmin() ? await loadBilling(user.id) : { country: null, sub: null, methods: [], receipts: [] };
-  const limits = PLAN_LIMITS[plan];
+  const limits = limitsFor(plan, await plansEnforced());
   const meta = (user.user_metadata ?? {}) as { password_changed_at?: string };
   const providers = new Set((user.identities ?? []).map((i) => i.provider));
 

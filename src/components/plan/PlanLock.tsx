@@ -9,7 +9,7 @@ import { LOCKS, lockBody, lockButton, lockTitle, type LockKey } from "@/lib/plan
 import type { PlanKey } from "@/lib/plan-limits";
 import { cx } from "@/lib/utils";
 
-type Ctx = { plan: PlanKey; ask: (key: LockKey) => void };
+type Ctx = { plan: PlanKey; ask: (key: LockKey) => void; /** are the paid limits in force? Off: nothing is locked (QR codes stay open to everyone) */ enforced: boolean };
 const PlanLockCtx = createContext<Ctx | null>(null);
 
 /**
@@ -17,10 +17,10 @@ const PlanLockCtx = createContext<Ctx | null>(null);
  * same upgrade window opens over the screen, with the words from plan-copy.ts. The person pays in that window: no
  * detour through Settings.
  */
-export function PlanLockProvider({ plan, billing, children }: { plan: PlanKey; billing?: BillingProps; children: ReactNode }) {
+export function PlanLockProvider({ plan, billing, enforced = true, children }: { plan: PlanKey; billing?: BillingProps; enforced?: boolean; children: ReactNode }) {
   const [key, setKey] = useState<LockKey | null>(null);
   const ask = useCallback((k: LockKey) => setKey(k), []);
-  const value = useMemo(() => ({ plan, ask }), [plan, ask]);
+  const value = useMemo(() => ({ plan, ask, enforced }), [plan, ask, enforced]);
   return (
     <PlanLockCtx.Provider value={value}>
       {children}
