@@ -82,7 +82,7 @@ export function QrPanel({ scans, views, label }: { scans: number; views: number;
           <p className="font-display text-[22px] font-bold leading-7">{fmtNumber(scans)}</p>
         </div>
         <p className="text-[13px] leading-4 text-muted md:max-w-[560px] md:text-right">
-          {scans > 0 ? `${share}% of your page views in this period.` : "No scans in this period. Download your QR code from Share and print it on a flyer, a menu or a poster. Scans are counted on their own."}
+          {scans > 0 ? `${share}% of your page views in this period.` : "No scans in this period. QR codes come with Pro: print one on a flyer, a menu or a poster, and its scans are counted on their own."}
         </p>
       </div>
     </Panel>

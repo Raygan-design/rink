@@ -14,8 +14,10 @@ describe("plan copy (one source)", () => {
   it("keeps features that are not live out of the cards", () => {
     const all = PLANS.flatMap((p) => p.features.map((f) => f.t)).join("|");
     expect(all).not.toMatch(/passwords? and expiry/i);
-    expect(all).toContain(`${FONT_CAPS.free} font`);
-    expect(all).toContain(`${FONT_CAPS.starter} fonts`);
+    // the font numbers are not on the cards any more ("Basic / More / Full page customisation"); they show on the font locks
+    expect(all).toMatch(/Basic page customisation/);
+    expect(FONT_CAPS.free).toBe(1);
+    expect(FONT_CAPS.starter).toBe(3);
   });
   it("has the same prices as the price table", () => {
     for (const p of PLANS.filter((x) => x.key !== "free")) {

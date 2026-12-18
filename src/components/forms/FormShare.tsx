@@ -46,7 +46,7 @@ export function FormShare({ siteUrl, ownerName, onPage, canQr = true, billing = 
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [del, setDel] = useState(false);
-  // the QR code is only made when they ask for it (and only on Starter and above), never by default
+  // the QR code is only made when they ask for it (and only on Pro), never by default
   const [qr, setQr] = useState("");
   const [making, setMaking] = useState(false);
   const makeQr = async () => {
@@ -115,9 +115,9 @@ export function FormShare({ siteUrl, ownerName, onPage, canQr = true, billing = 
           </span>
           <div className="flex min-w-0 flex-col gap-1.5">
             <p className="text-sm font-semibold leading-[17px]">QR code</p>
-            <p className="text-[12.5px] leading-[15px] text-muted">{canQr ? "Print it or show it on a screen. Phones open the form right away." : `${LOCKS.formQr.reason} Included with Starter and Pro.`}</p>
+            <p className="text-[12.5px] leading-[15px] text-muted">{canQr ? "Print it or show it on a screen. Phones open the form right away." : `${LOCKS.qr.reason} It comes with Pro.`}</p>
             {!canQr
-              ? <LockTrigger lock="formQr" className="hit mt-1.5 inline-flex h-9 w-fit items-center gap-[7px] rounded-[11px] bg-subtle px-3.5 text-[13px] font-semibold text-muted hover:text-ink"><Lock size={14} aria-hidden /> {lockButton("formQr", "free")}</LockTrigger>
+              ? <LockTrigger lock="qr" className="hit mt-1.5 inline-flex h-9 w-fit items-center gap-[7px] rounded-[11px] bg-subtle px-3.5 text-[13px] font-semibold text-muted hover:text-ink"><Lock size={14} aria-hidden /> {lockButton("qr", "free")}</LockTrigger>
               : qr
                 ? <span className="mt-1.5 flex flex-wrap gap-2">
                     <button type="button" onClick={() => { void downloadQr(`${url}?s=qr`, slug, "png"); }} className="hit inline-flex h-9 w-fit items-center gap-[7px] rounded-[11px] border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app"><Download size={16} /> PNG</button>

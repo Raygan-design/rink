@@ -33,7 +33,8 @@ describe("page cards by plan, whichever switch turned the limits on", () => {
     expect(cardNeedsFor("countdown", "free", true)).toBe("starter");
     expect(cardNeedsFor("whatsapp", "free", true)).toBe("starter");
     expect(cardNeedsFor("countdown", "starter", true)).toBeNull();
-    expect(cardNeedsFor("tip", "starter", true)).toBe("pro");
+    expect(cardNeedsFor("form", "starter", true)).toBe("pro");
+    expect(cardNeedsFor("tip", "free", true)).toBeNull();
     expect(cardNeedsFor("form", "starter", true)).toBe("pro");
     expect(cardNeedsFor("form", "pro", true)).toBeNull();
     expect(cardNeedsFor("note", "free", true)).toBeNull();
@@ -73,7 +74,7 @@ describe("fonts: how many different fonts one page uses", () => {
 
 describe("plain words for the new database errors", () => {
   it("explains each one", () => {
-    expect(friendlyDbError("plan_feature:card:tip", "free")).toMatch(/higher plan/);
+    expect(friendlyDbError("plan_feature:card:form", "free")).toMatch(/higher plan/);
     expect(friendlyDbError("plan_feature:background_photo", "free")).toMatch(/Starter/);
     expect(friendlyDbError("plan_feature:fonts", "free")).toMatch(/one font/);
     expect(friendlyDbError("plan_feature:fonts", "starter")).toMatch(/3 different fonts/);

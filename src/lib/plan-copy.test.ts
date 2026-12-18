@@ -14,7 +14,7 @@ describe("lockForRefusal", () => {
     expect(lockForRefusal(undefined)).toBeNull();
   });
   it("shows the font numbers from the plan table", () => {
-    expect(fontsLine).toBe("Free: 1 font on your page. Starter: 3.");
+    expect(fontsLine).toBe("Free: 1 font on your page. Starter: 3. Pro: all 6.");
     expect(LOCKS.fonts.reason).toContain("3 fonts");
   });
 });

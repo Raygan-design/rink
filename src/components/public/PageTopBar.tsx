@@ -21,7 +21,7 @@ export function PageTopBar({ url, name }: { url: string; name: string }) {
         className="ml-auto grid h-11 w-11 place-items-center rounded-full bg-white/85 text-ink shadow-[0_2px_6px_rgba(0,0,0,0.06)] hover:bg-white">
         <Share size={17} />
       </button>
-      {open && <ShareModal url={url} name={name} title="Share this page" onClose={() => setOpen(false)} />}
+      {open && <ShareModal url={url} name={name} title="Share this page" qr={false} onClose={() => setOpen(false)} />}
     </div>
   );
 }

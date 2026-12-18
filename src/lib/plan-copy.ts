@@ -9,11 +9,12 @@
  *  - A person whose paid plan ended keeps "Renew Starter" / "Pay again" (UsageBanner, UpgradeDialog).
  *  - Buttons: "Upgrade" (never paid), "Upgrade to Pro" (Starter), "Renew Starter" (paid before).
  */
+import { FONTS } from "@/lib/font-stacks";
 import { FONT_CAPS, fontsMessage, type PlanKey } from "@/lib/plan-limits";
 
 export type PlanTag = "Starter" | "Pro";
 export type LockIcon =
-  | "invoices" | "forms" | "clients" | "insights" | "download" | "smart" | "design" | "countdown" | "whatsapp" | "tip" | "qr" | "footer" | "password" | "photo" | "range";
+  | "invoices" | "forms" | "clients" | "insights" | "download" | "smart" | "design" | "countdown" | "whatsapp" | "qr" | "footer" | "password" | "photo" | "range";
 
 export interface LockCopy {
   /** the plan that unlocks it */
@@ -38,12 +39,11 @@ export const LOCKS = {
   invoiceCsv: { tag: "Pro", icon: "download", doThing: "download your invoices", noun: "Invoices download (CSV)", reason: "Download all your invoices as a spreadsheet for your accountant or your own records." },
   formCsv: { tag: "Pro", icon: "download", doThing: "download your answers", noun: "Answers download (CSV)", reason: "Download every answer as a spreadsheet." },
   smartRules: { tag: "Pro", icon: "smart", doThing: "use Smart rules", noun: "Smart rules", reason: "Show a different card to visitors from TikTok, Instagram, Ghana or anywhere else." },
-  formQr: { tag: "Starter", icon: "qr", doThing: "make a form QR code", noun: "Form QR codes", reason: "Print it or show it on a screen so phones open the form right away." },
+  qr: { tag: "Pro", icon: "qr", doThing: "make QR codes", noun: "QR codes", reason: "Print a QR code for your page, short links and forms, so phones open them right away." },
   footer: { tag: "Starter", icon: "footer", doThing: "hide “Made with Rink”", noun: "Hide “Made with Rink”", reason: "Take the small Rink note off your page, invoices and forms." },
   linkProtection: { tag: "Starter", icon: "password", doThing: "protect links", noun: "Link password and expiry", reason: "Put a password on a short link, or make it stop working on a date you choose." },
   photoBg: { tag: "Starter", icon: "photo", doThing: "use a photo background", noun: "Photo page background", reason: "Use your own photo behind your page." },
   moreClients: { tag: "Pro", icon: "clients", doThing: "save more clients", noun: "Unlimited saved clients", reason: "Starter keeps 10 saved clients. Pro keeps as many as you like." },
-  tip: { tag: "Pro", icon: "tip", doThing: "add a Tip jar", noun: "Tip jar card", reason: "Let people send you a thank-you payment right from your page." },
   formCard: { tag: "Pro", icon: "forms", doThing: "add a Form card", noun: "Form card", reason: "Show one of your forms as a card on your page." },
   countdown: { tag: "Starter", icon: "countdown", doThing: "add a Countdown", noun: "Countdown card", reason: "Build hype for a launch with a live countdown." },
   whatsapp: { tag: "Starter", icon: "whatsapp", doThing: "add a WhatsApp card", noun: "WhatsApp card", reason: "Let people message you on WhatsApp in one tap." },
@@ -55,7 +55,7 @@ export const LOCKS = {
 export type LockKey = keyof typeof LOCKS;
 
 /** page card kind (src/lib/blocks.ts) to its lock */
-export const CARD_LOCK: Record<string, LockKey> = { tip: "tip", form: "formCard", countdown: "countdown", whatsapp: "whatsapp" };
+export const CARD_LOCK: Record<string, LockKey> = { form: "formCard", countdown: "countdown", whatsapp: "whatsapp" };
 
 /** "Upgrade to make invoices". For a Pro-only thing: "Upgrade to Pro" when you are on Starter, plain "Upgrade" when you are on Free. */
 export function lockButton(key: LockKey, plan: PlanKey): string {
@@ -109,4 +109,4 @@ export function lockForRefusal(message: string | undefined | null): LockKey | nu
 }
 
 /** "Free: 1 font on your page. Starter: 3." (numbers come from FONT_CAPS, never typed by hand) */
-export const fontsLine = `Free: ${FONT_CAPS.free} ${FONT_CAPS.free === 1 ? "font" : "fonts"} on your page. Starter: ${FONT_CAPS.starter}.`;
+export const fontsLine = `Free: ${FONT_CAPS.free} ${FONT_CAPS.free === 1 ? "font" : "fonts"} on your page. Starter: ${FONT_CAPS.starter}. Pro: all ${Object.keys(FONTS).length}.`;

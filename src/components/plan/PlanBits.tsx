@@ -2,12 +2,11 @@
 
 import type { ComponentType, ReactNode } from "react";
 import {
-  BadgeCheck, ChartColumn, ClipboardList, Crown, Download, Eye, FileText, Image as ImageIcon, Infinity as InfinityIcon, LayoutGrid, Leaf,
-  Link2, Palette, Play, QrCode, ShieldCheck, Sparkles, Users, Zap, CircleAlert, CircleCheck, Info, Lock, TriangleAlert, type LucideProps,
+  Check, Crown, Leaf, ShieldCheck, Zap, CircleAlert, CircleCheck, Info, Lock, TriangleAlert, type LucideProps,
 } from "lucide-react";
-import { billedFor, billedLine, fmtMoney, perMonth, saveYearLine, type Period } from "@/lib/billing";
+import { billedFor, billedLine, fmtMoney, perMonth, type Period } from "@/lib/billing";
 import type { BillingCurrency, PaidPlan } from "@/lib/currency";
-import { PLANS, type FeatureIcon, type Plan } from "@/lib/plans";
+import { PLANS, type Plan } from "@/lib/plans";
 import { cx } from "@/lib/utils";
 
 /**
@@ -19,20 +18,18 @@ import { cx } from "@/lib/utils";
 
 type Icon = ComponentType<LucideProps>;
 export const PLAN_ICON: Record<Plan["key"], Icon> = { free: Leaf, starter: Zap, pro: Crown };
-const FEATURE_ICON: Record<FeatureIcon, Icon> = {
-  links: Link2, looks: Palette, players: Play, qr: QrCode, insights: ChartColumn, security: ShieldCheck, examples: Eye, branding: BadgeCheck,
-  invoices: FileText, forms: ClipboardList, clients: Users, cards: LayoutGrid, background: ImageIcon, unlimited: InfinityIcon, smart: Sparkles, export: Download,
-};
 export const planByKey = (k: Plan["key"]) => PLANS.find((p) => p.key === k)!;
 
 /** Icon and plan name: the same header on every card. */
 export function PlanHeading({ plan, dark, badge }: { plan: Plan["key"]; dark?: boolean; badge?: ReactNode }) {
   const I = PLAN_ICON[plan];
   return (
-    <div className="flex h-7 items-center gap-2">
-      <span className={cx("grid h-7 w-7 shrink-0 place-items-center rounded-lg", dark ? "bg-white/10 text-accent" : "bg-app text-ink")}><I size={16} strokeWidth={2.2} aria-hidden /></span>
-      <p className="font-display text-xl font-bold tracking-[-0.01em]">{planByKey(plan).name}</p>
-      {badge && <span className="ml-auto">{badge}</span>}
+    <div className="flex flex-col gap-1.5">
+      <div className="flex h-7 items-center gap-2">
+        <span className={cx("grid h-7 w-7 shrink-0 place-items-center rounded-lg", dark ? "bg-white/10 text-accent" : "bg-app text-ink")}><I size={16} strokeWidth={2.2} aria-hidden /></span>
+        <p className="font-display text-xl font-bold tracking-[-0.01em]">{planByKey(plan).name}</p>
+        {badge && <span className="ml-auto">{badge}</span>}
+      </div>
     </div>
   );
 }
@@ -51,7 +48,6 @@ export function PlanPrice({ plan, period, cur = "USD", dark }: { plan: Plan["key
       <div className="flex flex-col gap-0.5">
         <p className="leading-[40px]"><span className="font-display align-baseline text-[34px] font-bold tracking-[-0.015em]">{fmtMoney(cur, 0)}</span><span className={cx("ml-1.5 align-baseline text-sm font-normal", quiet)}>forever</span></p>
         <p className={cx("text-[13px] leading-[18px]", quiet)}>No card needed</p>
-        <p className="min-h-[17px] text-xs" aria-hidden />
       </div>
     );
   }
@@ -59,7 +55,6 @@ export function PlanPrice({ plan, period, cur = "USD", dark }: { plan: Plan["key
     <div className="flex flex-col gap-0.5">
       <p className="leading-[40px]"><span className="font-display align-baseline text-[34px] font-bold tracking-[-0.015em]">{fmtMoney(cur, perMonth(plan, cur, period))}</span><span className={cx("ml-1.5 align-baseline text-sm font-normal", quiet)}>a month</span></p>
       <p className={cx("text-[13px] leading-[18px]", quiet)}>{billedFor(plan, cur, period)}</p>
-      <p className={cx("min-h-[17px] text-xs font-semibold leading-[17px]", dark ? "text-[#FFB4A3]" : "text-ok-ink")}>{period === "yearly" ? saveYearLine(plan, cur) : ""}</p>
     </div>
   );
 }
@@ -75,10 +70,9 @@ export function PlanFeatures({ plan, dark, lead }: { plan: Plan["key"]; dark?: b
       {p.lead && <li className={cx("text-xs font-semibold", dark ? "text-[#A4A7AE]" : "text-muted")}>{p.lead}:</li>}
       {lead}
       {p.features.map((f) => {
-        const I = FEATURE_ICON[f.icon];
         return (
           <li key={f.t} className="flex items-start gap-2.5 text-[13px] leading-[18px]">
-            <I size={15} strokeWidth={2.2} aria-hidden className={cx("mt-px shrink-0", dark ? "text-accent" : "text-ok-ink")} />
+            <span aria-hidden className={cx("grid size-[18px] shrink-0 place-items-center rounded-full", dark ? "bg-accent/15 text-accent" : "bg-ok-soft text-ok-ink")}><Check size={11} strokeWidth={3} /></span>
             <span className="flex-1">{f.t}</span>
           </li>
         );

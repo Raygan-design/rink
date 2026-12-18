@@ -7,7 +7,7 @@ import { Dialog } from "@/components/Dialog";
 import { FootNote, PeriodToggle, PlanFeatures, PlanHeading, PlanPill, PlanPrice } from "@/components/plan/PlanBits";
 import { BillingScreen, type BillingProps } from "@/components/settings/BillingScreen";
 import type { PaidPlan } from "@/lib/currency";
-import { momoLine, saveTag, type Period } from "@/lib/billing";
+import { saveTag, type Period } from "@/lib/billing";
 import { cx } from "@/lib/utils";
 import type { Gate } from "@/lib/plan-gate";
 
@@ -28,7 +28,6 @@ function PlanCard({ plan, period, cta, onChoose, lead, ghana }: { plan: PaidPlan
     <div className="group flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5 transition hover:border-accent focus-within:border-accent">
       <PlanHeading plan={plan} />
       <PlanPrice plan={plan} period={period} />
-      {ghana && <p className="-mt-2 text-[12px] leading-[17px] text-muted">{momoLine(plan, period)}</p>}
       <PlanFeatures plan={plan} lead={lead && (lead.ok
         ? <li className="flex items-start gap-2.5 rounded-lg bg-ok-soft px-2.5 py-2 text-[13px] font-semibold text-ok-ink"><Check size={15} strokeWidth={2.8} className="mt-px shrink-0" aria-hidden />{lead.label}</li>
         : <li className="flex items-start gap-2.5 rounded-lg bg-app px-2.5 py-2 text-[13px] font-medium text-muted"><X size={15} strokeWidth={2.4} className="mt-px shrink-0" aria-hidden /><span>{lead.label} <span className="sr-only">not included</span></span></li>)} />

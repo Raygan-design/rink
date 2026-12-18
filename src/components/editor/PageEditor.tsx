@@ -1009,10 +1009,9 @@ export function PageEditor({
 /** What the font pickers need to know about the plan: how many fonts it allows, and whether a choice would go over. */
 interface FontGate { cap: number | null; /** the plan that unlocks more fonts */ tag: "Starter" | "Pro"; pageBlocked: (font: string) => boolean; cardBlocked: (cardId: string, font: string) => boolean; ask: () => void }
 const FontGateCtx = createContext<FontGate>({ cap: null, tag: "Starter", pageBlocked: () => false, cardBlocked: () => false, ask: () => {} });
-/** "Free: 1 font on your page. Starter: 3." under a font picker; Pro has no limit, so nothing shows. */
+/** "Free: 1 font on your page. Starter: 3. Pro: all 6." under a font picker, on every plan. */
 function FontsNote() {
-  const g = useContext(FontGateCtx);
-  return g.cap === null ? null : <p className="mt-2.5 text-xs leading-4 text-muted">{fontsLine}</p>;
+  return <p className="mt-2.5 text-xs leading-4 text-muted">{fontsLine}</p>;
 }
 
 /**

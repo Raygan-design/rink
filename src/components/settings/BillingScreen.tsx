@@ -7,7 +7,7 @@ import { addMethod, cancelPlan, makeBackup, makeDefault, moreReceipts, payAgain,
 import { CreditCard, Plus, Smartphone } from "lucide-react";
 import { Dialog } from "@/components/Dialog";
 import {
-  billedFor, billedLine, canRemove, chargeFor, momoAmount, momoBoth, chargeCurrencyFor, dayLong, expiryState, fmtMoney, graceEndsOn, methodTitle, NETWORKS, perMonth, receiptNumber, saveTag, saveYearLine, subView, switchQuote,
+  billedFor, billedLine, canRemove, chargeFor, momoAmount, momoBoth, chargeCurrencyFor, dayLong, expiryState, fmtMoney, graceEndsOn, methodTitle, NETWORKS, perMonth, receiptNumber, saveTag, subView, switchQuote,
   type Method, type Period, type Receipt, type Sub, type SubRow,
 } from "@/lib/billing";
 import { BRAND } from "@/lib/brand";
@@ -264,7 +264,7 @@ export function BillingScreen({ b, demo, inPlace }: { b: BillingProps; demo?: bo
               <button type="button" onClick={() => open({ t: "add", then: { plan: p.plan, period: p.period } })} className="flex items-center gap-2 rounded-xl border border-[#d5d7da] px-3.5 py-3 text-left text-[13px] font-semibold hover:bg-app"><Plus size={15} aria-hidden /> Add a payment method</button>
             </div>
             <hr className="border-line" />
-            <div className="flex items-start text-[13px]"><span className="text-muted">{PLAN_NAME[p.plan]} · {p.period === "yearly" ? "Yearly" : "Monthly"}</span><span className="ml-auto text-right text-muted">{fmtMoney(cur, perMonth(p.plan, cur, p.period))} a month<br /><span className="text-xs">{billedFor(p.plan, cur, p.period)}</span>{p.period === "yearly" && <><br /><span className="text-xs font-semibold text-ok-ink">{saveYearLine(p.plan, cur)}</span></>}</span></div>
+            <div className="flex items-start text-[13px]"><span className="text-muted">{PLAN_NAME[p.plan]} · {p.period === "yearly" ? "Yearly" : "Monthly"}</span><span className="ml-auto text-right text-muted">{fmtMoney(cur, perMonth(p.plan, cur, p.period))} a month<br /><span className="text-xs">{billedFor(p.plan, cur, p.period)}</span></span></div>
             {pc === "GHS" && !(q && q.kind !== "same") && <p className="text-xs text-muted">Mobile money is charged in cedis: {momoAmount(p.plan, p.period)}.</p>}
             <div className="flex items-baseline"><span className="text-[13px] text-muted">Pay today</span><span className="ml-auto text-sm font-semibold">{fmtMoney(pc, amt)}</span></div>
             {q?.kind === "upgrade" && <p className="text-xs text-muted">You pay {fmtMoney(pc, q.charge)} now for the rest of this period ({fmtMoney(pc, q.credit)} you already paid for {planName} is taken off). From {dayLong(sub!.period_end)}, {PLAN_NAME[p.plan]} is {later} {p.period === "yearly" ? "a year" : "a month"}.</p>}

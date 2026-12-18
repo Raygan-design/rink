@@ -24,29 +24,27 @@ export interface Plan {
 
 export const PLANS: Plan[] = [
   {
-    key: "free", name: "Free", yearly: 0, monthly: 0, blurb: "Your page, your links and your QR codes.",
+    key: "free", name: "Free", yearly: 0, monthly: 0, blurb: "Get your page live",
     features: [
-      { t: "Unlimited links and tiles", icon: "links" }, { t: "Ready-made looks and 1 font", icon: "looks" },
-      { t: "YouTube and Spotify players", icon: "players" }, { t: "Short links and QR codes", icon: "qr" },
-      { t: "7 days of page insights", icon: "insights" }, { t: "Two-step sign-in", icon: "security" },
-      { t: "See examples of invoices and forms", icon: "examples" }, { t: "“Made with Rink” footer", icon: "branding" },
+      { t: "Your link-in-bio page", icon: "links" }, { t: "Basic page customisation", icon: "looks" },
+      { t: "Short links", icon: "qr" }, { t: "7 days of page insights", icon: "insights" },
     ],
   },
   {
-    key: "starter", name: "Starter", yearly: 3, monthly: 4, lead: "Everything in Free, plus", blurb: "Invoices and forms for a growing small business.",
+    key: "starter", name: "Starter", yearly: 3, monthly: 4, lead: "Everything in Free, plus", blurb: "For creators who send invoices and collect answers",
     features: [
-      { t: "Up to 10 invoices a month", icon: "invoices" }, { t: "Up to 4 forms, unlimited answers", icon: "forms" },
-      { t: "Up to 10 saved clients and 1 invoice template", icon: "clients" },
-      { t: "90 days of page insights", icon: "insights" }, { t: "Up to 3 fonts on your page", icon: "looks" }, { t: "Remove “Made with Rink” on invoices and forms", icon: "branding" },
-      { t: "Countdown and WhatsApp cards", icon: "cards" }, { t: "Photo page backgrounds", icon: "background" },
+      { t: "Up to 10 invoices a month", icon: "invoices" }, { t: "Up to 4 forms", icon: "forms" },
+      { t: "Up to 10 saved clients", icon: "clients" }, { t: "More page customisation", icon: "looks" },
+      { t: "90 days of page insights", icon: "insights" },
     ],
   },
   {
-    key: "pro", name: "Pro", yearly: 6, monthly: 8, hot: true, lead: "Everything in Starter, plus", blurb: "No limits, plus smart rules and exports.",
+    key: "pro", name: "Pro", yearly: 6, monthly: 8, hot: true, lead: "Everything in Starter, plus", blurb: "For busy creators and businesses with no limits",
     features: [
-      { t: "Unlimited invoices, forms, saved clients and templates", icon: "unlimited" }, { t: "All-time page insights", icon: "insights" },
-      { t: "Smart page rules", icon: "smart" }, { t: "Every font", icon: "looks" }, { t: "Data export (CSV) for insights, forms and invoices", icon: "export" },
-      { t: "Tip jar and form cards", icon: "cards" },
+      { t: "Unlimited invoices, forms, saved clients and templates", icon: "unlimited" }, { t: "Full page customisation", icon: "looks" },
+      { t: "Smart page rules", icon: "smart" }, { t: "All-time page insights", icon: "insights" },
+      { t: "Data export (CSV) for insights, forms and invoices", icon: "export" }, { t: "Form cards on your page", icon: "cards" },
+      { t: "Unlimited QR codes", icon: "qr" },
     ],
   },
 ];

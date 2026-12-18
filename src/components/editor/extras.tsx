@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Download, Loader2, Plus, Share, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Download, Loader2, Lock, Plus, Share, Trash2, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import QRCode from "qrcode";
 import { downloadQr } from "@/lib/qr-download";
@@ -15,6 +15,8 @@ import { MAX_SOCIALS } from "@/lib/socials";
 import type { Social } from "@/lib/types";
 import { cx } from "@/lib/utils";
 import { useModal } from "@/components/useModal";
+import { usePlanLock } from "@/components/plan/PlanLock";
+import { LOCKS, lockButton } from "@/lib/plan-copy";
 
 /**
  * "Icons under your name" (Figma B · Icons · editing one / adding).
@@ -176,6 +178,10 @@ function LinkRow({ url, shown }: { url: string; shown: string }) {
  */
 export function ShareModal({ url, name, onClose, title = "Share your page", qr: withQr = true, notice }: { url: string; name: string; onClose: () => void; title?: string; /** a warning above the link, with one button to fix it */ notice?: { text: string; action: string; onAction: () => void }; /** false: no QR code and no story picture (a form's QR code is made on its Settings tab, on Starter and above) */ qr?: boolean }) {
   const [qr, setQr] = useState("");
+  // QR codes are a Pro feature. Outside the dashboard (no plan known) there is no QR at all.
+  const lock = usePlanLock();
+  const canQr = withQr && lock?.plan === "pro";
+  const qrLocked = withQr && !!lock && lock.plan !== "pro";
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const box = useRef<HTMLDivElement>(null);
@@ -183,11 +189,11 @@ export function ShareModal({ url, name, onClose, title = "Share your page", qr: 
   // what the printed code holds: the same address plus s=qr, so a scan counts as a QR scan and not a link click
   const qrUrl = url + (url.includes("?") ? "&" : "?") + "s=qr";
   useEffect(() => {
-    if (!withQr) return;
+    if (!canQr) return;
     let live = true;
     QRCode.toDataURL(qrUrl, { margin: 1, width: 560, color: { dark: "#14130F", light: "#FFFFFF" } }).then((d) => { if (live) setQr(d); }).catch(() => {});
     return () => { live = false; };
-  }, [qrUrl, withQr]);
+  }, [qrUrl, canQr]);
   const file = (name || "page").toLowerCase().replace(/[^a-z0-9]+/g, "-");
   const shown = url.replace(/^https?:\/\//, "");
   // "Share to…" opens the phone's own share list (Instagram, Snapchat, Messages...); only where the browser has one
@@ -212,7 +218,7 @@ export function ShareModal({ url, name, onClose, title = "Share your page", qr: 
 
   const send: [string, string, string | (() => void)][] = [
     ["whatsapp", "WhatsApp", `https://wa.me/?text=${encodeURIComponent(url)}`],
-    ...(withQr ? [["instagram", "Story image", story] as [string, string, () => void]] : []),
+    ...(canQr ? [["instagram", "Story image", story] as [string, string, () => void]] : []),
     ["x", "X", `https://x.com/intent/post?url=${encodeURIComponent(url)}`],
     ["facebook", "Facebook", `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`],
     ["telegram", "Telegram", `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(name)}`],
@@ -238,7 +244,17 @@ export function ShareModal({ url, name, onClose, title = "Share your page", qr: 
             <button type="button" onClick={notice.onAction} className="shrink-0 rounded-[10px] bg-accent px-3.5 py-2 text-[13px] font-semibold text-white hover:brightness-95">{notice.action}</button>
           </div>
         )}
-        {withQr && (
+        {qrLocked && lock && (
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+            <span className="grid h-[132px] w-[132px] shrink-0 place-items-center rounded-2xl border border-line bg-app"><Lock size={30} strokeWidth={1.6} className="text-muted/60" aria-hidden /></span>
+            <div className="min-w-0 flex-1">
+              <LinkRow url={url} shown={shown} />
+              <p className="mt-2.5 text-[13px] leading-[18px] text-muted">{LOCKS.qr.reason} It comes with Pro.</p>
+              <button type="button" onClick={() => { onClose(); lock.ask("qr"); }} className="hit mt-2.5 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-subtle px-3.5 text-[13px] font-semibold leading-none text-muted hover:text-ink"><Lock size={14} aria-hidden /> {lockButton("qr", lock.plan)}</button>
+            </div>
+          </div>
+        )}
+        {canQr && (
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
             <span className="grid h-[132px] w-[132px] shrink-0 place-items-center rounded-2xl border border-line bg-white p-3">
               {qr
@@ -262,6 +278,7 @@ export function ShareModal({ url, name, onClose, title = "Share your page", qr: 
           </div>
         )}
         {!withQr && <LinkRow url={url} shown={shown} />}
+        {withQr && !lock && <LinkRow url={url} shown={shown} />}
         <div>
           <p className="mb-2.5 text-[13px] font-semibold text-muted">Send it</p>
           <div className="relative">
