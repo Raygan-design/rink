@@ -14,7 +14,7 @@ import {
 import { BrandGlyph, BrandTile, brandKeyForUrl, RealBrandIcon } from "@/components/BrandIcon";
 import { CopyButton } from "@/components/CopyButton";
 import { LockTag, usePlanLock } from "@/components/plan/PlanLock";
-import { fontsLine, lockForRefusal } from "@/lib/plan-copy";
+import { lockForRefusal } from "@/lib/plan-copy";
 import { fontChangeBlocked, fontsUsed } from "@/lib/plan-limits";
 import { AddPicker, addPasted } from "@/components/editor/AddPicker";
 import type { BillingProps } from "@/components/settings/BillingScreen";
@@ -1009,10 +1009,6 @@ export function PageEditor({
 /** What the font pickers need to know about the plan: how many fonts it allows, and whether a choice would go over. */
 interface FontGate { cap: number | null; /** the plan that unlocks more fonts */ tag: "Starter" | "Pro"; pageBlocked: (font: string) => boolean; cardBlocked: (cardId: string, font: string) => boolean; ask: () => void }
 const FontGateCtx = createContext<FontGate>({ cap: null, tag: "Starter", pageBlocked: () => false, cardBlocked: () => false, ask: () => {} });
-/** "Free: 1 font on your page. Starter: 3. Pro: all 6." under a font picker, on every plan. */
-function FontsNote() {
-  return <p className="mt-2.5 text-xs leading-4 text-muted">{fontsLine}</p>;
-}
 
 /**
  * "Viewing as: Everyone" above the phone (Figma B1). Picking someone else
@@ -1536,7 +1532,6 @@ function CardFont({ b, onPatch }: { b: BlockRow; onPatch: (p: BlockPatch) => voi
             style={k ? { fontFamily: FONTS[k as FontKey].stack } : undefined}>{label}{gate.cardBlocked(b.id, k) && <LockTag tag={gate.tag} />}</button>
         ))}
       </div>
-      <FontsNote />
     </div>
   );
 }
@@ -1950,8 +1945,7 @@ function DesignPanel({
             </Choice>
           ))}
         </div>
-        <FontsNote />
-      </DesignSection>
+        </DesignSection>
 
       <DesignSection title="Corners" sub="how round your cards are">
         <div className="grid grid-cols-4 gap-2">

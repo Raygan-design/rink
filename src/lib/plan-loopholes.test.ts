@@ -31,7 +31,7 @@ describe("the two plan switches never disagree toward 'open'", () => {
 describe("page cards by plan, whichever switch turned the limits on", () => {
   it("locks by plan when on", () => {
     expect(cardNeedsFor("countdown", "free", true)).toBe("starter");
-    expect(cardNeedsFor("whatsapp", "free", true)).toBe("starter");
+    expect(cardNeedsFor("whatsapp", "free", true)).toBeNull();
     expect(cardNeedsFor("countdown", "starter", true)).toBeNull();
     expect(cardNeedsFor("form", "starter", true)).toBe("pro");
     expect(cardNeedsFor("tip", "free", true)).toBeNull();
@@ -76,8 +76,8 @@ describe("plain words for the new database errors", () => {
   it("explains each one", () => {
     expect(friendlyDbError("plan_feature:card:form", "free")).toMatch(/higher plan/);
     expect(friendlyDbError("plan_feature:background_photo", "free")).toMatch(/Starter/);
-    expect(friendlyDbError("plan_feature:fonts", "free")).toMatch(/one font/);
-    expect(friendlyDbError("plan_feature:fonts", "starter")).toMatch(/3 different fonts/);
+    expect(friendlyDbError("plan_feature:fonts", "free")).toMatch(/1 font/);
+    expect(friendlyDbError("plan_feature:fonts", "starter")).toMatch(/3 fonts to choose from/);
     expect(friendlyDbError("plan_feature:filters", "free")).toMatch(/Starter/);
     expect(friendlyDbError("plan_limit:history:7", "free")).toMatch(/higher plan/);
     expect(friendlyDbError("plan_limit:templates:0", "free")).toMatch(/Starter/);

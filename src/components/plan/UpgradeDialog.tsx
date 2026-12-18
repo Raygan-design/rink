@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Check, CreditCard, Crown, Lock, Receipt, X } from "lucide-react";
 import { Dialog } from "@/components/Dialog";
-import { FootNote, PeriodToggle, PlanBreakdown, PlanFeatures, PlanHeading, PlanPill, PlanPrice } from "@/components/plan/PlanBits";
+import { FootNote, PeriodToggle, PlanFeatures, PlanHeading, PlanPill, PlanPrice } from "@/components/plan/PlanBits";
 import { BillingScreen, type BillingProps } from "@/components/settings/BillingScreen";
 import type { PaidPlan } from "@/lib/currency";
 import { saveTag, type Period } from "@/lib/billing";
@@ -23,15 +23,14 @@ const TAG = saveTag(["starter", "pro"], "USD");
  * A plan card. Starter and Pro look the same on purpose: the person picks. On hover the card gets the orange border
  * and its button turns orange (Figma "hovering a plan"). Name, price, features: all from src/lib/plans.ts.
  */
-function PlanCard({ plan, period, cta, onChoose, lead, ghana, more }: { plan: PaidPlan; ghana?: boolean; /** show "See full breakdown" (the locked-feature window) */ more?: boolean; period: Period; cta: string; onChoose: () => void; /** the thing the person tried to use: ticked if this plan has it, crossed if not */ lead?: { label: string; ok: boolean } }) {
+function PlanCard({ plan, period, cta, onChoose, lead, ghana }: { plan: PaidPlan; ghana?: boolean; period: Period; cta: string; onChoose: () => void; /** the thing the person tried to use: ticked if this plan has it, crossed if not */ lead?: { label: string; ok: boolean } }) {
   return (
     <div className="group flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5 transition hover:border-accent focus-within:border-accent">
       <PlanHeading plan={plan} />
       <PlanPrice plan={plan} period={period} />
       <PlanFeatures plan={plan} lead={lead && (lead.ok
-        ? <li className="flex items-start gap-2.5 rounded-lg bg-ok-soft px-2.5 py-2 text-[13px] font-semibold text-ok-ink"><Check size={15} strokeWidth={2.8} className="mt-px shrink-0" aria-hidden />{lead.label}</li>
-        : <li className="flex items-start gap-2.5 rounded-lg bg-app px-2.5 py-2 text-[13px] font-medium text-muted"><X size={15} strokeWidth={2.4} className="mt-px shrink-0" aria-hidden /><span>{lead.label} <span className="sr-only">not included</span></span></li>)} />
-      {more && <PlanBreakdown plan={plan} />}
+        ? <li className="flex items-start gap-2.5 rounded-lg bg-ok-soft px-2.5 py-2 text-[13px] font-semibold leading-[18px] text-ok-ink"><Check size={15} strokeWidth={2.8} className="mt-px shrink-0" aria-hidden />{lead.label}</li>
+        : <li className="flex items-start gap-2.5 rounded-lg bg-app px-2.5 py-2 text-[13px] font-medium leading-[18px] text-muted"><X size={15} strokeWidth={2.4} className="mt-px shrink-0" aria-hidden /><span>{lead.label} <span className="sr-only">not included</span></span></li>)} />
       <button type="button" onClick={onChoose} className="hit mt-auto inline-flex h-11 items-center justify-center rounded-[10px] border border-line text-sm font-semibold transition group-hover:border-accent group-hover:bg-accent group-hover:text-white group-focus-within:border-accent group-focus-within:bg-accent group-focus-within:text-white">{cta}</button>
     </div>
   );
@@ -103,7 +102,7 @@ export function UpgradeDialog({ gate, open, onClose }: { gate: Gate; open: boole
         <PeriodToggle period={period} setPeriod={setPeriod} tag={TAG} />
         <div className="grid gap-3.5 sm:grid-cols-2">
           {(["starter", "pro"] as const).map((p) => (
-            <PlanCard key={p} more plan={p} ghana={ghana} period={period} onChoose={() => choose(p)} cta={f?.plan === p ? (f.ranOut ? "Pay again" : `Renew ${NAME[p]}`) : `Choose ${NAME[p]}`} />
+            <PlanCard key={p} plan={p} ghana={ghana} period={period} onChoose={() => choose(p)} cta={f?.plan === p ? (f.ranOut ? "Pay again" : `Renew ${NAME[p]}`) : `Choose ${NAME[p]}`} />
           ))}
         </div>
         <FootNote icon={CreditCard}>Prices are in US dollars. Cancel any time.</FootNote>
@@ -164,7 +163,7 @@ export function FeatureUpgradeDialog({ open, onClose, title, body, need, feature
       <PeriodToggle period={period} setPeriod={setPeriod} tag={TAG} />
       <div className={current === "starter" ? "mx-auto grid w-full max-w-[360px] gap-3.5" : "grid gap-3.5 sm:grid-cols-2"}>
         {(current === "starter" ? ["pro"] as const : ["starter", "pro"] as const).map((p) => (
-          <PlanCard key={p} more plan={p} ghana={ghana} period={period} lead={{ label: feature, ok: p === "pro" || need === "starter" }} cta={current === "starter" ? "Upgrade to Pro" : `Choose ${NAME[p]}`} onChoose={() => setStep({ t: "pay", plan: p, period })} />
+          <PlanCard key={p} plan={p} ghana={ghana} period={period} lead={{ label: feature, ok: p === "pro" || need === "starter" }} cta={current === "starter" ? "Upgrade to Pro" : `Choose ${NAME[p]}`} onChoose={() => setStep({ t: "pay", plan: p, period })} />
         ))}
       </div>
       <FootNote icon={CreditCard}>You pay in this window. Cancel any time. Your page and data stay as they are.</FootNote>

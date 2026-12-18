@@ -27,10 +27,11 @@ import type { Gate } from "@/lib/plan-gate";
 const card = "rounded-[20px] border border-line bg-surface";
 
 /** The three tabs of Invoices: the numbers, the list, and the people you bill. */
-export const INVOICE_TABS = (on: "analytics" | "invoices" | "clients", base = "/dashboard/invoices") => [
+/** `locked`: a Free account has nothing to see in Analytics, so that tab opens the upgrade window. */
+export const INVOICE_TABS = (on: "analytics" | "invoices" | "clients", base = "/dashboard/invoices", locked = false) => [
   { href: base, label: "Invoices", on: on === "invoices" },
   { href: `${base}/clients`, label: "Clients", on: on === "clients" },
-  { href: `${base}/analytics`, label: "Analytics", on: on === "analytics" },
+  { href: `${base}/analytics`, label: "Analytics", on: on === "analytics", lock: locked ? ("invoiceAnalytics" as const) : undefined },
 ];
 
 export function NewInvoiceButton({ demo, clientId, label = "New invoice", className, gate }: { demo?: boolean; clientId?: string; label?: string; className?: string; gate?: Gate }) {
@@ -79,7 +80,7 @@ export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], er
       max={max}
       tight
       title="Invoices"
-      centre={<SectionTabs items={INVOICE_TABS(view === "analytics" ? "analytics" : "invoices", base)} />}
+      centre={<SectionTabs items={INVOICE_TABS(view === "analytics" ? "analytics" : "invoices", base, !!gate?.locked && !gate.former)} />}
       // on a phone the New invoice button floats above the tab bar instead
       actions={<div className="flex items-center gap-2 max-md:hidden">{view === "list" && hasAny && <CsvButton lock="invoiceCsv" csv={csv} href={`${base}/export`} demo={demo} billing={billing} />}<NewInvoiceButton demo={demo} gate={gate} /></div>}
     >
@@ -95,21 +96,21 @@ export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], er
   if ((lockedFresh || (rows.length === 0 && !hasAny)) && (view !== "analytics" || lockedFresh)) {
     // the first-time card sits in the middle of the screen; the Invoices / Clients / Analytics tabs are there from the start
     return (
-      <DashPage demo={demo} title="Invoices" centre={<SectionTabs items={INVOICE_TABS("invoices", base)} />} actions={<NewInvoiceButton demo={demo} gate={gate} />}>
+      <DashPage demo={demo} title="Invoices" centre={<SectionTabs items={INVOICE_TABS("invoices", base, lockedFresh)} />} actions={<NewInvoiceButton demo={demo} gate={gate} />}>
         {error && <PageAlert message={error} className="mb-5" />}
         <div className="grid min-h-[calc(100dvh-56px-68px)] place-items-center md:-mb-12 md:-mt-7 md:min-h-[calc(100dvh-64px)]">
-          <section className={cx(card, "flex w-full max-w-[680px] flex-col items-center gap-[18px] px-6 py-10 text-center md:px-12 md:py-11")}>
-            <Illustration name="invoice" className="w-[190px] md:w-[210px]" />
+          <section className={cx(card, "flex w-full max-w-[680px] flex-col items-center gap-[18px] px-6 py-10 text-center md:gap-4 md:px-12 md:py-8")}>
+            <Illustration name="invoice" className="w-[190px] md:w-[200px]" />
             {gate?.locked && !gate.former && <LockTag tag="Starter" />}
             <h2 className="font-display text-[28px] font-bold leading-9">Get paid for your work</h2>
-            <p className="max-w-[560px] text-sm leading-[22px] text-muted">Make an invoice in a minute, send the link on WhatsApp, and tick it off when the money lands.</p>
+            <p className="max-w-[582px] text-sm leading-[21px] text-muted">Make an invoice in a minute, send the link on WhatsApp, and tick it off when the money lands.</p>
             {/* the three steps are always the same height */}
             <ol className="grid w-full items-stretch gap-3 text-left sm:grid-cols-3">
               {[["Make it", "Add what you did and the price."], ["Send the link", "On WhatsApp, email or anywhere."], ["Tick it off", "When the money lands, mark it paid."]].map(([t, d], i) => (
                 <li key={t} className="flex h-full flex-col gap-2 rounded-[14px] bg-app p-4">
                   <span className="grid h-[22px] w-[22px] place-items-center rounded-full bg-ink font-display text-xs font-bold text-white">{i + 1}</span>
                   <p className="text-sm font-semibold">{t}</p>
-                  <p className="text-xs leading-[17px] text-muted">{d}</p>
+                  <p className="-mt-1.5 text-xs leading-4 text-muted">{d}</p>
                 </li>
               ))}
             </ol>

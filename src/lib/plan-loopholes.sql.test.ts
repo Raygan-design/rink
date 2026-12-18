@@ -44,7 +44,7 @@ beforeAll(async () => {
   `);
   for (const f of ["0012_analytics.sql", "0013_analytics_tuning.sql", "0014_analytics_ranges.sql", "0015_analytics_hardening.sql", "0017_analytics_daily_tappers.sql"]) await db.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
   // twice: the migration is safe to run again
-  for (let i = 0; i < 2; i++) { await db.exec(readFileSync("supabase/migrations/0058_plan_loopholes.sql", "utf8")); await db.exec(readFileSync("supabase/migrations/0059_tip_jar_free.sql", "utf8")); }
+  for (let i = 0; i < 2; i++) { await db.exec(readFileSync("supabase/migrations/0058_plan_loopholes.sql", "utf8")); await db.exec(readFileSync("supabase/migrations/0059_tip_jar_free.sql", "utf8")); await db.exec(readFileSync("supabase/migrations/0060_whatsapp_free.sql", "utf8")); }
   for (const [k, uid] of Object.entries(U)) {
     await db.query("insert into accounts(user_id, plan) values ($1, $2)", [uid, k]);
     P[k] = ((await db.query("insert into pages(owner, theme) values ($1, '{\"font\":\"inter\",\"bgMode\":\"solid\"}') returning id", [uid])).rows[0] as { id: string }).id;
@@ -75,10 +75,10 @@ describe("with the plan switch on", () => {
     expect(n.c).toBe(3);
   });
 
-  it("page cards: Countdown and WhatsApp need Starter, Form needs Pro and the Tip jar is free", async () => {
+  it("page cards: Countdown needs Starter, Form needs Pro, Tip jar and WhatsApp are free", async () => {
     await as(U.free);
     expect(await addCard("free", "countdown")).toMatch(/plan_feature:card:countdown/);
-    expect(await addCard("free", "whatsapp")).toMatch(/plan_feature:card:whatsapp/);
+    expect(await addCard("free", "whatsapp")).toBe("");
     expect(await addCard("free", "tip")).toBe("");
     expect(await addCard("free", "form")).toMatch(/plan_feature:card:form/);
     expect(await addCard("free", "note")).toBe("");

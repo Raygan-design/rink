@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { addMethod, cancelPlan, makeBackup, makeDefault, moreReceipts, payAgain, removeMethod, renameMethod, resumePlan, savePlanInterest, setCardFallback, startPlan, switchPeriod, switchPlan, testState, type BillingResult } from "@/app/dashboard/settings/billing-actions";
-import { CreditCard, Plus, Smartphone } from "lucide-react";
+import { Check, CreditCard, Plus, Smartphone, X } from "lucide-react";
 import { Dialog } from "@/components/Dialog";
 import {
   billedFor, billedLine, canRemove, chargeFor, momoAmount, momoBoth, chargeCurrencyFor, dayLong, expiryState, fmtMoney, graceEndsOn, methodTitle, NETWORKS, perMonth, receiptNumber, saveTag, subView, switchQuote,
@@ -40,7 +40,7 @@ const dark = `${btn} bg-ink text-white hover:opacity-90`;
 const light = `${btn} border border-[#d5d7da] bg-surface text-ink hover:bg-subtle`;
 const orange = `${btn} bg-accent text-white hover:opacity-90`;
 const danger = `${btn} bg-danger text-white hover:opacity-90`;
-const wide = "w-full min-h-11 text-sm";
+const wide = "w-full min-h-11 text-sm!";
 const card = "flex flex-col gap-3.5 rounded-[20px] border border-line bg-surface p-5";
 
 function Note({ tone, title, children, action }: { tone: "ok" | "warn" | "bad" | "info"; title: string; children?: ReactNode; action?: ReactNode }) {
@@ -53,14 +53,14 @@ function Pill({ children, tone = "muted" }: { children: ReactNode; tone?: "muted
 function Brand({ m }: { m: Pick<Method, "brand"> }) {
   const d: Record<string, [string, string, string]> = { visa: ["bg-[#1A3380] text-white", "VISA", ""], mastercard: ["border border-line bg-subtle text-[#EB5A2D]", "MC", ""], mtn: ["bg-[#F5C518] text-ink", "MoMo", ""], telecel: ["bg-[#E60000] text-white", "Telecel", ""], airteltigo: ["bg-[#D71920] text-white", "AT", ""] };
   const x = d[m.brand] ?? d.visa;
-  return <span className={cx("grid h-[30px] w-11 shrink-0 place-items-center rounded-md text-[10px] font-bold", x[0])} aria-hidden>{x[1]}</span>;
+  return <span className={cx("grid h-[30px] w-11 shrink-0 place-items-center rounded-md text-[10px] font-semibold", x[0])} aria-hidden>{x[1]}</span>;
 }
 function Radio({ on, title, sub, onClick, disabled, icon: Ico }: { icon?: typeof Plus; on: boolean; title: ReactNode; sub?: ReactNode; onClick: () => void; disabled?: boolean }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled} aria-pressed={on} className={cx("flex items-center gap-3 rounded-xl px-3.5 py-3 text-left disabled:opacity-50", on ? "border-2 border-ink" : "border border-line hover:bg-app")}>
       <span className={cx("grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full border-[1.5px]", on ? "border-ink" : "border-[#d5d7da]")}>{on && <i className="block h-2 w-2 rounded-full bg-ink" />}</span>
       {Ico && <Ico size={18} aria-hidden className="shrink-0 text-muted" />}
-      <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{title}</span>{sub && <span className="block text-xs text-muted">{sub}</span>}</span>
+      <span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-[17px]">{title}</span>{sub && <span className="block text-xs leading-[15px] text-muted">{sub}</span>}</span>
     </button>
   );
 }
@@ -142,7 +142,7 @@ export function BillingScreen({ b, demo, inPlace }: { b: BillingProps; demo?: bo
         {!sub && <button type="button" onClick={() => open({ t: "plans" })} className={dark}>Upgrade</button>}
         {sub && view !== "ending" && sub.plan !== "pro" && (sub.plan as string) !== "studio" && <button type="button" onClick={() => open({ t: "plans" })} className={dark}>Upgrade</button>}
         {sub && <button type="button" onClick={() => open({ t: "manage" })} className={light}>Manage billing</button>}
-        {sub && view !== "ending" && <button type="button" onClick={() => open({ t: "cancel" })} className={light}>Cancel plan</button>}
+        {sub && view !== "ending" && <button type="button" onClick={() => open({ t: "cancel" })} className={cx(light, "text-danger!")}>Cancel plan</button>}
       </div>
       <button type="button" onClick={() => open({ t: "plans" })} className={cx(hit, "self-start text-[13px] text-muted underline")}>View all plans and features</button>
     </section>
@@ -173,7 +173,7 @@ export function BillingScreen({ b, demo, inPlace }: { b: BillingProps; demo?: bo
               </div>
               {m.is_default && <Pill tone="dark">Default</Pill>}{m.is_backup && <Pill>Backup</Pill>}
               {ex === "expired" && <Pill tone="bad">Expired</Pill>}{ex === "soon" && <Pill tone="warn">Expires soon</Pill>}
-              <button type="button" aria-label={`Actions for ${methodTitle(m)}`} aria-expanded={menu === m.id} onClick={() => setMenu(menu === m.id ? null : m.id)} className={cx(hit, "grid h-8 w-8 place-items-center rounded-lg text-lg font-bold text-muted hover:bg-surface", menu === m.id && "border border-[#d5d7da] bg-surface")}>⋯</button>
+              <button type="button" aria-label={`Actions for ${methodTitle(m)}`} aria-expanded={menu === m.id} onClick={() => setMenu(menu === m.id ? null : m.id)} className={cx(hit, "grid h-8 w-8 place-items-center rounded-lg -my-px text-lg font-semibold text-muted hover:bg-surface", menu === m.id && "border border-[#d5d7da] bg-surface")}>⋯</button>
               {menu === m.id && (
                 <>
                   <button type="button" aria-label="Close menu" className="fixed inset-0 z-10 cursor-default" onClick={() => setMenu(null)} />
@@ -259,14 +259,14 @@ export function BillingScreen({ b, demo, inPlace }: { b: BillingProps; demo?: bo
         return (
           <Dialog open onClose={close} title={`${sub?.plan === p.plan ? "Pay for" : q?.kind === "downgrade" ? "Switch to" : "Upgrade to"} ${PLAN_NAME[p.plan]}`} sub={PLANS.find((x) => x.key === p.plan)!.blurb} back={{ label: "Back to plans", onClick: () => open({ t: "plans" }) }}>
             <PeriodToggle period={p.period} setPeriod={(v) => setW({ ...p, period: v })} tag={saveTag([p.plan], cur)} />
-            <div className="flex flex-col gap-2"><p className="text-[13px] font-semibold">Pay with</p>
+            <div className="flex flex-col gap-2"><p className="text-[13px] font-semibold leading-4">Pay with</p>
               {usable.map((m) => <Radio key={m.id} icon={m.kind === "momo" ? Smartphone : CreditCard} on={sel === m.id} onClick={() => setW({ ...p, method: m.id })} title={methodTitle(m)} sub={m.kind === "momo" ? "You approve on your phone and renew by hand" : "Renews by itself"} />)}
-              <button type="button" onClick={() => open({ t: "add", then: { plan: p.plan, period: p.period } })} className="flex items-center gap-2 rounded-xl border border-[#d5d7da] px-3.5 py-3 text-left text-[13px] font-semibold hover:bg-app"><Plus size={15} aria-hidden /> Add a payment method</button>
+              <button type="button" onClick={() => open({ t: "add", then: { plan: p.plan, period: p.period } })} className="flex items-center gap-2 rounded-xl border border-[#d5d7da] px-3.5 py-3 text-left text-[13px] font-semibold leading-4 hover:bg-app"><Plus size={15} aria-hidden /> Add a payment method</button>
             </div>
             <hr className="border-line" />
-            <div className="flex items-start text-[13px]"><span className="text-muted">{PLAN_NAME[p.plan]} · {p.period === "yearly" ? "Yearly" : "Monthly"}</span><span className="ml-auto text-right text-muted">{fmtMoney(cur, perMonth(p.plan, cur, p.period))} a month<br /><span className="text-xs">{billedFor(p.plan, cur, p.period)}</span></span></div>
+            <div className="flex items-start text-[13px] leading-4"><span className="text-muted">{PLAN_NAME[p.plan]} · {p.period === "yearly" ? "Yearly" : "Monthly"}</span><span className="ml-auto text-right text-muted">{fmtMoney(cur, perMonth(p.plan, cur, p.period))} a month<br /><span className="text-xs leading-[15px]">{billedFor(p.plan, cur, p.period)}</span></span></div>
             {pc === "GHS" && !(q && q.kind !== "same") && <p className="text-xs text-muted">Mobile money is charged in cedis: {momoAmount(p.plan, p.period)}.</p>}
-            <div className="flex items-baseline"><span className="text-[13px] text-muted">Pay today</span><span className="ml-auto text-sm font-semibold">{fmtMoney(pc, amt)}</span></div>
+            <div className="flex items-baseline"><span className="text-[13px] leading-4 text-muted">Pay today</span><span className="ml-auto text-sm font-semibold leading-[17px]">{fmtMoney(pc, amt)}</span></div>
             {q?.kind === "upgrade" && <p className="text-xs text-muted">You pay {fmtMoney(pc, q.charge)} now for the rest of this period ({fmtMoney(pc, q.credit)} you already paid for {planName} is taken off). From {dayLong(sub!.period_end)}, {PLAN_NAME[p.plan]} is {later} {p.period === "yearly" ? "a year" : "a month"}.</p>}
             {q?.kind === "downgrade" && <p className="text-xs text-muted">You keep {planName} until {dayLong(sub!.period_end)}. Then you move to {PLAN_NAME[p.plan]} at {later} {p.period === "yearly" ? "a year" : "a month"}. Nothing is charged today.</p>}
             {!testMode && <Note tone="info" title="Payments aren't switched on yet">Nothing is charged. Choosing a plan in the list saves your pick, and we tell you when you can pay.</Note>}
@@ -286,9 +286,9 @@ export function BillingScreen({ b, demo, inPlace }: { b: BillingProps; demo?: bo
           <Dialog open onClose={close} title={view === "ends_soon" ? `Renew ${planName}` : "Pay with another method"} sub={view === "failed" ? `Your ${methodOf(sub.method_id) ? methodTitle(methodOf(sub.method_id)!) : "payment"} was declined. Pick one to pay ${fmtMoney(sub.currency, sub.amount)} now.` : `Pick one to pay ${fmtMoney(sub.currency, sub.amount)} now.`}>
             <div className="flex flex-col gap-2">
               {usable.map((m) => <Radio key={m.id} icon={m.kind === "momo" ? Smartphone : CreditCard} on={sel === m.id} onClick={() => setW({ t: "another", method: m.id } as Win)} title={methodTitle(m)} sub={m.kind === "momo" ? "You approve on your phone" : `Expires ${String(m.exp_month).padStart(2, "0")}/${String(m.exp_year).slice(-2)}`} />)}
-              <button type="button" onClick={() => open({ t: "add", then: "manage" })} className="rounded-xl border border-[#d5d7da] px-3.5 py-3 text-left text-[13px] font-semibold hover:bg-app">+ Add a new payment method</button>
+              <button type="button" onClick={() => open({ t: "add", then: "manage" })} className="rounded-xl border border-[#d5d7da] px-3.5 py-3 text-left text-[13px] font-semibold leading-4 hover:bg-app">+ Add a new payment method</button>
             </div>
-            <div className="flex items-baseline"><span className="text-[13px] text-muted">Pay today</span><span className="ml-auto text-sm font-semibold">{fmtMoney(sub.currency, sub.amount)}</span></div>
+            <div className="flex items-baseline"><span className="text-[13px] leading-4 text-muted">Pay today</span><span className="ml-auto text-sm font-semibold leading-[17px]">{fmtMoney(sub.currency, sub.amount)}</span></div>
             <ErrorLine />
             <button type="button" disabled={pending || !sel} onClick={() => act(() => payAgain(sel!), close)} className={cx(orange, wide)}>{pending ? "Working…" : `Pay ${fmtMoney(sub.currency, sub.amount)}`}</button>
           </Dialog>
@@ -314,14 +314,14 @@ export function BillingScreen({ b, demo, inPlace }: { b: BillingProps; demo?: bo
           <div className="flex flex-col gap-2 rounded-xl bg-app px-3.5 py-3"><p className="text-[13px] font-semibold">What changes on {dayLong(sub.period_end)}</p>
             {["Smart rules: extra rules switch off (you keep them)", "Insights: the last 7 days"].map((t) => <p key={t} className="flex gap-2 text-[13px] text-muted"><span>•</span>{t}</p>)}</div>
           <ErrorLine />
-          <div className="flex gap-2.5"><button type="button" onClick={close} className={cx(dark, "min-h-11 flex-1 text-sm")}>Keep {planName}</button><button type="button" disabled={pending} onClick={() => act(cancelPlan, close)} className={cx(light, "min-h-11 flex-1 text-sm text-danger")}>{pending ? "Working…" : "Cancel plan"}</button></div>
+          <div className="flex gap-2.5"><button type="button" onClick={close} className={cx(dark, "min-h-11 flex-1 text-sm!")}>Keep {planName}</button><button type="button" disabled={pending} onClick={() => act(cancelPlan, close)} className={cx(light, "min-h-11 flex-1 text-sm! text-danger!")}>{pending ? "Working…" : "Cancel plan"}</button></div>
         </Dialog>
       )}
 
       {w?.t === "remove" && (() => { const m = methodOf(w.id); if (!m) return null; return (
         <Dialog open onClose={close} width={440} title={`Remove ${methodTitle(m)}?`} sub="It will no longer be used for payments. Your plan is not affected.">
           <ErrorLine />
-          <div className="flex gap-2.5"><button type="button" onClick={close} className={cx(light, "min-h-11 flex-1 text-sm")}>Keep it</button><button type="button" disabled={pending} onClick={() => act(() => removeMethod(m.id), close)} className={cx(danger, "min-h-11 flex-1 text-sm")}>{pending ? "Removing…" : "Remove"}</button></div>
+          <div className="flex gap-2.5"><button type="button" onClick={close} className={cx(light, "min-h-11 flex-1 text-sm!")}>Keep it</button><button type="button" disabled={pending} onClick={() => act(() => removeMethod(m.id), close)} className={cx(danger, "min-h-11 flex-1 text-sm!")}>{pending ? "Removing…" : "Remove"}</button></div>
         </Dialog>); })()}
 
       {w?.t === "blockDefault" && <BlockDefault methods={methods} id={w.id} pending={pending} err={err} onClose={close} onGo={(newId) => act(() => removeMethod(w.id, newId), close)} />}
@@ -337,7 +337,7 @@ export function BillingScreen({ b, demo, inPlace }: { b: BillingProps; demo?: bo
       {w?.t === "confirm" && (() => { const c = w; return (
         <Dialog open onClose={close} width={460} title="Please confirm" sub={c.text}>
           <ErrorLine />
-          <div className="flex gap-2.5"><button type="button" onClick={close} className={cx(light, "min-h-11 flex-1 text-sm")}>Not now</button><button type="button" disabled={pending} onClick={() => act(c.run, close)} className={cx(dark, "min-h-11 flex-1 text-sm")}>{pending ? "Working…" : "Yes, go ahead"}</button></div>
+          <div className="flex gap-2.5"><button type="button" onClick={close} className={cx(light, "min-h-11 flex-1 text-sm!")}>Not now</button><button type="button" disabled={pending} onClick={() => act(c.run, close)} className={cx(dark, "min-h-11 flex-1 text-sm!")}>{pending ? "Working…" : "Yes, go ahead"}</button></div>
         </Dialog>); })()}
 
       {w?.t === "rename" && <RenameWindow m={methodOf(w.id)} pending={pending} err={err} onClose={close} onSave={(n) => act(() => renameMethod(w.id, n), close)} />}
@@ -364,13 +364,13 @@ function PlansWindow({ country, sub, testMode, pending, onClose, onPick, onSave,
           const verb = !sub ? "Choose" : rank(p.key) > mine ? "Upgrade to" : "Switch to";
           return (
             <div key={p.key} className={cx("group flex flex-col gap-4 rounded-2xl bg-surface p-5 transition", current ? "border-2 border-ink" : cx("border border-line", paid && "hover:border-accent focus-within:border-accent"))}>
-              <PlanHeading plan={p.key} badge={current ? <Pill>Your plan</Pill> : undefined} />
+              <PlanHeading plan={p.key} badge={current ? <span className="inline-block rounded-full bg-subtle px-3 py-1.5 text-xs font-semibold leading-[14px] text-muted">Your plan</span> : undefined} />
               <PlanPrice plan={p.key} period={period} cur={view} />
               <div className="flex-1"><PlanFeatures plan={p.key} /></div>
               {p.key === "free"
-                ? <button type="button" disabled={!sub} onClick={onFree} className={cx(light, "min-h-11 text-sm")}>{sub ? "Switch to Free" : "Current plan"}</button>
+                ? <button type="button" disabled={!sub} onClick={onFree} className={cx(light, "min-h-11 text-sm!")}>{sub ? "Switch to Free" : "Current plan"}</button>
                 : <button type="button" disabled={current || pending} onClick={() => (testMode ? onPick(p.key as PaidPlan, period) : onSave(p.key as PaidPlan, period))}
-                    className={cx(light, "min-h-11 text-sm", !current && "group-hover:border-accent group-hover:bg-accent group-hover:text-white group-focus-within:border-accent group-focus-within:bg-accent group-focus-within:text-white")}>{current ? "Current plan" : `${verb} ${p.name}`}</button>}
+                    className={cx(light, "min-h-11 text-sm!", !current && "group-hover:border-accent group-hover:bg-accent group-hover:text-white group-focus-within:border-accent group-focus-within:bg-accent group-focus-within:text-white")}>{current ? "Current plan" : `${verb} ${p.name}`}</button>}
             </div>
           );
         })}
@@ -420,26 +420,26 @@ function AddWindow({ testMode, demo, first, then, onClose, onAdded }: {
         <p className="text-[13px] font-semibold">Waiting… 0:{String(left).padStart(2, "0")}</p>
         {testMode && <p className="text-xs text-muted">Test mode: it approves itself in a moment.</p>}
       </div>
-      <div className="flex gap-2.5"><button type="button" disabled className={cx(light, "min-h-11 flex-1 text-sm")}>Resend prompt</button><button type="button" onClick={onClose} className={cx(light, "min-h-11 flex-1 text-sm")}>Cancel</button></div>
+      <div className="flex gap-2.5"><button type="button" disabled className={cx(light, "min-h-11 flex-1 text-sm!")}>Resend prompt</button><button type="button" onClick={onClose} className={cx(light, "min-h-11 flex-1 text-sm!")}>Cancel</button></div>
     </Dialog>
   );
   if (step === "ok" && added) return (
     <Dialog open onClose={onClose} width={440}>
       <div className="flex flex-col items-center gap-3 text-center">
-        <span className="grid h-14 w-14 place-items-center rounded-full bg-ok text-2xl font-bold text-white">✓</span>
+        <span className="grid h-14 w-14 place-items-center rounded-full bg-ok-ink text-white" aria-hidden><Check size={28} strokeWidth={2.6} /></span>
         <h2 role="status" className="text-xl font-semibold">{added.label} added</h2>
         <p className="text-[13px] text-muted">{tab === "momo" ? "You renew by hand with mobile money, and we email you 3 days before." : "Your card is saved. It renews by itself once you pick a plan."}</p>
       </div>
       <div className="flex gap-2.5">
-        {!added.isDefault && <button type="button" disabled={working} onClick={async () => { setWorking(true); const r = demo ? { message: "demo" } : await makeDefault(added.id); setWorking(false); if (!r.error) { router.refresh(); onClose(); } }} className={cx(light, "min-h-11 flex-1 text-sm")}>Make default</button>}
-        <button type="button" onClick={onClose} className={cx(dark, "min-h-11 flex-1 text-sm")}>Done</button>
+        {!added.isDefault && <button type="button" disabled={working} onClick={async () => { setWorking(true); const r = demo ? { message: "demo" } : await makeDefault(added.id); setWorking(false); if (!r.error) { router.refresh(); onClose(); } }} className={cx(light, "min-h-11 flex-1 text-sm!")}>Make default</button>}
+        <button type="button" onClick={onClose} className={cx(dark, "min-h-11 flex-1 text-sm!")}>Done</button>
       </div>
     </Dialog>
   );
   if (step === "fail") return (
     <Dialog open onClose={onClose} width={440}>
       <div className="flex flex-col items-center gap-3 text-center">
-        <span className="grid h-14 w-14 place-items-center rounded-full bg-danger text-2xl font-bold text-white">!</span>
+        <span className="grid h-14 w-14 place-items-center rounded-full bg-danger text-white" aria-hidden><X size={28} strokeWidth={2.6} /></span>
         <h2 className="text-xl font-semibold">We could not add this</h2>
         <p className="text-[13px] text-muted">{err ?? "The prompt timed out or the PIN was wrong."} Nothing was charged.</p>
       </div>
@@ -453,32 +453,32 @@ function AddWindow({ testMode, demo, first, then, onClose, onAdded }: {
       <Seg value={tab} onChange={(v) => { setTab(v as "momo" | "card"); setFieldErr(null); }} options={[{ v: "momo", label: "Mobile money" }, { v: "card", label: "Card" }]} />
       {tab === "momo" ? (
         <>
-          <label className="flex flex-col gap-1.5 text-[13px] font-semibold">Network
+          <label className="flex flex-col gap-1.5 text-[13px] font-semibold leading-4">Network
             <select value={network} onChange={(e) => setNetwork(e.target.value)} className="min-h-11 rounded-[10px] border border-[#d5d7da] bg-surface px-3 text-sm font-normal outline-none focus:border-ink">{NETWORKS.map((n) => <option key={n.brand} value={n.brand}>{n.name}</option>)}</select>
           </label>
-          <label className="flex flex-col gap-1.5 text-[13px] font-semibold">Mobile money number
+          <label className="flex flex-col gap-1.5 text-[13px] font-semibold leading-4">Mobile money number
             <span className="flex gap-2"><span className="grid min-h-11 place-items-center rounded-[10px] border border-[#d5d7da] px-3 text-sm font-normal">GH +233</span>
               <input value={number} onChange={(e) => { setNumber(e.target.value); setFieldErr(null); }} inputMode="tel" autoComplete="tel-national" placeholder="24 123 4567" maxLength={16} aria-invalid={!!err1} className={cx("min-h-11 min-w-0 flex-1 rounded-[10px] border px-3 text-base font-normal outline-none focus:border-ink sm:text-sm", err1 ? "border-2 border-danger" : "border-[#d5d7da]")} /></span>
             {err1 && <span className="text-xs font-normal text-danger">{err1}</span>}
           </label>
-          <p className="flex gap-2.5 rounded-xl bg-subtle px-3.5 py-3 text-xs text-muted"><b className="text-ink">i</b>We send a prompt to check this number. We may take GH₵1 and give it back right away. Nothing else is charged.</p>
+          <p className="flex gap-2.5 rounded-xl bg-subtle px-3.5 py-3 text-xs leading-[18px] text-muted"><b className="font-semibold text-ink">i</b>We send a prompt to check this number. We may take GH₵1 and give it back right away. Nothing else is charged.</p>
         </>
       ) : (
         <>
           <div className="flex flex-col gap-2.5 rounded-[14px] bg-app p-4">
-            <p className="text-sm font-semibold">Secure card page</p>
+            <p className="text-sm font-semibold leading-[17px]">Secure card page</p>
             <p className="text-[13px] text-muted">You enter your card details on our payment partner&apos;s secure page. Rink never sees or stores your card number. Visa and Mastercard work.</p>
             {testMode && <div className="flex flex-col gap-2"><p className="text-xs font-semibold text-[#B54708]">Test mode: pick a pretend card</p>
               <Radio on={card === "visa4242"} onClick={() => setCard("visa4242")} title="Visa ending 4242" sub="Test card" />
               <Radio on={card === "mc5555"} onClick={() => setCard("mc5555")} title="Mastercard ending 5555" sub="Test card" />
               <Radio on={card === "visa0002"} onClick={() => setCard("visa0002")} title="Visa ending 0002" sub="Test card that is always declined" /></div>}
           </div>
-          <p className="flex gap-2.5 rounded-xl bg-subtle px-3.5 py-3 text-xs text-muted"><b className="text-ink">i</b>We may take GH₵1 to check the card and give it back right away.</p>
+          <p className="flex gap-2.5 rounded-xl bg-subtle px-3.5 py-3 text-xs leading-[18px] text-muted"><b className="font-semibold text-ink">i</b>We may take GH₵1 to check the card and give it back right away.</p>
         </>
       )}
       {!first && <label className="flex items-center gap-2.5 text-[13px]"><input type="checkbox" checked={mk} onChange={(e) => setMk(e.target.checked)} className="h-[18px] w-[18px] accent-ink" />Make this my default</label>}
       <button type="button" onClick={send} disabled={working} className={cx(orange, wide)}>{tab === "momo" ? "Send prompt" : testMode ? "Add this card" : "Continue to secure page"}</button>
-      {tab === "momo" && <p className="text-center text-xs text-muted">Rink never sees your PIN.</p>}
+      {tab === "momo" && <p className="text-center text-xs leading-[15px] text-muted">Rink never sees your PIN.</p>}
     </Dialog>
   );
 }
@@ -492,7 +492,7 @@ function BlockDefault({ methods, id, pending, err, onClose, onGo }: { methods: M
     <Dialog open onClose={onClose} width={460} title={`${methodTitle(m)} is your default`} sub="Choose a new default first. Then you can remove this one.">
       <div className="flex flex-col gap-2">{others.map((o) => <Radio key={o.id} on={sel === o.id} onClick={() => setSel(o.id)} title={methodTitle(o)} sub={o.is_backup ? "Your backup now" : o.kind === "card" ? `Expires ${String(o.exp_month).padStart(2, "0")}/${String(o.exp_year).slice(-2)}` : "Mobile money"} />)}</div>
       {err && <p role="alert" className="rounded-lg bg-[#FEF3F2] px-3 py-2 text-[13px] text-danger">{err}</p>}
-      <div className="flex gap-2.5"><button type="button" onClick={onClose} className={cx(light, "min-h-11 flex-1 text-sm")}>Cancel</button><button type="button" disabled={pending || !sel} onClick={() => onGo(sel)} className={cx(dark, "min-h-11 flex-1 text-sm")}>{pending ? "Working…" : "Make default and remove"}</button></div>
+      <div className="flex gap-2.5"><button type="button" onClick={onClose} className={cx(light, "min-h-11 flex-1 text-sm!")}>Cancel</button><button type="button" disabled={pending || !sel} onClick={() => onGo(sel)} className={cx(dark, "min-h-11 flex-1 text-sm!")}>{pending ? "Working…" : "Make default and remove"}</button></div>
     </Dialog>
   );
 }
@@ -506,7 +506,7 @@ function RenameWindow({ m, pending, err, onClose, onSave }: { m?: Method; pendin
         <input value={v} onChange={(e) => setV(e.target.value)} maxLength={40} placeholder={m.masked} autoFocus className="min-h-11 rounded-[10px] border border-[#d5d7da] px-3 text-base font-normal outline-none focus:border-ink sm:text-sm" />
       </label>
       {err && <p role="alert" className="rounded-lg bg-[#FEF3F2] px-3 py-2 text-[13px] text-danger">{err}</p>}
-      <div className="flex gap-2.5"><button type="button" onClick={onClose} className={cx(light, "min-h-11 flex-1 text-sm")}>Cancel</button><button type="button" disabled={pending} onClick={() => onSave(v)} className={cx(dark, "min-h-11 flex-1 text-sm")}>Save</button></div>
+      <div className="flex gap-2.5"><button type="button" onClick={onClose} className={cx(light, "min-h-11 flex-1 text-sm!")}>Cancel</button><button type="button" disabled={pending} onClick={() => onSave(v)} className={cx(dark, "min-h-11 flex-1 text-sm!")}>Save</button></div>
     </Dialog>
   );
 }

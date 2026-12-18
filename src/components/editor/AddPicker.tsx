@@ -141,7 +141,7 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [], locks = {
 
   const submitPasted = () => {
     if (busy) return;
-    if (looksLikePhone(pasted) && !linksOnly) { if (locks.whatsapp) { setLocked("whatsapp"); return; } return run(() => api.addBlock("whatsapp", phoneCard(pasted))); }
+    if (looksLikePhone(pasted) && !linksOnly) { return run(() => api.addBlock("whatsapp", phoneCard(pasted))); }
     if (!pastedIsLink) return;
     if (embedKind) return run(() => api.addBlock(embedKind, { url: pasted, title: "" }));
     const hit = LINK_PLATFORMS.find((x) => x.prefix && pasted.toLowerCase().includes(x.prefix.split("/")[0]));

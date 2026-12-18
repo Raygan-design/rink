@@ -110,11 +110,11 @@ export function planLimitMessage(message: string): string | null {
 }
 
 /**
- * Page cards a plan can add. Form cards are on Pro; Countdown and WhatsApp cards are on Starter and Pro. The Tip jar is free.
+ * Page cards a plan can add. Form cards are on Pro; Countdown cards are on Starter and Pro. The Tip jar and WhatsApp cards are free.
  * Cards already on a page stay when someone moves to a lower plan; they just can't add new ones (PLAN-GATES.md).
  * Nothing is locked while paid plans are off.
  */
-export const CARD_NEEDS: Partial<Record<string, "starter" | "pro">> = { countdown: "starter", whatsapp: "starter", form: "pro" };
+export const CARD_NEEDS: Partial<Record<string, "starter" | "pro">> = { countdown: "starter", form: "pro" };
 const RANK: Record<PlanKey, number> = { free: 0, starter: 1, pro: 2 };
 /** `on`: are the paid limits switched on? (see switchState: the app switch and the database flag together) */
 export function cardNeedsFor(kind: string, plan: PlanKey, on: boolean): "starter" | "pro" | null {
@@ -161,8 +161,8 @@ export function fontChangeBlocked(cap: number | null, before: number, after: num
   return cap !== null && after > cap && after > before;
 }
 export const fontsMessage = (plan: PlanKey) =>
-  plan === "free" ? "Your Free plan uses one font on the whole page. Starter lets you use 3 fonts." : `Your ${PLAN_NAME[plan]} plan uses up to ${FONT_CAPS[plan]} different fonts on a page. Pro can use all of them.`;
-export const CARD_NAME: Record<string, string> = { tip: "Tip jar", form: "Form cards", countdown: "Countdown cards", whatsapp: "WhatsApp cards" };
+  plan === "free" ? "Your Free plan has 1 font to choose from. Starter has 3 and Pro has all 6." : `Your ${PLAN_NAME[plan]} plan has ${FONT_CAPS[plan]} fonts to choose from. Pro has all 6.`;
+export const CARD_NAME: Record<string, string> = { tip: "Tip jar", form: "Form cards", countdown: "Countdown cards" };
 
 // ───────────────────────── pretend payments
 /** Project reference of the LIVE database. Pretend payments never run against it, whatever else is set. */

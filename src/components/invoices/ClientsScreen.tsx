@@ -39,7 +39,7 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice, 
     <DashPage demo={demo}
       tight
       title="Invoices"
-      centre={<SectionTabs items={INVOICE_TABS("clients", base)} />}
+      centre={<SectionTabs items={INVOICE_TABS("clients", base, locked && !gate?.former)} />}
       actions={<>
         {locked && gate ? <GateButton gate={gate} variant="header" lockLabel={gate.former ? "Add a client" : "Upgrade"} className="hit inline-flex items-center gap-[7px] whitespace-nowrap rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white"><Plus size={16} /> Add a client</GateButton> : full ? <LockTrigger lock="moreClients" className="hit inline-flex items-center gap-[7px] whitespace-nowrap rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95"><Lock size={15} strokeWidth={2.4} aria-hidden /> <span>Upgrade<span className="max-md:hidden"> to Pro</span></span></LockTrigger> : <Link href={`${base}/clients?add=1`} className="hit inline-flex items-center gap-[7px] whitespace-nowrap rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95"><Plus size={16} /> <span>Add<span className="max-md:hidden"> a client</span></span></Link>}
       </>}
@@ -70,10 +70,10 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice, 
                 ))}
               </div>
               <div className="absolute inset-0 flex items-start justify-center p-4 pt-8 md:pt-12">
-                <div className="flex w-full max-w-[490px] flex-col items-center gap-3 rounded-[20px] border border-line bg-surface px-6 py-6 text-center shadow-[0_8px_28px_rgba(20,19,15,0.1)] md:px-10">
-                  <Illustration name="clients" className="w-[150px]" />
+                <div className="flex w-full max-w-[508px] flex-col items-center gap-3 rounded-[20px] border border-line bg-surface px-6 py-6 text-center shadow-[0_8px_28px_rgba(20,19,15,0.1)] md:px-9 md:py-7">
+                  <Illustration name="clients" className="w-[150px] md:w-[176px]" />
                   {locked && !gate?.former && <LockTag tag="Starter" />}
-                  <h2 className="font-display text-2xl font-bold leading-8">{locked ? "Keep your clients in one place" : "Add your first client"}</h2>
+                  <h2 className="font-display text-2xl font-bold leading-8 md:text-[26px] md:leading-[33px]">{locked ? "Keep your clients in one place" : "Add your first client"}</h2>
                   <p className="text-sm leading-[21px] text-muted">Put the people you work for here once. Next time, an invoice is two taps.{locked ? ` ${INCLUDED}` : ""}</p>
                   <div className="flex flex-wrap items-center justify-center gap-2.5">
                     {locked && gate

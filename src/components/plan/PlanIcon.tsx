@@ -1,9 +1,9 @@
-import { BarChart3, CalendarRange, ClipboardList, Download, EyeOff, FileText, Image as ImageIcon, KeyRound, MessageCircle, Palette, QrCode, Sparkles, Timer, Users, type LucideIcon } from "lucide-react";
+import { BarChart3, CalendarRange, ClipboardList, Download, EyeOff, FileText, Image as ImageIcon, KeyRound, Palette, QrCode, Sparkles, Timer, Users, type LucideIcon } from "lucide-react";
 import type { LockIcon } from "@/lib/plan-copy";
 
 const ICONS: Record<LockIcon, LucideIcon> = {
   invoices: FileText, forms: ClipboardList, clients: Users, insights: BarChart3, download: Download, smart: Sparkles, design: Palette,
-  countdown: Timer, whatsapp: MessageCircle, qr: QrCode, footer: EyeOff, password: KeyRound, photo: ImageIcon, range: CalendarRange,
+  countdown: Timer, qr: QrCode, footer: EyeOff, password: KeyRound, photo: ImageIcon, range: CalendarRange,
 };
 
 /** The small icon that says what kind of feature a lock is about (16 to 20px, ink or muted). */

@@ -2,7 +2,7 @@
 
 import type { ComponentType, ReactNode } from "react";
 import {
-  Check, ChevronDown, Crown, Leaf, ShieldCheck, Zap, CircleAlert, CircleCheck, Info, Lock, TriangleAlert, type LucideProps,
+  Check, Crown, Leaf, ShieldCheck, Zap, CircleAlert, CircleCheck, Info, Lock, TriangleAlert, type LucideProps,
 } from "lucide-react";
 import { billedFor, billedLine, fmtMoney, perMonth, type Period } from "@/lib/billing";
 import type { BillingCurrency, PaidPlan } from "@/lib/currency";
@@ -46,14 +46,14 @@ export function PlanPrice({ plan, period, cur = "USD", dark }: { plan: Plan["key
   if (plan === "free") {
     return (
       <div className="flex flex-col gap-0.5">
-        <p className="leading-[40px]"><span className="font-display align-baseline text-[34px] font-bold tracking-[-0.015em]">{fmtMoney(cur, 0)}</span><span className={cx("ml-1.5 align-baseline text-sm font-normal", quiet)}>forever</span></p>
+        <p className="flex h-10 items-baseline gap-1.5 leading-[40px]"><span className="font-display text-[34px] font-bold tracking-[-0.015em]">{fmtMoney(cur, 0)}</span><span className={cx("text-sm font-normal", quiet)}>forever</span></p>
         <p className={cx("text-[13px] leading-[18px]", quiet)}>No card needed</p>
       </div>
     );
   }
   return (
     <div className="flex flex-col gap-0.5">
-      <p className="leading-[40px]"><span className="font-display align-baseline text-[34px] font-bold tracking-[-0.015em]">{fmtMoney(cur, perMonth(plan, cur, period))}</span><span className={cx("ml-1.5 align-baseline text-sm font-normal", quiet)}>a month</span></p>
+      <p className="flex h-10 items-baseline gap-1.5 leading-[40px]"><span className="font-display text-[34px] font-bold tracking-[-0.015em]">{fmtMoney(cur, perMonth(plan, cur, period))}</span><span className={cx("text-sm font-normal", quiet)}>a month</span></p>
       <p className={cx("text-[13px] leading-[18px]", quiet)}>{billedFor(plan, cur, period)}</p>
     </div>
   );
@@ -67,7 +67,7 @@ export function PlanFeatures({ plan, dark, lead }: { plan: Plan["key"]; dark?: b
   const p = planByKey(plan);
   return (
     <ul className="flex flex-col gap-2.5">
-      {p.lead && <li className={cx("text-xs font-semibold", dark ? "text-[#A4A7AE]" : "text-muted")}>{p.lead}:</li>}
+      {p.lead && <li className={cx("text-xs font-semibold leading-[15px]", dark ? "text-[#A4A7AE]" : "text-muted")}>{p.lead}:</li>}
       {lead}
       {p.features.map((f) => {
         return (
@@ -81,23 +81,6 @@ export function PlanFeatures({ plan, dark, lead }: { plan: Plan["key"]; dark?: b
   );
 }
 
-/** "See full breakdown": every line of what the plan includes, folded away until tapped. Used in the locked-feature window. */
-export function PlanBreakdown({ plan }: { plan: Plan["key"] }) {
-  const p = planByKey(plan);
-  if (!p.details?.length) return null;
-  return (
-    <details className="group rounded-xl bg-app px-3.5 py-2.5 text-[13px] leading-[18px]">
-      <summary className="hit flex cursor-pointer list-none items-center justify-between font-semibold [&::-webkit-details-marker]:hidden">
-        See full breakdown <ChevronDown size={16} aria-hidden className="transition group-open:rotate-180" />
-      </summary>
-      <p className="mb-1.5 mt-2.5 text-xs font-semibold text-muted">{p.name} includes{p.lead ? ` everything in ${p.lead.replace("Everything in ", "").replace(", plus", "")}, and` : ""}:</p>
-      <ul className="flex flex-col gap-1.5">
-        {p.details.map((d) => <li key={d} className="flex items-start gap-2"><Check size={14} strokeWidth={2.8} aria-hidden className="mt-0.5 shrink-0 text-ok-ink" /><span>{d}</span></li>)}
-      </ul>
-    </details>
-  );
-}
-
 /**
  * Monthly / Yearly switch. One look everywhere (landing page, app, windows): rounded-[14px] border, p-1, 44px tabs, ink when picked.
  * The pill sits on the Yearly side; it stays readable when that side is picked.
@@ -108,7 +91,7 @@ export function Segmented({ value, onChange, options, label = "Billing" }: { val
       {options.map((o) => (
         <button key={o.v} type="button" onClick={() => onChange(o.v)} aria-pressed={value === o.v}
           className={cx("flex min-h-11 items-center gap-2 rounded-[10px] px-3.5 text-[13px] font-semibold transition-colors duration-200", value === o.v ? "bg-ink text-white" : "text-muted hover:text-ink")}>
-          {o.label}{o.tag && <span className={cx("rounded-full px-2 py-[3px] text-[10px] font-semibold text-white", value === o.v ? "bg-white/20" : "bg-ink")}>{o.tag}</span>}
+          {o.label}{o.tag && <span className={cx("rounded-full px-2 py-[3px] text-[10px] font-semibold leading-3 text-white", value === o.v ? "bg-white/20" : "bg-ink")}>{o.tag}</span>}
         </button>
       ))}
     </div>

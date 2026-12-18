@@ -14,7 +14,7 @@ import { FONT_CAPS, fontsMessage, type PlanKey } from "@/lib/plan-limits";
 
 export type PlanTag = "Starter" | "Pro";
 export type LockIcon =
-  | "invoices" | "forms" | "clients" | "insights" | "download" | "smart" | "design" | "countdown" | "whatsapp" | "qr" | "footer" | "password" | "photo" | "range";
+  | "invoices" | "forms" | "clients" | "insights" | "download" | "smart" | "design" | "countdown" | "qr" | "footer" | "password" | "photo" | "range";
 
 export interface LockCopy {
   /** the plan that unlocks it */
@@ -31,6 +31,7 @@ export interface LockCopy {
 export const LOCKS = {
   invoices: { tag: "Starter", icon: "invoices", doThing: "make invoices", noun: "Invoices", reason: "Make an invoice in a minute, send the link on WhatsApp, and tick it off when the money lands." },
   forms: { tag: "Starter", icon: "forms", doThing: "make forms", noun: "Forms", reason: "Collect answers, bookings and orders from one link, and read every answer in one place." },
+  invoiceAnalytics: { tag: "Starter", icon: "invoices", doThing: "see invoice analytics", noun: "Invoice analytics", reason: "See what has come in, what is still owed and who owes it." },
   clients: { tag: "Starter", icon: "clients", doThing: "add clients", noun: "Saved clients", reason: "Save the people you bill once, so the next invoice takes two taps." },
   insightRange: { tag: "Starter", icon: "range", doThing: "see more insights", noun: "More page insights", reason: "Look back further than 7 days: 14, 30 and 90 days of visits and clicks." },
   insightRangeLong: { tag: "Pro", icon: "range", doThing: "see all-time insights", noun: "All-time page insights", reason: "See every visit and click since day one, and pick any dates you like." },
@@ -46,7 +47,6 @@ export const LOCKS = {
   moreClients: { tag: "Pro", icon: "clients", doThing: "save more clients", noun: "Unlimited saved clients", reason: "Starter keeps 10 saved clients. Pro keeps as many as you like." },
   formCard: { tag: "Pro", icon: "forms", doThing: "add a Form card", noun: "Form card", reason: "Show one of your forms as a card on your page." },
   countdown: { tag: "Starter", icon: "countdown", doThing: "add a Countdown", noun: "Countdown card", reason: "Build hype for a launch with a live countdown." },
-  whatsapp: { tag: "Starter", icon: "whatsapp", doThing: "add a WhatsApp card", noun: "WhatsApp card", reason: "Let people message you on WhatsApp in one tap." },
   insightIdeas: { tag: "Starter", icon: "insights", doThing: "see ideas for your page", noun: "Ideas for your page", reason: "Plain tips from your own numbers: which card nobody taps, and when to share your link." },
   fonts: { tag: "Starter", icon: "design", doThing: "use more fonts", noun: "More fonts", reason: fontsMessage("free") },
   fontsMore: { tag: "Pro", icon: "design", doThing: "use any fonts", noun: "Unlimited fonts", reason: fontsMessage("starter") },
@@ -55,7 +55,7 @@ export const LOCKS = {
 export type LockKey = keyof typeof LOCKS;
 
 /** page card kind (src/lib/blocks.ts) to its lock */
-export const CARD_LOCK: Record<string, LockKey> = { form: "formCard", countdown: "countdown", whatsapp: "whatsapp" };
+export const CARD_LOCK: Record<string, LockKey> = { form: "formCard", countdown: "countdown" };
 
 /** "Upgrade to make invoices". For a Pro-only thing: "Upgrade to Pro" when you are on Starter, plain "Upgrade" when you are on Free. */
 export function lockButton(key: LockKey, plan: PlanKey): string {
@@ -108,5 +108,5 @@ export function lockForRefusal(message: string | undefined | null): LockKey | nu
   return null;
 }
 
-/** "Free: 1 font on your page. Starter: 3." (numbers come from FONT_CAPS, never typed by hand) */
-export const fontsLine = `Free: ${FONT_CAPS.free} ${FONT_CAPS.free === 1 ? "font" : "fonts"} on your page. Starter: ${FONT_CAPS.starter}. Pro: all ${Object.keys(FONTS).length}.`;
+/** "Free: 1 font to choose from. Starter: 3." (numbers come from FONT_CAPS, never typed by hand) */
+export const fontsLine = `Free: ${FONT_CAPS.free} ${FONT_CAPS.free === 1 ? "font" : "fonts"} to choose from. Starter: ${FONT_CAPS.starter}. Pro: all ${Object.keys(FONTS).length}.`;

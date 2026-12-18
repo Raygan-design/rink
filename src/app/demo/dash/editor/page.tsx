@@ -12,7 +12,7 @@ export default async function DemoEditor({ searchParams }: { searchParams: Promi
   const { mode, add, form, plan: planParam } = await searchParams;
   const plan = demoPlan(planParam);
   // ?plan=free|starter shows the locked cards, the locked photo background and the locked Smart rules
-  const cardLocks = plan === "free" ? { countdown: "starter", whatsapp: "starter", form: "pro" } as const : plan === "starter" ? { form: "pro" } as const : undefined;
+  const cardLocks = plan === "free" ? { countdown: "starter", form: "pro" } as const : plan === "starter" ? { form: "pro" } as const : undefined;
   const p = demoPage("list");
   const forms = demoForms().map((f) => ({ id: f.id, title: f.title, slug: f.slug, status: f.status, answers: f.answers, unread: f.unread }));
   // ?form=1: a form card on top, as in Figma G10b ("Contact me")
