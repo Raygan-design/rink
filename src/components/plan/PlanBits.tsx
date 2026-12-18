@@ -2,7 +2,7 @@
 
 import type { ComponentType, ReactNode } from "react";
 import {
-  Check, Crown, Leaf, ShieldCheck, Zap, CircleAlert, CircleCheck, Info, Lock, TriangleAlert, type LucideProps,
+  Check, ChevronDown, Crown, Leaf, ShieldCheck, Zap, CircleAlert, CircleCheck, Info, Lock, TriangleAlert, type LucideProps,
 } from "lucide-react";
 import { billedFor, billedLine, fmtMoney, perMonth, type Period } from "@/lib/billing";
 import type { BillingCurrency, PaidPlan } from "@/lib/currency";
@@ -81,13 +81,30 @@ export function PlanFeatures({ plan, dark, lead }: { plan: Plan["key"]; dark?: b
   );
 }
 
+/** "See full breakdown": every line of what the plan includes, folded away until tapped. Used in the locked-feature window. */
+export function PlanBreakdown({ plan }: { plan: Plan["key"] }) {
+  const p = planByKey(plan);
+  if (!p.details?.length) return null;
+  return (
+    <details className="group rounded-xl bg-app px-3.5 py-2.5 text-[13px] leading-[18px]">
+      <summary className="hit flex cursor-pointer list-none items-center justify-between font-semibold [&::-webkit-details-marker]:hidden">
+        See full breakdown <ChevronDown size={16} aria-hidden className="transition group-open:rotate-180" />
+      </summary>
+      <p className="mb-1.5 mt-2.5 text-xs font-semibold text-muted">{p.name} includes{p.lead ? ` everything in ${p.lead.replace("Everything in ", "").replace(", plus", "")}, and` : ""}:</p>
+      <ul className="flex flex-col gap-1.5">
+        {p.details.map((d) => <li key={d} className="flex items-start gap-2"><Check size={14} strokeWidth={2.8} aria-hidden className="mt-0.5 shrink-0 text-ok-ink" /><span>{d}</span></li>)}
+      </ul>
+    </details>
+  );
+}
+
 /**
  * Monthly / Yearly switch. One look everywhere (landing page, app, windows): rounded-[14px] border, p-1, 44px tabs, ink when picked.
  * The pill sits on the Yearly side; it stays readable when that side is picked.
  */
 export function Segmented({ value, onChange, options, label = "Billing" }: { value: string; onChange: (v: string) => void; options: { v: string; label: string; tag?: string }[]; label?: string }) {
   return (
-    <div className="relative flex gap-1 rounded-[14px] border border-line bg-surface p-1" role="group" aria-label={label}>
+    <div className="relative inline-flex w-fit gap-1 rounded-[14px] border border-line bg-surface p-1" role="group" aria-label={label}>
       {options.map((o) => (
         <button key={o.v} type="button" onClick={() => onChange(o.v)} aria-pressed={value === o.v}
           className={cx("flex min-h-11 items-center gap-2 rounded-[10px] px-3.5 text-[13px] font-semibold transition-colors duration-200", value === o.v ? "bg-ink text-white" : "text-muted hover:text-ink")}>

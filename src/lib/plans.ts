@@ -20,6 +20,8 @@ export interface Plan {
   /** one short line for the top of a pay window */
   blurb: string;
   features: Feature[];
+  /** the full breakdown, shown only when someone taps a locked feature ("See full breakdown"). Check each line against src/lib/plan-limits.ts. */
+  details?: string[];
 }
 
 export const PLANS: Plan[] = [
@@ -37,6 +39,10 @@ export const PLANS: Plan[] = [
       { t: "Up to 10 saved clients", icon: "clients" }, { t: "More page customisation", icon: "looks" },
       { t: "90 days of page insights", icon: "insights" },
     ],
+    details: [
+      "10 invoices a month", "4 forms, unlimited answers", "10 saved clients and 1 invoice template", "90 days of page insights, with filters and ideas",
+      "Up to 3 fonts on your page", "Photo page background", "Countdown and WhatsApp cards", "“Made with Rink” removed on invoices and forms",
+    ],
   },
   {
     key: "pro", name: "Pro", yearly: 6, monthly: 8, hot: true, lead: "Everything in Starter, plus", blurb: "For busy creators and businesses with no limits",
@@ -45,6 +51,10 @@ export const PLANS: Plan[] = [
       { t: "Smart page rules", icon: "smart" }, { t: "All-time page insights", icon: "insights" },
       { t: "Data export (CSV) for insights, forms and invoices", icon: "export" }, { t: "Form cards on your page", icon: "cards" },
       { t: "Unlimited QR codes", icon: "qr" },
+    ],
+    details: [
+      "Unlimited invoices, forms and saved clients", "Up to 50 saved invoice templates", "All-time page insights", "Smart page rules", "All 6 fonts",
+      "Data export (CSV) for insights, forms and invoices", "Form cards on your page", "QR codes for your page, short links and forms",
     ],
   },
 ];
