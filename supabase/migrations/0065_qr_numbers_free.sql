@@ -1,5 +1,5 @@
 -- 0065 · Free has NO QR numbers: the database lock (the app already hides them with withoutQr).
--- Run after 0064 (normal order 0056 to 0065), with the plan switch OFF like the other plan files, then check (docs/go-live-checklist.md). Safe to run again.
+-- Run after 0064 (normal order 0056 to 0066), with the plan switch OFF like the other plan files, then check (docs/go-live-checklist.md). Safe to run again.
 --
 -- Free has no QR codes anywhere in Rink, so Free gets no QR insights. Starter and Pro have QR codes and QR scan counts.
 -- What this does, only when the switch is on (app_flags.plan_limits) AND the owner is on Free:

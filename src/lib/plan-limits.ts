@@ -19,9 +19,9 @@ export interface Limits {
   linkProtection: boolean;
   /** download the analytics, form answers and invoices as a spreadsheet (CSV) */
   csvExport: boolean;
-  /** new invoices a month; 0 = none (the plan can't make invoices) */
+  /** invoices you can SEND in a window (a month counted from your billing day); 0 = none (the plan can't make invoices) */
   invoicesMonth: number | null;
-  /** forms you can have at once */
+  /** forms you can PUBLISH in a window (a month counted from your billing day); 0 = none */
   forms: number | null;
   /** saved invoice clients */
   clients: number | null;
@@ -78,14 +78,18 @@ const upgradeLine = (plan: PlanKey) => {
   return next ? ` ${PLAN_NAME[next]} gives you more.` : "";
 };
 
+/** Starter keeps 10 open drafts at once (the 11th "New invoice" is refused). */
+export const DRAFTS_FULL = "You have 10 drafts. Send or delete one to start another.";
+
 /** Turns a database limit error into words a person can act on. Returns null for other errors. */
 export function friendlyDbError(message: string, plan: PlanKey = "free"): string | null {
   // A "plan_limit:..." error comes from the database, so it already means the database's limits are in force: the wording
   // uses the paid numbers (PAID_LIMITS), not whatever the app's own env switch says. Smart rules carry their own number.
   const sr = /plan_limit:smart_rules:(\d+)/.exec(message);
   if (message.includes("plan_limit:smart_rules")) { const n = sr ? Number(sr[1]) : PAID_LIMITS[plan].smartRules; return `Your ${PLAN_NAME[plan]} plan includes ${fmtLimit(n)} Smart page ${n === 1 ? "rule" : "rules"}.${upgradeLine(plan)}`; }
-  if (message.includes("plan_limit:invoices")) return plan === "free" ? "Invoices are on the Starter plan. Upgrade to send them." : `You've made all ${fmtLimit(PAID_LIMITS[plan].invoicesMonth)} invoices your ${PLAN_NAME[plan]} plan includes this month.${upgradeLine(plan)}`;
-  if (message.includes("plan_limit:forms")) return plan === "free" ? "Forms are on the Starter plan. Upgrade to build them." : `You've used all ${fmtLimit(PAID_LIMITS[plan].forms)} forms your ${PLAN_NAME[plan]} plan includes.${upgradeLine(plan)}`;
+  if (message.includes("plan_limit:drafts")) return DRAFTS_FULL;
+  if (message.includes("plan_limit:invoices")) return plan === "free" ? "Invoices are on the Starter plan. Upgrade to send them." : `You have sent all ${fmtLimit(PAID_LIMITS[plan].invoicesMonth)} invoices your ${PLAN_NAME[plan]} plan includes this cycle.${upgradeLine(plan)}`;
+  if (message.includes("plan_limit:forms")) return plan === "free" ? "Forms are on the Starter plan. Upgrade to build them." : `You have published all ${fmtLimit(PAID_LIMITS[plan].forms)} forms your ${PLAN_NAME[plan]} plan includes this cycle.${upgradeLine(plan)}`;
   if (message.includes("plan_limit:clients")) return plan === "free" ? "Saved clients are on the Starter plan." : `You've saved ${fmtLimit(PAID_LIMITS[plan].clients)} clients, the most your ${PLAN_NAME[plan]} plan keeps.${upgradeLine(plan)}`;
   if (message.includes("plan_feature:card:")) return "That card is on a higher plan. Upgrade to add it.";
   if (message.includes("plan_feature:background_photo")) return "A photo page background is on the Starter plan. Upgrade to use one.";
@@ -111,7 +115,7 @@ export async function historyDaysFor(supabase: SupabaseClient, userId: string, o
  * The number in the error tells us: 0 means the plan cannot make these at all (Free), anything else is Starter.
  */
 export function planLimitMessage(message: string): string | null {
-  const m = /plan_limit:(invoices|forms|clients):(\d+)/.exec(message);
+  const m = /plan_limit:(invoices|forms|clients|drafts):(\d+)/.exec(message);
   if (!m) return null;
   return friendlyDbError(message, Number(m[2]) === 0 ? "free" : "starter");
 }

@@ -7,9 +7,8 @@ import { trackServer } from "@/lib/posthog-server";
 import { viewerTimeZone } from "@/lib/stats-load";
 import { todayIn } from "@/lib/range";
 import { PLAN_NAME, planLimitMessage } from "@/lib/plan-limits";
-import { createBlockedMessage, planNow, plansEnforced } from "@/lib/plan-switch-server";
-import { SEND_NEEDS_PLAN, SENT_STAYS, TEMPLATE_FULL, UNSEND_GONE } from "@/lib/invoice-copy";
-import { syncOwnerTimeZone } from "@/lib/invoice-usage";
+import { createBlockedMessage, planNow, plansEnforced, sendBlockedMessage } from "@/lib/plan-switch-server";
+import { AMOUNTS_CANCELLED, amountsLocked, SEND_NEEDS_PLAN, SENT_STAYS, TEMPLATE_FULL, UNSEND_GONE } from "@/lib/invoice-copy";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -118,9 +117,7 @@ function templateSummary(look: InvoiceLook): string {
 /** Makes a draft with your usual settings and opens it. Form fields: client_id (optional), layout ("band" or "side", optional: the template chosen in the window). */
 export async function createInvoice(formData: FormData) {
   const { supabase, user, page } = await requirePage();
-  // the owner's own month decides how many they have made: remember their time zone before counting
-  await syncOwnerTimeZone(supabase, user.id, await viewerTimeZone());
-  // one key per click of "New invoice": a double click, or a retry, opens the invoice already made instead of making (and counting) a second
+  // one key per click of "New invoice": a double click, or a retry, opens the invoice already made instead of making a second draft
   const rawKey = String(formData.get("idem") ?? "");
   let key: string | undefined = /^[A-Za-z0-9_-]{8,64}$/.test(rawKey) ? rawKey : undefined;
   const madeAlready = async () => {
@@ -191,7 +188,7 @@ export interface InvoicePatch {
 }
 
 /** What the editor gets back: needsConfirm is set when the client may already have seen this invoice and the amounts are changing. */
-export type SaveResult = { ok: true } | { ok: false; error: string; needsConfirm?: boolean };
+export type SaveResult = { ok: true } | { ok: false; error: string; needsConfirm?: boolean; code?: "money_recorded" | "cancelled" };
 
 const AMOUNT_KEYS = ["items", "currency", "discount", "discount_percent", "tax_percent", "deposit_percent"] as const;
 
@@ -269,7 +266,9 @@ export async function saveInvoice(id: string, patch: InvoicePatch, opts: { confi
           // once money has been recorded, what the invoice adds up to must not change: that would quietly rewrite what was paid
           const hasPayments = Array.isArray((cur as { payments?: unknown[] }).payments) && (cur as { payments: unknown[] }).payments.length > 0;
           if (cur.status === "paid" || cur.status === "cancelled" || hasPayments) {
-            return fail(cur.status === "cancelled" ? "This invoice is cancelled, so its amounts can’t change." : "Money has already been recorded on this invoice, so its amounts can’t change. Cancel it and make a new one, or remove the payment first.");
+            if (cur.status === "cancelled") return { ok: false, code: "cancelled", error: AMOUNTS_CANCELLED };
+            const recorded = shapeInvoice(cur as Record<string, unknown>);
+            return { ok: false, code: "money_recorded", error: amountsLocked(money(recorded.currency, paidSoFar(recorded))) };
           }
           // the client may already have seen the old amounts: say so and ask first
           const seen = cur.status === "sent" || Boolean(cur.first_seen_at) || Number(cur.views) > 0;
@@ -310,6 +309,10 @@ export async function markSent(id: string): Promise<Result> {
   const { plan, on } = await planNow(supabase, user.id);
   if (on && plan === "free") return fail(SEND_NEEDS_PLAN);
   const { data: full } = await supabase.from("invoices").select("*, payments:invoice_payments(amount,paid_on)").eq("id", id).maybeSingle();
+  // a slot is used the first time an invoice is sent; one that was sent before (and taken back while limits were off) never uses another
+  const full0 = full as { counted_at?: string | null; sent_at?: string | null } | null;
+  const blocked = await sendBlockedMessage(supabase, user.id, "invoices", Boolean(full0?.counted_at || full0?.sent_at));
+  if (blocked) return fail(blocked);
   // an invoice for nothing could never be marked paid, and would sit there as overdue for ever
   if (full && !(totals(shapeInvoice(full)).total > 0)) return fail("This invoice comes to 0, so there is nothing to ask for. Add a price first.");
   // the client's name, email and phone are copied onto the invoice as it goes out, so deleting the client later never wipes "Bill to" (the database does the same)
@@ -496,6 +499,9 @@ export async function recordPayment(input: NewPayment): Promise<Result<{ status:
   if (inv.status === "draft") {
     const { plan, on } = await planNow(supabase, user.id);
     if (on && plan === "free") return fail(SEND_NEEDS_PLAN);
+    const f0 = full as { counted_at?: string | null; sent_at?: string | null };
+    const blocked = await sendBlockedMessage(supabase, user.id, "invoices", Boolean(f0.counted_at || f0.sent_at));
+    if (blocked) return fail(blocked);
   }
   if (inv.status === "cancelled") return fail("This invoice was cancelled. Open it again first.");
   // a typo like 18,000 on a 1,800 invoice would inflate the earnings: refuse more than what is still owed
@@ -553,11 +559,14 @@ export async function clearSaysPaid(formData: FormData) {
   redirect(withDone(String(formData.get("back") || "/dashboard/invoices"), "paid-claim-cleared"));
 }
 
+/** "Mark as not paid": removes one recorded payment; the invoice goes back to sent (or overdue by its due date), paid_at is cleared, the amounts can be edited again once no money is left. Allowed on every plan. */
 export async function deletePayment(formData: FormData) {
   const { supabase } = await requirePage();
   const id = String(formData.get("id"));
   const invoiceId = String(formData.get("invoice_id"));
-  const { error } = await supabase.from("invoice_payments").delete().eq("id", id);
+  // only this invoice's own payment, and only the signed-in owner's (the database checks the owner too); a payment that is already gone is not an error, so pressing it twice is safe
+  // removing a payment never touches the invoice's slot: sent_at and counted_at stay as they are
+  const { error } = await supabase.from("invoice_payments").delete().eq("id", id).eq("invoice_id", invoiceId);
   if (error) redirect(`/dashboard/invoices/${invoiceId}?error=${encodeURIComponent(friendly(error.message))}`);
   await settle(supabase, invoiceId);
   touch();

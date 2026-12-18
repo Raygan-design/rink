@@ -6,8 +6,8 @@ Source: the "Rink Pricing Planner" claude.ai artifact (saved doc `pricing/plan`,
 
 | Limit | Free | Starter | Pro | In code today |
 |---|---|---|---|---|
-| Invoices a month (counted in the owner's time zone) | none (can't make invoices) | 10 | unlimited | counted in the database (0057; owner's time zone and refund of an untouched draft: 0062) |
-| Forms | none | 4 | unlimited | enforced (0056) |
+| Invoices sent per plan cycle | none (can't make invoices) | 10 sent, 10 open drafts | unlimited | a slot is used the first time an invoice is sent (0066, database trigger). Drafts are free. Deleting never gives a slot back. Sending again never counts again. |
+| Forms published per plan cycle | none (keeps the ones already open) | 4 | unlimited | a slot is used the first time a form is published (0066). Drafts, closing, reopening, editing, resharing and copying a draft are free. Deleting never gives a slot back. |
 | Answers | none | unlimited | unlimited | not limited (owner, 16 Dec: Google Forms is free) |
 | Saved clients | none | 10 | unlimited | enforced (0056) |
 | Invoice templates | none | 1 | unlimited (no cap anywhere) | enforced (0058); Starter can update its one template; Pro has no cap |
@@ -50,3 +50,13 @@ Going down a plan never deletes or hides data. Over-limit items stay readable an
 - Downloads (insights, forms, invoices CSV): Pro only; owner chose to keep it (16 Dec). "Download my data" (the full account export) is separate and stays on every plan.
 - Old forms keep taking answers and files after a downgrade (18 Dec).
 - Billing: mobile money email 3 days before renewal; grace 7 days from the period end.
+
+
+## How the Starter limits work (0066, owner decisions 18 Dec 2026)
+- **The cycle** is one month counted from the day the subscription started (UTC midnight; a short month uses its last day). A yearly plan still counts month by month. Late renewal keeps the same days. New Starter, or Pro to Starter, starts at zero; work done on Pro is never counted. With no subscription row, the calendar month is used.
+- **Invoices:** the slot is used the first time `sent_at` is set. The app and the database read the same number (`my_send_usage`). Full (10 of 10): sending is blocked with a friendly message and the Upgrade window; drafts still work (up to 10 open at once; the 11th says "You have 10 drafts. Send or delete one to start another."). Free cannot create invoices.
+- **Drafts:** a "Draft" stamp lies across the paper; print and PDF only after sending; the public link of a draft is not shown to anyone but the owner.
+- **Sent invoices:** client and number are locked. Items can be changed with a plain note about what the client sees. When money is recorded, amounts are locked: the message says why and offers "Undo payment" (Money received, "Mark as not paid"). Works on every plan and never touches the slot.
+- **Forms:** new forms start as drafts. Publishing a form for the first time uses a slot. Full (4 of 4): publishing a new form is blocked; forms already open keep working. Editing the questions of a published form that has answers asks first: "Keep editing" or "Make a copy" (the copy is a draft).
+- **Before the limits go live:** invoices already sent and forms already published do not count (they are marked `counted_at = 'epoch'`). Anything done while the switch is off never counts.
+- Database objects: `plan_usage`, `invoices.counted_at`, `forms.counted_at`, `count_first_send`, `send_usage_of`, `my_send_usage`, `limit_window`, triggers `invoice_plan_limit`, `invoice_send_count_trg`, `form_plan_limit`. The old `invoice_usage` table and `accounts.time_zone` are left in place and unused.

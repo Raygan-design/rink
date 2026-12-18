@@ -1,9 +1,9 @@
--- 0064 · Reassert the plan functions and triggers (the FINAL versions after 0056 to 0065).
+-- 0064 · Reassert the plan functions and triggers (the FINAL versions after 0056 to 0066).
 -- THE ONLY PLAN FILE THAT IS SAFE TO RUN AGAIN, at any time, any number of times, even by itself.
 --
 -- Why it exists: 0056 to 0063 re-create the same functions several times (limit_of, guard_block_plan, enforce_invoice_limit, ...).
 -- Running an old file again on its own silently puts an OLD version back. This file puts the newest version of every plan
--- function and trigger back, and removes the old answers limit. Normal use: run it once, after 0063, with the flag off (it already holds the 0065 QR lock too, so running 0065 after it is fine and changes nothing).
+-- function and trigger back, and removes the old answers limit. Normal use: run it once, after 0063, with the flag off (it already holds the 0065 QR lock and the 0066 window counting too, so running 0065 after it is fine and changes nothing).
 -- Repair use: if an old plan file was run alone by mistake, run this one straight after.
 -- It does not change data and does not touch the switch (app_flags.plan_limits keeps its value).
 -- Every definition below is copied from the newest file that defines it (named in the comment above it). If you change a plan
@@ -16,6 +16,16 @@ alter table public.app_flags enable row level security;
 insert into public.app_flags (key, on_) values ('plan_limits', false) on conflict (key) do nothing;
 create table if not exists public.invoice_usage (owner uuid not null references auth.users(id) on delete cascade, month date not null, n int not null default 0, primary key (owner, month));
 alter table public.invoice_usage enable row level security;
+create table if not exists public.plan_usage (
+  owner     uuid not null references auth.users(id) on delete cascade,
+  kind      text not null check (kind in ('invoice', 'form')),
+  win_start timestamptz not null,
+  n         int  not null default 0,
+  primary key (owner, kind, win_start)
+);
+alter table public.plan_usage enable row level security;   -- no policies: only the functions here and the service role read it
+alter table public.invoices add column if not exists counted_at timestamptz;
+alter table public.forms add column if not exists counted_at timestamptz;
 alter table public.accounts add column if not exists time_zone text not null default 'UTC';
 alter table public.accounts add column if not exists time_zone_at timestamptz;
 alter table public.invoices add column if not exists create_key text;
@@ -54,7 +64,7 @@ begin
   return v_plan;
 end $$;
 
--- limit_of: from 0058
+-- limit_of: from 0066 (adds "drafts": how many open drafts at once; "invoices_month" now means invoices SENT per window, "forms" means forms PUBLISHED per window)
 create or replace function public.limit_of(p text, what text) returns int
 language sql stable security definer set search_path = public as $$
   select case what
@@ -63,6 +73,7 @@ language sql stable security definer set search_path = public as $$
                                  then case p when 'pro' then null when 'studio' then null else 0 end
                                  else case p when 'free' then 1 when 'starter' then 3 else null end end
     when 'invoices_month' then case when not public.plans_on() then null else case p when 'free' then 0 when 'starter' then 10 else null end end
+    when 'drafts'         then case when not public.plans_on() then null else case p when 'free' then 0 when 'starter' then 10 else null end end
     when 'forms'          then case when not public.plans_on() then null else case p when 'free' then 0 when 'starter' then 4 else null end end
     when 'clients'        then case when not public.plans_on() then null else case p when 'free' then 0 when 'starter' then 10 else null end end
     when 'templates'      then case when not public.plans_on() then null else case p when 'free' then 0 when 'starter' then 1 else null end end
@@ -72,6 +83,113 @@ language sql stable security definer set search_path = public as $$
                                  else case p when 'free' then 7 when 'starter' then 30 else null end end
     else null end
 $$;
+
+-- window_edge: from 0066. The billing day of a month at 00:00 UTC; a short month uses its last day (anchor 31 gives 28 Feb).
+create or replace function public.window_edge(m date, a int) returns timestamptz
+language sql immutable as $$
+  select (date_trunc('month', m)::date + (least(a, extract(day from (date_trunc('month', m) + interval '1 month - 1 day'))::int) - 1))::timestamp at time zone 'UTC'
+$$;
+
+-- limit_window: from 0066. The start and end of the owner's current monthly window, counted from their billing day
+-- (subscriptions.anchor_day). A yearly plan gets a fresh window every month. No subscription row: the UTC calendar month.
+create or replace function public.limit_window(uid uuid, at timestamptz default now()) returns timestamptz[]
+language plpgsql stable security definer set search_path = public as $$
+declare s record; a int; m date; st timestamptz;
+begin
+  select period_end, anchor_day into s from public.subscriptions where user_id = uid;
+  m := date_trunc('month', at at time zone 'UTC')::date;
+  if not found or s.period_end is null then
+    return array[m::timestamp at time zone 'UTC', (m + interval '1 month')::timestamp at time zone 'UTC'];
+  end if;
+  a := coalesce(s.anchor_day, extract(day from s.period_end at time zone 'UTC')::int);
+  st := public.window_edge(m, a);
+  if st > at then m := (m - interval '1 month')::date; st := public.window_edge(m, a); end if;
+  return array[st, public.window_edge((m + interval '1 month')::date, a)];
+end $$;
+
+-- count_first_send: from 0066. Returns true when it used a slot (false: switch off or no limit on the plan, nothing counted). One slot for the owner's current window; it only goes up. Nothing is counted while the switch is off
+-- or on a plan with no limit (Pro). Raises plan_limit:<invoices|forms>:<number> when the window is already full (the sending is rolled back).
+create or replace function public.count_first_send(uid uuid, p_kind text) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare lim int; w timestamptz[]; cur int;
+begin
+  if not public.plans_on() then return false; end if;
+  lim := public.limit_of(public.plan_of(uid), case p_kind when 'invoice' then 'invoices_month' else 'forms' end);
+  if lim is null then return false; end if;
+  perform pg_advisory_xact_lock(hashtext('sends:' || p_kind || ':' || uid::text));
+  w := public.limit_window(uid, now());
+  insert into public.plan_usage (owner, kind, win_start, n) values (uid, p_kind, w[1], 1)
+  on conflict (owner, kind, win_start) do update set n = public.plan_usage.n + 1
+  returning n into cur;
+  if cur > lim then raise exception 'plan_limit:%:%', case p_kind when 'invoice' then 'invoices' else 'forms' end, lim; end if;
+  return true;
+end $$;
+
+-- send_usage_of / my_send_usage: from 0066. What the screens show: slots used in this window, when it started and when the next begins.
+create or replace function public.send_usage_of(uid uuid, p_kind text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare w timestamptz[]; u int;
+begin
+  w := public.limit_window(uid, now());
+  select n into u from public.plan_usage where owner = uid and plan_usage.kind = p_kind and win_start = w[1];
+  return jsonb_build_object('used', coalesce(u, 0), 'win_start', w[1], 'win_end', w[2]);
+end $$;
+create or replace function public.my_send_usage(kind text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when auth.uid() is null then null else public.send_usage_of(auth.uid(), kind) end
+$$;
+
+-- enforce_invoice_limit: from 0066. Only the number of OPEN DRAFTS at once is limited here (Starter 10, Free none). Sending is counted by count_invoice_send.
+-- Drafts already over the number stay; only a new one is refused.
+create or replace function public.enforce_invoice_limit() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare lim int; n int;
+begin
+  if new.status is distinct from 'draft' then return new; end if;
+  if tg_op = 'UPDATE' and old.status = 'draft' then return new; end if;
+  lim := public.limit_of(public.plan_of(new.owner), 'drafts');
+  if lim is null then return new; end if;
+  if lim = 0 then raise exception 'plan_limit:invoices:0'; end if;
+  perform pg_advisory_xact_lock(hashtext('drafts:' || new.owner::text));
+  select count(*) into n from public.invoices where owner = new.owner and status = 'draft';
+  if n >= lim then raise exception 'plan_limit:drafts:%', lim; end if;
+  return new;
+end $$;
+
+-- count_invoice_send: from 0066. The first time an invoice is SENT (sent_at is set) it uses one slot of the window. Later sends of the
+-- same invoice never do. counted_at is set by this trigger only (the browser cannot write it).
+create or replace function public.count_invoice_send() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare browser boolean := coalesce(auth.role(), '') in ('authenticated', 'anon');
+begin
+  if browser then
+    if tg_op = 'INSERT' then new.counted_at := null; else new.counted_at := old.counted_at; end if;
+  end if;
+  if new.sent_at is null or new.counted_at is not null then return new; end if;
+  if tg_op = 'UPDATE' and old.sent_at is not null then new.counted_at := 'epoch'; return new; end if;  -- sent before counting existed: never counts
+  new.counted_at := now();
+  -- 1970 = "sent, but it never used a slot" (switch off, or Pro)
+  if not public.count_first_send(new.owner, 'invoice') then new.counted_at := 'epoch'; end if;
+  return new;
+end $$;
+
+-- enforce_form_limit: from 0066. Free (switch on) cannot make forms. A form uses a slot the first time it is PUBLISHED (status becomes open);
+-- drafts, closing, reopening, editing and deleting cost nothing and give nothing back. Legacy forms are already marked counted by 0066.
+create or replace function public.enforce_form_limit() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare browser boolean := coalesce(auth.role(), '') in ('authenticated', 'anon');
+begin
+  if browser then
+    if tg_op = 'INSERT' then new.counted_at := null; else new.counted_at := old.counted_at; end if;
+  end if;
+  if tg_op = 'INSERT' and public.limit_of(public.plan_of(new.owner), 'forms') = 0 then raise exception 'plan_limit:forms:0'; end if;
+  if new.status = 'open' and new.counted_at is null and (tg_op = 'INSERT' or old.status is distinct from 'open') then
+    new.counted_at := now();
+    if not public.count_first_send(new.owner, 'form') then new.counted_at := 'epoch'; end if;
+  end if;
+  return new;
+end $$;
+
 
 -- font_allowed: from 0063
 create or replace function public.font_allowed(p text, f text) returns boolean
@@ -90,12 +208,10 @@ language sql stable security definer set search_path = public as $$
   select public.safe_tz(coalesce((select time_zone from public.accounts where user_id = uid), 'UTC'))
 $$;
 
--- item_is_blank: from 0062
-create or replace function public.item_is_blank(it jsonb) returns boolean
-language sql immutable as $$
-  -- anything that is not a plain 0 or empty price counts as "touched", so a strange value can never make a delete fail
-  select coalesce(btrim(it->>'title'), '') = '' and coalesce(it->>'price', '0') ~ '^0*(\.0*)?$'
-$$;
+-- the old untouched-draft machinery (0062) is gone: see 0066
+drop trigger if exists refund_blank_draft_trg on public.invoices;
+drop function if exists public.refund_blank_draft();
+drop function if exists public.item_is_blank(jsonb);
 
 -- working_rules: from 0058
 create or replace function public.working_rules(r jsonb) returns int
@@ -114,39 +230,6 @@ language sql immutable as $$
 $$;
 
 -- ───────────────────────── invoices, forms, clients (the limit triggers)
--- enforce_invoice_limit: from 0062
-create or replace function public.enforce_invoice_limit() returns trigger
-language plpgsql security definer set search_path = public as $$
-declare lim int; tz text := public.owner_tz(new.owner); local_now timestamp := now() at time zone public.owner_tz(new.owner);
-        m date; m_start timestamptz; cur int;
-begin
-  m := date_trunc('month', local_now)::date;
-  m_start := (date_trunc('month', local_now)) at time zone tz;   -- the instant the owner's month began
-  perform pg_advisory_xact_lock(hashtext('invoices:' || new.owner::text));
-  -- the first invoice counted this month starts from the invoices already made this month
-  insert into public.invoice_usage (owner, month, n)
-    values (new.owner, m, (select count(*) from public.invoices where owner = new.owner and created_at >= m_start) + 1)
-  on conflict (owner, month) do update set n = public.invoice_usage.n + 1
-  returning n into cur;
-  lim := public.limit_of(public.plan_of(new.owner), 'invoices_month');
-  if lim is not null and cur > lim then raise exception 'plan_limit:invoices:%', lim; end if;
-  return new;
-end $$;
-
--- enforce_form_limit: from 0057
-create or replace function public.enforce_form_limit() returns trigger
-language plpgsql security definer set search_path = public as $$
-declare lim int; n int;
-begin
-  perform pg_advisory_xact_lock(hashtext('forms:' || new.owner::text));
-  lim := public.limit_of(public.plan_of(new.owner), 'forms');
-  if lim is not null then
-    select count(*) into n from public.forms where owner = new.owner;
-    if n >= lim then raise exception 'plan_limit:forms:%', lim; end if;
-  end if;
-  return new;
-end $$;
-
 -- enforce_client_limit: from 0057
 create or replace function public.enforce_client_limit() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -162,15 +245,17 @@ begin
 end $$;
 
 -- ───────────────────────── triggers on invoices, forms, clients (0056)
--- invoice_plan_limit: from 0056
+-- invoice_plan_limit, invoice_send_count_trg, form_plan_limit: from 0066
 drop trigger if exists invoice_plan_limit on public.invoices;
-create trigger invoice_plan_limit before insert on public.invoices
+create trigger invoice_plan_limit before insert or update of status on public.invoices
   for each row execute function public.enforce_invoice_limit();
-
--- form_plan_limit: from 0056
+drop trigger if exists invoice_send_count_trg on public.invoices;
+create trigger invoice_send_count_trg before insert or update on public.invoices
+  for each row execute function public.count_invoice_send();
 drop trigger if exists form_plan_limit on public.forms;
-create trigger form_plan_limit before insert on public.forms
+create trigger form_plan_limit before insert or update on public.forms
   for each row execute function public.enforce_form_limit();
+
 
 -- client_plan_limit: from 0056
 drop trigger if exists client_plan_limit on public.invoice_clients;
@@ -285,7 +370,7 @@ drop trigger if exists reapply_plans_on_flag on public.app_flags;
 create trigger reapply_plans_on_flag after insert or update on public.app_flags
   for each row execute function public.reapply_plans_on_flag();
 
--- ───────────────────────── invoices: created date, mistaken drafts, sent invoices, Bill to
+-- ───────────────────────── invoices: created date, sent invoices, Bill to
 -- guard_invoice_created: from 0058
 create or replace function public.guard_invoice_created() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -298,26 +383,6 @@ end $$;
 drop trigger if exists guard_invoice_created on public.invoices;
 create trigger guard_invoice_created before update of created_at on public.invoices
   for each row execute function public.guard_invoice_created();
-
--- refund_blank_draft: from 0062
-create or replace function public.refund_blank_draft() returns trigger
-language plpgsql security definer set search_path = public as $$
-declare m date;
-begin
-  if old.status = 'draft' and old.sent_at is null and old.client_id is null and old.created_at > now() - interval '24 hours'
-     and coalesce(old.discount, 0) = 0 and coalesce(old.note, '') = ''
-     and not exists (select 1 from jsonb_array_elements(case when jsonb_typeof(old.items) = 'array' then old.items else '[]'::jsonb end) e where not public.item_is_blank(e))
-  then
-    m := date_trunc('month', old.created_at at time zone public.owner_tz(old.owner))::date;
-    update public.invoice_usage set n = n - 1 where owner = old.owner and month = m and n > 0;
-  end if;
-  return old;
-end $$;
-
--- refund_blank_draft_trg: from 0062
-drop trigger if exists refund_blank_draft_trg on public.invoices;
-create trigger refund_blank_draft_trg after delete on public.invoices
-  for each row execute function public.refund_blank_draft();
 
 -- guard_invoice_sent: from 0062
 create or replace function public.guard_invoice_sent() returns trigger
@@ -610,6 +675,14 @@ revoke all on function public.charge_period(uuid, text, text, jsonb, jsonb, json
 revoke all on function public.fail_period(uuid, text, jsonb, text, jsonb) from public, anon, authenticated;
 grant execute on function public.charge_period(uuid, text, text, jsonb, jsonb, jsonb) to service_role;
 grant execute on function public.fail_period(uuid, text, jsonb, text, jsonb) to service_role;
+revoke all on function public.window_edge(date, int) from public, anon, authenticated;
+revoke all on function public.limit_window(uuid, timestamptz) from public, anon, authenticated;
+revoke all on function public.count_first_send(uuid, text) from public, anon, authenticated;
+revoke all on function public.send_usage_of(uuid, text) from public, anon, authenticated;
+grant execute on function public.window_edge(date, int), public.limit_window(uuid, timestamptz), public.count_first_send(uuid, text), public.send_usage_of(uuid, text) to service_role;
+revoke all on function public.my_send_usage(text) from public, anon;
+grant execute on function public.my_send_usage(text) to authenticated, service_role;
+revoke all on public.plan_usage from anon, authenticated;
 revoke all on public.app_flags, public.invoice_usage from anon, authenticated;
 
 -- UNDO: there is nothing to undo here; this file only puts the final versions back. To go back to before the plan files, see the UNDO notes at the end of 0056 to 0058.

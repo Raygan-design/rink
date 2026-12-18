@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Check, ChevronDown, ClipboardList, Copy, GripVertical, ImagePlus, Plus, Trash2, Upload, X } from "lucide-react";
-import { countResponses } from "@/app/dashboard/forms/actions";
+import { countResponses, duplicateForm } from "@/app/dashboard/forms/actions";
+import { Dialog } from "@/components/Dialog";
+import { EDIT_FORM_WITH_ANSWERS } from "@/lib/form-copy";
 import { useModal } from "@/components/useModal";
 import { FloatingMenu } from "@/components/FloatingMenu";
 import { useFormDraft } from "@/components/forms/FormDraft";
@@ -93,7 +95,7 @@ function TypePicker({ value, onPick }: { value: QType; onPick: (t: QType) => voi
 }
 
 /** The Questions tab (Figma G6): the form's name card, each question as a card, Add question, and what people see after they send. */
-export function FormQuestions({ theme }: { theme: Theme }) {
+export function FormQuestions({ theme, demoAnswers }: { theme: Theme; demoAnswers?: number }) {
   const { draft, change, form, demo } = useFormDraft();
   const [open, setOpen] = useState<string | null>(null);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
@@ -106,6 +108,14 @@ export function FormQuestions({ theme }: { theme: Theme }) {
     countResponses(form.id).then((r) => { if (live && r.ok) setAnswers(r.total); }).catch(() => {});
     return () => { live = false; };
   }, [form.id, demo]);
+  // a published form that already has answers: ask once per visit before its questions are changed (the copy is a draft and uses no slot until it is published)
+  const total = demo ? demoAnswers ?? 0 : answers;
+  const [copyAsk, setCopyAsk] = useState(false);
+  const [copying, setCopying] = useState(false);
+  useEffect(() => {
+    if (total > 0 && draft.status !== "draft" && !sessionStorage.getItem(`rink-edit-ok-${form.id}`)) setCopyAsk(true);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [total]);
   const [okd, setOkd] = useState<Set<string>>(new Set());
   const [warn, setWarn] = useState<{ id: string; run: () => void } | null>(null);
   // only questions the form already had can have old answers (a question added in this visit has none)
@@ -234,6 +244,13 @@ export function FormQuestions({ theme }: { theme: Theme }) {
 
   return (
     <div className="mx-auto flex w-full max-w-[720px] flex-col gap-3 px-4 pb-24 pt-3.5 md:gap-3.5 md:px-0 md:pb-10 md:pt-6">
+      <Dialog open={copyAsk} onClose={() => { sessionStorage.setItem(`rink-edit-ok-${form.id}`, "1"); setCopyAsk(false); }} width={460} title="This form already has answers" sub={EDIT_FORM_WITH_ANSWERS(total)}>
+        <p className="text-sm leading-relaxed text-muted">Answers stay with the questions they were given to. If you change a question, the old answers to it can be hard to read. A copy starts as a draft, so you can change it freely.</p>
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" onClick={() => { sessionStorage.setItem(`rink-edit-ok-${form.id}`, "1"); setCopyAsk(false); }} className="hit min-h-11 rounded-xl border border-line px-4 py-2.5 text-[13px] font-semibold hover:bg-subtle">Keep editing</button>
+          <button type="button" disabled={copying || demo} onClick={() => { setCopying(true); void duplicateForm(form.id); }} className="hit min-h-11 rounded-xl bg-accent px-4 py-2.5 text-[13px] font-semibold text-white hover:brightness-95 disabled:opacity-60">{copying ? "Making a copy…" : "Make a copy"}</button>
+        </div>
+      </Dialog>
       {/* the picture over the form, same one as on the Design tab (Figma G6) */}
       {cover.ui}
       {L.cover ? (

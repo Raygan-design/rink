@@ -1,51 +1,18 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { mayChangeZone, monthKey, monthStartInstant, nextMonthLabel, validTimeZone } from "./invoice-tz";
 import { billTo, cleanTemplates, shapeInvoice } from "./invoices";
-import { nearAt, proMonthLine, removeBody, SEND_NEEDS_PLAN, SENT_STAYS } from "./invoice-copy";
+import { nearAt, removeBody, SEND_NEEDS_PLAN, SENT_STAYS } from "./invoice-copy";
 import { lockTitle } from "./plan-copy";
 
 const actions = readFileSync("src/app/dashboard/invoices/actions.ts", "utf8");
 const read = (f: string) => readFileSync(f, "utf8");
-
-describe("the owner's month (invoice-tz)", () => {
-  const dec31 = Date.parse("2026-12-31T21:30:00Z");
-  it("starts at the owner's midnight on the 1st", () => {
-    expect(monthStartInstant("UTC", dec31).toISOString()).toBe("2026-12-01T00:00:00.000Z");
-    expect(monthStartInstant("Africa/Lagos", dec31).toISOString()).toBe("2026-11-30T23:00:00.000Z");        // UTC+1
-    expect(monthStartInstant("Africa/Nairobi", dec31).toISOString()).toBe("2026-12-31T21:00:00.000Z");      // already January there
-    expect(monthStartInstant("Pacific/Kiritimati", dec31).toISOString()).toBe("2026-12-31T10:00:00.000Z"); // UTC+14
-    expect(monthStartInstant("America/Los_Angeles", dec31).toISOString()).toBe("2026-12-01T08:00:00.000Z"); // UTC-8
-  });
-  it("names the month and the next 1st in the owner's own calendar", () => {
-    expect(monthKey("Africa/Nairobi", dec31)).toBe("2027-01-01");
-    expect(monthKey("UTC", dec31)).toBe("2026-12-01");
-    expect(nextMonthLabel("Africa/Nairobi", dec31)).toBe("1 February");
-    expect(nextMonthLabel("America/Los_Angeles", Date.parse("2027-01-01T07:30:00Z"))).toBe("1 January");
-    expect(nextMonthLabel("Pacific/Kiritimati", Date.parse("2026-12-31T10:30:00Z"))).toBe("1 February");
-  });
-  it("copes with a clock change on the 1st", () => {
-    // Europe/Berlin goes to summer time on 29 Mar 2026; the month of March began at 00:00 CET = 23:00 UTC on the 28th Feb
-    expect(monthStartInstant("Europe/Berlin", Date.parse("2026-03-30T12:00:00Z")).toISOString()).toBe("2026-02-28T23:00:00.000Z");
-  });
-  it("an unknown or odd zone is UTC, and a saved zone changes at most once a week", () => {
-    expect(validTimeZone("Mars/Olympus")).toBe("UTC");
-    expect(validTimeZone("'; drop table")).toBe("UTC");
-    expect(validTimeZone("Africa/Accra")).toBe("Africa/Accra");
-    const now = Date.parse("2026-12-18T12:00:00Z");
-    expect(mayChangeZone(null, now)).toBe(true);
-    expect(mayChangeZone("2026-12-15T12:00:00Z", now)).toBe(false);
-    expect(mayChangeZone("2026-12-10T12:00:00Z", now)).toBe(true);
-  });
-});
 
 describe("words and limits", () => {
   it("nudges at 8 of 10 invoices and 3 of 4 forms", () => { expect(nearAt(10)).toBe(8); expect(nearAt(4)).toBe(3); });
   it("says the plain things the owner asked for", () => {
     expect(SENT_STAYS).toBe("A sent invoice stays with its client. Make a new invoice instead.");
     expect(SEND_NEEDS_PLAN).toBe("Sending needs Starter or Pro. Everything you made is still here.");
-    expect(proMonthLine(15, "1 February")).toBe("You made 15 invoices this month. New ones start again on 1 February.");
     expect(lockTitle("clients")).toBe("Unlock saved clients");
   });
 });

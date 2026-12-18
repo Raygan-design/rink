@@ -1,7 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getPlan, PAID_LIMITS, type PlanKey } from "@/lib/plan-limits";
 import type { BillingProps } from "@/components/settings/BillingScreen";
-import { nextMonthLabel } from "@/lib/invoice-tz";
 
 /**
  * What a screen needs to know to show the plan locks and limit banners (Figma section I).
@@ -12,14 +11,17 @@ export type Gate = {
   plan: PlanKey;
   /** the plan cannot make these at all (Free): show the "Starter plan" tag and the upgrade window */
   locked: boolean;
-  /** the plan can, but this month's / total number is used up (Starter) */
+  /** the plan can, but this window's slots are used up (Starter): invoices SENT, forms PUBLISHED. Sending / publishing a new one is what is blocked */
   full: boolean;
-  /** locked or full: the New button opens the upgrade window instead */
+  /** only the plan that cannot make these at all (Free): the New button opens the upgrade window instead. A full Starter can still make drafts. */
   blocked: boolean;
+  /** slots used in this window */
   used: number;
   max: number | null;
-  /** "1 January": when a monthly count starts again (invoices only) */
+  /** "7 February": when the next window starts, i.e. when the plan renews and the slots come back */
   resets: string;
+  /** invoices only: open drafts (Starter keeps at most 10 at once) */
+  drafts?: { used: number; max: number };
   /** only when blocked: what the pay windows need, so upgrading happens on this same screen */
   billing?: BillingProps;
   /** a Free person who paid for a plan before: their old work stays on screen and the lock asks to renew (Figma section Q) */
@@ -27,11 +29,6 @@ export type Gate = {
 };
 
 const NONE = (feature: Gate["feature"], plan: PlanKey): Gate => ({ feature, plan, locked: false, full: false, blocked: false, used: 0, max: null, resets: "" });
-
-/** "1 January": the first of next month in the OWNER'S time zone (the same clock the database counts with; UTC when none is saved). */
-export function nextMonthStart(now = new Date(), tz = "UTC"): string {
-  return nextMonthLabel(tz, now.getTime());
-}
 
 /** "5 December" */
 const dayMonthLong = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
@@ -53,27 +50,24 @@ export async function loadGate(supabase: SupabaseClient, owner: string, feature:
   if (!(await plansEnforced())) return NONE(feature, plan);
   const max = feature === "invoices" ? PAID_LIMITS[plan].invoicesMonth : PAID_LIMITS[plan].forms;
   if (max === null) return NONE(feature, plan);
-  let used = 0;
-  let tz = "UTC";
-  if (feature === "forms") {
-    const { count } = await supabase.from("forms").select("id", { count: "exact", head: true }).eq("owner", owner);
-    used = count ?? 0;
-  } else {
-    // the same sum the "can I make one?" check uses: the bigger of this month's invoices and the counter that deleting never lowers,
-    // counted in the owner's own month (so the screen never says "7 of 10" while the button is refused)
-    const { invoicesThisMonth, ownerTz } = await import("@/lib/invoice-usage");
-    tz = await ownerTz(supabase, owner);
-    used = await invoicesThisMonth(supabase, owner, tz);
+  const { sendUsage } = await import("@/lib/send-usage");
+  const usage = await sendUsage(supabase, owner, feature === "invoices" ? "invoice" : "form");
+  const used = usage.used;
+  let drafts: Gate["drafts"];
+  if (feature === "invoices" && max > 0) {
+    const { count } = await supabase.from("invoices").select("id", { count: "exact", head: true }).eq("owner", owner).eq("status", "draft");
+    drafts = { used: count ?? 0, max: 10 };
   }
   const locked = max === 0;
   const full = !locked && used >= max;
-  const blocked = locked || full;
+  const blocked = locked;
   // loaded only here (and only when blocked): this file is also imported by tests that cannot load server-only code
   const { loadBilling, testPayments } = await import("@/lib/billing-server");
   const { hasAdmin } = await import("@/lib/supabase/admin");
-  const bill = blocked && hasAdmin() ? await loadBilling(owner) : blocked ? { country: null, sub: null, methods: [], receipts: [] } : null;
+  const needBilling = locked || full; // the upgrade window opens on this screen for a full plan too
+  const bill = needBilling && hasAdmin() ? await loadBilling(owner) : needBilling ? { country: null, sub: null, methods: [], receipts: [] } : null;
   return {
-    feature, plan, locked, full, blocked, used, max, resets: feature === "invoices" ? nextMonthStart(new Date(), tz) : "",
+    feature, plan, locked, full, blocked, used, max, resets: usage.resets, drafts,
     billing: bill ? { ...bill, testMode: testPayments(), email: "" } : undefined,
     former: locked && bill ? formerPlan(bill.receipts) : undefined,
   };

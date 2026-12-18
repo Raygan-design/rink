@@ -4,7 +4,7 @@ import { plainError } from "@/lib/failed";
 import { clipRich } from "@/lib/rich-link";
 import { trackServer } from "@/lib/posthog-server";
 import { planLimitMessage } from "@/lib/plan-limits";
-import { createBlockedMessage } from "@/lib/plan-switch-server";
+import { createBlockedMessage, sendBlockedMessage } from "@/lib/plan-switch-server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
@@ -58,7 +58,9 @@ export async function createForm(formData: FormData) {
   const title = (String(formData.get("title") ?? "").trim() || t.title).slice(0, 80);
   const made = await insertWithLink(supabase, {
     owner: user.id, title, template: t.key, questions: questionsFromTemplate(t.key),
-    description: "", look: { follow: true }, status: "open",
+    description: "", look: { follow: true },
+    // a new form starts as a draft: it uses a slot the first time it is PUBLISHED, so drafts cost nothing (Starter: 4 published per cycle)
+    status: "draft",
     // Settings → Notifications: "New answers" off means new forms start with the email switch off
     notify_email: emailPref(page.email_prefs, "form_answers"),
   });
@@ -91,7 +93,7 @@ export interface FormPatch {
  * overwrites another. It only says ok when a row was really changed.
  */
 export async function saveForm(id: string, patch: FormPatch, expectedUpdatedAt?: string): Promise<Result<{ slug?: string; updatedAt?: string }>> {
-  const { supabase } = await requirePage();
+  const { supabase, user } = await requirePage();
   const row: Record<string, unknown> = {};
   if (patch.title !== undefined) row.title = patch.title.trim().slice(0, 80) || "Untitled form";
   if (patch.description !== undefined) row.description = clipRich(patch.description, 400);
@@ -118,6 +120,15 @@ export async function saveForm(id: string, patch: FormPatch, expectedUpdatedAt?:
     row.slug = slug;
   }
   if (!Object.keys(row).length) return { ok: true };
+  // publishing a form for the first time uses a slot of this cycle; closing, reopening and editing never do
+  if (row.status === "open") {
+    const { data: cur } = await supabase.from("forms").select("status, counted_at").eq("id", id).maybeSingle();
+    const c = cur as { status?: string; counted_at?: string | null } | null;
+    if (c && c.status !== "open") {
+      const blocked = await sendBlockedMessage(supabase, user.id, "forms", Boolean(c.counted_at) || c.status === "closed");
+      if (blocked) return fail(blocked);
+    }
+  }
   let q = supabase.from("forms").update(row).eq("id", id);
   if (expectedUpdatedAt) q = q.eq("updated_at", expectedUpdatedAt);
   const { data, error } = await q.select("id,updated_at");

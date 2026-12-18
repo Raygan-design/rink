@@ -6,7 +6,7 @@ import { describe, it, expect } from "vitest";
 
 const MIG = (f: string) => readFileSync(`supabase/migrations/${f}`, "utf8").replace("create extension if not exists pgcrypto;", "");
 const UPTO55 = readdirSync("supabase/migrations").filter((f) => /^\d{4}_.*\.sql$/.test(f) && f < "0056").sort();
-const ALLN = ["0056_plan_limits.sql", "0057_plan_limits_fixes.sql", "0058_plan_loopholes.sql", "0059_tip_jar_free.sql", "0060_whatsapp_free.sql", "0061_billing_clock.sql", "0062_invoice_fixes.sql", "0063_fonts_and_click_history.sql", "0065_qr_numbers_free.sql"];
+const ALLN = ["0056_plan_limits.sql", "0057_plan_limits_fixes.sql", "0058_plan_loopholes.sql", "0059_tip_jar_free.sql", "0060_whatsapp_free.sql", "0061_billing_clock.sql", "0062_invoice_fixes.sql", "0063_fonts_and_click_history.sql", "0065_qr_numbers_free.sql", "0066_limits_per_window.sql"];
 const F64 = "0064_reassert_plan_functions.sql";
 const STUBS = `
  create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create role supabase_admin;
@@ -60,6 +60,14 @@ describe("0064 on the REAL schema (0001 to 0055 + the plan files)", { timeout: 1
     expect((await d.query("select count(*)::int c from pg_trigger where tgname = 'answer_plan_limit'")).rows[0]).toEqual({ c: 0 });
     expect((await d.query("select on_ from public.app_flags where key = 'plan_limits'")).rows[0]).toEqual({ on_: false });
   });
+
+  it("0066 twice, 0064 after 0066, and 0066 after 0064 are all safe: every function and trigger ends up the same", async () => {
+    const ref = await fresh(); for (const f of ALLN) await apply(ref, f); const good = logic(await sig(ref));
+    const twice = await fresh(); for (const f of [...ALLN, "0066_limits_per_window.sql"]) expect(await apply(twice, f), f).toBe("ok");
+    expect(diffSig(good, logic(await sig(twice)))).toEqual([]);
+    const r64 = await fresh(); for (const f of [...ALLN, F64, "0066_limits_per_window.sql", F64]) expect(await apply(r64, f), f).toBe("ok");
+    expect(diffSig(good, logic(await sig(r64)))).toEqual([]);
+  }, 180_000);
 
   it("re-running ANY one old file by mistake, then 0064, gives the correct final state again", async () => {
     const ref = await fresh(); for (const f of [...ALLN, F64]) await apply(ref, f); const good = logic(await sig(ref));

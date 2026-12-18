@@ -5,7 +5,7 @@
  * Patterns
  *  - Something Starter unlocks: the button reads "Upgrade to <do the thing>" (e.g. "Upgrade to make invoices"), tag "Starter".
  *  - Something only Pro has: tag "Pro", the title reads "Pro feature: <thing>", and a Starter person's button reads "Upgrade to Pro".
- *  - A limit used up on Starter: "You have used all 10 invoices this month. Upgrade to Pro for unlimited." (UsageBanner).
+ *  - A limit used up on Starter: "You have sent 10 invoices this cycle. Your slots come back on 7 February. Upgrade to Pro for unlimited." (UsageBanner).
  *  - A person whose paid plan ended keeps "Renew Starter" / "Pay again" (UsageBanner, UpgradeDialog).
  *  - Buttons: "Upgrade" (never paid), "Upgrade to Pro" (Starter), "Renew Starter" (paid before).
  */
@@ -83,17 +83,35 @@ export function lockBody(key: LockKey, plan: PlanKey): string {
 /** A tag when a thing is a bit nearer to a day count: the smallest plan that keeps this many days of insights. */
 export const rangeLock = (days: number): LockKey => (days > 90 ? "insightRangeLong" : "insightRange");
 
-/** Usage lines for limits (used by UsageBanner and the upgrade window). */
+/**
+ * Usage lines for limits (used by UsageBanner and the upgrade window). Starter limits are counted per CYCLE: a month counted from the
+ * day the plan was bought (a yearly plan still gets fresh slots every month). An invoice uses a slot the first time it is SENT, a form
+ * the first time it is PUBLISHED. Drafts are free.
+ */
 export const limitCopy = {
-  invoicesFull: (max: number) => `You have used all ${max} invoices this month`,
-  invoicesNear: (used: number, max: number) => `You have used ${used} of ${max} invoices this month`,
-  invoicesBody: (resets: string, full: boolean) => `Your count starts again on ${resets}. Upgrade to Pro for unlimited invoices.${full ? " Everything you made stays yours." : ""}`,
-  formsFull: (max: number) => `You have used all ${max} forms on Starter`,
-  formsBody: "Your forms keep collecting answers. Delete one you no longer need, or upgrade to Pro for unlimited forms.",
+  invoicesFull: (max: number) => `You have sent ${max} invoices this cycle`,
+  invoicesNear: (used: number, max: number) => `You have sent ${used} of ${max} invoices this cycle`,
+  invoicesBody: (resets: string, full: boolean) => `Your slots come back on ${resets}, when your plan renews. Drafts are free, so keep working.${full ? " Upgrade to Pro for unlimited." : " Upgrade to Pro for unlimited invoices."}`,
+  formsFull: (max: number) => `You have published ${max} forms this cycle`,
+  formsNear: (used: number, max: number) => `You have published ${used} of ${max} forms this cycle`,
+  formsBody: (resets: string, full: boolean) => `Your slots come back on ${resets}, when your plan renews. Forms you already published keep collecting answers. ${full ? "Upgrade to Pro for unlimited." : "Upgrade to Pro for unlimited forms."}`,
   clientsFull: (max: number) => `You have saved all ${max} clients on Starter`,
   clientsBody: "Everyone you saved stays here. Delete a client you no longer need, or upgrade to Pro for unlimited clients.",
   rulesFull: (max: number) => `You have used all ${max} Smart rules`,
 } as const;
+
+/** "Your 10 invoices come back on 7 February, when your plan renews." */
+export const windowLine = (max: number, noun: "invoices" | "forms", resets: string) => `Your ${max} ${noun} come back on ${resets}, when your plan renews.`;
+/** The plain refusal when a Starter tries to send an invoice with no slots left. */
+export const invoicesFullLine = (max: number, resets: string) => `You have sent ${max} invoices this cycle. Your slots come back on ${resets}. Upgrade to Pro for unlimited.`;
+/** The plain refusal when a Starter tries to publish a form with no slots left. */
+export const formsFullLine = (max: number, resets: string) => `You have published ${max} forms this cycle. Your slots come back on ${resets}. Upgrade to Pro for unlimited.`;
+/** Open drafts a Starter keeps at once. */
+export const draftsLine = (used: number, max: number) => `${used} of ${max} drafts open. Send or delete one to start another.`;
+/** The line on an invoice that already used its slot. */
+export const slotUsedLine = (max: number) => `This invoice already used 1 of your ${max} slots this cycle.`;
+/** Why print and PDF wait for sending. */
+export const SEND_TO_DOWNLOAD = "Send the invoice to download or print it.";
 
 /** The line under a first-time screen a Free person sees (invoices, forms, clients). */
 export const INCLUDED = "Included with Starter and Pro.";

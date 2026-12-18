@@ -29,11 +29,26 @@ export interface PaperInvoice {
 export interface PaperOwner { name: string; tagline: string; avatar: string | null }
 export interface PaperClient { name: string; email: string; phone: string }
 
+/** "Draft" across the invoice (muted ink, low opacity): a draft is not something to hand to a client, so every preview says so. Goes away once it is sent. */
+export function DraftStamp() {
+  return (
+    <span aria-hidden data-testid="draft-stamp" className="pointer-events-none absolute inset-0 z-10 flex select-none items-center justify-center overflow-hidden">
+      <span className="-rotate-[24deg] rounded-2xl border-[7px] border-[#535862]/25 px-7 py-1 font-display text-[88px] font-extrabold uppercase leading-none tracking-[0.12em] text-[#535862]/25 max-[420px]:text-[64px]">Draft</span>
+    </span>
+  );
+}
+
+/** The invoice itself, as the client sees it; a draft carries the Draft stamp. */
+export function InvoicePaper(props: Parameters<typeof InvoicePaperBody>[0]) {
+  if (props.inv.status !== "draft") return <InvoicePaperBody {...props} />;
+  return <div className="relative"><InvoicePaperBody {...props} /><DraftStamp /></div>;
+}
+
 /**
  * The invoice itself, as the client sees it. The editor passes onPick so each
  * part can be clicked to change it, the same way the page editor works.
  */
-export function InvoicePaper({
+function InvoicePaperBody({
   inv, client, owner, pay, look, paid = 0, highlight = null, onPick, copyable = false, className, badge, totalLabel = "Total", payTitle = "How to pay", hidePay = false, footer,
 }: {
   inv: PaperInvoice; client: PaperClient | null; owner: PaperOwner; pay: PayMethod[]; look: InvoiceLook;

@@ -1,4 +1,4 @@
-# Go-live checklist: plan limits (migrations 0056 to 0065)
+# Go-live checklist: plan limits (migrations 0056 to 0066)
 
 In plain words. Nothing here is run by itself: the owner (or the assistant in Chrome, with the owner watching) runs each SQL block in the Supabase SQL editor of the **live** project (`qwpekudkjisuptjqwzfz`). Passwords, codes and keys are only ever typed by the owner.
 
@@ -50,7 +50,7 @@ The migrations do not delete anything, so the export is for safety only. Also ke
 
 ## 2. Run the migrations once, in order, with the switch OFF
 
-Run **0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065**. One at a time, each file complete, in the SQL editor. Do not skip, do not repeat. After each one, run its check.
+Run **0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065, 0066**. One at a time, each file complete, in the SQL editor. Do not skip, do not repeat. After each one, run its check.
 
 Before the first one, make sure the flag is off. After 0056 it is created off; confirm:
 
@@ -88,6 +88,15 @@ select count(*) from pg_trigger where tgname = 'answer_plan_limit';  -- 0
 select proname from pg_proc where proname = 'enforce_answer_limit' and pronamespace = 'public'::regnamespace;  -- no rows
 select on_ from app_flags where key = 'plan_limits';  -- still false
 ```
+
+### After 0066 (limits count per plan cycle: invoices SENT, forms PUBLISHED)
+```sql
+select proname from pg_proc where proname in ('count_first_send','send_usage_of','my_send_usage','limit_window','count_invoice_send') and pronamespace = 'public'::regnamespace order by 1;  -- 5 rows
+select tgname from pg_trigger where tgname in ('invoice_send_count_trg','invoice_plan_limit','form_plan_limit') and not tgisinternal order by 1;  -- 3 rows
+select count(*) from public.invoices where sent_at is not null and counted_at is null;  -- 0 (older sent invoices are marked as not counted)
+select on_ from app_flags where key = 'plan_limits';  -- still false
+```
+Counting starts at zero when the switch goes on: what was sent or published before does not use a slot. New forms now start as drafts. After the flip, as a Starter test account: send 10 invoices (the 11th says it is full and shows when slots come back), make 10 drafts (the 11th is refused), publish 4 forms.
 
 ### After 0065 (Free has no QR numbers)
 ```sql

@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import * as Sentry from "@sentry/nextjs";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
+import { formsFullLine, invoicesFullLine } from "@/lib/plan-copy";
 import { friendlyDbError, getPlan, limitsFor, PAID_LIMITS, plansOn, switchState, type Limits, type PlanKey } from "@/lib/plan-limits";
 
 /**
@@ -65,20 +66,38 @@ export async function planNow(supabase: SupabaseClient, userId: string): Promise
  * A second check, in the app, before something is created: the database blocks invoices, forms and clients with a
  * trigger, but only when its flag is on. This is the same check in the app (it follows plansEnforced(), i.e. the
  * database flag), so a message shows before the database has to refuse. Returns plain words when the person is at the limit, or null when they can go ahead.
+ * Invoices: Free cannot make them, Starter keeps at most 10 open drafts. Forms: only Free is stopped here (drafts are free; publishing is counted: sendBlockedMessage).
  */
 export async function createBlockedMessage(supabase: SupabaseClient, userId: string, what: "invoices" | "forms" | "clients"): Promise<string | null> {
   if (!(await plansEnforced())) return null;
   const plan = await getPlan(supabase, userId);
   const lim = what === "invoices" ? PAID_LIMITS[plan].invoicesMonth : what === "forms" ? PAID_LIMITS[plan].forms : PAID_LIMITS[plan].clients;
   if (lim === null) return null;
-  let used = 0;
+  if (lim === 0) return friendlyDbError(`plan_limit:${what}:0`, plan);
   if (what === "invoices") {
-    // the same sum the screen shows (src/lib/invoice-usage.ts): this month's invoices or the counter deleting never lowers, in the owner's own month
-    const { invoicesThisMonth, ownerTz } = await import("@/lib/invoice-usage");
-    used = await invoicesThisMonth(supabase, userId, await ownerTz(supabase, userId));
-  } else {
-    const { count } = await supabase.from(what === "forms" ? "forms" : "invoice_clients").select("id", { count: "exact", head: true }).eq("owner", userId);
-    used = count ?? 0;
+    const { count } = await supabase.from("invoices").select("id", { count: "exact", head: true }).eq("owner", userId).eq("status", "draft");
+    return (count ?? 0) >= DRAFT_CAP ? friendlyDbError("plan_limit:drafts:10", plan) : null;
   }
-  return used >= lim ? friendlyDbError(`plan_limit:${what}:${lim}`, plan) : null;
+  if (what === "forms") return null;
+  const { count } = await supabase.from("invoice_clients").select("id", { count: "exact", head: true }).eq("owner", userId);
+  return (count ?? 0) >= lim ? friendlyDbError(`plan_limit:${what}:${lim}`, plan) : null;
+}
+
+/** Open drafts a Starter may keep at once (the same number as the database's limit_of(.., 'drafts')). */
+export const DRAFT_CAP = 10;
+
+/**
+ * Before an invoice is SENT or a form PUBLISHED for the first time: is this window's number used up? `alreadyCounted` is true when this very
+ * invoice or form already used its slot (sent or published before): sending it again is free. Plain words with the date the slots come back, or null.
+ */
+export async function sendBlockedMessage(supabase: SupabaseClient, userId: string, what: "invoices" | "forms", alreadyCounted: boolean): Promise<string | null> {
+  if (!(await plansEnforced()) || alreadyCounted) return null;
+  const plan = await getPlan(supabase, userId);
+  const lim = what === "invoices" ? PAID_LIMITS[plan].invoicesMonth : PAID_LIMITS[plan].forms;
+  if (lim === null) return null;
+  if (lim === 0) return friendlyDbError(`plan_limit:${what}:0`, plan);
+  const { sendUsage } = await import("@/lib/send-usage");
+  const u = await sendUsage(supabase, userId, what === "invoices" ? "invoice" : "form");
+  if (u.used < lim) return null;
+  return what === "invoices" ? invoicesFullLine(lim, u.resets) : formsFullLine(lim, u.resets);
 }

@@ -3,6 +3,8 @@ import { FormEditor } from "@/components/forms/FormEditor";
 import { FormPage } from "@/components/forms/FormTabs";
 import { BRAND } from "@/lib/brand";
 import { loadForm, unreadAnswers } from "@/lib/form-data";
+import { loadGate } from "@/lib/plan-gate";
+import { UsageBanner } from "@/components/plan/UsageBanner";
 import { planNow } from "@/lib/plan-switch-server";
 import { requirePage } from "@/lib/session";
 import type { Theme } from "@/lib/types";
@@ -15,13 +17,16 @@ export default async function FormBuilder({ params, searchParams }: { params: Pr
   const form = await loadForm(supabase, id);
   if (!form) notFound();
   const on = tab === "look" ? "look" : tab === "share" ? "share" : "questions";
-  const [{ plan, on: enforced }, unread, onPage] = await Promise.all([
+  const [{ plan, on: enforced }, unread, onPage, gate] = await Promise.all([
     planNow(supabase, user.id),
     unreadAnswers(supabase, form.id),
     supabase.from("blocks").select("id").eq("kind", "form").eq("data->>form_id", form.id).limit(1),
+    loadGate(supabase, user.id, "forms"),
   ]);
   return (
     <FormPage form={form} on={on} unread={unread}>
+      {/* a draft cannot be published while this cycle's slots are used up: say so before they try */}
+      {form.status === "draft" && gate.full && <div className="px-4 pt-4 md:px-5"><UsageBanner gate={gate} /></div>}
       <FormEditor
         key={form.id}
         tab={on}

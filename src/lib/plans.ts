@@ -33,7 +33,7 @@ export const PLANS: Plan[] = [
   {
     key: "starter", name: "Starter", yearly: 3, monthly: 4, lead: "Everything in Free, plus", blurb: "For creators who send invoices and collect answers",
     features: [
-      { t: "Up to 10 invoices a month", icon: "invoices" }, { t: "Up to 4 forms", icon: "forms" },
+      { t: "Up to 10 invoices a month", icon: "invoices" }, { t: "Up to 4 forms a month", icon: "forms" },
       { t: "Up to 10 saved clients", icon: "clients" }, { t: "More page customisation", icon: "looks" },
       { t: "90 days of page insights", icon: "insights" }, { t: "QR codes and QR scan counts", icon: "qr" },
     ],

@@ -1,13 +1,13 @@
 import { GateButton } from "@/components/plan/UpgradeDialog";
 import { PlanIcon } from "@/components/plan/PlanIcon";
 import { noticeBtn, PlanNotice } from "@/components/plan/PlanBits";
-import { limitCopy } from "@/lib/plan-copy";
-import { nearAt, proMonthLine, SLOT_NOT_BACK } from "@/lib/invoice-copy";
+import { limitCopy, windowLine } from "@/lib/plan-copy";
+import { nearAt, SLOT_NOT_BACK } from "@/lib/invoice-copy";
 import type { Gate } from "@/lib/plan-gate";
 
 /**
- * "You have used 8 of 10 invoices this month" (Figma S1, S2, S4). Shows only for a plan with a limit that is
- * nearly or fully used. Says when the count starts again and that Pro has no limit.
+ * "You have sent 8 of 10 invoices this cycle" (Figma S1, S2, S4). Shows only for a plan with a limit that is
+ * nearly or fully used. Says the date the slots come back (the day the plan renews) and that Pro has no limit.
  * `hasData`: the person already has invoices (or forms). A Free person who never paid but has some sees them, with a calm banner.
  */
 export function UsageBanner({ gate, className, hasData }: { gate: Gate; className?: string; hasData?: boolean }) {
@@ -36,14 +36,12 @@ export function UsageBanner({ gate, className, hasData }: { gate: Gate; classNam
   if (gate.locked || gate.max === null || gate.plan === "pro") return null;
   const near = gate.used >= nearAt(gate.max);
   if (!gate.full && !near) return null;
-  const title = gate.full
-    ? (gate.feature === "invoices" ? limitCopy.invoicesFull(gate.max) : limitCopy.formsFull(gate.max))
-    : gate.feature === "invoices" ? limitCopy.invoicesNear(gate.used, gate.max) : `You have used ${gate.used} of ${gate.max} forms on Starter`;
-  // a Starter who made more than 10 this month (they were on Pro): one short line, no warning screen
-  const fromPro = gate.feature === "invoices" && gate.full && gate.used > gate.max;
+  const title = gate.feature === "invoices"
+    ? (gate.full ? limitCopy.invoicesFull(gate.max) : limitCopy.invoicesNear(gate.used, gate.max))
+    : (gate.full ? limitCopy.formsFull(gate.max) : limitCopy.formsNear(gate.used, gate.max));
   const body = gate.feature === "invoices"
-    ? (fromPro ? proMonthLine(gate.used, gate.resets) : `Your count starts again on ${gate.resets}. ${SLOT_NOT_BACK} Upgrade to Pro for unlimited invoices.${gate.full ? " Everything you made stays yours." : ""}`)
-    : gate.full ? limitCopy.formsBody : "Your forms keep collecting answers. Upgrade to Pro for unlimited forms.";
+    ? `${gate.full ? `Your slots come back on ${gate.resets}, when your plan renews.` : windowLine(gate.max, "invoices", gate.resets)} Drafts are free, so keep working. ${SLOT_NOT_BACK} Upgrade to Pro for unlimited.`
+    : limitCopy.formsBody(gate.resets, gate.full);
   const shown = Math.min(gate.used, gate.max);
   const pct = Math.min(100, Math.round((shown / gate.max) * 100));
   return (

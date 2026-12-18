@@ -1,4 +1,4 @@
--- ═══ RUN ONCE, IN ORDER (0056 to 0065), NEVER ALONE ═══
+-- ═══ RUN ONCE, IN ORDER (0056 to 0066), NEVER ALONE ═══
 -- Do not re-run this file on its own. It re-creates functions (limit_of, guard_block_plan, enforce_invoice_limit,
 -- the answers trigger, ...) as they were at this step, so running it alone after a newer file silently puts OLD versions
 -- back. The only file that is safe to run again at any time is 0064_reassert_plan_functions.sql (it restores the final

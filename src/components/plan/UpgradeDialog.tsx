@@ -10,6 +10,7 @@ import type { PaidPlan } from "@/lib/currency";
 import { saveTag, type Period } from "@/lib/billing";
 import { cx } from "@/lib/utils";
 import type { Gate } from "@/lib/plan-gate";
+import { limitCopy, windowLine } from "@/lib/plan-copy";
 
 const COPY = {
   invoices: { title: "Unlock invoices", body: "Make an invoice in a minute, send the link on WhatsApp, and tick it off when the money lands.", noun: "invoices", made: "Make your first invoice" },
@@ -60,7 +61,7 @@ export function UpgradedWindow() {
       <p className="-mt-2 text-sm leading-[21px] text-muted">Thank you. Everything in {NAME[plan]} is open now.</p>
       <p className="flex items-center gap-2 rounded-xl bg-app px-3.5 py-3 text-[13px] leading-[18px] text-muted"><Receipt size={16} aria-hidden className="shrink-0 text-ink" />Your receipt is in Plan and billing, and in your email.</p>
       <button type="button" onClick={close} className="hit inline-flex h-12 items-center justify-center rounded-[10px] bg-accent text-sm font-semibold text-white hover:brightness-95">{made}</button>
-      <p className="text-center text-xs text-muted">{plan === "pro" ? "Pro: unlimited invoices and forms." : "Starter: up to 10 invoices a month and 4 forms."}</p>
+      <p className="text-center text-xs text-muted">{plan === "pro" ? "Pro: unlimited invoices and forms." : "Starter: up to 10 invoices and 4 forms a month."}</p>
     </Dialog>
   );
 }
@@ -109,10 +110,12 @@ export function UpgradeDialog({ gate, open, onClose }: { gate: Gate; open: boole
       </Dialog>
     );
   }
-  const title = gate.feature === "invoices" ? (gate.full ? `You have used all ${gate.max} invoices this month` : `You have used ${gate.used} of ${gate.max} invoices this month`) : `You have used all ${gate.max} forms on Starter`;
+  const title = gate.feature === "invoices"
+    ? (gate.full ? limitCopy.invoicesFull(gate.max ?? 10) : limitCopy.invoicesNear(gate.used, gate.max ?? 10))
+    : (gate.full ? limitCopy.formsFull(gate.max ?? 4) : limitCopy.formsNear(gate.used, gate.max ?? 4));
   const body = gate.feature === "invoices"
-    ? `Starter includes ${gate.max} invoices a month. Everything you have made stays yours: open it, edit it, share it and download it any time. Your count starts again on ${gate.resets}.`
-    : "Your forms keep collecting answers. Delete one you no longer need to make room, or upgrade to Pro for unlimited forms.";
+    ? `${windowLine(gate.max ?? 10, "invoices", gate.resets)} Drafts are free, and everything you have made stays yours: open it, edit it, share it and download it any time.`
+    : `${windowLine(gate.max ?? 4, "forms", gate.resets)} Forms you already published keep collecting answers, and drafts are free.`;
   return (
     <Dialog open={open} onClose={onClose} title={title} width={520}>
       <PlanPill icon={Crown}>Pro has no limits</PlanPill>
@@ -120,7 +123,7 @@ export function UpgradeDialog({ gate, open, onClose }: { gate: Gate; open: boole
       <PeriodToggle period={period} setPeriod={setPeriod} tag={saveTag(["pro"], "USD")} />
       <PlanCard plan="pro" ghana={ghana} period={period} cta="Upgrade to Pro" onChoose={() => choose("pro")} />
       <button type="button" onClick={onClose} className="hit inline-flex h-12 items-center justify-center rounded-[10px] border border-line text-sm font-semibold hover:bg-app">
-        {gate.feature === "invoices" ? `Wait until ${gate.resets}` : "Not now"}
+        Wait until {gate.resets}
       </button>
       <FootNote icon={CreditCard}>Upgrading takes effect straight away. Cancel any time.</FootNote>
     </Dialog>

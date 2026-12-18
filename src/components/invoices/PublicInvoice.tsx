@@ -6,6 +6,7 @@ import { BellRing, Check, Download, Loader2, Lock } from "lucide-react";
 import { clientSaysPaid } from "@/app/i/[slug]/actions";
 import { InvoicePaper, type PaperClient, type PaperInvoice, type PaperOwner } from "@/components/invoices/InvoicePaper";
 import { cleanNumberText, typingNumber, dueText, money, totals, type InvoiceLook, type PayMethod, type ShownStatus } from "@/lib/invoices";
+import { SEND_TO_DOWNLOAD } from "@/lib/plan-copy";
 import { BRAND } from "@/lib/brand";
 import { cx } from "@/lib/utils";
 
@@ -36,10 +37,10 @@ export function PublicInvoice({
   }, [inv.number, owner.name]);
 
   useEffect(() => {
-    if (!autoPrint) return;
+    if (!autoPrint || inv.status === "draft") return; // a draft cannot be printed or saved as a PDF until it is sent
     const t = setTimeout(savePdf, 600);
     return () => clearTimeout(t);
-  }, [autoPrint, savePdf]);
+  }, [autoPrint, inv.status, savePdf]);
 
   const total = totals(inv).total;
   const left = Math.max(0, total - paid);
@@ -124,13 +125,19 @@ export function PublicInvoice({
                     )
                   )
                 )}
-                {look.pdf && (
+                {look.pdf && inv.status === "draft" && (
+                  <button type="button" disabled title={SEND_TO_DOWNLOAD} className="inline-flex cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-line bg-surface px-5 py-3 text-sm font-semibold opacity-50">
+                    <Download size={16} /> Download PDF
+                  </button>
+                )}
+                {look.pdf && inv.status !== "draft" && (
                   <button type="button" onClick={savePdf}
                     className={cx("inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-surface px-5 py-3 text-sm font-semibold hover:bg-subtle", !canSay && "flex-1")}>
                     <Download size={16} /> Download PDF
                   </button>
                 )}
               </div>
+              {inv.status === "draft" && look.pdf && <p className="text-center text-xs text-muted print:hidden">{SEND_TO_DOWNLOAD}</p>}
               {canSay && !said && <p className="text-center text-xs text-muted print:hidden">Tapping “I have paid this” lets {first} know to check. It does not move any money.</p>}
               <p className="pt-3 text-center text-xs text-muted">{look.credit !== false && <>Made with Rink<span className="print:hidden"> · <a href="/" className="-my-3 inline-block py-3 font-semibold text-accent hover:underline">Make your own invoice</a></span></>}<span className="print:hidden">{look.credit !== false && !demo && !preview && " · "}{!demo && !preview && <><a href={`/report?invoice=${encodeURIComponent(slug)}`} rel="nofollow" className="-my-3 inline-block py-3 font-semibold text-muted hover:underline">Report</a></>}</span></p>
             </div>

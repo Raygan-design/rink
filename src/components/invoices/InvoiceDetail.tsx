@@ -60,6 +60,9 @@ export function InvoiceDetail({
   const paidThisMonth = (inv.payments ?? []).filter((p) => p.paid_on.slice(0, 7) === month).reduce((s, p) => s + p.amount, 0);
   const markInfo = { id: inv.id, number: inv.number, client: inv.client?.name ?? "", currency: inv.currency, left, claimAmount: inv.client_paid_amount ? Number(inv.client_paid_amount) : null, claimRef: inv.client_paid_ref ?? "" };
   const name = inv.client?.name;
+  const only = (inv.payments ?? []).length === 1 ? (inv.payments ?? [])[0] : null;
+  /** what "Mark as not paid" asks before it removes a payment (the invoice goes back to still owed) */
+  const undoText = (amount: number) => ({ title: `Remove this payment of ${m(amount)}?`, body: "The invoice goes back to still owed.", confirm: "Remove payment", keep: "Keep it", danger: true });
 
   // "7 Nov · 10:12" for moments, "14 Nov" for days (Figma F8)
   // a day (no time) is shown as that day; a moment is shown in the viewer's own time zone
@@ -153,6 +156,13 @@ export function InvoiceDetail({
               {inv.status !== "paid" && <span className="font-semibold">Left to pay {m(left)}</span>}
               <span className="ml-auto text-muted">{inv.sent_at ? `Sent ${day(inv.sent_at)}` : inv.status === "draft" ? "Not sent yet" : `Total ${m(t.total)}`}</span>
             </div>
+            {paid > 0 && inv.status !== "cancelled" && (
+              <p className="mt-2 text-xs text-muted">
+                {only
+                  ? <ConfirmButton action={deletePayment} id={only.id} fields={{ invoice_id: inv.id }} demo={demo} icon={<RotateCcw size={20} />} text={undoText(only.amount)} className="inline font-semibold text-ink underline underline-offset-2 hover:text-accent">Not paid? Undo this payment</ConfirmButton>
+                  : <a href="#money-received" className="font-semibold text-ink underline underline-offset-2 hover:text-accent">Not paid? Undo a payment</a>}
+              </p>
+            )}
           </section>
 
           {/* timeline */}
@@ -178,7 +188,7 @@ export function InvoiceDetail({
           </section>
 
           {/* money received */}
-          <section className={cx(card, "p-5 md:px-6")}>
+          <section id="money-received" className={cx(card, "scroll-mt-20 p-5 md:px-6")}>
             <div className="mb-3.5 flex items-center gap-2">
               <h2 className="text-[15px] font-semibold">Money received</h2>
               <span className="ml-auto text-xs text-muted">{m(paid)} of {m(t.total)}</span>
@@ -200,10 +210,10 @@ export function InvoiceDetail({
                         <span className="block text-[13px] font-semibold">{m(p.amount)} · {PAID_BY.find((x) => x.value === p.method)?.label}</span>
                         <span className="block truncate text-xs text-muted">{niceDate(p.paid_on)}{p.note ? ` · ${p.note}` : ""}</span>
                       </span>
-                      {demo ? null : (
-                        <ConfirmButton action={deletePayment} id={p.id} fields={{ invoice_id: inv.id }} icon={<Trash2 size={20} />}
-                          text={{ title: `Remove this payment of ${m(p.amount)}?`, body: "The invoice goes back to waiting for money, and your totals go down.", confirm: "Remove payment", keep: "Keep it", danger: true }}
-                          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-muted hover:bg-subtle hover:text-danger"><Trash2 size={14} aria-hidden /> <span>Not paid after all</span></ConfirmButton>
+                      {(
+                        <ConfirmButton action={deletePayment} id={p.id} fields={{ invoice_id: inv.id }} demo={demo} icon={<RotateCcw size={20} />}
+                          text={undoText(p.amount)}
+                          className={cx(ghost, "h-9 min-h-9 shrink-0 whitespace-nowrap px-3 max-md:min-h-11")}><RotateCcw size={14} aria-hidden /> <span>{(inv.payments ?? []).length === 1 ? "Mark as not paid" : "Undo this payment"}</span></ConfirmButton>
                       )}
                     </li>
                   ))}
@@ -225,6 +235,7 @@ export function InvoiceDetail({
               <a href={publicUrl} target="_blank" rel="noopener noreferrer" className={cx(ghost, "flex-1")}><ExternalLink size={15} /> Open</a>
               <a href={`${publicUrl}?print=1`} target="_blank" rel="noopener noreferrer" className={cx(ghost, "flex-1")}><Download size={15} /> PDF</a>
             </div>
+            <EditInvoiceLink href={`${base}/${inv.id}/edit`} number={inv.number} paid={inv.status === "paid"} className={cx(ghost, "mt-2 w-full")}><Pencil size={15} /> Edit invoice</EditInvoiceLink>
           </section>
 
           {CLIENT_REMINDER_EMAILS && open && <AutoRemind id={inv.id} on={Boolean(inv.auto_remind)} name={name} email={inv.client?.email ?? ""} demo={demo} />}

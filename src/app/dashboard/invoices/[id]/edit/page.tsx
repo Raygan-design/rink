@@ -1,3 +1,5 @@
+import { loadGate } from "@/lib/plan-gate";
+import { sendUsage } from "@/lib/send-usage";
 import { getPlan } from "@/lib/plan-limits";
 import { plansEnforced } from "@/lib/plan-switch-server";
 import { viewerTimeZone } from "@/lib/stats-load";
@@ -21,6 +23,11 @@ export default async function EditInvoice({ params, searchParams }: { params: Pr
   if (!inv) notFound();
   const s = Number(step);
   const plan = await getPlan(supabase, page.owner);
+  const enforced = await plansEnforced();
+  const gate = enforced && plan === "starter" ? await loadGate(supabase, page.owner, "invoices") : undefined;
+  // did this invoice use a slot in THIS cycle? (sent before the limits began, or in an earlier cycle, it did not)
+  const win = enforced && plan === "starter" && inv.counted_at ? await sendUsage(supabase, page.owner, "invoice") : null;
+  const slotUsed = Boolean(win && inv.counted_at && new Date(inv.counted_at) >= win.start);
   return (
     <InvoiceEditor
       key={inv.id}
@@ -34,7 +41,10 @@ export default async function EditInvoice({ params, searchParams }: { params: Pr
       publicUrl={invoiceUrl(inv.slug)}
       canHideCredit={plan !== "free"}
       // Free (paid plans on) keeps what it made but cannot send: the Send button asks to upgrade
-      sendLocked={plan === "free" && (await plansEnforced())}
+      sendLocked={plan === "free" && enforced}
+      sendGate={gate}
+      slotUsed={slotUsed}
+      slotMax={gate?.max ?? 10}
       startStep={s === 2 || s === 3 || s === 4 ? s : inv.client_id ? 2 : 1}
     />
   );

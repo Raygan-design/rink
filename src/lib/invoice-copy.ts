@@ -6,10 +6,8 @@ export const SENT_STAYS = "A sent invoice stays with its client. Make a new invo
 export const SEND_NEEDS_PLAN = "Sending needs Starter or Pro. Everything you made is still here.";
 /** "Back to draft" is gone: a sent invoice stays sent (cancel it if it went out by mistake). */
 export const UNSEND_GONE = "A sent invoice stays sent. If it went out by mistake, cancel it and make a new one.";
-/** Deleting does not give the month's slot back (except an untouched draft). */
-export const SLOT_NOT_BACK = "Deleting an invoice does not give the slot back.";
-/** Starter at the cap who made more than the cap earlier this month (they were on Pro). */
-export const proMonthLine = (made: number, resets: string) => `You made ${made} invoices this month. New ones start again on ${resets}.`;
+/** Deleting a sent invoice does not give its slot back. */
+export const SLOT_NOT_BACK = "Deleting a sent invoice does not give the slot back.";
 /** Saved templates on Starter. */
 export const TEMPLATE_FULL = "Your Starter plan keeps 1 template. Update it, or upgrade to Pro for unlimited.";
 
@@ -27,3 +25,10 @@ export function removeBody(total: number, drafts = 0): string {
   ].filter(Boolean).join(" ");
 }
 
+
+/** Amounts can't change once money is recorded (what was paid must not be rewritten quietly). The way out: undo the payment first. */
+export const amountsLocked = (paid: string) => `This invoice already has money recorded (${paid} paid), so its amounts can’t change. You can undo the payment and then change them, or leave this invoice as it is and make a new one.`;
+export const AMOUNTS_CANCELLED = "This invoice is cancelled, so its amounts can’t change. Open it again first.";
+/** A sent invoice that is still being edited: the client sees every change. */
+export const EDIT_SENT_NOTE = (client: string) => `This invoice has been sent. Changing the items changes what ${client || "your client"} sees and what is still owed.`;
+export const EDIT_PAID_NOTE = (paid: string) => `You have recorded ${paid}. Changing the total changes what is still owed.`;

@@ -2,7 +2,10 @@
 
 import { LockTrigger, usePlanLock } from "@/components/plan/PlanLock";
 import { PlanNotice, noticeBtn } from "@/components/plan/PlanBits";
-import { SEND_NEEDS_PLAN, SENT_STAYS } from "@/lib/invoice-copy";
+import { AMOUNTS_CANCELLED, amountsLocked, EDIT_PAID_NOTE, EDIT_SENT_NOTE, SEND_NEEDS_PLAN, SENT_STAYS } from "@/lib/invoice-copy";
+import { slotUsedLine } from "@/lib/plan-copy";
+import { UpgradeDialog } from "@/components/plan/UpgradeDialog";
+import type { Gate } from "@/lib/plan-gate";
 import { whyFailed } from "@/lib/failed";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
@@ -113,8 +116,11 @@ const input = `w-full ${field}`;
 const label = "mb-1.5 block text-[13px] font-semibold";
 
 export function InvoiceEditor({
-  initial, clients: initialClients, billing, owner, switchItems, publicUrl, demo, startStep = 1, otherCurrencies = [], home = "GHS", canHideCredit = true, sendLocked = false,
+  initial, clients: initialClients, billing, owner, switchItems, publicUrl, demo, startStep = 1, otherCurrencies = [], home = "GHS", canHideCredit = true, sendLocked = false, sendGate, slotUsed = false, slotMax = 10, demoError,
 }: {
+  /** demo only: open with this save error showing (?err=paid or ?err=cancelled) */ demoError?: "money_recorded" | "cancelled";
+  /** Starter whose slots for this cycle are all used: Send opens the upgrade window (an invoice that already used its slot can still be sent again) */ sendGate?: Gate;
+  /** this invoice already used a slot of this cycle (it was sent) */ slotUsed?: boolean; slotMax?: number;
   /** Free (paid plans on): the invoice can be edited and opened, but not sent */ sendLocked?: boolean;
   initial: InvoiceRow; clients: ClientLite[]; billing: Required<Billing>; owner: PaperOwner; /** paid plans can switch the "Made with Rink" mark off */ canHideCredit?: boolean;
   switchItems: SwitchItem[]; publicUrl: string; demo?: boolean; startStep?: Step;
@@ -155,12 +161,18 @@ export function InvoiceEditor({
   const say = (t: string) => { setToast(t); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(null), 5000); };
   const [clients, setClients] = useState<ClientLite[]>(initialClients);
   const [step, setStep] = useState<Step>(startStep);
-  const [status, setStatus] = useState<Status>("saved"); // a draft is saved from the start
-  const [error, setError] = useState("");
+  const [status, setStatus] = useState<Status>(demoError ? "error" : "saved"); // a draft is saved from the start
+  const [error, setError] = useState(demoError === "money_recorded" ? amountsLocked(money(initial.currency, (initial.payments ?? []).reduce((s, p) => s + p.amount, 0) || 500)) : demoError === "cancelled" ? AMOUNTS_CANCELLED : "");
+  const [errCode, setErrCode] = useState<"money_recorded" | "cancelled" | undefined>(demoError);
+  const [fullOpen, setFullOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const planLock = usePlanLock();
   // Free cannot send a draft: the Send button opens the upgrade window instead
-  const startSend = () => { if (sendLocked && invStatus === "draft") { planLock?.ask("invoices"); return; } setSending(true); };
+  const startSend = () => {
+    if (sendLocked && invStatus === "draft") { planLock?.ask("invoices"); return; }
+    if (sendGate?.full && invStatus === "draft" && !initial.sent_at) { setFullOpen(true); return; }
+    setSending(true);
+  };
   // on a phone the form fills the screen; Preview swaps it for the invoice itself
   const [showPaper, setShowPaper] = useState(false);
   // a click on a part of the invoice (a line, the client, a way to pay, the note) says which box to open and flash
@@ -187,6 +199,8 @@ export function InvoiceEditor({
   }, [focus]);
   const phone = usePhone();
   const [snap, setSnap] = useState<Snap>("half");
+  // a refused save explains itself in the panel: open the panel on a phone so the reason is on screen
+  useEffect(() => { if (status === "error") setSnap((s) => (s === "peek" ? "half" : s)); }, [status]);
 
   // ───── saving: typing waits for a pause, like the page editor
   const inflight = useRef(0);
@@ -207,8 +221,8 @@ export function InvoiceEditor({
     let r: T;
     try { r = await p; } catch { r = { ok: false, error: whyFailed("save your invoice") } as unknown as T; }
     inflight.current--;
-    if (!r.ok) { setStatus("error"); setError(r.error ?? "We couldn’t save your invoice. Try again in a moment."); }
-    else if (inflight.current === 0 && !failed.current) { setStatus("saved"); setError(""); }
+    if (!r.ok) { setStatus("error"); setError(r.error ?? "We couldn’t save your invoice. Try again in a moment."); setErrCode((r as { code?: "money_recorded" | "cancelled" }).code); }
+    else if (inflight.current === 0 && !failed.current) { setStatus("saved"); setError(""); setErrCode(undefined); }
     return r;
   }, []);
 
@@ -345,6 +359,7 @@ export function InvoiceEditor({
 
   const extras = (
     <>
+      {sendGate && <UpgradeDialog gate={sendGate} open={fullOpen} onClose={() => setFullOpen(false)} />}
       <NewCurrencyNotice open={newCur} currency={inv.currency} before={otherCurrencies} analyticsHref={demo ? "/demo/dash/invoices/analytics" : "/dashboard/invoices/analytics"} onClose={() => setNewCur(false)} />
       <Dialog open={confirmEdit} onClose={() => setConfirmEdit(false)} width={480} title="Change the amounts?" sub="This invoice was already sent, so your client may have seen it.">
         <p className="text-sm leading-relaxed">If you carry on, they will see the new amounts. Their invoice will also say &ldquo;Updated on {niceDate(new Date().toISOString())}&rdquo;.</p>
@@ -356,7 +371,7 @@ export function InvoiceEditor({
           <button type="button" onClick={() => { pending.current = {}; failed.current = false; window.location.reload(); }}
             className="min-h-11 rounded-xl border border-line px-4 py-2.5 text-[13px] font-semibold hover:bg-subtle">Keep the old amounts</button>
           <button type="button" disabled={!understood}
-            onClick={() => { editOk.current = true; failed.current = false; setConfirmEdit(false); setError(""); flushInvoice(); }}
+            onClick={() => { editOk.current = true; failed.current = false; setConfirmEdit(false); setError(""); setErrCode(undefined); flushInvoice(); }}
             className="min-h-11 rounded-xl bg-accent px-4 py-2.5 text-[13px] font-semibold text-white hover:brightness-95 disabled:opacity-50">Save the new amounts</button>
         </div>
       </Dialog>
@@ -377,8 +392,40 @@ export function InvoiceEditor({
           }} />
   );
 
+  // what a change costs on their records (owner, 18 Dec): a sent invoice is already with the client; money recorded locks the amounts
+  const wasSent = invStatus !== "draft" || Boolean(initial.sent_at);
+  const detailHref = demo ? `/demo/dash/invoices/${initial.id}` : `/dashboard/invoices/${initial.id}`;
+  const costNotes = wasSent && step === 2 && (
+    <div className="space-y-2" data-testid="cost-notes">
+      {paid > 0
+        ? (
+          <p role="status" className="rounded-xl bg-[#FFFAEB] px-3.5 py-3 text-[13px] leading-[18px] text-[#B54708]">
+            {EDIT_PAID_NOTE(money(inv.currency, paid))} The amounts can’t change while money is recorded.{" "}
+            <Link href={detailHref} className="font-semibold underline">Undo the payment</Link> first if you need to change them.
+          </p>
+        )
+        : <p role="status" className="rounded-xl bg-[#FFFAEB] px-3.5 py-3 text-[13px] leading-[18px] text-[#B54708]">{EDIT_SENT_NOTE(client?.name ?? "")}</p>}
+      {slotUsed && <p className="px-1 text-xs leading-4 text-muted">{slotUsedLine(slotMax)}</p>}
+    </div>
+  );
+  // the full reason a save was refused, wrapped over as many lines as it needs, with what they can do next (never cut off with "…")
+  const errorBanner = status === "error" && error && !confirmEdit && (
+    <div role="alert" data-testid="save-error" className="space-y-2.5 whitespace-normal break-words rounded-xl bg-[#FEF3F2] px-3.5 py-3 text-[13px] leading-[18px] text-[#B42318]">
+      <p className="font-semibold">Couldn’t save your change</p>
+      <p>{error}</p>
+      {(errCode === "money_recorded" || errCode === "cancelled") && (
+        <div className="flex flex-wrap gap-2">
+          <Link href={detailHref} className="inline-flex min-h-9 items-center rounded-xl bg-white px-3.5 text-[13px] font-semibold text-ink hover:bg-subtle">{errCode === "money_recorded" ? "Undo payment" : "Open the invoice"}</Link>
+          <button type="button" onClick={() => { pending.current = {}; failed.current = false; window.location.reload(); }}
+            className="inline-flex min-h-9 items-center rounded-xl border border-[#F4C7C3] px-3.5 text-[13px] font-semibold hover:bg-white">Keep the amounts as they are</button>
+        </div>
+      )}
+    </div>
+  );
   const stepBody = (
     <>
+      {errorBanner}
+      {costNotes}
       {sendLocked && invStatus === "draft" && (
         <PlanNotice tone="info" title={SEND_NEEDS_PLAN} action={<LockTrigger lock="invoices" className={noticeBtn}>Upgrade</LockTrigger>} />
       )}
@@ -415,7 +462,7 @@ export function InvoiceEditor({
             <p className="flex min-w-0 items-center gap-1 text-xs">
               {client && <span className="min-w-0 truncate text-muted">{client.name} ·</span>}
               {status === "saving" ? <span className="inline-flex items-center gap-1 text-muted"><Loader2 size={12} className="animate-spin" /> Saving…</span>
-                : status === "error" ? <span role="alert" className="block truncate text-danger">Couldn’t save: {error}</span>
+                : status === "error" ? <span role="alert" className="block whitespace-nowrap font-semibold text-danger">Not saved</span>
                 : <span className="inline-flex items-center gap-1 font-medium text-ok-ink"><Check size={12} /> Saved</span>}
             </p>
           </div>
@@ -431,7 +478,7 @@ export function InvoiceEditor({
             className={cx("inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-sm font-semibold max-[379px]:w-11 max-[379px]:px-0", showPaper ? "border-ink bg-ink text-white" : "border-line bg-surface")}>
             {showPaper ? <><Pencil size={15} /> <span className="max-[379px]:sr-only">Edit</span></> : <><Eye size={16} /> <span className="max-[379px]:sr-only">Preview</span></>}
           </button>
-          <button type="button" onClick={startSend} aria-label="Send" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent text-white"><Send size={17} /></button>
+          <button type="button" onClick={startSend} aria-label={sendGate?.full && invStatus === "draft" ? "Send (all slots used)" : "Send"} className="relative grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent text-white"><Send size={17} />{sendGate?.full && invStatus === "draft" && !initial.sent_at && <span className="absolute -right-1 -top-1 rounded-full bg-ink px-1.5 py-0.5 text-[9px] font-bold leading-none">Full</span>}</button>
         </header>
 
         {showPaper ? (
@@ -482,7 +529,7 @@ export function InvoiceEditor({
       {/* top bar */}
       <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-surface px-3 py-3 md:px-5 lg:static lg:h-16 lg:gap-3 lg:px-7 lg:py-0">
         <InvoiceSwitcher current={initial.id} items={switchItems} demo={demo} />
-        <SaveStatus status={status} error={error} />
+        <SaveStatus status={status} />
         {undoBtns("hidden items-center gap-1.5 lg:flex")}
         <span className="flex-1" />
         <span className="hidden sm:flex"><StatusPill status={shown} /></span>
@@ -505,6 +552,7 @@ export function InvoiceEditor({
         </button>
         <button type="button" onClick={startSend} className="inline-flex items-center gap-2 rounded-xl bg-accent px-3 py-2 text-sm font-semibold text-white hover:brightness-95 md:px-4">
           {sendLocked && invStatus === "draft" ? <Lock size={16} /> : <Send size={16} />} Send
+          {sendGate?.full && invStatus === "draft" && !initial.sent_at && <span className="rounded-full bg-white/25 px-2 py-0.5 text-[10px] font-bold leading-none">Full</span>}
         </button>
       </header>
 
@@ -543,10 +591,10 @@ export function InvoiceEditor({
   );
 }
 
-function SaveStatus({ status, error }: { status: Status; error: string }) {
+function SaveStatus({ status }: { status: Status; error?: string }) {
   if (status === "saving") return <span className="hidden items-center gap-1.5 text-xs font-medium text-muted sm:inline-flex"><Loader2 size={14} className="animate-spin" /> Saving…</span>;
   if (status === "saved") return <span className="hidden items-center gap-1.5 text-xs font-medium text-ok-ink sm:inline-flex"><Check size={14} /> Saved</span>;
-  if (status === "error") return <span role="alert" className="max-w-[40vw] truncate text-xs font-medium text-danger">Couldn’t save: {error}</span>;
+  if (status === "error") return <span role="alert" className="text-xs font-medium text-danger">Couldn’t save. See why in the panel.</span>;
   return null;
 }
 

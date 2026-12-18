@@ -2,12 +2,12 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 
 /**
- * An in-memory Postgres with the tables the plan migrations (0056 to 0065) touch, so they can be run for real.
+ * An in-memory Postgres with the tables the plan migrations (0056 to 0066) touch, so they can be run for real.
  * `as(uid, role)` plays the browser's login: auth.uid() / auth.role() read two settings.
  * Steps: the migration files to run, in order (a file may appear twice: that is how "safe to run again" is proved).
  */
 export const MIG = (f: string) => readFileSync(`supabase/migrations/${f}`, "utf8");
-export const CHAIN = ["0058_plan_loopholes.sql", "0059_tip_jar_free.sql", "0060_whatsapp_free.sql", "0061_billing_clock.sql", "0062_invoice_fixes.sql", "0063_fonts_and_click_history.sql", "0064_reassert_plan_functions.sql", "0065_qr_numbers_free.sql"];
+export const CHAIN = ["0058_plan_loopholes.sql", "0059_tip_jar_free.sql", "0060_whatsapp_free.sql", "0061_billing_clock.sql", "0062_invoice_fixes.sql", "0063_fonts_and_click_history.sql", "0064_reassert_plan_functions.sql", "0065_qr_numbers_free.sql", "0066_limits_per_window.sql"];
 
 export async function makeDb(steps: string[]): Promise<PGlite> {
   const db = new PGlite();
@@ -34,8 +34,9 @@ export async function makeDb(steps: string[]): Promise<PGlite> {
     create table page_views(id bigint generated always as identity primary key, page_id uuid not null references pages(id) on delete cascade, ts timestamptz not null default now(), country text, city text, device text, browser text, os text, referrer text, bio_tag text, visitor_hash text);
     create table invoice_clients(id uuid primary key default gen_random_uuid(), owner uuid, name text, email text, phone text);
    
-    create table form_responses(id serial primary key, form_id uuid); create table forms(id uuid primary key default gen_random_uuid(), owner uuid);
-    grant all on accounts, subscriptions, payments, payment_methods, app_flags, invoice_usage to authenticated, anon;
+    create table form_responses(id serial primary key, form_id uuid); create table forms(id uuid primary key default gen_random_uuid(), owner uuid, status text not null default 'draft', created_at timestamptz not null default now());
+    create table plan_usage(owner uuid not null, kind text not null, win_start timestamptz not null, n int not null default 0, primary key (owner, kind, win_start));
+    grant all on accounts, subscriptions, payments, payment_methods, app_flags, invoice_usage, plan_usage to authenticated, anon;
   `);
   for (const f of ["0012_analytics.sql", "0013_analytics_tuning.sql", "0014_analytics_ranges.sql", "0015_analytics_hardening.sql", "0017_analytics_daily_tappers.sql"]) await db.exec(MIG(f));
   for (const f of steps) await db.exec(MIG(f));

@@ -116,6 +116,8 @@ export interface PaymentRow {
 }
 
 export interface InvoiceRow {
+  /** when the invoice used a slot of the plan (the first time it was sent); 1970 = sent but never counted */
+  counted_at?: string | null;
   id: string;
   owner: string;
   client_id: string | null;

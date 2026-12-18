@@ -7,12 +7,12 @@ Each file is one change to the database, run in number order in the Supabase SQL
 - A new change is a **new numbered file** (the next free number). Never edit a file that has already been run: the database would then differ from the files.
 - Write them so running twice does no harm (`if not exists`, `create or replace`, `drop ... if exists`).
 
-## The plan limits files (0056 to 0065): RUN ONCE, IN ORDER, NEVER ALONE
+## The plan limits files (0056 to 0066): RUN ONCE, IN ORDER, NEVER ALONE
 
 These files belong together. Run them one time each, in number order, with the plan switch OFF (`app_flags.plan_limits = false`), then check, then switch on (see `docs/go-live-checklist.md`).
 
 - **Why never alone:** several files re-create the same function (`limit_of`, `guard_block_plan`, `enforce_invoice_limit`, `enforce_form_limit`, `enforce_client_limit`, the answers trigger, ...). Running an old file again by itself silently replaces the newer version with the older one, and nothing complains. Example: running 0058 again after 0060 brings back the Tip jar and WhatsApp locks.
-- **The one safe file:** `0064_reassert_plan_functions.sql` re-creates the final version of every plan function and trigger and drops the old answers limit. It also holds the 0065 QR lock. It can be run again at any time, and it is the repair if an old file was run by mistake.
+- **The one safe file:** `0064_reassert_plan_functions.sql` re-creates the final version of every plan function and trigger and drops the old answers limit. It also holds the 0065 QR lock and the 0066 send counting. It can be run again at any time, and it is the repair if an old file was run by mistake.
 - **Mistake rule:** if an old plan file was run alone, run 0064 straight after.
 - The switch: `select on_ from public.app_flags where key = 'plan_limits';` (false = nothing is limited).
 
