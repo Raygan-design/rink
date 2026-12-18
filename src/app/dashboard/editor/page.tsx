@@ -6,7 +6,8 @@ import { formChoices, withForms } from "@/lib/form-data";
 import { requirePage } from "@/lib/session";
 import { loadEvents } from "@/lib/queries";
 import { pageThrough } from "@/lib/page-through";
-import { CARD_NEEDS, cardNeeds, getPlan, PLAN_LIMITS, plansOn } from "@/lib/plan-limits";
+import { CARD_NEEDS, cardNeeds, fontCapFor, getPlan, PLAN_LIMITS, plansOn } from "@/lib/plan-limits";
+import { plansEnforced } from "@/lib/plan-switch-server";
 import { loadBilling, testPayments } from "@/lib/billing-server";
 import { hasAdmin } from "@/lib/supabase/admin";
 import { isOwnSource } from "@/lib/track";
@@ -51,6 +52,8 @@ export default async function PageEditorRoute({ searchParams }: { searchParams: 
     <PageEditor
       cardLocks={Object.fromEntries(Object.keys(CARD_NEEDS).flatMap((k) => { const n = cardNeeds(k, plan); return n ? [[k, n]] : []; }))}
       billing={billing}
+      photoBgLocked={plansOn() && plan === "free"}
+      fontCap={fontCapFor(plan, await plansEnforced())}
       barEnd={<><Suspense fallback={null}><Notifications /></Suspense><Suspense fallback={null}><MeButton /></Suspense></>}
       initialRules={page.smart_rules ?? []}
       suggestion={suggestion}

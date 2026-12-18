@@ -1,8 +1,13 @@
 /**
- * Plans. The yearly and monthly numbers are US dollars (the real prices per currency come from src/lib/currency.ts).
- * `soon` marks a feature that is planned but not built yet.
+ * Plans: the one source of plan copy. The landing page, the plan windows in Settings, the upgrade windows and the
+ * locked-card window all read from here, so wording and order never drift apart.
+ * Every feature listed is live in the app. Do not add a feature here before it works.
+ * The yearly and monthly numbers below are US dollars (the prices per currency come from src/lib/currency.ts).
  */
-export interface Feature { t: string; soon?: boolean }
+export type FeatureIcon =
+  | "links" | "looks" | "players" | "qr" | "insights" | "security" | "examples" | "branding"
+  | "invoices" | "forms" | "clients" | "cards" | "background" | "unlimited" | "smart" | "export";
+export interface Feature { t: string; icon: FeatureIcon }
 export interface Plan {
   key: "free" | "starter" | "pro";
   name: string;
@@ -12,33 +17,36 @@ export interface Plan {
   monthly: number;
   hot?: boolean;
   lead?: string;
+  /** one short line for the top of a pay window */
+  blurb: string;
   features: Feature[];
 }
 
 export const PLANS: Plan[] = [
   {
-    key: "free", name: "Free", yearly: 0, monthly: 0,
+    key: "free", name: "Free", yearly: 0, monthly: 0, blurb: "Your page, your links and your QR codes.",
     features: [
-      { t: "Unlimited links and tiles" }, { t: "Ready-made looks and 1 font" },
-      { t: "YouTube and Spotify players" }, { t: "Short links and QR codes" },
-      { t: "7 days of page insights" }, { t: "Two-step sign-in" }, { t: "See examples of invoices and forms" }, { t: "“Made with Rink” footer" },
+      { t: "Unlimited links and tiles", icon: "links" }, { t: "Ready-made looks and 1 font", icon: "looks" },
+      { t: "YouTube and Spotify players", icon: "players" }, { t: "Short links and QR codes", icon: "qr" },
+      { t: "7 days of page insights", icon: "insights" }, { t: "Two-step sign-in", icon: "security" },
+      { t: "See examples of invoices and forms", icon: "examples" }, { t: "“Made with Rink” footer", icon: "branding" },
     ],
   },
   {
-    key: "starter", name: "Starter", yearly: 3, monthly: 4, lead: "Everything in Free, plus",
+    key: "starter", name: "Starter", yearly: 3, monthly: 4, lead: "Everything in Free, plus", blurb: "Invoices and forms for a growing small business.",
     features: [
-      { t: "Up to 10 invoices a month" }, { t: "Up to 4 forms, unlimited answers" },
-      { t: "Up to 10 saved clients and 1 invoice template" },
-      { t: "90 days of page insights, 3 fonts" }, { t: "Remove “Made with Rink”", soon: true },
-      { t: "Passwords and expiry on links" }, { t: "Countdown and WhatsApp cards" }, { t: "Photo page backgrounds" },
+      { t: "Up to 10 invoices a month", icon: "invoices" }, { t: "Up to 4 forms, unlimited answers", icon: "forms" },
+      { t: "Up to 10 saved clients and 1 invoice template", icon: "clients" },
+      { t: "90 days of page insights", icon: "insights" }, { t: "Up to 3 fonts on your page", icon: "looks" }, { t: "Remove “Made with Rink” on invoices and forms", icon: "branding" },
+      { t: "Countdown and WhatsApp cards", icon: "cards" }, { t: "Photo page backgrounds", icon: "background" },
     ],
   },
   {
-    key: "pro", name: "Pro", yearly: 6, monthly: 8, hot: true, lead: "Everything in Starter, plus",
+    key: "pro", name: "Pro", yearly: 6, monthly: 8, hot: true, lead: "Everything in Starter, plus", blurb: "No limits, plus smart rules and exports.",
     features: [
-      { t: "Unlimited invoices, forms, saved clients and templates" }, { t: "All-time page insights" },
-      { t: "Smart page rules" }, { t: "Data export (CSV) for insights, forms and invoices" },
-      { t: "Tip jar and form cards" },
+      { t: "Unlimited invoices, forms, saved clients and templates", icon: "unlimited" }, { t: "All-time page insights", icon: "insights" },
+      { t: "Smart page rules", icon: "smart" }, { t: "Every font", icon: "looks" }, { t: "Data export (CSV) for insights, forms and invoices", icon: "export" },
+      { t: "Tip jar and form cards", icon: "cards" },
     ],
   },
 ];

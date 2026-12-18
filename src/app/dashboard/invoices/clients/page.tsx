@@ -2,6 +2,7 @@ import { ClientsScreen } from "@/components/invoices/ClientsScreen";
 import { loadInvoicing } from "@/lib/invoice-data";
 import { clientStats, listRows, mainCurrency } from "@/lib/invoice-summary";
 import { todayIn } from "@/lib/range";
+import { PLAN_LIMITS, plansOn } from "@/lib/plan-limits";
 import { loadGate } from "@/lib/plan-gate";
 import { requirePage } from "@/lib/session";
 import { viewerTimeZone } from "@/lib/stats-load";
@@ -26,6 +27,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
       notice={data.notice ?? undefined}
       limited={data.limited}
       gate={gate}
+      clientLimit={plansOn() && PLAN_LIMITS[gate.plan].clients ? { used: stats.length, max: PLAN_LIMITS[gate.plan].clients! } : undefined}
     />
   );
 }

@@ -184,8 +184,8 @@ export interface InsightsData {
   smart?: SmartResult[];
   /** things worth doing, from the numbers (see ideas.ts) */
   ideas?: Idea[];
-  /** the "Make a rule" tip under the sources ring (the biggest named source), when it makes sense */
-  ruleTip?: { label: string; href: string };
+  /** the tip under the sources ring (the biggest named source): "Make a rule" when the plan has Smart rules, otherwise "put your best card first" */
+  ruleTip?: { label: string; href: string; kind?: "rule" | "card" };
 }
 
 /** Everything on Insights (D4), from this period's events and the period before. */

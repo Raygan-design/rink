@@ -19,14 +19,22 @@ export interface IdeaFacts {
   /** cards nobody tapped in this period (only when the page has few enough cards to be sure) */
   coldCards: string[];
   hasSmartRules: boolean;
+  /** Smart rules are not on every plan: only point at them when this plan has them */
+  canSmart: boolean;
 }
 
 export const IDEAS_MIN_VIEWS = 30;
 
-/** The small "Make a rule" tip under the sources ring: only when one named source brings 30% or more of enough visits and no Smart rule exists yet (the same test as the idea of the same name). */
-export function ruleTipFor(f: IdeaFacts): { label: string; href: string } | null {
-  if (f.views < IDEAS_MIN_VIEWS || !f.topSource || f.topSource.pct < 30 || f.hasSmartRules) return null;
-  return { label: f.topSource.label, href: `${f.base}/editor?mode=smart` };
+/**
+ * The small tip under the sources ring: only when one named source brings 30% or more of enough visits.
+ * A plan with Smart rules and no rule yet gets "Make a rule"; a plan without them gets a tip it can use
+ * (put your best card first), never one that points at a feature it does not have.
+ */
+export function ruleTipFor(f: IdeaFacts): { label: string; href: string; kind: "rule" | "card" } | null {
+  if (f.views < IDEAS_MIN_VIEWS || !f.topSource || f.topSource.pct < 30) return null;
+  if (!f.canSmart) return { label: f.topSource.label, href: `${f.base}/editor`, kind: "card" };
+  if (f.hasSmartRules) return null;
+  return { label: f.topSource.label, href: `${f.base}/editor?mode=smart`, kind: "rule" };
 }
 
 export function ideasFor(f: IdeaFacts): Idea[] {
@@ -38,7 +46,7 @@ export function ideasFor(f: IdeaFacts): Idea[] {
       body: "We can't tell where they came from. Put your tagged link in each bio (rinkbio.com/you/ig for Instagram, /tt for TikTok), so each place is counted on its own and you see which one works. For a short link, add ?ref=instagram to the end.",
     });
   }
-  if (ruleTipFor(f) && f.topSource) {
+  if (ruleTipFor(f)?.kind === "rule" && f.topSource) {
     out.push({
       id: "source", title: `${f.topSource.label} sends the most people (${f.topSource.pct}%)`,
       body: `Greet them with a Smart rule, like a hello for ${f.topSource.label} visitors, and pin the card they would want first.`,

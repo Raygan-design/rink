@@ -81,6 +81,12 @@ export function friendlyDbError(message: string, plan: PlanKey = "free"): string
   if (message.includes("plan_limit:invoices")) return plan === "free" ? "Invoices are on the Starter plan. Upgrade to send them." : `You've made all ${fmtLimit(PLAN_LIMITS[plan].invoicesMonth)} invoices your ${PLAN_NAME[plan]} plan includes this month.${upgradeLine(plan)}`;
   if (message.includes("plan_limit:forms")) return plan === "free" ? "Forms are on the Starter plan. Upgrade to build them." : `You've used all ${fmtLimit(PLAN_LIMITS[plan].forms)} forms your ${PLAN_NAME[plan]} plan includes.${upgradeLine(plan)}`;
   if (message.includes("plan_limit:clients")) return plan === "free" ? "Saved clients are on the Starter plan." : `You've saved ${fmtLimit(PLAN_LIMITS[plan].clients)} clients, the most your ${PLAN_NAME[plan]} plan keeps.${upgradeLine(plan)}`;
+  if (message.includes("plan_feature:card:")) return "That card is on a higher plan. Upgrade to add it.";
+  if (message.includes("plan_feature:background_photo")) return "A photo page background is on the Starter plan. Upgrade to use one.";
+  if (message.includes("plan_feature:fonts")) return fontsMessage(plan);
+  if (message.includes("plan_feature:filters")) return "Insights filters are on the Starter plan. Upgrade to use them.";
+  if (message.includes("plan_limit:history")) return "That much history is on a higher plan. Upgrade to look further back.";
+  if (message.includes("plan_limit:templates")) return plan === "free" ? "Saved templates are on the Starter plan." : `Your ${PLAN_NAME[plan]} plan keeps ${fmtLimit(PLAN_LIMITS[plan].templates)} template${PLAN_LIMITS[plan].templates === 1 ? "" : "s"}.${upgradeLine(plan)}`;
   if (message.includes("plan_feature:link_protection")) return "Passwords and expiry dates on short links are not available.";
   if (message.includes("rate_limit:links_day")) return "You've made 300 links today, which is the most for one day. Try again tomorrow.";
   if (message.includes("rate_limit:links")) return "You're creating links very quickly. Please wait a little and try again.";
@@ -110,9 +116,67 @@ export function planLimitMessage(message: string): string | null {
  */
 export const CARD_NEEDS: Partial<Record<string, "starter" | "pro">> = { countdown: "starter", whatsapp: "starter", tip: "pro", form: "pro" };
 const RANK: Record<PlanKey, number> = { free: 0, starter: 1, pro: 2 };
-export function cardNeeds(kind: string, plan: PlanKey): "starter" | "pro" | null {
-  if (!plansOn()) return null;
+/** `on`: are the paid limits switched on? (see switchState: the app switch and the database flag together) */
+export function cardNeedsFor(kind: string, plan: PlanKey, on: boolean): "starter" | "pro" | null {
+  if (!on) return null;
   const need = CARD_NEEDS[kind];
   return need && RANK[plan] < RANK[need] ? need : null;
 }
+export function cardNeeds(kind: string, plan: PlanKey): "starter" | "pro" | null {
+  return cardNeedsFor(kind, plan, plansOn());
+}
+
+// ───────────────────────── the two switches, and what happens when they disagree
+/**
+ * Paid limits are switched by two things: the app switch (PLAN_LIMITS_ON) and the database flag (app_flags.plan_limits).
+ * They must always agree. When they do not, the server treats the limits as ON (the locked side), never off:
+ * `db` is null when the flag could not be read (older database, no service key), and then only the app switch counts.
+ */
+export function switchState(env: boolean, db: boolean | null): { on: boolean; mismatch: boolean } {
+  return { on: env || db === true, mismatch: db !== null && env !== db };
+}
+/** The limits in force for a plan when the switch is `on`. */
+export const limitsFor = (plan: PlanKey, on: boolean): Limits => (on ? PAID_LIMITS : LAUNCH_LIMITS)[plan];
+
+// ───────────────────────── Insights filters
+/** Filters (country, device, source, QR or link...) in Insights are on Starter and Pro; Free sees the last 7 days unfiltered. */
+export const filtersAllowedFor = (plan: PlanKey, on: boolean): boolean => !on || plan !== "free";
+
+// ───────────────────────── fonts
+/**
+ * "Fonts: Free 1, Starter 3, Pro all" means how many DIFFERENT fonts one page may use: the page font plus any card
+ * that picks its own font. Free: one font for the whole page. Starter: up to 3. Pro: any. Nothing already saved is
+ * removed or blocked from staying; a change is refused only when it takes the page over the number AND uses more
+ * different fonts than before.
+ */
+export const FONT_CAPS: Record<PlanKey, number | null> = { free: 1, starter: 3, pro: null };
+export const fontCapFor = (plan: PlanKey, on: boolean): number | null => (on ? FONT_CAPS[plan] : null);
+export function fontsUsed(pageFont: string | null | undefined, cardFonts: (string | null | undefined)[]): number {
+  const s = new Set<string>();
+  if (pageFont) s.add(pageFont);
+  for (const f of cardFonts) if (f) s.add(f);
+  return s.size;
+}
+export function fontChangeBlocked(cap: number | null, before: number, after: number): boolean {
+  return cap !== null && after > cap && after > before;
+}
+export const fontsMessage = (plan: PlanKey) =>
+  plan === "free" ? "Your Free plan uses one font on the whole page. Starter lets you use 3 fonts." : `Your ${PLAN_NAME[plan]} plan uses up to ${FONT_CAPS[plan]} different fonts on a page. Pro has no limit.`;
 export const CARD_NAME: Record<string, string> = { tip: "Tip jar", form: "Form cards", countdown: "Countdown cards", whatsapp: "WhatsApp cards" };
+
+// ───────────────────────── pretend payments
+/** Project reference of the LIVE database. Pretend payments never run against it, whatever else is set. */
+export const LIVE_DB_REF = "qwpekudkjisuptjqwzfz";
+
+/**
+ * Pretend payments: only when explicitly switched on AND the app is clearly not the live site. Fails closed:
+ * Production on Vercel, an unknown environment running a production build, and anything pointed at the live
+ * database all say no. (Pure, so it is tested.)
+ */
+export function testPaymentsAllowed(e: { flag?: string; vercelEnv?: string; nodeEnv?: string; supabaseUrl?: string }): boolean {
+  if (e.flag !== "1") return false;
+  if (e.vercelEnv === "production") return false;
+  if (!e.vercelEnv && e.nodeEnv === "production") return false;
+  if (e.supabaseUrl && e.supabaseUrl.includes(LIVE_DB_REF)) return false;
+  return true;
+}

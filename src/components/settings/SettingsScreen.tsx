@@ -139,7 +139,6 @@ export function SettingsScreen({ d, tab = "account", phoneList, base = "/dashboa
             <section className="flex flex-col gap-3.5 rounded-[20px] border border-line bg-surface p-5">
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-semibold leading-[19px]">Your own domain</h2>
-                <span className="rounded-full bg-accent-soft px-2 py-[3px] text-xs font-semibold leading-[13px] text-[#FF5A36]">Pro · soon</span>
               </div>
               <p className="text-[13px] text-muted">Use {d.domainIdea} instead of {link}. We will walk you through it step by step.</p>
               <div className="flex items-center gap-2.5">
@@ -155,7 +154,6 @@ export function SettingsScreen({ d, tab = "account", phoneList, base = "/dashboa
                   </div>
                 ))}
               </div>
-              <p className="rounded-[14px] bg-accent-soft px-4 py-3.5 text-[13px] font-medium text-[#5A4A45]">Your own domain comes with the Pro plan.</p>
             </section>
           )}
         </div>

@@ -8,7 +8,7 @@ import {
 import { sendBillingEmail } from "@/lib/billing-email";
 import { ownerWantsEmail } from "@/lib/email-prefs-server";
 import { billingCurrency, money, type PaidPlan } from "@/lib/currency";
-import type { PlanKey } from "@/lib/plan-limits";
+import { testPaymentsAllowed, type PlanKey } from "@/lib/plan-limits";
 import { createAdmin } from "@/lib/supabase/admin";
 
 /**
@@ -22,7 +22,8 @@ import { createAdmin } from "@/lib/supabase/admin";
  * idempotency key", and the webhook (see src/lib/webhook-verify.ts) calls charge_period / fail_period with the
  * same key after checking the signature, amount, currency and that the reference belongs to that user.
  */
-export const testPayments = () => process.env.ENABLE_TEST_PAYMENTS === "1" && process.env.VERCEL_ENV !== "production";
+export const testPayments = () => testPaymentsAllowed({ flag: process.env.ENABLE_TEST_PAYMENTS, vercelEnv: process.env.VERCEL_ENV, nodeEnv: process.env.NODE_ENV, supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL });
+
 
 export const RECEIPTS_PAGE = 24;
 export interface BillingData { country: string | null; sub: SubRow | null; methods: Method[]; receipts: Receipt[]; moreReceipts?: boolean }

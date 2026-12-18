@@ -10,7 +10,8 @@ import { assertDestination, isReservedEnding, MAX_DESTINATION, RESERVED_MESSAGE,
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 import { withDone } from "@/lib/done";
 import { hashPassword } from "@/lib/password";
-import { friendlyDbError, getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
+import { friendlyDbError } from "@/lib/plan-limits";
+import { planNow } from "@/lib/plan-switch-server";
 import { PLATFORMS } from "@/lib/presets";
 import { requirePage } from "@/lib/session";
 import { isHttpUrl, normaliseUrl } from "@/lib/utils";
@@ -41,7 +42,7 @@ async function makeLink(formData: FormData): Promise<{ error: string } | never> 
   if (slug && isReservedEnding(slug)) return done("", RESERVED_MESSAGE);
   const expires = str(formData, "expires_at");
   const password = str(formData, "password");
-  if ((expires || password) && !PLAN_LIMITS[await getPlan(supabase, user.id)].linkProtection) {
+  if ((expires || password) && !(await planNow(supabase, user.id)).limits.linkProtection) {
     return done("", "Passwords and expiry dates on short links are on the Starter plan and above.");
   }
   const { link, error } = await insertShortLink(supabase, user.id, {

@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { DAY, REMIND_DAYS } from "@/lib/billing";
 import { syncBilling } from "@/lib/billing-server";
+import { plansEnforced } from "@/lib/plan-switch-server";
 import { createAdmin, hasAdmin } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,7 @@ export async function GET(request: NextRequest) {
   if (given.length !== want.length || !timingSafeEqual(Buffer.from(given), Buffer.from(want))) return NextResponse.json({ error: "no" }, { status: 401 });
   if (!hasAdmin()) return NextResponse.json({ error: "not configured" }, { status: 503 });
 
+  await plansEnforced(); // logs an error line when the app switch and the database flag disagree
   const startedAt = Date.now();
   const now = new Date();
   const soon = new Date(now.getTime() + REMIND_DAYS * DAY).toISOString();

@@ -1,5 +1,6 @@
 "use client";
 
+import { LockTrigger } from "@/components/plan/PlanLock";
 import { whyFailed } from "@/lib/failed";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
@@ -1149,8 +1150,8 @@ function LookStep({ look, setLook, tagline, setTagline, avatar, demo, track, can
         <div className="flex items-center gap-2.5"><span className="flex-1 text-[13px] font-semibold">Let them download a PDF</span><Toggle on={look.pdf} onChange={(v) => set({ pdf: v }, 0)} label="Let them download a PDF" /></div>
         {canHideCredit
           ? <div className="flex items-center gap-2.5"><span className="flex-1"><span className="block text-[13px] font-semibold">Show “Made with Rink” at the bottom</span><span className="block text-xs font-normal text-muted">A small link to Rink, also in the PDF.</span></span><Toggle on={look.credit !== false} onChange={(v) => set({ credit: v ? undefined : false }, 0)} label="Show Made with Rink" /></div>
-          : <div className="flex items-center gap-2.5"><span className="flex-1"><span className="block text-[13px] font-semibold">Show “Made with Rink” at the bottom</span><span className="block text-xs font-normal text-muted">A small link to Rink, also in the PDF. Hide it on the Starter plan and above.</span></span>
-              <a href="/dashboard/settings?tab=billing" className="hit inline-flex h-8 items-center gap-1.5 rounded-full bg-subtle px-3 text-xs font-semibold text-muted hover:text-ink"><Lock size={12} aria-hidden /> Starter</a></div>}
+          : <div className="flex items-center gap-2.5"><span className="flex-1"><span className="block text-[13px] font-semibold">Show “Made with Rink” at the bottom</span><span className="block text-xs font-normal text-muted">A small link to Rink, also in the PDF. Hiding it comes with Starter and Pro.</span></span>
+              <LockTrigger lock="footer" className="hit inline-flex h-8 items-center gap-1.5 rounded-full bg-subtle px-3 text-xs font-semibold text-muted hover:text-ink"><Lock size={12} aria-hidden /> Starter</LockTrigger></div>}
       </div>
       <p className="text-xs text-muted">This look is kept for this invoice. Save it as a template to use it again.</p>
     </>

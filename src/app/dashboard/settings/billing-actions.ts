@@ -254,7 +254,7 @@ export async function moreReceipts(before: string): Promise<{ receipts: Receipt[
 }
 
 /** Test mode only: put the page into a state so every screen can be looked at. */
-export async function testState(kind: "fail" | "expire" | "near_end" | "ended" | "reset"): Promise<BillingResult> {
+export async function testState(kind: "fail" | "expire" | "near_end" | "ended" | "grace_over" | "reset"): Promise<BillingResult> {
   if (!testPayments()) return { error: "Not available here." };
   const c = await start(); if (!c) return { error: MISSING };
   const { sub, methods } = await loadBilling(c.user.id);
@@ -270,6 +270,7 @@ export async function testState(kind: "fail" | "expire" | "near_end" | "ended" |
   if (kind === "fail") await c.db.from("subscriptions").update({ status: "past_due", past_due_reason: "failed", retry_count: 0, last_failed_at: new Date(now).toISOString() }).eq("user_id", c.user.id);
   if (kind === "near_end") await c.db.from("subscriptions").update({ period_end: new Date(now + 2 * 86400_000).toISOString(), reminder_sent_for: null }).eq("user_id", c.user.id);
   if (kind === "ended") await c.db.from("subscriptions").update({ period_end: new Date(now - 60_000).toISOString() }).eq("user_id", c.user.id);
+  if (kind === "grace_over") await c.db.from("subscriptions").update({ status: "past_due", past_due_reason: "failed", retry_count: 3, last_failed_at: new Date(now - 8 * 86400_000).toISOString() }).eq("user_id", c.user.id);
   if (kind === "expire") { const card = methods.find((m) => m.kind === "card"); if (!card) return { error: "Add a card first." }; await c.db.from("payment_methods").update({ exp_month: 8, exp_year: 2026 }).eq("id", card.id); }
   return done("Done.");
 }

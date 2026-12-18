@@ -9,15 +9,17 @@ import type { FormListItem } from "@/lib/form-data";
 import { lastAnswerLabel, madeLabel } from "@/lib/form-labels";
 import { pastCloseDay, TEMPLATES, templateByKey } from "@/lib/forms";
 import { plural, cx } from "@/lib/utils";
+import { LockTag } from "@/components/plan/PlanLock";
 import { GateButton } from "@/components/plan/UpgradeDialog";
 import { UsageBanner } from "@/components/plan/UsageBanner";
 import type { Gate } from "@/lib/plan-gate";
+import { INCLUDED, lockButton } from "@/lib/plan-copy";
 
 export function NewFormButton({ demo, label = "New form", className, gate }: { demo?: boolean; label?: string; className?: string; gate?: Gate }) {
   const cls = cx("hit inline-flex items-center justify-center gap-[7px] rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95", className);
   if (gate?.blocked) {
     const header = gate.locked && label === "New form";
-    return <GateButton gate={gate} className={cls} variant={header ? "header" : undefined} lockLabel={gate.former ? label : header ? "Upgrade" : "Upgrade to make forms"}><Plus size={16} /> {label}</GateButton>;
+    return <GateButton gate={gate} className={cls} variant={header ? "header" : undefined} lockLabel={gate.former ? label : header ? "Upgrade" : lockButton("forms", gate.plan)}><Plus size={16} /> {label}</GateButton>;
   }
   return (
     <Link href={demo ? "/demo/dash/forms/new" : "/dashboard/forms/new"}
@@ -47,6 +49,7 @@ export function FormsScreen({ forms, error, notice, demo, tz = "UTC", gate }: { 
         <div className="grid min-h-[calc(100dvh-56px-68px-82px)] place-items-center md:-mb-12 md:-mt-[22px] md:min-h-[calc(100dvh-64px)] md:pb-7">
           <section className="flex w-full max-w-[358px] flex-col items-center gap-3 rounded-[20px] border border-line bg-surface px-5 py-[22px] text-center md:max-w-[680px] md:gap-4 md:px-12 md:py-8">
             <Illustration name="form" className="w-[200px]" />
+            {gate?.locked && !gate.former && <LockTag tag="Starter" />}
             <h2 className="font-display text-[22px] font-bold leading-7 md:text-[28px] md:leading-9">Collect answers from your people</h2>
             <p className="hidden max-w-[582px] text-sm leading-[17px] text-muted md:block">Make a form in a few minutes. Share the link or put it on your page, then read every answer in one place.</p>
             {/* three steps: side by side on a computer, one line each on a phone */}
@@ -63,7 +66,7 @@ export function FormsScreen({ forms, error, notice, demo, tz = "UTC", gate }: { 
             </ol>
             <div className="flex w-full flex-wrap items-center justify-center gap-2.5 md:mt-1 md:w-auto">
               {gate?.blocked
-                ? <GateButton gate={gate} lockLabel="Upgrade to make forms" className="hit inline-flex h-[42px] w-full items-center justify-center gap-[7px] rounded-[11px] bg-accent px-[18px] text-sm font-semibold text-white hover:brightness-95 md:w-auto"><Plus size={18} /> Create your first form</GateButton>
+                ? <GateButton gate={gate} lockLabel={lockButton("forms", gate.plan)} className="hit inline-flex h-[42px] w-full items-center justify-center gap-[7px] rounded-[11px] bg-accent px-[18px] text-sm font-semibold text-white hover:brightness-95 md:w-auto"><Plus size={18} /> Create your first form</GateButton>
                 : <Link href={newHref} className="hit inline-flex h-[42px] w-full items-center justify-center gap-[7px] rounded-[11px] bg-accent px-[18px] text-sm font-semibold text-white hover:brightness-95 md:w-auto"><Plus size={18} /> Create your first form</Link>}
               <Link href={demo ? "/demo/f" : "/demo/f"} target="_blank" className="hit hidden h-[44px] items-center justify-center gap-[7px] rounded-[11px] border border-line bg-surface px-[18px] text-sm font-semibold hover:bg-app md:inline-flex"><Eye size={18} /> See an example</Link>
             </div>
@@ -80,7 +83,7 @@ export function FormsScreen({ forms, error, notice, demo, tz = "UTC", gate }: { 
                 );
               })}
             </div>
-            <p className="hidden text-xs leading-[15px] text-muted md:block">{gate?.locked ? "Included with the Starter plan. People fill your form on their phone, no account needed." : "People fill your form on their phone. They do not need an account."}</p>
+            <p className="hidden text-xs leading-[15px] text-muted md:block">{gate?.locked ? `${INCLUDED} People fill your form on their phone, no account needed.` : "People fill your form on their phone. They do not need an account."}</p>
           </section>
         </div>
       </DashPage>

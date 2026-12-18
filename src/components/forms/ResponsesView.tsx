@@ -1,5 +1,6 @@
 "use client";
 
+import { LockTag, LockTrigger } from "@/components/plan/PlanLock";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -64,10 +65,10 @@ const dateLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateStri
 /** A small button in the style of the whole app (Figma: white, thin line, 11px corners). */
 const line = "hit inline-flex h-9 items-center whitespace-nowrap justify-center gap-[7px] rounded-[11px] border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app";
 
-export function CsvButton({ csv, href, demo, billing, className }: { csv: boolean; href: string; demo?: boolean; billing: string; className?: string }) {
+export function CsvButton({ csv, href, demo, lock = "formCsv", className }: { csv: boolean; href: string; demo?: boolean; /** which download this is (the words of the lock) */ lock?: "formCsv" | "invoiceCsv"; /** no longer used: the upgrade window opens in place */ billing?: string; className?: string }) {
   return csv
     ? <a href={demo ? "#" : href} aria-label="Download CSV" className={cx(line, className)}><Download size={16} /> <span><span className="max-[339px]:hidden">Download </span>CSV</span></a>
-    : <Link href={billing} aria-label="Download CSV (on Starter)" className={cx(line, className)}><span><span className="max-[339px]:hidden">Download </span>CSV</span> <Lock size={14} /></Link>;
+    : <LockTrigger lock={lock} className={cx(line, className)}><Lock size={14} aria-hidden /> <span><span className="max-[339px]:hidden">Download </span>CSV</span> <LockTag tag="Pro" /></LockTrigger>;
 }
 
 /** The answers (Figma G11 inbox, G11b picking several, G11c none yet, G12 summary): an inbox with one answer open, or charts. */
@@ -523,7 +524,6 @@ function SummaryView({ form, rows: allRows, view, base, csv, demo, tz = "UTC" }:
           <div className="min-w-0 flex-1"><h2 className="font-display text-xl font-bold leading-[26px]">Summary</h2><p className="text-[13px] leading-4 text-muted">{plural(total, "answer")} · {periodWords}{period !== "all" && allRows.length > total ? ` (${allRows.length.toLocaleString("en-GB")} in all, pick All time to see every one)` : ""}</p></div>
           {allRows.length > 0 && <PeriodMenu period={period} onPick={setPeriod} />}
           <span className="flex items-center gap-2">
-            <span className="hidden md:contents"><button type="button" disabled title="Coming soon" className={cx(line, "h-[36px] opacity-100")}><List size={16} /> Google Sheets <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">Soon</span></button></span>
             <CsvButton csv={csv} href={`${base}/${form.id}/export`} demo={demo} billing={billing} className="h-[36px]" />
           </span>
         </div>

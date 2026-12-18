@@ -6,7 +6,8 @@ import { sniffImage, EXT_OF } from "@/lib/image-bytes";
 import { trackServer } from "@/lib/posthog-server";
 import { viewerTimeZone } from "@/lib/stats-load";
 import { todayIn } from "@/lib/range";
-import { getPlan, PLAN_LIMITS, PLAN_NAME, planLimitMessage } from "@/lib/plan-limits";
+import { PLAN_NAME, planLimitMessage } from "@/lib/plan-limits";
+import { createBlockedMessage, planNow } from "@/lib/plan-switch-server";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -113,6 +114,8 @@ function templateSummary(look: InvoiceLook): string {
 /** Makes a draft with your usual settings and opens it. Form fields: client_id (optional), layout ("band" or "side", optional: the template chosen in the window). */
 export async function createInvoice(formData: FormData) {
   const { supabase, user, page } = await requirePage();
+  const blocked = await createBlockedMessage(supabase, user.id, "invoices");
+  if (blocked) redirect(`/dashboard/invoices?error=${encodeURIComponent(blocked)}`);
   const billing = cleanBilling(page.billing);
   // "band", "side" or "t:<id>" (a saved template): the invoice gets its own copy of that look
   const look = startingLook(billing, String(formData.get("layout") ?? ""));
@@ -370,6 +373,8 @@ export async function duplicateInvoice(formData: FormData) {
   const id = String(formData.get("id"));
   const { data: src } = await supabase.from("invoices").select("*").eq("id", id).maybeSingle();
   if (!src) redirect("/dashboard/invoices");
+  const blocked = await createBlockedMessage(supabase, user.id, "invoices");
+  if (blocked) redirect(`/dashboard/invoices?error=${encodeURIComponent(blocked)}`);
   const billing = cleanBilling(page.billing);
   const made = await numberFor(supabase, user.id, (src.client_id as string | null) ?? null);
   if (made.error) redirect(`/dashboard/invoices?error=${encodeURIComponent(friendly(made.error))}`);
@@ -515,6 +520,8 @@ export async function addClient(input: { name: string; email?: string; phone?: s
   if (!name) return fail("Add their name.");
   const problem = contactProblem((input.email ?? "").trim(), (input.phone ?? "").trim());
   if (problem) return fail(problem);
+  const blocked = await createBlockedMessage(supabase, user.id, "clients");
+  if (blocked) return fail(blocked);
   const { data, error } = await supabase.from("invoice_clients").insert({
     owner: user.id, name, email: (input.email ?? "").trim().slice(0, 120), phone: (input.phone ?? "").trim().slice(0, 40),
   }).select("*").single();
@@ -563,6 +570,8 @@ export async function saveBilling(patch: Partial<Billing>): Promise<Result> {
     ...patch,
     pay: patch.pay !== undefined ? cleanPay(patch.pay) : current.pay,
     look: patch.look !== undefined ? cleanLook(patch.look) : current.look,
+    // saved templates change only through saveTemplate / rename / delete, which check the plan's number
+    templates: current.templates,
   });
   const { error } = await supabase.from("pages").update({ billing: next }).eq("id", page.id);
   if (error) return fail(friendly(error.message));
@@ -597,8 +606,8 @@ export async function saveTemplate(name: string, look: InvoiceLook, makeDefault:
   if (!clean) return fail("Give the template a name.");
   const current = cleanBilling(page.billing);
   if (current.templates.some((t) => t.name.toLowerCase() === clean.toLowerCase())) return fail("You already have a template with that name.");
-  const plan = await getPlan(supabase, user.id);
-  const cap = Math.min(PLAN_LIMITS[plan].templates ?? TEMPLATE_LIMIT, TEMPLATE_LIMIT);
+  const { plan, limits } = await planNow(supabase, user.id);
+  const cap = Math.min(limits.templates ?? TEMPLATE_LIMIT, TEMPLATE_LIMIT);
   if (current.templates.length >= cap) {
     return fail(cap === 0 ? "Saved templates are on the Starter plan." : `Your ${PLAN_NAME[plan]} plan keeps ${cap} template${cap === 1 ? "" : "s"}. Delete one${plan === "pro" ? "" : " or upgrade to Pro for unlimited"}.`);
   }

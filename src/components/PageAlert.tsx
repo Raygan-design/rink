@@ -5,9 +5,10 @@ import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { cx } from "@/lib/utils";
 
 const TONES = {
-  error: "bg-[#FEF3F2] text-danger rounded-xl",
-  notice: "bg-[#FFF4D6] text-[#7A5A00] rounded-2xl",
-  ok: "bg-ok-soft text-ok-ink rounded-2xl",
+  // the same boxes as a plan notice (PlanNotice in PlanBits): 1px border, rounded-xl, the one amber / red / green
+  error: "border border-[#FDA29B] bg-[#FEF3F2] text-danger rounded-xl",
+  notice: "border border-[#FEDF89] bg-[#FFFAEB] text-[#93370D] rounded-xl",
+  ok: "border border-[#ABEFC6] bg-ok-soft text-ok-ink rounded-xl",
 };
 
 /** every message has a small drawing in front of it, so it is not only a colour: a red warning, a yellow info, a green tick */

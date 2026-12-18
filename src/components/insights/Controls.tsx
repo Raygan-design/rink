@@ -8,6 +8,11 @@ import { BottomSheet } from "@/components/BottomSheet";
 import { hrefWith, type Controls, type MenuItem } from "@/lib/range";
 import type { Filtering } from "@/lib/insights";
 import { cx } from "@/lib/utils";
+import { LockTag, LockTrigger } from "@/components/plan/PlanLock";
+import { type LockKey } from "@/lib/plan-copy";
+
+/** a locked period asks for Pro when Pro has it, otherwise Starter */
+const lockFor = (tag: string | null): LockKey => (tag === "Pro" ? "insightRangeLong" : "insightRange");
 
 /**
  * The period and the filters of an analytics screen (Figma "Date range and filters"): quick chips for 7, 14 and 30
@@ -44,12 +49,12 @@ function useIsPhone() {
 
 const chip = "relative inline-flex h-[34px] items-center before:absolute before:-inset-y-[5px] before:inset-x-0 before:content-['']  gap-[5px] whitespace-nowrap rounded-full border px-3 text-[13px] font-semibold md:px-3.5";
 
-function Quick({ it, upgrade }: { it: MenuItem; upgrade: string }) {
+function Quick({ it }: { it: MenuItem }) {
   if (it.lock) {
     return (
-      <Link href={upgrade} title={`${it.label} is on the ${it.lock} plan and above`} className={cx(chip, "border-line bg-surface text-muted hover:text-ink")}>
+      <LockTrigger lock={lockFor(it.lock)} title={`${it.label}: ${it.lock} plan`} className={cx(chip, "border-line bg-surface text-muted hover:text-ink")}>
         <Lock size={12} strokeWidth={2.2} aria-hidden /> {it.label.replace("Last ", "")}
-      </Link>
+      </LockTrigger>
     );
   }
   return (
@@ -75,7 +80,7 @@ export function DateRange({ controls: c, label }: { controls: Controls; /** the 
     <div className="flex flex-wrap items-center gap-2">
       {/* four short chips fit a phone's width; the menu opens over the page, so nothing here scrolls or clips it */}
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2.5 md:gap-x-2">
-        <span className="hidden md:contents">{c.quick.map((it) => <Quick key={it.key} it={it} upgrade={c.upgrade} />)}</span>
+        <span className="hidden md:contents">{c.quick.map((it) => <Quick key={it.key} it={it} />)}</span>
         <div ref={ref} className="relative shrink-0">
           <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((v) => !v)}
             className={cx(chip, "border-line bg-surface hover:bg-app", inMore && "md:border-ink md:bg-ink md:text-white md:hover:bg-ink")}>
@@ -90,9 +95,9 @@ export function DateRange({ controls: c, label }: { controls: Controls; /** the 
                     {[...c.quick, ...c.more].map((it) => (
                       <li key={it.key}>
                         {it.lock ? (
-                          <Link href={c.upgrade} title={`${it.label} is on the ${it.lock} plan and above`} className="flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted hover:bg-app">
-                            <span className="flex-1">{it.label}</span><Lock size={12} aria-hidden /> <span className="rounded-full bg-subtle px-2 py-[2px] text-[11px] font-semibold">{it.lock}</span>
-                          </Link>
+                          <LockTrigger lock={lockFor(it.lock)} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm font-medium text-muted hover:bg-app">
+                            <span className="flex-1">{it.label}</span><LockTag tag={it.lock as "Starter" | "Pro"} />
+                          </LockTrigger>
                         ) : (
                           <Link href={it.href} onClick={() => setOpen(false)} aria-current={it.current ? "true" : undefined} className={cx("flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm hover:bg-app", it.current ? "font-semibold" : "font-medium")}>
                             <span className="flex-1">{it.label}</span>{it.current && <Check size={16} className="text-accent" />}
@@ -103,9 +108,9 @@ export function DateRange({ controls: c, label }: { controls: Controls; /** the 
                   </ul>
                   <div className="my-1 border-t border-line" />
                   {c.custom.lock ? (
-                    <Link href={c.upgrade} className="flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted hover:bg-app">
-                      <span className="flex-1">Custom range…</span><Lock size={12} aria-hidden /> <span className="rounded-full bg-subtle px-2 py-[2px] text-[11px] font-semibold">{c.custom.lock}</span>
-                    </Link>
+                    <LockTrigger lock={lockFor(c.custom.lock)} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm font-medium text-muted hover:bg-app">
+                      <span className="flex-1">Custom range…</span><LockTag tag={c.custom.lock as "Starter" | "Pro"} />
+                    </LockTrigger>
                   ) : (
                     <button type="button" onClick={() => setCustom(true)} className={cx("flex min-h-11 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-app", c.custom.current ? "font-semibold" : "font-medium")}>
                       <span className="flex-1">Custom range…</span>{c.custom.current && <Check size={16} className="text-accent" />}
@@ -140,9 +145,9 @@ export function DateRange({ controls: c, label }: { controls: Controls; /** the 
                     {c.more.map((it) => (
                       <li key={it.key}>
                         {it.lock ? (
-                          <Link href={c.upgrade} title={`${it.label} is on the ${it.lock} plan and above`} className="flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted hover:bg-app">
-                            <span className="flex-1">{it.label}</span><Lock size={12} aria-hidden /> <span className="rounded-full bg-subtle px-2 py-[2px] text-[11px] font-semibold">{it.lock}</span>
-                          </Link>
+                          <LockTrigger lock={lockFor(it.lock)} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm font-medium text-muted hover:bg-app">
+                            <span className="flex-1">{it.label}</span><LockTag tag={it.lock as "Starter" | "Pro"} />
+                          </LockTrigger>
                         ) : (
                           <Link href={it.href} onClick={() => setOpen(false)} aria-current={it.current ? "true" : undefined} className={cx("flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm hover:bg-app", it.current ? "font-semibold" : "font-medium")}>
                             <span className="flex-1">{it.label}</span>{it.current && <Check size={16} className="text-accent" />}
@@ -153,9 +158,9 @@ export function DateRange({ controls: c, label }: { controls: Controls; /** the 
                   </ul>
                   <div className="my-1 border-t border-line" />
                   {c.custom.lock ? (
-                    <Link href={c.upgrade} className="flex min-h-11 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted hover:bg-app">
-                      <span className="flex-1">Custom range…</span><Lock size={12} aria-hidden /> <span className="rounded-full bg-subtle px-2 py-[2px] text-[11px] font-semibold">{c.custom.lock}</span>
-                    </Link>
+                    <LockTrigger lock={lockFor(c.custom.lock)} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm font-medium text-muted hover:bg-app">
+                      <span className="flex-1">Custom range…</span><LockTag tag={c.custom.lock as "Starter" | "Pro"} />
+                    </LockTrigger>
                   ) : (
                     <button type="button" onClick={() => setCustom(true)} className={cx("flex min-h-11 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-app", c.custom.current ? "font-semibold" : "font-medium")}>
                       <span className="flex-1">Custom range…</span>{c.custom.current && <Check size={16} className="text-accent" />}
@@ -192,6 +197,18 @@ const select = "mt-1 h-10 w-full rounded-[10px] border border-line bg-app px-2.5
 
 /** The Filter button, and the filters that are on, each with a × (Figma "FILTERS ON"). */
 export function FilterBar({ filtering: f, controls: c }: { filtering: Filtering; controls: Controls }) {
+  // Free: the button is shown but locked; tapping it opens the upgrade window (the database refuses filters on Free too)
+  if (c.filtersLocked) {
+    return (
+      <LockTrigger lock="insightFilters" title="Filters: Starter plan" className="relative inline-flex h-9 items-center gap-2 rounded-xl border border-line bg-surface px-3.5 text-[13px] font-semibold text-muted before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] hover:bg-app hover:text-ink active:scale-[0.97]">
+        Filter <LockTag tag="Starter" />
+      </LockTrigger>
+    );
+  }
+  return <FilterMenu filtering={f} controls={c} />;
+}
+
+function FilterMenu({ filtering: f, controls: c }: { filtering: Filtering; controls: Controls }) {
   const [open, setOpen] = useState(false);
   const phone = useIsPhone();
   const close = () => setOpen(false);

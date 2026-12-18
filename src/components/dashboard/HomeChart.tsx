@@ -1,11 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { Lock } from "lucide-react";
+import { LockTrigger } from "@/components/plan/PlanLock";
 import { useMemo, useState } from "react";
 import { ChartTip, useScrub } from "@/components/ChartTip";
-import { planFor, resolve } from "@/lib/range";
-import { PLAN_NAME } from "@/lib/plan-limits";
 import { cx, fmtNumber } from "@/lib/utils";
 
 /**
@@ -42,10 +40,10 @@ export function HomeChart({ days, maxDays = 30 }: { days: DayPoint[]; /** how ma
         <div className="flex gap-0.5 rounded-[10px] bg-subtle p-[3px] sm:ml-auto sm:inline-flex" role="group" aria-label="How many days">
           {RANGES.map((r) => r > maxDays ? (
             // longer than the plan keeps: shown, but locked, with the plan that has it
-            <Link key={r} href="/dashboard/settings?tab=billing" title={`${r} days is on the ${PLAN_NAME[planFor(resolve(String(r) as "14" | "30", "2000-01-31")!, "2000-01-31")]} plan and above`}
+            <LockTrigger key={r} lock="insightRange" title={`${r} days: Starter plan`}
               className="flex flex-1 items-center justify-center gap-1 whitespace-nowrap min-h-11 rounded-lg px-2.5 text-xs font-medium text-muted hover:text-ink sm:min-h-0 sm:flex-none sm:py-2">
               <Lock size={11} strokeWidth={2.2} aria-hidden /> {r} days
-            </Link>
+            </LockTrigger>
           ) : (
             <button key={r} type="button" onClick={() => setRange(r)} aria-pressed={range === r}
               className={cx("min-h-11 flex-1 whitespace-nowrap rounded-lg px-2.5 text-xs sm:min-h-0 sm:flex-none sm:py-2", range === r ? "bg-surface font-semibold" : "font-medium text-muted hover:text-ink")}>{r} days</button>

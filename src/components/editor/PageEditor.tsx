@@ -13,6 +13,9 @@ import {
 } from "@/app/dashboard/editor-actions";
 import { BrandGlyph, BrandTile, brandKeyForUrl, RealBrandIcon } from "@/components/BrandIcon";
 import { CopyButton } from "@/components/CopyButton";
+import { LockTag, usePlanLock } from "@/components/plan/PlanLock";
+import { fontsLine, lockForRefusal } from "@/lib/plan-copy";
+import { fontChangeBlocked, fontsUsed } from "@/lib/plan-limits";
 import { AddPicker, addPasted } from "@/components/editor/AddPicker";
 import type { BillingProps } from "@/components/settings/BillingScreen";
 import { BottomSheet, type Snap } from "@/components/BottomSheet";
@@ -94,12 +97,12 @@ function CardIcon({ b, size = 28 }: { b: BlockRow; size?: number }) {
 }
 
 export function PageEditor({
-  initialPage, initialBlocks, welcome, initialMode = "content", initialRules = [], suggestion = null, ruleCap = null, barEnd, backHref = "/dashboard/page", initialAdd, forms = [], initialAddForm, weekCapped = false, cardLocks, billing,
+  initialPage, initialBlocks, welcome, initialMode = "content", initialRules = [], suggestion = null, ruleCap = null, barEnd, backHref = "/dashboard/page", initialAdd, forms = [], initialAddForm, weekCapped = false, cardLocks, billing, photoBgLocked, fontCap = null,
 }: {
   /** the weekly tap counts were read up to a ceiling: show them as "N or more" */
   weekCapped?: boolean;
   /** the owner's plan and billing, for the locked cards */
-  cardLocks?: Partial<Record<string, "starter" | "pro">>; billing?: BillingProps;
+  cardLocks?: Partial<Record<string, "starter" | "pro">>; billing?: BillingProps; /** Free: a photo page background is on Starter */ photoBgLocked?: boolean; /** different fonts one page may use (Free 1, Starter 3); null = any */ fontCap?: number | null;
   /** the owner's forms, for the Form card */
   forms?: FormChoice[];
   /** a form to add as a card as soon as the editor opens (from the form's Share tab) */
@@ -133,6 +136,10 @@ export function PageEditor({
   const dockBox = useRef<HTMLDivElement>(null);
   // the open panel on a phone, so a tap on the grey area around the page can slide it closed
   const sheetHandle = useRef<{ close: () => void } | null>(null);
+  const planLock = usePlanLock();
+  /** the look and card fonts as the server last confirmed them: where a plan refusal puts things back */
+  const confirmedTheme = useRef<Theme>(initialPage.theme);
+  const confirmedFonts = useRef(new Map<string, string>(initialBlocks.map((b) => [b.id, String(b.data.font ?? "")])));
   const [status, setStatus] = useState<Status>("saved"); // the page is saved as it stands (Figma B1 "Saved")
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
@@ -202,7 +209,16 @@ export function PageEditor({
       const merged: BlockPatch = queued ? { ...queued, ...p, data: { ...(queued.data ?? {}), ...(p.data ?? {}) } } : p;
       retryQ.current.delete(id);
       try {
-        return await updateBlock(id, merged);
+        const r = await updateBlock(id, merged);
+        if (r.ok) { if (merged.data?.font !== undefined) confirmedFonts.current.set(id, String(merged.data.font)); return r; }
+        // the plan does not allow that font: put the card back and show the upgrade window instead of an error
+        const k = lockForRefusal(r.error);
+        if (k) {
+          setBlocks((bs) => bs.map((b) => (b.id === id ? { ...b, data: { ...b.data, font: confirmedFonts.current.get(id) ?? "" } } : b)));
+          planLock?.ask(k);
+          return { ok: true } as unknown as typeof r;
+        }
+        return r;
       } catch {
         retryQ.current.set(id, merged);
         if (!retryTimer.current) retryTimer.current = setTimeout(() => { retryTimer.current = null; retryQ.current.forEach((q, k) => { retryQ.current.delete(k); saveBlock(k, q); }); }, 5000);
@@ -267,7 +283,19 @@ export function PageEditor({
     pageRef.current = next;
     setPage(next);
     if (kind === "profile") later("profile", () => keep("profile", () => saveProfile({ display_name: pageRef.current.display_name, bio: pageRef.current.bio })), 700);
-    else later("design", () => keep("design", () => saveDesign({ theme: pageRef.current.theme })), 350);
+    else later("design", () => keep("design", async () => {
+      const sent = pageRef.current.theme;
+      const r = await saveDesign({ theme: sent });
+      if (r.ok) { confirmedTheme.current = sent; return r; }
+      // the plan does not allow that look (a font or a photo background): go back to the last saved look and show the upgrade window
+      const k = lockForRefusal(r.error);
+      if (!k) return r;
+      const back = { ...pageRef.current, theme: confirmedTheme.current };
+      pageRef.current = back;
+      setPage(back);
+      planLock?.ask(k);
+      return { ok: true };
+    }), 350);
   };
   const setSocials = (socials: Social[]) => {
     const before = pageRef.current.socials;
@@ -813,17 +841,26 @@ export function PageEditor({
   // Form cards show the form they open (it can change in the card's settings, so it is looked up here each time)
   const attach = (list: BlockRow[]) => list.map((b) => (b.kind === "form" ? { ...b, form: forms.find((f) => f.id === b.data.form_id) ?? null } : b));
 
-  const designPanel = <DesignPanel page={page} onTheme={patchTheme} track={track} />;
+  // fonts: how many different fonts the plan allows on one page (Free 1, Starter 3, Pro any). A choice that would go over is shown locked.
+  const cardFontList = blocks.map((b) => String(b.data.font ?? ""));
+  const fontGate: FontGate = {
+    cap: fontCap, tag: (planLock?.plan ?? "free") === "free" ? "Starter" : "Pro",
+    pageBlocked: (f) => f !== page.theme.font && fontChangeBlocked(fontCap, fontsUsed(page.theme.font, cardFontList), fontsUsed(f, cardFontList)),
+    cardBlocked: (id, f) => !!f && fontChangeBlocked(fontCap, fontsUsed(page.theme.font, cardFontList), fontsUsed(page.theme.font, [...blocks.filter((b) => b.id !== id).map((b) => String(b.data.font ?? "")), f])),
+    ask: () => planLock?.ask((planLock.plan ?? "free") === "free" ? "fonts" : "fontsMore"),
+  };
+  const designPanel = <DesignPanel page={page} onTheme={patchTheme} track={track} photoLocked={photoBgLocked} />;
 
   const sheetHalf: Record<ToolKey, number> = { theme: 360, header: 460, background: 400, font: 380, buttons: 440, colours: 420, smart: 460 };
   const toolDef = TOOLS.find((t) => t.key === tool);
-  const toolPanel = (only: string[]) => <DesignPanel page={page} onTheme={patchTheme} track={track} only={only} />;
+  const toolPanel = (only: string[]) => <DesignPanel page={page} onTheme={patchTheme} track={track} only={only} photoLocked={photoBgLocked} />;
   const toolBody: Record<Exclude<ToolKey, "smart">, string[]> = {
     theme: ["Themes"], header: ["Header", "Profile picture", "Alignment", "Icons under your name"], background: ["Background"],
     font: ["Font"], buttons: ["Cards", "Corners"], colours: ["Fine-tune colours"],
   };
   return (
     // phones: the editor fills the screen (no tab bar): the page above, a bar or panel below. Computer: as before.
+    <FontGateCtx.Provider value={fontGate}>
     <div className="fixed inset-0 z-40 flex flex-col bg-surface md:relative md:inset-auto md:z-auto md:h-dvh">
       <AddPicker open={picking} onClose={closePicker} api={pickerApi} forms={forms} locks={cardLocks} billing={billing} />
 
@@ -965,7 +1002,17 @@ export function PageEditor({
 
       {sharing && <ShareModal url={`${window.location.origin}/${page.username}`} name={page.display_name || page.username} onClose={() => setSharing(false)} />}
     </div>
+    </FontGateCtx.Provider>
   );
+}
+
+/** What the font pickers need to know about the plan: how many fonts it allows, and whether a choice would go over. */
+interface FontGate { cap: number | null; /** the plan that unlocks more fonts */ tag: "Starter" | "Pro"; pageBlocked: (font: string) => boolean; cardBlocked: (cardId: string, font: string) => boolean; ask: () => void }
+const FontGateCtx = createContext<FontGate>({ cap: null, tag: "Starter", pageBlocked: () => false, cardBlocked: () => false, ask: () => {} });
+/** "Free: 1 font on your page. Starter: 3." under a font picker; Pro has no limit, so nothing shows. */
+function FontsNote() {
+  const g = useContext(FontGateCtx);
+  return g.cap === null ? null : <p className="mt-2.5 text-xs leading-4 text-muted">{fontsLine}</p>;
 }
 
 /**
@@ -1286,16 +1333,6 @@ function CardInspector({
               <div className="min-w-0 flex-1"><p className="text-sm font-semibold">Show on my page</p><p className="text-xs text-muted">Turn off to hide it without deleting it.</p></div>
               <Switch on={b.visible} onChange={(v) => onPatch({ visible: v })} label={b.visible ? "Hide" : "Show"} />
             </div>
-            <div className="space-y-3 rounded-2xl border border-line p-4">
-              <div className="flex items-center gap-2">
-                <div className="min-w-0 flex-1"><p className="text-sm font-semibold">Schedule</p><p className="text-xs text-muted">Show it only for a while, then it hides itself.</p></div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-[#FF5A36]"><Lock size={11} /> Coming soon on Starter</span>
-              </div>
-              <div className="grid grid-cols-2 gap-2 opacity-60">
-                <span className="rounded-xl bg-app px-3 py-2.5 text-xs text-muted">Show from: now</span>
-                <span className="rounded-xl bg-app px-3 py-2.5 text-xs text-muted">Hide after: never</span>
-              </div>
-            </div>
             <div className="space-y-1.5 rounded-2xl border border-line p-4">
               <p className="text-sm font-semibold">Who sees it</p>
               <p className="text-xs leading-relaxed text-muted">Everyone. To show it only to some visitors (from TikTok, in Ghana, returning fans), use a Smart rule.</p>
@@ -1488,17 +1525,19 @@ function StylePanel({ block: b, onPatch, track, finding = false, onFind }: { blo
 
 /** Font for this card only. "Theme font" follows the Design tab. */
 function CardFont({ b, onPatch }: { b: BlockRow; onPatch: (p: BlockPatch) => void }) {
+  const gate = useContext(FontGateCtx);
   const now = (b.data.font ?? "") as FontKey | "";
   return (
     <div>
       <p className="mb-2 text-xs font-semibold">Font <span className="font-normal text-muted">for this card only</span></p>
       <div className="flex flex-wrap gap-1.5">
         {([["", "Theme font"], ...Object.entries(FONTS).map(([k, f]) => [k, f.label.replace(" Display", "")])] as [string, string][]).map(([k, label]) => (
-          <button key={k || "theme"} type="button" onClick={() => onPatch({ data: { font: k } })} aria-pressed={now === k}
-            className={cx("rounded-[10px] border px-3 py-2 text-[13px]", now === k ? "border-ink bg-ink font-semibold text-white" : "border-line bg-surface font-medium hover:bg-app")}
-            style={k ? { fontFamily: FONTS[k as FontKey].stack } : undefined}>{label}</button>
+          <button key={k || "theme"} type="button" onClick={() => (gate.cardBlocked(b.id, k) ? gate.ask() : onPatch({ data: { font: k } }))} aria-pressed={now === k}
+            className={cx("inline-flex items-center gap-1.5 rounded-[10px] border px-3 py-2 text-[13px]", now === k ? "border-ink bg-ink font-semibold text-white" : "border-line bg-surface font-medium hover:bg-app")}
+            style={k ? { fontFamily: FONTS[k as FontKey].stack } : undefined}>{label}{gate.cardBlocked(b.id, k) && <LockTag tag={gate.tag} />}</button>
         ))}
       </div>
+      <FontsNote />
     </div>
   );
 }
@@ -1744,8 +1783,10 @@ const SubLabel = ({ children }: { children: ReactNode }) => <p className="mb-2 m
 const OnlySections = createContext<string[] | null>(null);
 
 function DesignPanel({
-  page, onTheme, track, only,
-}: { page: PageState; onTheme: (t: Partial<Theme>) => void; track: Track; only?: string[] }) {
+  page, onTheme, track, only, photoLocked,
+}: { page: PageState; onTheme: (t: Partial<Theme>) => void; track: Track; only?: string[]; /** Free: a photo background is on Starter */ photoLocked?: boolean }) {
+  const lock = usePlanLock();
+  const gate = useContext(FontGateCtx);
   const t = page.theme;
   const [busyBg, setBusyBg] = useState(false);
   const [cropDialog, crop] = useCrop();
@@ -1765,7 +1806,8 @@ function DesignPanel({
           <Choice on={mode === "gradient"} onClick={() => onTheme({ bgMode: "gradient", ...(!t.bg2 ? { bg2: t.accent } : {}) })} label="Gradient">
             <i className="block h-8 w-full rounded-lg" style={{ background: `linear-gradient(160deg, ${t.bg}, ${t.bg2 ?? t.accent})` }} />
           </Choice>
-          <Choice on={mode === "image"} onClick={() => onTheme({ bgMode: "image" })} label="Photo">
+          <Choice on={mode === "image"} onClick={() => (photoLocked && mode !== "image" ? lock?.ask("photoBg") : onTheme({ bgMode: "image" }))}
+            label={photoLocked && mode !== "image" ? <span className="inline-flex items-center gap-1"><Lock size={11} strokeWidth={2.4} aria-hidden />Photo · Starter</span> : "Photo"}>
             {t.bgImage
                
               ? <img src={t.bgImage} alt="" className="h-8 w-full rounded-lg object-cover" />
@@ -1903,11 +1945,13 @@ function DesignPanel({
       <DesignSection title="Font" sub="for your whole page">
         <div className="grid grid-cols-3 gap-2.5">
           {(Object.entries(FONTS) as [FontKey, (typeof FONTS)[FontKey]][]).map(([k, f]) => (
-            <Choice key={k} on={t.font === k} onClick={() => onTheme({ font: k })} label={f.label}>
+            <Choice key={k} on={t.font === k} onClick={() => (gate.pageBlocked(k) ? gate.ask() : onTheme({ font: k }))}
+              label={gate.pageBlocked(k) ? <span className="flex flex-col items-center gap-1">{f.label}<LockTag tag={gate.tag} /></span> : f.label}>
               <span className="text-2xl leading-none" style={{ fontFamily: f.stack }}>Aa</span>
             </Choice>
           ))}
         </div>
+        <FontsNote />
       </DesignSection>
 
       <DesignSection title="Corners" sub="how round your cards are">
@@ -1955,7 +1999,7 @@ function DesignPanel({
           {VIBES.map((v) => {
             const on = t.bg === v.theme.bg && t.button === v.theme.button && t.font === v.theme.font;
             return (
-              <Choice key={v.key} on={on} onClick={() => onTheme(v.theme)} label={<span style={{ fontFamily: FONTS[v.theme.font]?.stack }}>{v.name}</span>}>
+              <Choice key={v.key} on={on} onClick={() => (gate.pageBlocked(v.theme.font) ? gate.ask() : onTheme(v.theme))} label={<span className="inline-flex items-center gap-1" style={{ fontFamily: FONTS[v.theme.font]?.stack }}>{gate.pageBlocked(v.theme.font) && <Lock size={10} strokeWidth={2.4} aria-label={`Locked: ${gate.tag}`} />}{v.name}</span>}>
                 <span className="flex h-10 w-full flex-col items-center justify-center gap-1 rounded-lg px-1.5" style={{ background: v.theme.bg }}>
                   <i className="block h-2.5 w-2.5 rounded-full" style={{ background: v.theme.accent }} />
                   {[0, 1].map((i) => <i key={i} className="block h-1.5 w-full" style={{ background: v.theme.button, borderRadius: Math.min(v.theme.radius, 6) }} />)}

@@ -1,5 +1,6 @@
 "use client";
 
+import { LockTrigger } from "@/components/plan/PlanLock";
 import { useEffect, useRef, useState } from "react";
 import { Lock, Upload } from "lucide-react";
 import { Cover, FormFill, resolveLook, type FillOwner } from "@/components/forms/FormFill";
@@ -200,8 +201,8 @@ export function FormLookTab({ theme, owner, canHideCredit = true, billing }: { t
           : (
             <div className="flex items-center gap-3">
               <span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-[17px]">Made with Rink</span>
-                <span className="mt-0.5 block text-[12.5px] leading-[15px] text-muted">Small note under your form. Hide it on the Starter plan and above.</span></span>
-              <a href={billing ?? "#"} className="hit inline-flex h-8 items-center gap-1.5 rounded-full bg-subtle px-3 text-xs font-semibold text-muted hover:text-ink"><Lock size={12} aria-hidden /> Starter</a>
+                <span className="mt-0.5 block text-[12.5px] leading-[15px] text-muted">Small note under your form. Hiding it comes with Starter and Pro.</span></span>
+              <LockTrigger lock="footer" className="hit inline-flex h-8 items-center gap-1.5 rounded-full bg-subtle px-3 text-xs font-semibold text-muted hover:text-ink"><Lock size={12} aria-hidden /> Starter</LockTrigger>
             </div>
           )}
         <span hidden>{form.id}</span>

@@ -4,18 +4,19 @@ import { revalidatePath } from "next/cache";
 import { pauseOverCap } from "@/lib/billing-rules";
 import { cleanRules, type SmartRule } from "@/lib/smart";
 import { FONTS } from "@/lib/font-stacks";
-import { friendlyDbError, getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
+import { friendlyDbError } from "@/lib/plan-limits";
+import { planNow } from "@/lib/plan-switch-server";
 import { requirePage } from "@/lib/session";
 
 /** Saves all rules at once. A rule we cannot understand rejects the save, so a narrow rule never turns into "everyone". */
 export async function saveRules(rules: SmartRule[]): Promise<{ ok: true; rules: SmartRule[]; notice?: string } | { ok: false; error: string }> {
   const { supabase, page, user } = await requirePage();
-  const plan = await getPlan(supabase, user.id);
+  const { plan, limits } = await planNow(supabase, user.id);
   const { data: blocks } = await supabase.from("blocks").select("id").eq("page_id", page.id);
   const ids = new Set((blocks ?? []).map((b) => b.id as string));
   const res = cleanRules(rules, ids, Object.keys(FONTS));
   if (!res.ok) return res;
-  const cap = PLAN_LIMITS[plan].smartRules;
+  const cap = limits.smartRules;
   // rules over the plan's limit stay saved but switched off ("paused"), so a downgrade never deletes anything
   const clean = pauseOverCap(res.rules, cap);
   const had = Array.isArray(page.smart_rules) ? page.smart_rules.length : 0;

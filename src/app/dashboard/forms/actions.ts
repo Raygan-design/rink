@@ -4,6 +4,7 @@ import { plainError } from "@/lib/failed";
 import { clipRich } from "@/lib/rich-link";
 import { trackServer } from "@/lib/posthog-server";
 import { planLimitMessage } from "@/lib/plan-limits";
+import { createBlockedMessage } from "@/lib/plan-switch-server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
@@ -51,6 +52,8 @@ async function insertWithLink(supabase: Awaited<ReturnType<typeof requirePage>>[
 /** Makes a form from a template and opens it. Fields: template, title. The link is made for them. */
 export async function createForm(formData: FormData) {
   const { supabase, user, page } = await requirePage();
+  const blocked = await createBlockedMessage(supabase, user.id, "forms");
+  if (blocked) redirect(`/dashboard/forms?error=${encodeURIComponent(blocked)}`);
   const t = templateByKey(String(formData.get("template") ?? "blank"));
   const title = (String(formData.get("title") ?? "").trim() || t.title).slice(0, 80);
   const made = await insertWithLink(supabase, {
@@ -138,6 +141,8 @@ export async function duplicateForm(id: string) {
   const { supabase, user } = await requirePage();
   const { data } = await supabase.from("forms").select(FORM_SELECT).eq("id", id).maybeSingle();
   if (!data) redirect("/dashboard/forms?error=" + encodeURIComponent("That form is gone."));
+  const blocked = await createBlockedMessage(supabase, user.id, "forms");
+  if (blocked) redirect(`/dashboard/forms?error=${encodeURIComponent(blocked)}`);
   const f = shapeForm(data as Record<string, unknown>);
   const copy = await insertWithLink(supabase, {
     owner: user.id, title: `${f.title} copy`.slice(0, 80), description: f.description,

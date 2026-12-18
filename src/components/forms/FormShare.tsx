@@ -1,5 +1,7 @@
 "use client";
 
+import { LockTrigger } from "@/components/plan/PlanLock";
+import { LOCKS, lockButton } from "@/lib/plan-copy";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
@@ -113,9 +115,9 @@ export function FormShare({ siteUrl, ownerName, onPage, canQr = true, billing = 
           </span>
           <div className="flex min-w-0 flex-col gap-1.5">
             <p className="text-sm font-semibold leading-[17px]">QR code</p>
-            <p className="text-[12.5px] leading-[15px] text-muted">{canQr ? "Print it or show it on a screen. Phones open the form right away." : "Print it or show it on a screen so phones open the form right away. QR codes are on the Starter plan and above."}</p>
+            <p className="text-[12.5px] leading-[15px] text-muted">{canQr ? "Print it or show it on a screen. Phones open the form right away." : `${LOCKS.formQr.reason} Included with Starter and Pro.`}</p>
             {!canQr
-              ? <a href={billing} className="hit mt-1.5 inline-flex h-9 w-fit items-center gap-[7px] rounded-[11px] bg-subtle px-3.5 text-[13px] font-semibold text-muted hover:text-ink"><Lock size={14} aria-hidden /> Starter</a>
+              ? <LockTrigger lock="formQr" className="hit mt-1.5 inline-flex h-9 w-fit items-center gap-[7px] rounded-[11px] bg-subtle px-3.5 text-[13px] font-semibold text-muted hover:text-ink"><Lock size={14} aria-hidden /> {lockButton("formQr", "free")}</LockTrigger>
               : qr
                 ? <span className="mt-1.5 flex flex-wrap gap-2">
                     <button type="button" onClick={() => { void downloadQr(`${url}?s=qr`, slug, "png"); }} className="hit inline-flex h-9 w-fit items-center gap-[7px] rounded-[11px] border border-line bg-surface px-3.5 text-[13px] font-semibold hover:bg-app"><Download size={16} /> PNG</button>

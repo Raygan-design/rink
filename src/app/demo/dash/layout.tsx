@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { DemoPlanLock } from "@/components/plan/PlanLock";
 import { DashShell } from "@/components/dashboard/DashShell";
 import { DEMO_PAGE_URL, DEMO_USER } from "@/lib/demo-dash";
 
@@ -7,5 +9,5 @@ import { DEMO_PAGE_URL, DEMO_USER } from "@/lib/demo-dash";
  * database. Not built into production.
  */
 export default function DemoDashLayout({ children }: { children: React.ReactNode }) {
-  return <DashShell demo pageUrl={DEMO_PAGE_URL} user={DEMO_USER} counts={{ "/dashboard/invoices": 1, "/dashboard/forms": 3 }}>{children}</DashShell>;
+  return <Suspense fallback={null}><DemoPlanLock><DashShell demo pageUrl={DEMO_PAGE_URL} user={DEMO_USER} counts={{ "/dashboard/invoices": 1, "/dashboard/forms": 3 }}>{children}</DashShell></DemoPlanLock></Suspense>;
 }

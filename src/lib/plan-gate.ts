@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getPlan, PLAN_LIMITS, plansOn, type PlanKey } from "@/lib/plan-limits";
+import { getPlan, PAID_LIMITS, type PlanKey } from "@/lib/plan-limits";
 import type { BillingProps } from "@/components/settings/BillingScreen";
 
 /**
@@ -48,8 +48,10 @@ export function formerPlan(receipts: { plan: string; status: string; created_at:
 
 export async function loadGate(supabase: SupabaseClient, owner: string, feature: Gate["feature"]): Promise<Gate> {
   const plan = await getPlan(supabase, owner);
-  if (!plansOn()) return NONE(feature, plan);
-  const max = feature === "invoices" ? PLAN_LIMITS[plan].invoicesMonth : PLAN_LIMITS[plan].forms;
+  // both switches (app and database) are read; if either is on the limits show, so the screen never says "open" while the database says "locked"
+  const { plansEnforced } = await import("@/lib/plan-switch-server");
+  if (!(await plansEnforced())) return NONE(feature, plan);
+  const max = feature === "invoices" ? PAID_LIMITS[plan].invoicesMonth : PAID_LIMITS[plan].forms;
   if (max === null) return NONE(feature, plan);
   let used = 0;
   if (feature === "forms") {

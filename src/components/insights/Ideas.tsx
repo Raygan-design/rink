@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Lightbulb, X } from "lucide-react";
 import type { Idea } from "@/lib/insights";
+import { LockTag, LockTrigger } from "@/components/plan/PlanLock";
 
 const KEY = "rink_ideas_hidden";
 
@@ -51,6 +52,20 @@ export function IdeasPanel({ ideas }: { ideas: Idea[] }) {
           </div>
         ))}
       </div>
+    </section>
+  );
+}
+
+/** Free: the Ideas area is shown but locked. Tapping it opens the upgrade window. */
+export function IdeasLocked() {
+  return (
+    <section aria-label="Ideas for you" className="flex flex-col gap-2.5">
+      <h2 className="flex items-center gap-1.5 px-1 text-[15px] font-semibold"><Lightbulb size={16} className="text-accent" aria-hidden /> Ideas for you <LockTag tag="Starter" /></h2>
+      <LockTrigger lock="insightIdeas" className="flex w-full flex-col gap-1 rounded-[20px] border border-line bg-surface px-5 py-[18px] text-left hover:bg-app">
+        <span className="text-[14px] font-semibold leading-5">Get plain tips from your own numbers</span>
+        <span className="text-[13px] leading-5 text-muted">See which card nobody taps and the best time to share your link.</span>
+        <span className="pt-1.5 text-[13px] font-semibold text-accent">Upgrade to see ideas for your page →</span>
+      </LockTrigger>
     </section>
   );
 }

@@ -18,6 +18,8 @@ import { CURRENCIES, CURRENCY_WORD, type Currency } from "@/lib/currency";
 import { StatCard, type StatChange } from "@/components/StatCard";
 import { cx } from "@/lib/utils";
 import { ClientDot } from "@/components/invoices/ClientDot";
+import { LockTag } from "@/components/plan/PlanLock";
+import { INCLUDED, lockButton } from "@/lib/plan-copy";
 import { GateButton } from "@/components/plan/UpgradeDialog";
 import { UsageBanner } from "@/components/plan/UsageBanner";
 import type { Gate } from "@/lib/plan-gate";
@@ -37,7 +39,7 @@ export function NewInvoiceButton({ demo, clientId, label = "New invoice", classN
   if (gate?.blocked) {
     const header = gate.locked && label === "New invoice";
     // someone who paid before keeps the words "New invoice" (the window then says the plan ended); a first-time Free person sees "Upgrade"
-    return <GateButton gate={gate} className={cls} variant={header ? "header" : undefined} lockLabel={gate.former ? label : header ? "Upgrade" : "Upgrade to make invoices"}><Plus size={16} /> {label}</GateButton>;
+    return <GateButton gate={gate} className={cls} variant={header ? "header" : undefined} lockLabel={gate.former ? label : header ? "Upgrade" : lockButton("invoices", gate.plan)}><Plus size={16} /> {label}</GateButton>;
   }
   // the "Choose a template" window comes first, then the invoice is made
   return <NewInvoiceChooser demo={demo} clientId={clientId} label={label} className={className} buttonClass={cls} />;
@@ -79,7 +81,7 @@ export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], er
       title="Invoices"
       centre={<SectionTabs items={INVOICE_TABS(view === "analytics" ? "analytics" : "invoices", base)} />}
       // on a phone the New invoice button floats above the tab bar instead
-      actions={<div className="flex items-center gap-2 max-md:hidden">{view === "list" && hasAny && <CsvButton csv={csv} href={`${base}/export`} demo={demo} billing={billing} />}<NewInvoiceButton demo={demo} gate={gate} /></div>}
+      actions={<div className="flex items-center gap-2 max-md:hidden">{view === "list" && hasAny && <CsvButton lock="invoiceCsv" csv={csv} href={`${base}/export`} demo={demo} billing={billing} />}<NewInvoiceButton demo={demo} gate={gate} /></div>}
     >
       {inner}
     </DashPage>
@@ -98,6 +100,7 @@ export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], er
         <div className="grid min-h-[calc(100dvh-56px-68px)] place-items-center md:-mb-12 md:-mt-7 md:min-h-[calc(100dvh-64px)]">
           <section className={cx(card, "flex w-full max-w-[680px] flex-col items-center gap-[18px] px-6 py-10 text-center md:px-12 md:py-11")}>
             <Illustration name="invoice" className="w-[190px] md:w-[210px]" />
+            {gate?.locked && !gate.former && <LockTag tag="Starter" />}
             <h2 className="font-display text-[28px] font-bold leading-9">Get paid for your work</h2>
             <p className="max-w-[560px] text-sm leading-[22px] text-muted">Make an invoice in a minute, send the link on WhatsApp, and tick it off when the money lands.</p>
             {/* the three steps are always the same height */}
@@ -114,7 +117,7 @@ export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], er
               <NewInvoiceButton demo={demo} gate={gate} label="Make your first invoice" className="h-10 rounded-[11px] px-[18px] text-[13px]" />
               <a href="/i/example" target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-[11px] border border-line bg-surface px-[18px] text-[13px] font-semibold hover:bg-app"><Eye size={15} /> See an example</a>
             </div>
-            <p className="text-xs text-muted">{gate?.locked ? "Included with the Starter plan. Your client does not need an account to open them." : "Your client does not need an account to open it."}</p>
+            <p className="text-xs text-muted">{gate?.locked ? `${INCLUDED} Your client does not need an account to open them.` : "Your client does not need an account to open it."}</p>
           </section>
         </div>
       </DashPage>
@@ -199,7 +202,7 @@ export function InvoicesScreen({ view = "list", summary, rows, saysPaid = [], er
       {gate && <UsageBanner gate={gate} />}
       {periodBar}
       {lateElsewhere > 0 && <p role="status" className="rounded-xl bg-[#FEF3F2] px-4 py-2.5 text-[13px] font-medium text-danger">{lateElsewhere === 1 ? "1 late invoice from another month is shown here too." : `${lateElsewhere} late invoices from other months are shown here too.`} Money you are still owed always shows.</p>}
-      {hasAny && <div className="flex justify-end md:hidden"><CsvButton csv={csv} href={`${base}/export`} demo={demo} billing={billing} /></div>}
+      {hasAny && <div className="flex justify-end md:hidden"><CsvButton lock="invoiceCsv" csv={csv} href={`${base}/export`} demo={demo} billing={billing} /></div>}
       <PrivateLinksNotice count={legacyLinks} demo={demo} />
       <SaysPaidNotice rows={saysPaid} demo={demo} />
       <InvoicesTable fab={<NewInvoiceButton demo={demo} gate={gate} />} rows={rows} currency={summary.currency} base={base} demo={demo} allTime={summary.allTime}

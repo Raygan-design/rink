@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { ideasFor, type IdeaFacts } from "@/lib/ideas";
+import { ideasFor, ruleTipFor, type IdeaFacts } from "@/lib/ideas";
 import { ruleLabel, type SmartRule } from "@/lib/smart";
 
 vi.mock("@/components/BrandIcon", () => ({ BRAND: {} }));
 
 // the "no QR scans yet" nudge shows for any busy page, so these tests look past it
 const ids = (f: IdeaFacts) => ideasFor(f).map((i) => i.id).filter((id) => id !== "qr0");
-const facts = (o: Partial<IdeaFacts> = {}): IdeaFacts => ({ base: "/dashboard", views: 200, taps: 60, rate: 30, directPct: 10, topSource: null, bestHour: null, qr: 0, coldCards: [], hasSmartRules: false, ...o });
+const facts = (o: Partial<IdeaFacts> = {}): IdeaFacts => ({ base: "/dashboard", views: 200, taps: 60, rate: 30, directPct: 10, topSource: null, bestHour: null, qr: 0, coldCards: [], hasSmartRules: false, canSmart: true, ...o });
 
 describe("ideas for you", () => {
   it("says nothing until there is enough behind it", () => {
@@ -21,6 +21,10 @@ describe("ideas for you", () => {
   it("suggests a Smart rule for the biggest source, unless there already are rules", () => {
     expect(ideasFor(facts({ topSource: { label: "TikTok", pct: 45 } }))[0]).toMatchObject({ id: "source", cta: { href: "/dashboard/editor?mode=smart" } });
     expect(ids(facts({ topSource: { label: "TikTok", pct: 45 }, hasSmartRules: true }))).toEqual([]);
+    // a plan without Smart rules is never pointed at them
+    expect(ids(facts({ topSource: { label: "TikTok", pct: 45 }, canSmart: false }))).toEqual([]);
+    expect(ruleTipFor(facts({ topSource: { label: "TikTok", pct: 45 }, canSmart: false }))).toMatchObject({ kind: "card", href: "/dashboard/editor" });
+    expect(ruleTipFor(facts({ topSource: { label: "TikTok", pct: 45 } }))).toMatchObject({ kind: "rule" });
     expect(ids(facts({ topSource: { label: "TikTok", pct: 20 } }))).toEqual([]);
   });
   it("points out cards nobody tapped, once there are taps to compare with", () => {

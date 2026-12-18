@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PageAlert } from "@/components/PageAlert";
-import { Plus, Trash2, UserPlus } from "lucide-react";
+import { Lock, Plus, Trash2, UserPlus } from "lucide-react";
 import { Illustration } from "@/components/Illustration";
 import { addClientForm, deleteClient, updateClient } from "@/app/dashboard/invoices/actions";
 import { DashPage } from "@/components/dashboard/DashPage";
@@ -8,6 +8,10 @@ import { SectionTabs } from "@/components/dashboard/SectionTabs";
 import { ClientsTable } from "@/components/invoices/ClientsTable";
 import { ConfirmButton } from "@/components/invoices/ConfirmButton";
 import { INVOICE_TABS, NewInvoiceButton } from "@/components/invoices/InvoicesScreen";
+import { LockTag, LockTrigger } from "@/components/plan/PlanLock";
+import { PlanIcon } from "@/components/plan/PlanIcon";
+import { noticeBtn, PlanNotice } from "@/components/plan/PlanBits";
+import { INCLUDED, limitCopy, lockButton } from "@/lib/plan-copy";
 import { GateButton } from "@/components/plan/UpgradeDialog";
 import type { Gate } from "@/lib/plan-gate";
 import { StatusPill } from "@/components/invoices/StatusPill";
@@ -19,14 +23,16 @@ const card = "rounded-[20px] border border-line bg-surface";
 const input = "min-h-11 w-full rounded-[11px] border border-line bg-surface px-3 py-2.5 text-[13px] placeholder:text-muted/70 focus:border-ink";
 
 /** Clients: the people you bill again and again. Pick one to see what they paid and what they still owe. */
-export function ClientsScreen({ clients, selected, adding, error, demo, notice, limited, gate }: {
+export function ClientsScreen({ clients, selected, adding, error, demo, notice, limited, gate, clientLimit }: {
   clients: ClientStat[]; selected: { stat: ClientStat; rows: InvoiceListRow[] } | null; adding: boolean; error?: string; demo?: boolean; notice?: string; limited?: string;
   /** plan lock: a Free plan cannot save clients (Figma I3) */ gate?: Gate;
+  /** Starter: how many clients are saved of how many the plan keeps */ clientLimit?: { used: number; max: number };
 }) {
   const locked = !!gate?.locked;
+  const full = !!clientLimit && clientLimit.used >= clientLimit.max;
   const base = demo ? "/demo/dash/invoices" : "/dashboard/invoices";
   // with no clients yet the screen is the first-time card (Figma Clients · First time); "Add your first client" opens the form
-  const showForm = adding && !locked;
+  const showForm = adding && !locked && !full;
   const noneYet = clients.length === 0;
 
   return (
@@ -35,12 +41,18 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice, 
       title="Invoices"
       centre={<SectionTabs items={INVOICE_TABS("clients", base)} />}
       actions={<>
-        {locked && gate ? <GateButton gate={gate} variant="header" lockLabel={gate.former ? "Add a client" : "Upgrade"} className="hit inline-flex items-center gap-[7px] whitespace-nowrap rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white"><Plus size={16} /> Add a client</GateButton> : <Link href={`${base}/clients?add=1`} className="hit inline-flex items-center gap-[7px] whitespace-nowrap rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95"><Plus size={16} /> <span>Add<span className="max-md:hidden"> a client</span></span></Link>}
+        {locked && gate ? <GateButton gate={gate} variant="header" lockLabel={gate.former ? "Add a client" : "Upgrade"} className="hit inline-flex items-center gap-[7px] whitespace-nowrap rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white"><Plus size={16} /> Add a client</GateButton> : full ? <LockTrigger lock="moreClients" className="hit inline-flex items-center gap-[7px] whitespace-nowrap rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95"><Lock size={15} strokeWidth={2.4} aria-hidden /> <span>Upgrade<span className="max-md:hidden"> to Pro</span></span></LockTrigger> : <Link href={`${base}/clients?add=1`} className="hit inline-flex items-center gap-[7px] whitespace-nowrap rounded-[11px] bg-accent px-3.5 py-[9px] text-[13px] font-semibold text-white hover:brightness-95"><Plus size={16} /> <span>Add<span className="max-md:hidden"> a client</span></span></Link>}
       </>}
     >
       {notice && <PageAlert tone="notice" param="notice" message={notice} className="mb-5" />}
       {error && <PageAlert message={error} className="mb-5" />}
       {limited && <PageAlert tone="notice" param="notice" message={limited} className="mb-5" />}
+      {full && clientLimit && (
+        <PlanNotice tone="warn" className="mb-5" icon={<PlanIcon name="clients" size={20} />} title={limitCopy.clientsFull(clientLimit.max)}
+          action={<LockTrigger lock="moreClients" className={noticeBtn}>Upgrade to Pro</LockTrigger>}>
+          {limitCopy.clientsBody}
+        </PlanNotice>
+      )}
 
       <div className={cx("grid grid-cols-[minmax(0,1fr)] gap-4", (!noneYet || showForm) && "lg:grid-cols-[minmax(0,1fr)_360px]")}>
         <div className="min-w-0">
@@ -60,11 +72,12 @@ export function ClientsScreen({ clients, selected, adding, error, demo, notice, 
               <div className="absolute inset-0 flex items-start justify-center p-4 pt-8 md:pt-12">
                 <div className="flex w-full max-w-[490px] flex-col items-center gap-3 rounded-[20px] border border-line bg-surface px-6 py-6 text-center shadow-[0_8px_28px_rgba(20,19,15,0.1)] md:px-10">
                   <Illustration name="clients" className="w-[150px]" />
+                  {locked && !gate?.former && <LockTag tag="Starter" />}
                   <h2 className="font-display text-2xl font-bold leading-8">{locked ? "Keep your clients in one place" : "Add your first client"}</h2>
-                  <p className="text-sm leading-[21px] text-muted">Put the people you work for here once. Next time, an invoice is two taps.{locked ? " Included with Starter and Pro." : ""}</p>
+                  <p className="text-sm leading-[21px] text-muted">Put the people you work for here once. Next time, an invoice is two taps.{locked ? ` ${INCLUDED}` : ""}</p>
                   <div className="flex flex-wrap items-center justify-center gap-2.5">
                     {locked && gate
-                      ? <GateButton gate={gate} lockLabel="Upgrade to add clients" className="hit inline-flex h-10 items-center gap-2 rounded-[11px] bg-accent px-4 text-[13px] font-semibold text-white hover:brightness-95"><UserPlus size={15} /> Add your first client</GateButton>
+                      ? <GateButton gate={gate} lockLabel={lockButton("clients", gate.plan)} className="hit inline-flex h-10 items-center gap-2 rounded-[11px] bg-accent px-4 text-[13px] font-semibold text-white hover:brightness-95"><UserPlus size={15} /> Add your first client</GateButton>
                       : <Link href={`${base}/clients?add=1`} className="hit inline-flex h-10 items-center gap-2 rounded-[11px] bg-accent px-4 text-[13px] font-semibold text-white hover:brightness-95"><UserPlus size={15} /> Add your first client</Link>}
                     <NewInvoiceButton demo={demo} gate={gate} label="Make an invoice" className="h-10 rounded-[11px] border border-line !bg-surface px-4 text-[13px] !text-ink hover:!bg-app" />
                   </div>

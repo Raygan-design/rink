@@ -38,7 +38,7 @@ export function NotificationsTab({ prefs, demo }: { prefs: Record<string, boolea
     <>
       <p className="text-[13px] leading-[18px] text-muted">{INTRO}</p>
       {demo && <p className="text-[13px] leading-[18px] text-muted">This is a demo. Nothing is saved.</p>}
-      {PREF_GROUPS.map((g) => (
+      {PREF_GROUPS.map((g) => ({ ...g, rows: g.rows.filter((r) => !r.soon) })).filter((g) => g.rows.length > 0).map((g) => (
         <section key={g.id} className="rounded-[20px] border border-line bg-surface p-5">
           <h2 className="text-base font-semibold leading-[19px]">{g.title}</h2>
           <ul className="mt-2 divide-y divide-line">
@@ -48,7 +48,6 @@ export function NotificationsTab({ prefs, demo }: { prefs: Record<string, boolea
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-sm font-semibold leading-[17px] md:text-[15px] md:leading-[18px]">{r.title}</h3>
-                      {r.soon && <span className="rounded-full bg-subtle px-2 py-[3px] text-xs font-semibold leading-[13px] text-muted">Coming soon</span>}
                       {r.locked && <span className="rounded-full bg-subtle px-2 py-[3px] text-xs font-semibold leading-[13px] text-muted">Always on</span>}
                     </div>
                     <p className="mt-0.5 text-xs leading-[15px] text-muted md:text-[13px] md:leading-4">{r.hint}</p>

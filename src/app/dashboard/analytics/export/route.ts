@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getPlan, PLAN_LIMITS } from "@/lib/plan-limits";
+import { getPlan } from "@/lib/plan-limits";
+import { effectiveLimits } from "@/lib/plan-switch-server";
 import { csvLine } from "@/lib/csv";
 import { addDays, parseFilters, parseSelection, startOfDayIso, todayIn, type Filters, type Params } from "@/lib/range";
 import { shortSource, sourceLabel, tzFromCookie, withDefaultPlaces, type Places } from "@/lib/stats";
@@ -52,7 +53,7 @@ export async function GET(req: NextRequest) {
     keep.set("export", why);
     return NextResponse.redirect(new URL(`${base}?${keep}`, req.url), 303);
   };
-  if (!PLAN_LIMITS[plan].csvExport) return backWith("plan");
+  if (!(await effectiveLimits(plan)).csvExport) return backWith("plan");
 
   const kind = q.get("kind") === "link" ? "link" : "page";
   const tz = tzFromCookie(req.cookies.get("rink_tz")?.value);

@@ -12,7 +12,8 @@ import { insertShortLink } from "@/lib/links";
 import { assertDestination } from "@/lib/safe-url";
 import { findSitePreview } from "@/lib/site-preview";
 import { wantsSitePreview } from "@/lib/thumbs";
-import { CARD_NAME, cardNeeds, getPlan, PLAN_NAME, plansOn } from "@/lib/plan-limits";
+import { CARD_NAME, cardNeedsFor, fontCapFor, fontChangeBlocked, fontsMessage, fontsUsed, PLAN_NAME } from "@/lib/plan-limits";
+import { planNow } from "@/lib/plan-switch-server";
 import { requirePage } from "@/lib/session";
 import { cleanSocials } from "@/lib/socials";
 import type { BlockKind, BlockRow, BlockSize, Social, Theme } from "@/lib/types";
@@ -25,6 +26,24 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BLOCK_SELECT = "*, link:links(slug,destination,title,clicks(count))";
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
 const touch = () => revalidatePath("/dashboard", "layout");
+
+/** The font each card picks for itself (cards that follow the page font have none). */
+async function cardFonts(supabase: Awaited<ReturnType<typeof requirePage>>["supabase"], pageId: string): Promise<{ id: string; font: string }[]> {
+  const { data } = await supabase.from("blocks").select("id,data").eq("page_id", pageId);
+  return (data ?? []).map((b) => ({ id: b.id as string, font: String((b.data as Record<string, unknown> | null)?.font ?? "") }));
+}
+/** A card changing to `font` (or being added): refused when it would use more different fonts than the plan allows. */
+async function cardFontLock(supabase: Awaited<ReturnType<typeof requirePage>>["supabase"], page: { id: string; theme: unknown }, userId: string, cardId: string | null, font: string | undefined): Promise<string | null> {
+  if (!font) return null;
+  const { plan, on } = await planNow(supabase, userId);
+  const cap = fontCapFor(plan, on);
+  if (cap === null) return null;
+  const cards = await cardFonts(supabase, page.id);
+  const pageFont = (page.theme as Theme).font;
+  const before = fontsUsed(pageFont, cards.map((c) => c.font));
+  const after = fontsUsed(pageFont, [...cards.filter((c) => c.id !== cardId).map((c) => c.font), font]);
+  return fontChangeBlocked(cap, before, after) ? fontsMessage(plan) : null;
+}
 
 /** Normalises a row from the database into what the editor and the preview use. */
 function shape(row: Record<string, unknown>): BlockRow {
@@ -54,9 +73,16 @@ export async function saveDesign(input: { theme: Theme }): Promise<Result> {
   const checked = checkTheme(input.theme);
   if ("error" in checked) return fail(checked.error);
   const theme = checked.theme;
-  // a photo page background is on Starter; a page that already has one keeps it after a downgrade
-  if (plansOn() && theme.bgMode === "image" && (page.theme as Theme).bgMode !== "image" && (await getPlan(supabase, user.id)) === "free") {
+  const { plan, on } = await planNow(supabase, user.id);
+  // a photo page background is on Starter and up; a page that already has one keeps it after a downgrade
+  if (on && theme.bgMode === "image" && (page.theme as Theme).bgMode !== "image" && plan === "free") {
     return fail("A photo page background is on the Starter plan. Upgrade to use one.");
+  }
+  // fonts: Free 1 font on the page, Starter 3, Pro any (see fontsUsed in plan-limits.ts)
+  const cap = fontCapFor(plan, on);
+  if (cap !== null && theme.font !== (page.theme as Theme).font) {
+    const cards = await cardFonts(supabase, page.id);
+    if (fontChangeBlocked(cap, fontsUsed((page.theme as Theme).font, cards.map((c) => c.font)), fontsUsed(theme.font, cards.map((c) => c.font)))) return fail(fontsMessage(plan));
   }
   const { error } = await supabase.from("pages").update({ layout: "list", theme }).eq("id", page.id);
   if (error) return fail(error.message);
@@ -176,7 +202,8 @@ async function checkCardUrl(raw: string | undefined): Promise<{ url: string } | 
 
 /** A card the plan can't add yet. Used by add, duplicate and Undo, so no side door skips the lock. */
 async function cardLock(supabase: Awaited<ReturnType<typeof requirePage>>["supabase"], userId: string, kind: string): Promise<string | null> {
-  const need = cardNeeds(kind, await getPlan(supabase, userId));
+  const { plan, on } = await planNow(supabase, userId);
+  const need = cardNeedsFor(kind, plan, on);
   if (!need) return null;
   return `${CARD_NAME[kind] ?? "This card"} ${kind === "tip" ? "is" : "are"} on the ${PLAN_NAME[need]} plan. Upgrade to add ${kind === "tip" ? "it" : "them"}.`;
 }
@@ -187,6 +214,10 @@ export async function addBlock(kind: BlockKind, extra?: Record<string, string>):
   const locked = await cardLock(supabase, user.id, kind);
   if (locked) return fail(locked);
   if (await atCap(supabase, page.id)) return fail(CAP_MESSAGE);
+  if (extra && typeof extra.font === "string" && extra.font) {
+    if (!(extra.font in FONTS)) { const { font: _bad, ...rest } = extra; void _bad; extra = rest; }
+    else { const fl = await cardFontLock(supabase, page, user.id, null, extra.font); if (fl) return fail(fl); }
+  }
   if (extra && typeof extra.url === "string") {
     const c = await checkCardUrl(extra.url);
     if ("error" in c) return fail(c.error);
@@ -264,6 +295,12 @@ export async function updateBlock(id: string, patch: BlockPatch): Promise<Result
   }
   if (patch.title !== undefined) data.title = patch.title.slice(0, 80);
   await cleanCardData(supabase, data);
+  // a card's own font counts toward the plan's number of fonts on the page
+  if (patch.data && typeof patch.data.font === "string" && data.font && data.font !== (block.data as Record<string, string>)?.font) {
+    const { page: pg } = await requirePage();
+    const fl = await cardFontLock(supabase, pg, user.id, id, data.font);
+    if (fl) return fail(fl);
+  }
   // a WhatsApp number written the local way (0801…) needs the owner's country code: take it from their account once
   if (block.kind === "whatsapp" && patch.data?.phone !== undefined && !data.cc && hasAdmin()) {
     const { user } = await requirePage();
@@ -373,6 +410,7 @@ export async function restoreBlock(b: BlockRow): Promise<Result<{ block: BlockRo
   }
   if (typeof data.title === "string") data.title = data.title.slice(0, 80);
   await cleanCardData(supabase, data);
+  if (data.font) { const fl = await cardFontLock(supabase, page, user.id, b.id, data.font); if (fl) return fail(fl); }
 
   let linkId: string | null = null;
   // every card that points at a short link (link, WhatsApp, tip, map): it must be one of the owner's own, else it is made again

@@ -12,12 +12,14 @@ export default async function DemoInsights({ searchParams }: { searchParams: Pro
   const plan = (["free", "starter", "pro"].includes(sp.plan ?? "") ? sp.plan : "starter") as PlanKey;
   const today = todayIn("UTC");
   const { sel } = parseSelection(sp, plan, today);
-  const filters = parseFilters(sp);
-  const controls = buildControls(`${DEMO_BASE}/analytics`, sp, sel, plan, today);
+  // Free: no filters (same rule as the real screen)
+  const filtersLocked = plan === "free";
+  const filters = filtersLocked ? {} : parseFilters(sp);
+  const controls = { ...buildControls(`${DEMO_BASE}/analytics`, filtersLocked ? { ...sp, src: undefined, country: undefined, device: undefined, city: undefined, browser: undefined, os: undefined } : sp, sel, plan, today), filtersLocked };
   const on = Object.keys(filters).length > 0;
   const visits = [60, 80, 70, 105, 90, 115, 122];
   return (
-    <InsightsScreen demo base={DEMO_BASE} controls={controls} warning={sp.warning ? "Some visits or taps in the last 24 hours may not have been counted (3 counting problems). If it keeps happening, write to support." : undefined} show={show === "taps" || show === "people" || show === "rate" ? show : "views"} d={{
+    <InsightsScreen demo base={DEMO_BASE} controls={controls} ideasLocked={plan === "free"} warning={sp.warning ? "Some visits or taps in the last 24 hours may not have been counted (3 counting problems). If it keeps happening, write to support." : undefined} show={show === "taps" || show === "people" || show === "rate" ? show : "views"} d={{
       range: 7, maxDays: 7,
       headline: "This week 1,284 people opened your page and 312 tapped a card.",
       summary: "Up 18% on last week. Most came from Instagram, most are in Ghana, and your new video is the most tapped.",
@@ -42,7 +44,7 @@ export default async function DemoInsights({ searchParams }: { searchParams: Pro
         { id: "r1", label: "TikTok visitors · “Hey TikTok fam”", views: 310, people: 268, taps: 140, tappers: 118, rate: 44 },
         { id: "", label: "No rule (everyone else)", views: 974, people: 820, taps: 172, tappers: 150, rate: 18 },
       ],
-      ruleTip: { label: "Instagram", href: "/demo/dash/editor?mode=smart" },
+      ruleTip: plan === "pro" ? { label: "Instagram", href: "/demo/dash/editor?mode=smart", kind: "rule" } : { label: "Instagram", href: "/demo/dash/editor", kind: "card" },
       ideas: [
         { id: "direct", title: "12% of your visits are \"Direct\"", body: "We can't tell where they came from. Put your tagged link in each bio (rinkbio.com/you/ig for Instagram, /tt for TikTok), so each place is counted on its own and you see which one works." },
         { id: "cold", title: "A card nobody tapped", body: "“Old merch drop” had no taps in this period. Try moving it higher or changing the words.", cta: { label: "Edit page", href: "/demo/dash/editor" } },
@@ -63,7 +65,7 @@ export default async function DemoInsights({ searchParams }: { searchParams: Pro
       },
       extra: {
         lifetime: { total: 12480, views: 12480, taps: 3120, rate: 25, qr: 214 }, qr: 62, via: [], people: 903,
-        line: "Most came from Instagram, in Ghana, on phones.", canExport: plan !== "free", exportHref: "#", tz: "Africa/Accra",
+        line: "Most came from Instagram, in Ghana, on phones.", canExport: plan === "pro", exportHref: "#", tz: "Africa/Accra",
         weekdays: [120, 150, 140, 210, 260, 310, 180], bestDay: { label: "Saturday", n: 310, index: 5 },
         hours: [8, 5, 3, 2, 2, 4, 9, 18, 25, 31, 28, 30, 36, 34, 30, 27, 31, 38, 52, 61, 70, 58, 32, 16], bestHour: { label: "8 pm", n: 70, index: 20 },
         cities: [{ label: "Accra, Ghana", n: 540, pct: 42 }, { label: "Lagos, Nigeria", n: 244, pct: 19 }, { label: "Kumasi, Ghana", n: 141, pct: 11 }, { label: "London, UK", n: 103, pct: 8 }],

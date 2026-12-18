@@ -12,6 +12,7 @@ import { Overview } from "@/components/insights/Overview";
 import { Words } from "@/components/insights/Words";
 import { SourcesRing } from "@/components/insights/SourcesRing";
 import { TabbedPanels } from "@/components/insights/TabbedPanels";
+import { IdeasLocked } from "@/components/insights/Ideas";
 import { BestDay, BestTime, CountPanel, CsvButton, IdeasPanel, QrPanel, SmartPanel } from "@/components/insights/extra";
 import { Panel } from "@/components/insights/parts";
 import { flagOf, periodWords, type BarRow, type InsightsData } from "@/lib/insights";
@@ -23,7 +24,7 @@ import { cx, fmtNumber } from "@/lib/utils";
  * chart) → which cards get tapped and where people come from → where they are
  * and what they use.
  */
-export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, controls, notice, warning }: { /** counting problems lately: some visits may be missing */ warning?: string; d: InsightsData; /** the period menu and filters (left out on the sample screens, which keep the simple 7/30/90 tabs) */ controls?: Controls; /** "90 days is on the Pro plan and above. Showing the last 7 days." */ notice?: string; show?: "views" | "taps" | "rate" | "people"; base?: string; demo?: boolean; /** your page link, for the Copy button when nobody has visited yet */ shareUrl?: string }) {
+export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, controls, notice, warning, ideasLocked }: { /** Free: "Ideas for you" is shown locked (Starter) */ ideasLocked?: boolean; /** counting problems lately: some visits may be missing */ warning?: string; d: InsightsData; /** the period menu and filters (left out on the sample screens, which keep the simple 7/30/90 tabs) */ controls?: Controls; /** "90 days is on the Pro plan and above. Showing the last 7 days." */ notice?: string; show?: "views" | "taps" | "rate" | "people"; base?: string; demo?: boolean; /** your page link, for the Copy button when nobody has visited yet */ shareUrl?: string }) {
   const q = d.range === 7 ? "" : `?range=${d.range}`;
   const words = d.period ? { now: d.period.now, before: d.period.before ?? "" } : periodWords(d.range);
   const filtered = (d.filtering?.active.length ?? 0) > 0;
@@ -86,7 +87,7 @@ export function InsightsScreen({ d, base = "/dashboard", demo, shareUrl, show, c
 
         <Words open={d.views < 100} />
 
-        {d.ideas && <IdeasPanel ideas={d.ideas} />}
+        {ideasLocked ? <IdeasLocked /> : d.ideas && <IdeasPanel ideas={d.ideas} />}
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_384px]">
           <TopCards d={d} base={base} q={q} />
@@ -170,15 +171,15 @@ function TopCards({ d, base, q }: { d: InsightsData; base: string; q: string }) 
 
 /** Where visits came from: a ring you can hover (see SourcesRing). */
 // with the tip, the header, ring and tip spread over the card's full height (Figma: 29px between each)
-function Sources({ rows, visits, tip }: { rows: BarRow[]; visits: number; tip?: { label: string; href: string } }) {
+function Sources({ rows, visits, tip }: { rows: BarRow[]; visits: number; tip?: { label: string; href: string; kind?: "rule" | "card" } }) {
   return (
     <Panel big title="Where they came from" aside="app, site or link name" className={tip ? "justify-between" : undefined}>
       {rows.length === 0 ? <p className="py-2 text-[13px] text-muted">Nothing yet.</p> : <SourcesRing rows={rows} visits={visits} />}
       {/* Figma "Tip": 14px in, 12px corners, a soft orange wash, the sentence, then the link */}
       {tip && (
         <div className="flex flex-col gap-1.5 rounded-xl bg-accent-soft p-3.5">
-          <p className="text-[13px] leading-4 text-ink">{tip.label} sends the most people. Greet them with a Smart rule.</p>
-          <Link href={tip.href} className="hit text-[13px] font-semibold leading-4 text-accent hover:underline">Make a rule →</Link>
+          <p className="text-[13px] leading-4 text-ink">{tip.label} sends the most people. {tip.kind === "card" ? "Put your best card first so they see it right away." : "Greet them with a Smart rule."}</p>
+          <Link href={tip.href} className="hit text-[13px] font-semibold leading-4 text-accent hover:underline">{tip.kind === "card" ? "Edit your page →" : "Make a rule →"}</Link>
         </div>
       )}
     </Panel>

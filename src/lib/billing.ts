@@ -51,7 +51,33 @@ export const countryName = (c: string | null | undefined) => COUNTRIES.find((x) 
 export const CURRENCY_NAME: Record<BillingCurrency, string> = { GHS: "cedis (GH₵)", USD: "US dollars (US$)" };
 /** Prices are shown in US$ everywhere. Mobile money (Ghana only) is charged in cedis at a fixed rate: this says how much. */
 export const momoLine = (plan: PaidPlan, period: Period) =>
-  `Paying with mobile money in Ghana? You pay ${fmtMoney("GHS", perMonth(plan, "GHS", period))} a month${period === "yearly" ? ` (${fmtMoney("GHS", chargeFor(plan, "GHS", "yearly"))} a year)` : ""}.`;
+  `Mobile money in Ghana: ${momoAmount(plan, period)}.`;
+/** "GH₵36 a month, GH₵432 billed yearly" */
+export const momoAmount = (plan: PaidPlan, period: Period) =>
+  `${fmtMoney("GHS", perMonth(plan, "GHS", period))} a month, ${billedLine(period, "GHS", chargeFor(plan, "GHS", period)).replace(/^Billed/, "billed")}`;
+/** Both plans on one line, for the foot of a plan list. */
+export const momoBoth = (period: Period) =>
+  `Mobile money in Ghana: Starter ${momoAmount("starter", period)}. Pro ${momoAmount("pro", period)}.`;
+
+/**
+ * The ONE quiet line under every price, everywhere (landing page, plan windows, upgrade windows, Settings):
+ * "US$36 billed yearly" or "Billed monthly". `amount` is what one period costs.
+ */
+export const billedLine = (period: Period, currency: BillingCurrency, amount: number) =>
+  period === "yearly" ? `${fmtMoney(currency, amount)} billed yearly` : "Billed monthly";
+/** The plan version of billedLine, from the price table. */
+export const billedFor = (plan: PaidPlan, currency: BillingCurrency, period: Period) => billedLine(period, currency, chargeFor(plan, currency, period));
+/** "Save US$12 a year": what paying yearly saves on a plan (shown only while Yearly is picked). */
+export const saveYearLine = (plan: PaidPlan, currency: BillingCurrency) => {
+  const [y, m] = PRICES[currency][plan];
+  return `Save ${fmtMoney(currency, (m - y) * 12)} a year`;
+};
+/** The pill on the Yearly side of the switch: "Save 25%" (from PRICES, never typed by hand), "Save up to 25%" when plans differ. */
+export function saveTag(plans: PaidPlan[], currency: BillingCurrency): string | undefined {
+  const pct = plans.map((k) => { const [y, m] = PRICES[currency][k]; return Math.round((1 - y / m) * 100); });
+  const hi = Math.max(...pct), lo = Math.min(...pct);
+  return hi > 0 ? `Save ${hi === lo ? "" : "up to "}${hi}%` : undefined;
+}
 /** What you are charged in, by how you pay: mobile money is cedis, a card is US dollars. */
 export const chargeCurrencyFor = (kind: string | null | undefined): BillingCurrency => (kind === "momo" ? "GHS" : "USD");
 

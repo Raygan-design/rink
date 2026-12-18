@@ -277,7 +277,7 @@ export function mapPageStats(raw: RawPageStats, ctx: {
   sel?: Selection; today?: string; filters?: Filters;
   /** the page's Smart rules, to name them; and what Ideas for you needs to know about the page */
   smartLabels?: Map<string, string>;
-  ideas?: { base: string; hasSmartRules: boolean; cards: { id: string; title: string }[] };
+  ideas?: { base: string; hasSmartRules: boolean; cards: { id: string; title: string }[]; /** this plan has Smart rules (else the tips do not point at them) */ canSmart: boolean; /** Free: Ideas for you is locked, so none are worked out */ hideIdeas?: boolean };
 }): InsightsData {
   const views = Number(raw.views), taps = Number(raw.taps);
   // tap rate = people who tapped out of people who visited (each person once a day). Before migration 0013 it falls back to taps per view.
@@ -314,7 +314,7 @@ export function mapPageStats(raw: RawPageStats, ctx: {
       topSource: (() => { const t = sourceRows.find((r) => r.label !== DIRECT && r.label !== "QR code" && r.label !== "Other"); return t ? { label: t.label, pct: t.pct } : null; })(),
       bestHour: extra.bestHour?.label ?? null, qr: Number(raw.qr_views),
       coldCards: ctx.ideas.cards.length > 0 && ctx.ideas.cards.length <= 8 ? ctx.ideas.cards.filter((c) => !raw.top_cards.some((t) => t.link_id === c.id)).map((c) => c.title) : [],
-      hasSmartRules: ctx.ideas.hasSmartRules,
+      hasSmartRules: ctx.ideas.hasSmartRules, canSmart: ctx.ideas.canSmart,
     } : null;
   return {
     range: period.days ?? raw.range ?? 0, maxDays: ctx.maxDays,
@@ -328,7 +328,7 @@ export function mapPageStats(raw: RawPageStats, ctx: {
     filtering: filteringOf(raw, ctx.filters, ctx.places, views, Number(raw.unfiltered_views ?? views)),
     smart: smartResults(raw.smart, ctx.smartLabels),
     // ideas are for the whole page, not for a filtered slice of it
-    ideas: ideaFacts ? ideasFor(ideaFacts) : undefined,
+    ideas: ideaFacts && !ctx.ideas?.hideIdeas ? ideasFor(ideaFacts) : undefined,
     ruleTip: (ideaFacts && ruleTipFor(ideaFacts)) || undefined,
   };
 }

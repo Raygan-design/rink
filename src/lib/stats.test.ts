@@ -274,7 +274,7 @@ describe("Smart results and ideas on the bio page (0015)", () => {
   };
   const labels = new Map([["r1", "TikTok visitors · “Hey”"]]);
   const d = mapPageStats(raw, { places, cards: new Map([["L1", { title: "Video", tile: null }]]), maxDays: 7, canExport: false, exportHref: "/x", smartLabels: labels,
-    ideas: { base: "/dashboard", hasSmartRules: true, cards: [{ id: "L1", title: "Video" }, { id: "L2", title: "Old merch" }] } });
+    ideas: { base: "/dashboard", hasSmartRules: true, canSmart: true, cards: [{ id: "L1", title: "Video" }, { id: "L2", title: "Old merch" }] } });
   it("names each rule, says how its people did, and handles a removed rule", () => {
     expect(d.smart!.map((r) => [r.label, r.rate])).toEqual([["No rule (everyone else)", 18], ["TikTok visitors · “Hey”", 50], ["A rule you have removed", 0]]);
   });
@@ -287,7 +287,7 @@ describe("Smart results and ideas on the bio page (0015)", () => {
     expect(d.ideas![1].body).toContain("Old merch");
   });
   it("no ideas for a filtered slice of the page", () => {
-    const f = mapPageStats(raw, { places, cards: new Map(), maxDays: 7, canExport: false, exportHref: "/x", filters: { country: "GH" }, ideas: { base: "/dashboard", hasSmartRules: false, cards: [] } });
+    const f = mapPageStats(raw, { places, cards: new Map(), maxDays: 7, canExport: false, exportHref: "/x", filters: { country: "GH" }, ideas: { base: "/dashboard", hasSmartRules: false, canSmart: true, cards: [] } });
     expect(f.ideas).toBeUndefined();
   });
 });

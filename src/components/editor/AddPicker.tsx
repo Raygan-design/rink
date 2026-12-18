@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Lock, AlignLeft, ArrowLeft, ClipboardList, Clock, Copy, Globe, Heart, Hourglass, Image as ImageIcon, Link2, Loader2, MapPin, MessageCircle, Music, Play, Plus, Search, Type, X,
+  AlignLeft, ArrowLeft, ClipboardList, Clock, Copy, Globe, Heart, Hourglass, Image as ImageIcon, Link2, Loader2, MapPin, MessageCircle, Music, Play, Plus, Search, Type, X,
 } from "lucide-react";
 import { BrandTile } from "@/components/BrandIcon";
 import { HandleInput } from "@/components/HandleInput";
@@ -11,10 +11,10 @@ import { embedFor } from "@/lib/embeds";
 import { buildUrl, detectPlatform, LINK_PLATFORMS, platformByKey, titleFor, type LinkPlatform } from "@/lib/platforms";
 import { useModal } from "@/components/useModal";
 import { useInertBehind } from "@/components/Dialog";
+import { LockTag } from "@/components/plan/PlanLock";
 import { FeatureUpgradeDialog } from "@/components/plan/UpgradeDialog";
 import type { BillingProps } from "@/components/settings/BillingScreen";
-import { CARD_NAME } from "@/lib/plan-limits";
-const CARD_LABEL: Record<string, string> = { tip: "Tip jar card", form: "Form card", countdown: "Countdown card", whatsapp: "WhatsApp card" };
+import { CARD_LOCK, LOCKS, lockBody, lockTitle } from "@/lib/plan-copy";
 import type { BlockKind } from "@/lib/types";
 
 const ICON: Partial<Record<BlockKind, React.ComponentType<{ size?: number }>>> = {
@@ -342,7 +342,7 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [], locks = {
                             className="card-tap flex min-h-[60px] w-full items-center gap-2.5 rounded-[14px] border border-line bg-surface p-2.5 text-left hover:bg-app md:p-3">
                             <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent">{Icon && <Icon size={17} />}</span>
                             <span className="min-w-0 flex-1">
-                              <span className="flex items-center gap-1.5 text-[13px] font-semibold leading-4 md:truncate">{o.label}{lockedOf(o) && <span className="inline-flex items-center gap-1 rounded-full bg-ink px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"><Lock size={9} strokeWidth={2.6} aria-hidden />{lockedOf(o) === "pro" ? "Pro" : "Starter"}</span>}</span>
+                              <span className="flex items-center gap-1.5 text-[13px] font-semibold leading-4 md:truncate">{o.label}{lockedOf(o) && <LockTag tag={lockedOf(o) === "pro" ? "Pro" : "Starter"} />}</span>
                               <span className="mt-px hidden truncate text-[11px] leading-[13px] text-muted md:block">{o.desc}</span>
                             </span>
                           </button>
@@ -373,14 +373,9 @@ export function AddPicker({ open, onClose, api, linksOnly, forms = [], locks = {
         )}
       </div>
       {locked && (() => {
+        const key = CARD_LOCK[locked];
         const need = locks[locked] ?? "pro";
-        const W: Record<string, { body: string }> = {
-          tip: { body: "Let people send you a thank-you payment right from your page." },
-          form: { body: "Show one of your forms as a card on your page." },
-          countdown: { body: "Build hype for a launch with a live countdown." },
-          whatsapp: { body: "Let people message you on WhatsApp in one tap." },
-        };
-        return <FeatureUpgradeDialog open onClose={() => setLocked(null)} billing={billing} need={need} feature={CARD_LABEL[locked] ?? "This card"} title={`${CARD_NAME[locked] ?? "This card"} ${locked === "tip" ? "is" : "are"} on ${need === "pro" ? "Pro" : "Starter"}`} body={W[locked]?.body ?? ""} />;
+        return key ? <FeatureUpgradeDialog open onClose={() => setLocked(null)} billing={billing} need={need} feature={LOCKS[key].noun} title={lockTitle(key)} body={lockBody(key, "free")} /> : null;
       })()}
     </div>
   );

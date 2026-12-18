@@ -157,6 +157,8 @@ export interface Controls {
   base: string;
   /** where a locked period sends you */
   upgrade: string;
+  /** Free: the Filter button is shown locked (Starter and Pro filter by country, device, source...) */
+  filtersLocked?: boolean;
 }
 
 /**

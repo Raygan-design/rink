@@ -2,9 +2,12 @@
 
 import { whyFailed } from "@/lib/failed";
 import { useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Loader2, Lock, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { LockTag, LockTrigger, usePlanLock } from "@/components/plan/PlanLock";
+import { PlanIcon } from "@/components/plan/PlanIcon";
+import { LOCKS, lockButton, lockTitle } from "@/lib/plan-copy";
 import {
-  applyRules, blockLabel, COUNTRIES, countryLabel, fmtWhen, MAX_ACTIONS, MAX_CONDS, MAX_RULES, neverMatchReason, newRuleId, PAID_PLANS_OPEN, ruleNotes, SOURCES,
+  applyRules, blockLabel, COUNTRIES, countryLabel, fmtWhen, MAX_ACTIONS, MAX_CONDS, MAX_RULES, neverMatchReason, newRuleId, ruleNotes, SOURCES,
   type Action, type Cond, type MsgStyle, type SmartRule,
 } from "@/lib/smart";
 import { SmartMessage } from "@/components/public/SmartMessage";
@@ -70,6 +73,7 @@ export function SmartPanel({
   theme?: PageRow["theme"];
 }) {
   const [editing, setEditing] = useState<SmartRule | null>(null);
+  const plan = usePlanLock();
   const label = (id: string) => { const b = blocks.find((x) => x.id === id); return b ? blockLabel(b) : "a card that was deleted"; };
   const limit = Math.min(cap ?? MAX_RULES, MAX_RULES);
   const full = rules.length >= limit;
@@ -140,7 +144,7 @@ export function SmartPanel({
         </article>
       ))}
 
-      {rules.length === 0 && (
+      {rules.length === 0 && cap !== 0 && (
         <div className="rounded-2xl border border-dashed border-line px-5 py-8 text-center">
           <Sparkles className="mx-auto text-accent" size={22} />
           <p className="mt-2 text-sm font-semibold">No rules yet</p>
@@ -148,16 +152,26 @@ export function SmartPanel({
         </div>
       )}
 
-      {full ? (
+      {cap === 0 ? (
+        <div className="flex flex-col gap-3 rounded-2xl border border-line bg-app p-4">
+          <div className="flex items-start gap-3">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-surface text-ink"><PlanIcon name="smart" size={18} /></span>
+            <div className="min-w-0 flex-1">
+              <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">{lockTitle("smartRules")} <LockTag tag="Pro" /></p>
+              <p className="mt-1 text-xs leading-[18px] text-muted">{over ? "Your rules keep working. Upgrade to Pro to add and change rules." : LOCKS.smartRules.reason}</p>
+            </div>
+          </div>
+          <LockTrigger lock="smartRules" className="hit inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-accent px-4 text-[13px] font-semibold text-white hover:brightness-95"><Lock size={15} strokeWidth={2.4} aria-hidden /> {lockButton("smartRules", plan?.plan ?? "free")}</LockTrigger>
+        </div>
+      ) : full ? (
         <div className="rounded-2xl bg-app p-4">
           {over ? (
             <p className="text-sm font-semibold">You have {rules.length} rules but your plan includes {cap}. Extra rules still work. Remove some to add new ones.</p>
           ) : cap === null || cap >= MAX_RULES ? (
             <p className="text-sm font-semibold">You’re using the most rules we allow ({MAX_RULES}).</p>
           ) : (
-            <p className="text-sm font-semibold">You’re using all {cap} {cap === 1 ? "rule" : "rules"} on your plan</p>
+            <p className="text-sm font-semibold">You have used all {cap} {cap === 1 ? "rule" : "rules"}. Remove one to add a new one.</p>
           )}
-          {cap !== null && cap < MAX_RULES && <p className="mt-0.5 text-xs text-muted">{cap < 3 ? `Starter includes 3 rules and Pro up to ${MAX_RULES}.` : `Pro includes up to ${MAX_RULES}.`} {PAID_PLANS_OPEN ? "You can change your plan in Settings." : "Paid plans are coming soon."}</p>}
         </div>
       ) : (
         <button onClick={() => setEditing({ id: newRuleId(), enabled: true, when: [], then: [] })}

@@ -14,7 +14,7 @@ import { addPhone, cancelEmailChange, changeEmail, changePassword, deleteAccount
 import { maskEmail, maskPhone } from "@/lib/mask";
 import { GoogleIcon } from "@/components/GoogleIcon";
 import type { Currency } from "@/lib/currency";
-import { bestSavingFor, PLANS, priceLabel } from "@/lib/plans";
+import { PLANS } from "@/lib/plans";
 import { cx, readableOn } from "@/lib/utils";
 import { copyOrThrow } from "@/lib/copy";
 import { DeleteAccountWarning } from "@/components/invoices/DeleteAccountWarning";
@@ -407,7 +407,7 @@ export function PlanCard({ plan, usage }: { plan: string; usage: Usage[] }) {
             </div>
           );
         })}
-        <p className="text-xs text-muted">Paid plans are opening soon. Pick one and we will save it. Prices are in US dollars. Mobile money in Ghana is charged in cedis.</p>
+        <p className="text-xs text-muted">Prices are in US dollars. Mobile money in Ghana is charged in cedis.</p>
       </div>
     </section>
   );
@@ -446,48 +446,6 @@ export function SettingsNav({ tab, base, demo }: { tab: SettingsTab; base: strin
 /** Plan and billing: the three plans, with Monthly / Yearly (Figma D6b). */
 /** the same plan copy as the landing page (src/lib/plans.ts) */
 export const SHORT: Record<string, string[]> = Object.fromEntries(PLANS.map((p) => [p.key, p.features.map((f) => f.t)]));
-export function PlansGrid({ currency, current }: { currency: Currency; current: string }) {
-  const [yearly, setYearly] = useState(true);
-  const best = bestSavingFor(currency);
-  return (
-    <section className="flex flex-col gap-3.5 rounded-[20px] border border-line bg-surface p-5">
-      <div className="flex items-center gap-2">
-        <h2 className="text-base font-semibold leading-[19px]">Plans</h2>
-        <div className="ml-auto inline-flex gap-0.5 rounded-[10px] bg-subtle p-[3px]" role="group" aria-label="Billing period">
-          <button type="button" onClick={() => setYearly(false)} aria-pressed={!yearly} className={cx("rounded-lg px-3 py-1.5 text-xs", !yearly ? "bg-surface font-semibold" : "font-medium text-muted")}>Monthly</button>
-          <button type="button" onClick={() => setYearly(true)} aria-pressed={yearly} className={cx("flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs", yearly ? "bg-surface font-semibold" : "font-medium text-muted")}>
-            Yearly <span className="rounded-full bg-ok-soft px-2 py-[3px] text-xs font-semibold text-ok-ink">save {best}%</span>
-          </button>
-        </div>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        {PLANS.map((p) => {
-          const you = p.name === current, hot = false; // inside the app both paid plans look the same
-          return (
-            <div key={p.key} className={cx("flex flex-col gap-2 rounded-2xl p-4", hot ? "bg-ink text-white" : you ? "border-2 border-ink bg-surface" : "border border-line bg-surface")}>
-              <p className="flex items-center gap-1.5 text-[15px] font-semibold">
-                {p.name}
-                {hot && <span className="rounded-full bg-accent px-2 py-[3px] text-xs font-semibold text-white">Most picked</span>}
-                {you && <span className="rounded-full bg-subtle px-2 py-[3px] text-xs font-semibold text-ink">You</span>}
-              </p>
-              <p className="flex items-baseline gap-1.5">
-                <span className="font-display text-[26px] font-bold leading-8">{priceLabel(p, currency, yearly)}</span>
-                <span className={cx("text-xs", hot ? "text-[#A4A7AE]" : "text-muted")}>{p.key === "free" ? "forever" : yearly ? "a month, billed yearly" : "a month, billed monthly"}</span>
-              </p>
-              <ul className="flex flex-col gap-2">
-                {SHORT[p.key].map((f) => <li key={f} className="flex gap-1.5 text-xs"><span className={cx("font-semibold", hot ? "text-accent" : "text-ok-ink")}>✓</span>{f}</li>)}
-              </ul>
-              <span className={cx("mt-auto grid h-9 place-items-center rounded-[10px] text-[13px] font-semibold", hot ? "bg-accent text-white opacity-75" : "border border-line", !hot && !you && "opacity-75", you && "text-muted")}>
-                {you ? "Current plan" : "Coming soon"}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
 /** The small window the two-step windows sit in (a sheet on a phone). */
 function Dialog({ label, onClose, locked, children }: { label: string; onClose: () => void; /** true: only the window's own button closes it (backup codes shown once, so a stray tap can't throw them away) */ locked?: boolean; children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
