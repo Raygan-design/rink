@@ -7,7 +7,7 @@ import { addMethod, cancelPlan, makeBackup, makeDefault, moreReceipts, payAgain,
 import { Check, CreditCard, Plus, Smartphone, X } from "lucide-react";
 import { Dialog } from "@/components/Dialog";
 import {
-  billedFor, billedLine, canRemove, chargeFor, momoAmount, momoBoth, chargeCurrencyFor, dayLong, expiryState, fmtMoney, graceEndsOn, methodTitle, NETWORKS, perMonth, receiptNumber, saveTag, subView, switchQuote,
+  billedFor, billedLine, canRemove, chargeFor, momoAmount, chargeCurrencyFor, dayLong, expiryState, fmtMoney, graceEndsOn, methodTitle, NETWORKS, perMonth, receiptNumber, saveTag, subView, switchQuote,
   type Method, type Period, type Receipt, type Sub, type SubRow,
 } from "@/lib/billing";
 import { BRAND } from "@/lib/brand";
@@ -370,12 +370,11 @@ function PlansWindow({ country, sub, testMode, pending, onClose, onPick, onSave,
               {p.key === "free"
                 ? <button type="button" disabled={!sub} onClick={onFree} className={cx(light, "min-h-11 text-sm!")}>{sub ? "Switch to Free" : "Current plan"}</button>
                 : <button type="button" disabled={current || pending} onClick={() => (testMode ? onPick(p.key as PaidPlan, period) : onSave(p.key as PaidPlan, period))}
-                    className={cx(light, "min-h-11 text-sm!", !current && "group-hover:border-accent group-hover:bg-accent group-hover:text-white group-focus-within:border-accent group-focus-within:bg-accent group-focus-within:text-white")}>{current ? "Current plan" : `${verb} ${p.name}`}</button>}
+                    className={cx(light, "min-h-11 text-sm!", !current && "hover:border-accent! hover:bg-accent! hover:text-white! group-hover:border-accent group-hover:bg-accent group-hover:text-white group-focus-within:border-accent group-focus-within:bg-accent group-focus-within:text-white")}>{current ? "Current plan" : `${verb} ${p.name}`}</button>}
             </div>
           );
         })}
       </div>
-      {country?.toUpperCase() === "GH" && <p className="text-center text-xs text-muted">{momoBoth(period)}</p>}
       <FootNote icon={CreditCard}>Prices and card payments are in US dollars. {REFUND}</FootNote>
     </Dialog>
   );
